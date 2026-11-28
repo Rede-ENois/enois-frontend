@@ -83,7 +83,7 @@ describe("sincronia da caixa de entrada", () => {
   describe("lista de avisos paginada por posição", () => {
     /**
      * Servidor de `unreadFirst=true` em miniatura: não lidos primeiro, depois os lidos, duas linhas
-     * por página e o cursor `o:<n>` sendo a posição na ordem. Ler um aviso o leva para o fim.
+     * por página e o cursor sendo a posição na ordem. Ler um aviso o leva para o fim.
      */
     function positionServer(ids: string[]) {
       const rows: PositionNoticeTestRow[] = ids.map((id) => ({ id, read: false }));
@@ -97,11 +97,11 @@ describe("sincronia da caixa de entrada", () => {
         },
         async page(cursor: string | null): Promise<PageResponse<PositionNoticeTestRow>> {
           calls.push(cursor);
-          const offset = cursor ? Number(cursor.slice(2)) : 0;
+          const offset = cursor ? Number(cursor) : 0;
           const end = offset + 2;
           return {
             items: rows.slice(offset, end),
-            nextCursor: end < rows.length ? `o:${end}` : null,
+            nextCursor: end < rows.length ? String(end) : null,
           };
         },
       };
@@ -136,12 +136,12 @@ describe("sincronia da caixa de entrada", () => {
     }
 
     it("ler um aviso não faz o não lido seguinte sumir do que já foi carregado", async () => {
-      // A, B, C, D carregados em duas páginas; E viria em `o:4`. Ler A empurra todo mundo uma
+      // A, B, C, D carregados em duas páginas; E viria na posição 4. Ler A empurra todo mundo uma
       // posição: E passa a ocupar a posição 3, que já tinha sido carregada. Renovando só a
-      // primeira página, o cursor guardado (`o:4`) pula E e ele nunca aparece em "Novas".
+      // primeira página, o cursor guardado (`4`) pula E e ele nunca aparece em "Novas".
       const server = positionServer(["A", "B", "C", "D", "E"]);
       const { queryClient, cachedIds } = await screenWithNotices(server, 2, {
-        positionCursor: true,
+        refreshAllPages: true,
       });
 
       server.read("A");
@@ -153,7 +153,7 @@ describe("sincronia da caixa de entrada", () => {
     it("falha de rede na renovação da lista por posição mantém o que já estava carregado", async () => {
       const server = positionServer(["A", "B", "C", "D", "E"]);
       const { queryClient, cachedIds } = await screenWithNotices(server, 2, {
-        positionCursor: true,
+        refreshAllPages: true,
       });
       vi.spyOn(server, "page").mockRejectedValue(new Error("offline"));
 
@@ -164,7 +164,7 @@ describe("sincronia da caixa de entrada", () => {
 
     it("com uma página só, a lista por posição renova só a primeira página", async () => {
       const server = positionServer(["A", "B", "C"]);
-      const { queryClient } = await screenWithNotices(server, 1, { positionCursor: true });
+      const { queryClient } = await screenWithNotices(server, 1, { refreshAllPages: true });
 
       server.read("A");
       await refreshNotifications(queryClient);

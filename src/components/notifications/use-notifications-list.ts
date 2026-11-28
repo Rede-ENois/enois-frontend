@@ -64,9 +64,10 @@ export function useNotificationsList(context: InterfaceContext, enabled = true) 
     queryKey: ["notifications", context, "unread-first"],
     queryFn: ({ pageParam }) =>
       notificationsApi.list(pageParam, PAGE_SIZE, context, { unreadFirst: true }),
-    // O cursor desta lista é uma posição: quando um aviso carregado muda de grupo (é lido), as
-    // linhas seguintes andam uma posição. A renovação (`inbox-sync`) refaz todas as páginas dela.
-    meta: { positionCursor: true },
+    // O backend pagina esta lista por posição: ler um aviso já carregado faz os seguintes subirem
+    // uma posição, e o cursor guardado pularia um não lido. Até o backend paginar por chave, a
+    // renovação (`inbox-sync`) refaz todas as páginas desta lista.
+    meta: { refreshAllPages: true },
   });
 
   const lists = [recent, unreadFirst];

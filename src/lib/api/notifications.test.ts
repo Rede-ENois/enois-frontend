@@ -34,15 +34,15 @@ describe("notificationsApi.list", () => {
     expect(url.searchParams.has("cursor")).toBe(false);
   });
 
-  it("com unreadFirst, pede os não lidos primeiro e repassa o cursor de posição", async () => {
+  it("com unreadFirst, pede os não lidos primeiro e repassa o cursor recebido", async () => {
     vi.mocked(api.get).mockResolvedValueOnce({ items: [], nextCursor: null });
 
-    await notificationsApi.list("o:10", 10, "SOCIAL", { unreadFirst: true });
+    await notificationsApi.list("proxima-de-novas", 10, "SOCIAL", { unreadFirst: true });
 
     const url = requestedUrl();
     expect(url.pathname).toBe("/notifications");
     expect(url.searchParams.get("unreadFirst")).toBe("true");
-    expect(url.searchParams.get("cursor")).toBe("o:10");
+    expect(url.searchParams.get("cursor")).toBe("proxima-de-novas");
     expect(url.searchParams.get("limit")).toBe("10");
     expect(url.searchParams.get("context")).toBe("SOCIAL");
   });

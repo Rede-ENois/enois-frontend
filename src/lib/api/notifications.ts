@@ -10,7 +10,8 @@ export const notificationsApi = {
   /**
    * `context`: notifications of that interface plus the account-wide ones (omitted = all).
    * `unreadFirst`: unread rows first (newest to oldest), then the read ones; the cursor becomes a
-   * position in that order (`o:<n>`). Without it the request is the plain arrival-order list.
+   * position in that order, opaque to the client. Without it the request is the plain arrival-order
+   * list.
    */
   list: (
     cursor?: string | null,

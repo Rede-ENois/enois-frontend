@@ -53,16 +53,16 @@ async function refreshFirstPage(queryClient: QueryClient, query: Query): Promise
 }
 
 /**
- * Consulta cujo cursor é uma POSIÇÃO na ordem (`meta.positionCursor`, a lista de avisos não lidos
- * primeiro) e que já tem mais de uma página carregada. Ali a exceção à regra "só a primeira página"
- * é obrigatória: quando um aviso carregado muda de grupo (é lido) ou chega um novo, as linhas
- * seguintes andam uma posição e o cursor da cauda passa a apontar para a linha errada — renovando
- * só o topo, "Carregar mais" pulava um aviso não lido. Refazer as páginas em sequência recalcula
- * os cursores a partir das respostas novas.
+ * Consulta marcada com `meta.refreshAllPages` (a lista de avisos não lidos primeiro, cujo cursor é
+ * uma POSIÇÃO na ordem) e que já tem mais de uma página carregada. Ali a exceção à regra "só a
+ * primeira página" é obrigatória: quando um aviso carregado muda de grupo (é lido) ou chega um
+ * novo, as linhas seguintes andam uma posição e o cursor da cauda passa a apontar para a linha
+ * errada — renovando só o topo, "Carregar mais" pulava um aviso não lido. Refazer as páginas em
+ * sequência recalcula os cursores a partir das respostas novas.
  */
 function needsFullRefresh(query: Query): boolean {
   const pages = (query.state.data as { pages: unknown[] }).pages;
-  return query.options.meta?.positionCursor === true && pages.length > 1;
+  return query.options.meta?.refreshAllPages === true && pages.length > 1;
 }
 
 function refreshPaged(queryClient: QueryClient, queryKey: readonly unknown[]): Promise<unknown>[] {

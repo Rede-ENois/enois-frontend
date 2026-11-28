@@ -9,6 +9,8 @@ import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { notificationsApi } from "@/lib/api";
+import { refreshNotifications } from "@/lib/inbox-sync";
+import { markReadInCache } from "@/lib/notification-read-cache";
 
 import { useNotificationsList } from "./use-notifications-list";
 
@@ -288,7 +290,7 @@ describe("lista de avisos compartilhada", () => {
       notice(`h${i}`, true, `2026-11-02T10:${10 + i}:00Z`),
     );
     serveLists({
-      unreadFirst: [{ items: unread, nextCursor: "o:10" }],
+      unreadFirst: [{ items: unread, nextCursor: "proxima-de-novas" }],
       recent: [{ items: read, nextCursor: "2026-11-02T10:10:00Z" }],
     });
 
@@ -349,44 +351,94 @@ describe("lista de avisos compartilhada", () => {
     mocks.live.mockReturnValue(true);
     serveLists({
       unreadFirst: [
-        { items: [notice("u1", false, "2026-11-02T09:00:00Z")], nextCursor: "o:10" },
+        { items: [notice("u1", false, "2026-11-02T09:00:00Z")], nextCursor: "proxima-de-novas" },
         { items: [notice("u2", false, "2026-11-01T09:00:00Z")], nextCursor: null },
       ],
       recent: [{ items: [notice("r1", true, "2026-11-02T10:00:00Z")], nextCursor: null }],
     });
     await render();
     expect(page.hasNextPage).toBe(true);
+    // Esquece as buscas da montagem: daqui para frente, só conta o que "Carregar mais" pedir.
+    mocks.list.mockClear();
 
     await act(async () => {
       await page.fetchNextPage();
     });
     await flush();
 
-    expect(mocks.list).toHaveBeenCalledTimes(3);
-    expect(mocks.list).toHaveBeenLastCalledWith("o:10", 10, "SOCIAL", { unreadFirst: true });
+    expect(mocks.list).toHaveBeenCalledExactlyOnceWith("proxima-de-novas", 10, "SOCIAL", {
+      unreadFirst: true,
+    });
     expect(page.items.map((item) => item.id)).toEqual(["r1", "u1", "u2"]);
     expect(page.hasNextPage).toBe(false);
   });
 
-  it("carregar mais na lista que alimenta o Histórico continua da data do último aviso, sem pedir os não lidos primeiro", async () => {
+  it("carregar mais na lista que alimenta o Histórico devolve o cursor dela, sem pedir os não lidos primeiro", async () => {
     mocks.live.mockReturnValue(true);
     serveLists({
       unreadFirst: [{ items: [], nextCursor: null }],
       recent: [
-        { items: [notice("r1", true, "2026-11-02T10:00:00Z")], nextCursor: "2026-11-02T10:00:00Z" },
+        { items: [notice("r1", true, "2026-11-02T10:00:00Z")], nextCursor: "proxima-do-historico" },
         { items: [notice("r0", true, "2026-11-01T10:00:00Z")], nextCursor: null },
       ],
     });
     await render();
+    // Esquece as buscas da montagem: daqui para frente, só conta o que "Carregar mais" pedir.
+    mocks.list.mockClear();
 
     await act(async () => {
       await page.fetchNextPage();
     });
     await flush();
 
-    expect(mocks.list).toHaveBeenCalledTimes(3);
-    expect(mocks.list).toHaveBeenCalledWith("2026-11-02T10:00:00Z", 10, "SOCIAL");
+    expect(mocks.list).toHaveBeenCalledExactlyOnceWith("proxima-do-historico", 10, "SOCIAL");
     expect(page.items.map((item) => item.id)).toEqual(["r1", "r0"]);
+  });
+
+  it("ler um aviso não faz o não lido seguinte sumir de Novas", async () => {
+    // Servidor da lista de não lidos primeiro como o backend: pagina por posição (o cursor é
+    // quantas linhas já foram entregues) e põe o aviso lido no fim da ordem. Duas linhas por
+    // página bastam, porque quem decide o tamanho é o servidor e o hook só segue o `nextCursor`.
+    // O Histórico vem vazio para a união das duas listas não trazer o aviso pulado por outro
+    // caminho.
+    mocks.live.mockReturnValue(true);
+    const rows = ["A", "B", "C", "D", "E"].map((id, index) =>
+      notice(id, false, `2026-11-0${9 - index}T10:00:00Z`),
+    );
+    vi.mocked(notificationsApi.list).mockImplementation(
+      async (cursor, _limit, _context, options) => {
+        if (!options?.unreadFirst) return { items: [], nextCursor: null };
+        const start = cursor ? Number(cursor) : 0;
+        const end = start + 2;
+        return {
+          items: rows.slice(start, end),
+          nextCursor: end < rows.length ? String(end) : null,
+        };
+      },
+    );
+    await render();
+    await act(async () => {
+      await page.fetchNextPage();
+    });
+    await flush();
+
+    // A pessoa lê A pelo painel: o cache marca A como lido e as listas são renovadas. No servidor,
+    // B, C, D e E sobem uma posição, então E passa a caber nas duas páginas já carregadas e o
+    // cursor guardado (`4`) aponta para depois dele.
+    const [read] = rows.splice(0, 1);
+    rows.push({ ...read, read: true });
+    await act(async () => {
+      markReadInCache(client, "A");
+      await refreshNotifications(client);
+    });
+    await flush();
+
+    expect(page.items.filter((item) => !item.read).map((item) => item.id)).toEqual([
+      "B",
+      "C",
+      "D",
+      "E",
+    ]);
   });
 
   it("não consulta enquanto o stream entrega os avisos", async () => {
