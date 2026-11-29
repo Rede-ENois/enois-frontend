@@ -378,7 +378,11 @@ div:has(> img.rounded-xl[src*="/emojis/enois/"]) {
 }
 
 /* Estrela no canto de quem ainda não é favorita: o toque na grade põe na fileira */
-[data-reaction-emoji][data-favorita="nao"] {
+/* Só na casa que o CSS está pintando (pelo próprio `data-reaction-emoji` ou pela marca do leitor de
+   glifo): num ícone que o app desenha dentro da marca de outro tipo, a estrela casaria de novo. */
+[data-reaction-emoji][data-favorita="nao"]:not(:has(> [data-reaction-emoji])):not(
+    :has(> [data-enois-reaction-glyph])
+  ) {
   position: relative;
 }
 

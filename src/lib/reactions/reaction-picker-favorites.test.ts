@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { REACTION_FIGURE_EMOJIS, REACTION_PICKER_EMOJIS } from "@/constants/reaction-emojis";
 import {
   REACOES_FAVORITAS_STORAGE_KEY,
   useReacoesFavoritasStore,
@@ -10,6 +11,10 @@ import { LABELS, attachReactionFavorites, tirarAvisos } from "./reaction-picker-
 
 const TIPOS = ["LIKE", "HEART_PURPLE", "LOVE", "LAUGH", "ROFL", "SKULL", "WOW", "SAD"];
 
+/**
+ * A casa como o design system a desenha no painel do "+": o `data-reaction-emoji` fica no próprio
+ * botão e o texto é o valor de `REACTION_PICKER_EMOJIS` (o emoji, ou o caminho do coração roxo).
+ */
 function montarSeletor(
   expandido: boolean,
   tipos: readonly string[] = TIPOS,
@@ -21,10 +26,8 @@ function montarSeletor(
   grade.className = "grid grid-cols-6";
   for (const tipo of tipos) {
     const botao = document.createElement("button");
-    const emoji = document.createElement("span");
-    emoji.setAttribute("data-reaction-emoji", tipo);
-    emoji.textContent = `emoji-${tipo}`;
-    botao.append(emoji);
+    botao.setAttribute("data-reaction-emoji", tipo);
+    botao.textContent = REACTION_PICKER_EMOJIS[tipo] ?? "";
     botao.title = tipo;
     grade.append(botao);
   }
@@ -173,6 +176,25 @@ describe("attachReactionFavorites", () => {
     expect(barra?.querySelector("[data-reaction-favoritas-vazio]")?.hasAttribute("hidden")).toBe(
       true,
     );
+  });
+
+  it("a barra desenha a figura da reação, não o nome do tipo (#1226)", () => {
+    // A casa da grade só tem texto em bruto (o nome do tipo, antes do leitor de glifo): a barra
+    // recebia esse texto, o CSS escondia e sobrava o quadrado com as setas.
+    useReacoesFavoritasStore.setState({
+      favoritas: ["LIKE", "LAUGH", "HEART_PURPLE"],
+      escolheu: true,
+    });
+    const { popover } = montarSeletor(true);
+    attachReactionFavorites(document);
+    const icone = (tipo: string) =>
+      popover.querySelector<HTMLElement>(
+        `[data-reaction-favorita="${tipo}"] > [data-reaction-emoji]`,
+      )?.textContent;
+    expect(icone("LIKE")).toBe(`${REACTION_FIGURE_EMOJIS.LIKE}\uFE0E`);
+    expect(icone("LAUGH")).toBe(`${REACTION_FIGURE_EMOJIS.LAUGH}\uFE0E`);
+    // O coração roxo é o código que o leitor de glifo desenha (o caminho do arquivo não pinta).
+    expect(icone("HEART_PURPLE")).toBe(":enois_heart_purple:");
   });
 
   it("a estrela da barra avisa pelo toast do app (a passada não cria nó no body)", () => {

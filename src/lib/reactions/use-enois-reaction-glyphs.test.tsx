@@ -62,8 +62,9 @@ describe("useEnoisReactionGlyphs", () => {
     const codeSpan = host.querySelector('[data-testid="code"] span');
 
     expect(pill?.getAttribute("data-enois-reaction-glyph")).toBe("LIKE");
-    // O seletor também é pintado pelo CSS; a marca dele não muda o texto.
-    expect(picker?.getAttribute("data-enois-reaction-glyph")).toBe("LIKE");
+    // A casa do seletor não leva a marca: o `data-reaction-emoji` já pinta o CSS, e a marca num
+    // elemento aninhado de outro tipo (a fileira de favoritas) pintaria a figura errada (#1226).
+    expect(picker?.getAttribute("data-enois-reaction-glyph")).toBeNull();
     expect(picker?.textContent).toBe("👍");
     expect(editorSpan?.getAttribute("data-enois-reaction-glyph")).toBeNull();
     expect(codeSpan?.getAttribute("data-enois-reaction-glyph")).toBeNull();

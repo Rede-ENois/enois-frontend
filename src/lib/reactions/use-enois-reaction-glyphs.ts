@@ -97,7 +97,10 @@ function syncElementGlyph(element: Element): void {
   if (element.hasAttribute("data-reaction-emoji")) {
     const pickerType = element.getAttribute("data-reaction-emoji");
     if (pickerType && Object.hasOwn(REACTION_LABELS, pickerType)) {
-      element.setAttribute("data-enois-reaction-glyph", pickerType);
+      // Sem `data-enois-reaction-glyph` na casa do seletor: o `data-reaction-emoji` já pinta a
+      // figura, e a marca num elemento aninhado de outro tipo (a fileira de favoritas) pintaria a
+      // figura errada — o CSS dela vale mais que o atributo externo.
+      element.removeAttribute("data-enois-reaction-glyph");
       const label = REACTION_LABELS[pickerType];
       if (element.getAttribute("title") !== label) {
         element.setAttribute("title", label);
