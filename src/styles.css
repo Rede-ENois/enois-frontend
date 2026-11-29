@@ -243,20 +243,23 @@ div:has(> img.rounded-xl[src*="/emojis/enois/"]) {
     box-shadow 150ms ease !important;
 }
 
-/* Fileira de reações favoritas no compacto: as casas do compacto são as favoritas (uma por casa,
-   na ordem da escolha) e o "+" vem logo depois delas. O desenho não depende do que o design system
-   colocou antes do "+": as casas saem da célula da grade, que passa a ter seis colunas (a grade
-   segue sendo filha do mesmo pai para o "+" continuar onde o React o pôs) e a linha de origem é
-   recolhida pelo pai, então o desenho é só esta linha — sem as seis casas de antes da fileira. A
-   casa fora da fileira continua no DOM para o leitor de tela. As marcas são só da fileira: a do
-   `data-filled="sim"` é do app, e a grade do modal carrega outra. */
-[data-radix-popper-content-wrapper] > div[data-reaction-favoritas-fileira="sim"] {
-  display: flex !important;
-  flex-wrap: wrap !important;
-}
-
+/* Fileira de reações favoritas no compacto: as casas do compacto são as do design system, na ordem
+   dele, e as favoritas ficam nas primeiras casas pelo `order` (a posição no DOM é do React e não se
+   mexe). O "+" faz parte da grade e não vem para a fileira: a linha de origem dele se abre, e ele
+   fica logo depois das favoritas. As casas que não são favoritas continuam no DOM, na celula dele —
+   o leitor de tela e o fluxo de foco as leem —, mas não desenham nada na fileira. As marcas aqui
+   são só da fileira: a do `data-filled="sim"` é do app, e a grade do modal carrega outra. */
 [data-radix-popper-content-wrapper] > div[data-reaction-favoritas-fileira="sim"] .grid.grid-cols-6 {
-  display: contents !important;
+  display: grid !important;
+  grid-template-columns: none !important;
+  grid-template-rows: none !important;
+  grid-auto-flow: row !important;
+  grid-auto-columns: auto !important;
+  grid-template-areas: none !important;
+  max-width: none !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  scroll-snap-type: none !important;
 }
 
 /* A casa na fileira fica no lugar da escolha (`--favorita-ordem`, uma por casa) e a casa fora dela
@@ -265,6 +268,15 @@ div:has(> img.rounded-xl[src*="/emojis/enois/"]) {
   > div[data-reaction-favoritas-fileira="sim"]
   [data-reaction-emoji][data-reaction-na-fileira="sim"] {
   order: var(--favorita-ordem, 0);
+}
+
+/* A linha do "+" se abre: ele fica depois das favoritas, na mesma linha. */
+[data-radix-popper-content-wrapper]
+  > div[data-reaction-favoritas-fileira="sim"]
+  .grid.grid-cols-6
+  > button[title="+"] {
+  position: static !important;
+  grid-row: auto !important;
 }
 
 [data-radix-popper-content-wrapper]
@@ -375,6 +387,23 @@ div:has(> img.rounded-xl[src*="/emojis/enois/"]) {
 [data-reaction-favorita] > [data-reaction-emoji]::before {
   width: 1.375rem;
   height: 1.375rem;
+  /* Disputa com a regra por tipo da casa (mesma especificidade, duas classes a mais): só a da
+     fileira vale na fileira. */
+  background-image: var(--enois-reaction-img);
+}
+
+/* Na fileira das favoritas, o tipo da casa citada por último na barra leva a figura dele
+   (`--enois-reaction-img`). O ícone mostra o emoji da reação em cima, para a fileira não ficar com
+   quadrados quando a imagem não carrega. */
+[data-reaction-favoritas] [data-reaction-favorita] > [data-reaction-emoji] {
+  font-size: 1.25rem !important;
+  line-height: 1 !important;
+  color: inherit !important;
+}
+
+[data-reaction-favoritas] [data-reaction-favorita] > [data-reaction-emoji]::before {
+  position: relative;
+  z-index: 1;
 }
 
 /* Estrela no canto de quem ainda não é favorita: o toque na grade põe na fileira */

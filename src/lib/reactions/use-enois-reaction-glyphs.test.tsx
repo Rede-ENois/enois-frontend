@@ -135,15 +135,20 @@ describe("useEnoisReactionGlyphs", () => {
     ).toBe("Coração roxo");
   });
 
-  it("o coração roxo do seletor sai do caminho do arquivo e ganha o emoji da figura", async () => {
-    // O valor de `emojis[HEART_PURPLE]` é o caminho da figura: o botão ficava sem figura (o CSS
-    // pinta pelo emoji) e sem nome para o leitor de tela.
+  it("o seletor é do CSS: a casa fica como o design system desenhou, e o nome vai no tooltip", async () => {
+    // O valor de `emojis[HEART_PURPLE]` é o caminho da figura. Trocar o texto da casa pelo emoji, ou
+    // pela figura de outro tipo (#1234), deixava a casa sem figura no primeiro clique: o texto é do
+    // design system e quem pinta é o CSS.
     function PickerHarness() {
       useEnoisReactionGlyphs();
       return (
         <div>
           <button type="button" data-reaction-emoji="HEART_PURPLE" title="heart_purple">
             /emojis/enois/heart_purple.svg
+          </button>
+
+          <button type="button" data-reaction-emoji="WOW">
+            😮
           </button>
         </div>
       );
@@ -154,8 +159,12 @@ describe("useEnoisReactionGlyphs", () => {
     });
 
     const coracao = host.querySelector('button[data-reaction-emoji="HEART_PURPLE"]');
-    expect(coracao?.textContent).toBe("💜");
+    expect(coracao?.textContent).toBe("/emojis/enois/heart_purple.svg");
     expect(coracao?.getAttribute("title")).toBe("Coração roxo");
+    // O emoji da casa do WOW é o da pílula de outro tipo: a casa o mantém e não ganha a marca.
+    const mais = host.querySelector('button[data-reaction-emoji="WOW"]');
+    expect(mais?.textContent).toBe("😮");
+    expect(mais?.getAttribute("data-enois-reaction-glyph")).toBeNull();
   });
 
   it("lista de quem reagiu e abas desenham o coração roxo como glifo, não como código", async () => {
