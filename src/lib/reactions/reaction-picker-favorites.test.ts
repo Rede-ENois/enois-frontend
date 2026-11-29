@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
-import { useReacoesFavoritasStore } from "@/stores/reacoes-favoritas.store";
+import {
+  REACOES_FAVORITAS_STORAGE_KEY,
+  useReacoesFavoritasStore,
+} from "@/stores/reacoes-favoritas.store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FAVORITAS_PADRAO } from "./favoritas";
-import { attachReactionFavorites } from "./reaction-picker-favorites";
+import { LABELS, attachReactionFavorites, tirarAvisos } from "./reaction-picker-favorites";
 
 const TIPOS = ["LIKE", "HEART_PURPLE", "LOVE", "LAUGH", "ROFL", "SKULL", "WOW", "SAD"];
 
@@ -88,12 +91,17 @@ function fileiraDoModal(popover: HTMLElement): string[] {
 
 describe("attachReactionFavorites", () => {
   beforeEach(() => {
+    // O store da página é o mesmo do teste: começa onde o app começa (a escolha guardada no navegador).
     useReacoesFavoritasStore.setState({ favoritas: [...FAVORITAS_PADRAO], escolheu: false });
   });
 
   afterEach(() => {
-    // A escuta de toque é instalada uma vez por documento (markup do app); o teste casa o documento.
-    document.documentElement.removeAttribute("data-reaction-favoritas-toque");
+    // A escolha fica no navegador, e o gancho da página hidrata dela: o teste seguinte começaria
+    // com a fileira que o teste anterior deixou.
+    window.localStorage.removeItem(REACOES_FAVORITAS_STORAGE_KEY);
+    tirarAvisos();
+    // A escuta de toque fica: é uma por documento no app também, e removê-la aqui deixaria o
+    // `document` com uma escuta por teste — cada uma alternaria a favorita do teste seguinte.
     document.body.innerHTML = "";
     vi.restoreAllMocks();
   });
@@ -165,6 +173,20 @@ describe("attachReactionFavorites", () => {
     expect(barra?.querySelector("[data-reaction-favoritas-vazio]")?.hasAttribute("hidden")).toBe(
       true,
     );
+  });
+
+  it("a estrela da barra avisa pelo toast do app (a passada não cria nó no body)", () => {
+    useReacoesFavoritasStore.setState({ favoritas: ["LIKE"], escolheu: true });
+    const { popover } = montarSeletor(true);
+    attachReactionFavorites(document);
+    const antes = document.body.querySelectorAll("*").length;
+    popover
+      .querySelector<HTMLButtonElement>(
+        `[data-reaction-favorita="LIKE"] button[aria-label="${LABELS.desfavoritar}"]`,
+      )
+      ?.click();
+    expect(document.body.querySelectorAll("*").length).toBe(antes);
+    expect(tirarAvisos()).toEqual([LABELS.salvo]);
   });
 
   it("a estrela tira da fileira e a seta troca a ordem", () => {
@@ -281,25 +303,29 @@ describe("attachReactionFavorites", () => {
     );
   });
 
-  it("reagir pelo próprio seletor põe a favorita nova na fileira na hora e na reabertura", () => {
+  it("reagir pelo próprio seletor põe a favorita nova na fileira na hora", () => {
     useReacoesFavoritasStore.setState({ favoritas: ["LIKE"], escolheu: true });
     const subscrever = useReacoesFavoritasStore.subscribe((estado, anterior) => {
       if (estado.favoritas !== anterior.favoritas) attachReactionFavorites(document);
     });
-    const { popover, grade } = montarSeletor(true);
-    attachReactionFavorites(document);
+    try {
+      const { popover, grade } = montarSeletor(true);
+      attachReactionFavorites(document);
 
-    (grade.querySelector('[data-reaction-emoji="ROFL"]') as HTMLElement).click();
-    expect(useReacoesFavoritasStore.getState().favoritas).toEqual(["LIKE", "ROFL"]);
-    expect(fileiraDoModal(popover)).toEqual(["LIKE", "ROFL"]);
-    expect(ordemDaGrade(grade).slice(0, 2)).toEqual(["LIKE", "ROFL"]);
+      (grade.querySelector('[data-reaction-emoji="ROFL"]') as HTMLElement).click();
+      expect(useReacoesFavoritasStore.getState().favoritas).toEqual(["LIKE", "ROFL"]);
+      expect(fileiraDoModal(popover)).toEqual(["LIKE", "ROFL"]);
+      expect(ordemDaGrade(grade).slice(0, 2)).toEqual(["LIKE", "ROFL"]);
+    } finally {
+      subscrever();
+    }
+  });
 
-    // Reabrir o seletor (nó novo de outro React) mostra a mesma fileira: o estado é o do store.
-    popover.remove();
+  it("o seletor reaberto mostra a mesma fileira que o store", () => {
+    useReacoesFavoritasStore.setState({ favoritas: ["LIKE", "ROFL"], escolheu: true });
     const reaberto = montarSeletor(true);
     attachReactionFavorites(document);
     expect(fileiraDoModal(reaberto.popover)).toEqual(["LIKE", "ROFL"]);
-    subscrever();
   });
 
   it("o seletor de uma publicação nova não herda a fileira do anterior", () => {

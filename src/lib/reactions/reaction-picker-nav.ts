@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useReactionPickerFavorites } from "@/lib/reactions/reaction-picker-favorites";
 
 const NAV_ATTR = "data-reaction-nav-bar";
 
@@ -27,6 +27,12 @@ export function posicionarColunas(grade: HTMLElement, fileira: readonly string[]
       ? el
       : (el?.querySelector("[data-reaction-emoji]") ?? null);
   const tipoDaCasa = (casa: Element) => marca(casa)?.getAttribute("data-reaction-emoji") ?? "";
+  // A passada roda a cada nó novo: escrever no que não mudou acorda o observador de novo.
+  const ajustar = (el: Element, atributo: string, valor: string | null): void => {
+    if (el.getAttribute(atributo) === valor) return;
+    if (valor === null) el.removeAttribute(atributo);
+    else el.setAttribute(atributo, valor);
+  };
   const colunas = new Map<HTMLElement, number>();
   let n = 0;
   for (const casa of grade.children) {
@@ -50,12 +56,14 @@ export function posicionarColunas(grade: HTMLElement, fileira: readonly string[]
   }
   for (const [casa, coluna] of colunas) {
     const ordem = ordemPorColuna.get(coluna);
-    casa.setAttribute(COLUNA_ATTR, String(coluna));
-    if (ordem === undefined) casa.style.removeProperty("order");
-    else casa.style.setProperty("order", String(ordem));
-    const destaque = posicao.has(tipoDaCasa(casa));
-    if (destaque) casa.setAttribute(FAVORITA_ATTR, "sim");
-    else casa.removeAttribute(FAVORITA_ATTR);
+    ajustar(casa, COLUNA_ATTR, String(coluna));
+    const atual = casa.style.getPropertyValue("order");
+    if (ordem === undefined) {
+      if (atual !== "") casa.style.removeProperty("order");
+    } else if (atual !== String(ordem)) {
+      casa.style.setProperty("order", String(ordem));
+    }
+    ajustar(casa, FAVORITA_ATTR, posicao.has(tipoDaCasa(casa)) ? "sim" : null);
   }
 }
 
@@ -75,7 +83,17 @@ function updateNavButtons(grid: HTMLElement, prev: HTMLButtonElement, next: HTML
   next.disabled = maxScroll <= 2 || grid.scrollLeft >= maxScroll - 2;
 }
 
-export function attachReactionPickerNav(root: ParentNode = document): void {
+/**
+ * A barra de rolagem do painel do "+" e a coluna de cada casa (que a fileira de favoritas usa).
+ *
+ * O `mudancas` são as do `MutationObserver` da passada: só o que o React mexeu pode tirar a barra
+ * do lugar. A passada da fileira anexa e apaga nós no mesmo popover, e sem esse filtro ela mesma
+ * tiraria a barra que acabou de pôr.
+ */
+export function attachReactionPickerNav(
+  root: ParentNode = document,
+  mudancas: readonly MutationRecord[] = [],
+): void {
   const popovers = root.querySelectorAll<HTMLElement>("[data-radix-popper-content-wrapper] > div");
   for (const popover of popovers) {
     const grid = popover.querySelector<HTMLElement>("div.grid.grid-cols-6");
@@ -83,7 +101,31 @@ export function attachReactionPickerNav(root: ParentNode = document): void {
     const isExpanded =
       grid.querySelector("[data-reaction-emoji]") !== null &&
       grid.querySelector('button[title="+"]') === null;
-    if (!isExpanded || popover.querySelector(`[${NAV_ATTR}]`)) continue;
+    const barra = popover.querySelector<HTMLElement>(`:scope > [${NAV_ATTR}]`);
+    // O painel que o React (re)desenhou: tudo o mais é ajuste da própria passada. Quem chama sem
+    // mudanças está pondo a barra de propósito.
+    const redesenhado =
+      mudancas.length === 0 ||
+      mudancas.some((mudanca) =>
+        [...mudanca.addedNodes, ...mudanca.removedNodes].some(
+          (no) =>
+            no instanceof Element &&
+            no.closest("[data-radix-popper-content-wrapper]") === popover.parentElement,
+        ),
+      );
+    // O compacto (e o compacto que vira painel pelo "+") não tem lista que role: fica sem a barra.
+    if (!isExpanded) {
+      barra?.remove();
+      continue;
+    }
+    if (barra) {
+      // A passada roda a cada nó novo: só as setas se ajeitam, sem medir a lista de novo.
+      const prev = barra.querySelector<HTMLButtonElement>('button[data-reaction-nav="prev"]');
+      const next = barra.querySelector<HTMLButtonElement>('button[data-reaction-nav="next"]');
+      if (prev && next && redesenhado) updateNavButtons(grid, prev, next);
+      continue;
+    }
+    if (!redesenhado) continue;
 
     const bar = document.createElement("div");
     bar.setAttribute(NAV_ATTR, "true");
@@ -118,12 +160,10 @@ export function attachReactionPickerNav(root: ParentNode = document): void {
   }
 }
 
+/**
+ * A barra entra na passada da fileira (`useReactionPickerFavorites`): um `MutationObserver` por
+ * parte do seletor era o que travava a página. Fica para quem monta o seletor sem a fileira.
+ */
 export function useReactionPickerNav(): void {
-  useEffect(() => {
-    if (typeof document === "undefined" || typeof MutationObserver === "undefined") return;
-    attachReactionPickerNav(document);
-    const observer = new MutationObserver(() => attachReactionPickerNav(document));
-    observer.observe(document.body, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, []);
+  useReactionPickerFavorites();
 }
