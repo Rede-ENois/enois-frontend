@@ -282,16 +282,37 @@ function botaoDeIcone(
   return botao;
 }
 
-/** A figurinha da reação como o seletor a desenha: o CSS pinta `[data-reaction-emoji]`. */
-function criarIcone(tipo: string, emoji: string): HTMLElement {
+/**
+ * A figurinha com que a fileira desenha a reação.
+ *
+ * A casa da grade do seletor não serve de fonte: o design system a desenha com o texto ainda cru, e
+ * `REACTION_PICKER_EMOJIS` dá só o emoji (o coração roxo, o caminho do arquivo), nunca a figura com
+ * o seletor de variação que o CSS usa em `url(...)`. Com o texto cru a fileira mostrava o NOME do
+ * tipo no lugar da figura (#1226). O coração roxo é o caso de `comFigura`: o código com que o
+ * leitor de glifo desenha ele.
+ */
+function figuraDaFileira(tipo: string): string | null {
+  if (tipo === PURPLE_HEART_REACTION) {
+    const codigo = getEnoisEmojiByCode("enois_heart_purple")?.code;
+    return codigo ? `:${codigo}:` : null;
+  }
+  const figura = (REACTION_FIGURE_EMOJIS as Record<string, string>)[tipo];
+  return figura ? `${figura}\uFE0E` : null;
+}
+
+/**
+ * A figura da reação como o seletor a desenha: o CSS pinta `[data-reaction-emoji]`, com ou sem o
+ * seletor de variação (`🤩` × `🤩︎`, ver o teste de `reaction-figures`).
+ */
+function criarIcone(tipo: string): HTMLElement {
   const icone = document.createElement("span");
   icone.className = "h-4";
   icone.setAttribute("data-reaction-emoji", tipo);
-  icone.append(emoji);
+  icone.append(figuraDaFileira(tipo) ?? tipo);
   return icone;
 }
 
-function itemDaFileira(tipo: string, fileira: readonly string[], emoji: string): HTMLElement {
+function itemDaFileira(tipo: string, fileira: readonly string[]): HTMLElement {
   const item = document.createElement("div");
   item.setAttribute("data-reaction-favorita", tipo);
   const i = fileira.indexOf(tipo);
@@ -302,7 +323,7 @@ function itemDaFileira(tipo: string, fileira: readonly string[], emoji: string):
       useReacoesFavoritasStore.getState().alternar(tipo);
       avisar(LABELS.salvo);
     }),
-    criarIcone(tipo, emoji),
+    criarIcone(tipo),
     botaoDeIcone(ICONE.esquerda, LABELS.esquerda, i <= 0, () => mover(tipo, -1)),
     botaoDeIcone(ICONE.direita, LABELS.direita, i < 0 || i >= fileira.length - 1, () =>
       mover(tipo, 1),
@@ -348,10 +369,7 @@ function marcarExpandido(grade: HTMLElement): void {
     const vazio = barra.querySelector<HTMLElement>("[data-reaction-favoritas-vazio]");
     const contagem = barra.querySelector<HTMLElement>("[data-reaction-favoritas-contagem]");
     if (contagem) contagem.textContent = `${fileira.length}/${FAVORITAS_MAX}`;
-    const novos = fileira.map((tipo) => {
-      const emoji = grade.querySelector(`[data-reaction-emoji="${tipo}"]`)?.textContent?.trim();
-      return itemDaFileira(tipo, fileira, emoji || tipo);
-    });
+    const novos = fileira.map((tipo) => itemDaFileira(tipo, fileira));
     // Troca o conteúdo só quando outra coisa o pôs lá (nó novo do React): a barra em si não muda
     // posição no DOM, e trocá-la a cada clique tirava o foco do botão tocado.
     if (!lista || lista.dataset.assinatura !== assinatura) {
