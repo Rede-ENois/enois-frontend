@@ -1,6 +1,10 @@
 import { useEffect } from "react";
 
-import { REACTION_FIGURE_EMOJIS, REACTION_PICKER_ORDER } from "@/constants/reaction-emojis";
+import {
+  PURPLE_HEART_EMOJI,
+  REACTION_FIGURE_EMOJIS,
+  REACTION_PICKER_ORDER,
+} from "@/constants/reaction-emojis";
 import {
   REACOES_FAVORITAS_STORAGE_KEY,
   hidratarReacoesFavoritas,
@@ -28,6 +32,12 @@ import { attachReactionPickerNav } from "@/lib/reactions/reaction-picker-nav";
  */
 
 const ESCOLHA_ATTR = "data-reaction-favoritas";
+
+/**
+ * O painel do seletor. Tem que ser filho direto do wrapper: a barra de favoritas também é filha
+ * direta (ela é o popover que a regra casava), e a passada a leria como seletor.
+ */
+const POPOVER = "div[data-radix-popper-content-wrapper] > div:not([data-reaction-favoritas])";
 /** A casa que entrou na fileira do compacto: a marca é só daqui (o `data-filled` é do app). */
 export const FILEIRA_ATTR = "data-reaction-na-fileira";
 
@@ -52,26 +62,36 @@ export const LABELS = {
 };
 
 /**
- * O texto do botão com a figura da reação. O coração roxo vai no seletor como o caminho do arquivo:
- * um botão com só ele fica sem nome para o leitor de tela e sem figura no CSS, que pinta pelo emoji.
- * O texto é o código com que a figurinha é escrita no texto (`:enois_heart_purple:`), que o leitor
- * deste arquivo já desenha como 💜.
+ * A figura com que a fileira de favoritas desenha a reação: o próprio texto do seletor
+ * (`REACTION_FIGURE_EMOJIS`), que é o que o CSS da casa casa; o coração roxo vai no código com que
+ * ele é escrito no texto (`:enois_heart_purple:`), que o leitor de glifo desenha como 💜.
+ *
+ * O ícone que a passada põe na fileira mostra esse texto dentro do `[data-reaction-emoji]`: nas
+ * regras por tipo, a casa citada por último leva a figura dela (`--enois-reaction-img`), e o
+ * `::before` dela pinta a figura em cima do emoji.
+ *
+ * A casa da grade não recebe esse texto: ela fica como o design system desenhou. Trocar o texto
+ * dela pela figura de outro tipo (vários tipos têm a mesma figura) e tirá-la de dentro do
+ * `[data-reaction-emoji]` deixava a grade sem figura no primeiro clique do "+" (#1226).
  */
-/**
- * A figura que a casa de uma favorita mostra. Só a favorita é redesenha — é ela que vai para a
- * primeira linha —, e a que já está certa não entra no retrato (o retrato é a assinatura da passada).
- */
-function comFigura(tipo: string, naFileira: boolean, atual: string | null): string | null {
+function figuraDaFileira(tipo: string): string | null {
   if (tipo === PURPLE_HEART_REACTION) {
-    const codigo = getEnoisEmojiByCode(tipo.toLowerCase())?.code;
-    if (!codigo) return null;
-    const marcado = `:${codigo}:`;
-    return atual?.includes(marcado) && !atual.includes("/") ? null : ` ${marcado} `;
+    const codigo = getEnoisEmojiByCode("enois_heart_purple")?.code;
+    return codigo ? `:${codigo}:` : null;
   }
-  const figura = (REACTION_FIGURE_EMOJIS as Record<string, string>)[tipo] ?? null;
-  if (!figura) return null;
-  // Fora da fileira, um ícone que perdeu o texto ainda ganha a figura; a que já tem fica como o DS deixou.
-  return naFileira || !atual?.trim() ? figura : null;
+  return (REACTION_FIGURE_EMOJIS as Record<string, string>)[tipo] ?? null;
+}
+
+/**
+ * A casa do seletor: com só o emoji dela, é assim que ela fica (o CSS pinta pela casa). Com o
+ * caminho do arquivo — o que o design system põe no coração roxo —, o caminho é texto na casa e o
+ * lugar dele é o emoji.
+ */
+function textoDaCasa(tipo: string, atual: string | null): string | null {
+  const texto = atual?.trim() ?? "";
+  if (!texto) return null;
+  if (tipo === PURPLE_HEART_REACTION && texto.includes("/")) return PURPLE_HEART_EMOJI;
+  return null;
 }
 
 /** A fileira do compacto, ou `null` para deixar o desenho do design system como está. */
@@ -109,10 +129,11 @@ function retratoDoCompacto(grade: HTMLElement): RetratoDoCompacto {
   const { favoritas, escolheu } = useReacoesFavoritasStore.getState();
   const fileira = fileiraDoCompacto(favoritas, escolheu);
   const texto = new Map<HTMLElement, string>();
+  // Só a casa do seletor: a da fileira da barra é da barra, e o texto dela não é lido aqui.
   for (const el of grade.querySelectorAll<HTMLElement>("[data-reaction-emoji]")) {
     const tipo = el.getAttribute("data-reaction-emoji") ?? "";
-    const figura = comFigura(tipo, fileira?.includes(tipo) ?? false, el.textContent);
-    if (figura !== null && el.textContent !== figura) texto.set(el, figura);
+    const casa = textoDaCasa(tipo, el.textContent);
+    if (casa !== null) texto.set(el, casa);
   }
   return { fileira, texto };
 }
@@ -151,7 +172,7 @@ function desenharCompacto(grade: HTMLElement, alvo: RetratoDoCompacto): void {
 
 function marcarCompacto(grade: HTMLElement): void {
   const alvo = retratoDoCompacto(grade);
-  const popover = grade.closest<HTMLElement>("[data-radix-popper-content-wrapper] > div");
+  const popover = grade.closest<HTMLElement>(POPOVER);
   const assinatura = assinaturaDoCompacto(grade, alvo);
   if (popover?.dataset.fileira !== assinatura) {
     desenharCompacto(grade, alvo);
@@ -283,24 +304,6 @@ function botaoDeIcone(
 }
 
 /**
- * A figurinha com que a fileira desenha a reação.
- *
- * A casa da grade do seletor não serve de fonte: o design system a desenha com o texto ainda cru, e
- * `REACTION_PICKER_EMOJIS` dá só o emoji (o coração roxo, o caminho do arquivo), nunca a figura com
- * o seletor de variação que o CSS usa em `url(...)`. Com o texto cru a fileira mostrava o NOME do
- * tipo no lugar da figura (#1226). O coração roxo é o caso de `comFigura`: o código com que o
- * leitor de glifo desenha ele.
- */
-function figuraDaFileira(tipo: string): string | null {
-  if (tipo === PURPLE_HEART_REACTION) {
-    const codigo = getEnoisEmojiByCode("enois_heart_purple")?.code;
-    return codigo ? `:${codigo}:` : null;
-  }
-  const figura = (REACTION_FIGURE_EMOJIS as Record<string, string>)[tipo];
-  return figura ? `${figura}\uFE0E` : null;
-}
-
-/**
  * A figura da reação como o seletor a desenha: o CSS pinta `[data-reaction-emoji]`, com ou sem o
  * seletor de variação (`🤩` × `🤩︎`, ver o teste de `reaction-figures`).
  */
@@ -354,6 +357,10 @@ function montarBarra(grade: HTMLElement): HTMLElement {
 }
 
 function marcarExpandido(grade: HTMLElement): void {
+  // O compacto que vira painel pelo "+" é a fileira do compacto: a barra de escolha é do painel
+  // que já nasce expandido (sem o botão "+").
+  const popover = grade.closest<HTMLElement>(POPOVER);
+  if (popover?.querySelector('button[title="+"]')) return;
   const { favoritas, escolheu } = useReacoesFavoritasStore.getState();
   const elegiveis = [...grade.querySelectorAll<HTMLElement>("[data-reaction-emoji]")].map(
     (el) => el.getAttribute("data-reaction-emoji") ?? "",
@@ -403,17 +410,18 @@ function avisar(texto: string): void {
 
 export function attachReactionFavorites(root: ParentNode = document): void {
   instalarToque();
-  for (const popover of root.querySelectorAll<HTMLElement>(
-    "[data-radix-popper-content-wrapper] > div",
-  )) {
-    const grade = popover.querySelector<HTMLElement>("div.grid.grid-cols-6");
+  for (const popover of root.querySelectorAll<HTMLElement>(POPOVER)) {
+    // A grade do seletor é filha direta do painel: a da barra de favoritas não é lida como seletor.
+    const grade = popover.querySelector<HTMLElement>(":scope > div.grid.grid-cols-6");
     if (!grade) continue;
-    const expandido =
-      grade.querySelector("[data-reaction-emoji]") !== null &&
-      grade.querySelector('button[title="+"]') === null;
-
-    if (expandido) marcarExpandido(grade);
-    else marcarCompacto(grade);
+    // O compacto que vira painel pelo "+" continua sendo o compacto (a fileira dele vale): o painel
+    // que já nasce expandido é o que não tem o botão "+".
+    if (grade.querySelector('button[title="+"]')) {
+      marcarCompacto(grade);
+      continue;
+    }
+    popover.removeAttribute("data-reaction-favoritas-fileira");
+    marcarExpandido(grade);
   }
 }
 

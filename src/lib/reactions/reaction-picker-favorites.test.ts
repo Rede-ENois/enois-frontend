@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { REACTION_FIGURE_EMOJIS, REACTION_PICKER_EMOJIS } from "@/constants/reaction-emojis";
+import { PURPLE_HEART_EMOJI, REACTION_PICKER_EMOJIS } from "@/constants/reaction-emojis";
 import {
   REACOES_FAVORITAS_STORAGE_KEY,
   useReacoesFavoritasStore,
@@ -135,29 +135,30 @@ describe("attachReactionFavorites", () => {
     expect(grade.querySelector('button[title="+"]')).not.toBeNull();
   });
 
-  it("no compacto do DS, dá nome às favoritas e põe a figura do coração roxo no lugar do caminho", () => {
+  it("no compacto do DS, a casa fica como ele desenhou; o coração roxo sai do caminho do arquivo", () => {
     useReacoesFavoritasStore.setState({ favoritas: ["LIKE", "HEART_PURPLE"], escolheu: true });
     const { grade } = montarComoODesignSystem();
     attachReactionFavorites(document);
     const coracao = grade.querySelector<HTMLButtonElement>('[data-reaction-emoji="HEART_PURPLE"]');
-    expect(coracao?.textContent).toBe(" :enois_heart_purple: ");
+    // O caminho é texto dentro da casa, e o CSS pinta pelo emoji dela.
+    expect(coracao?.textContent).toBe(PURPLE_HEART_EMOJI);
+    // A casa do design system é dele: o emoji fica onde está (o CSS pinta a figura por ela).
     const joinha = grade.querySelector<HTMLButtonElement>('[data-reaction-emoji="LIKE"]');
     expect(joinha?.textContent).toBe("👍");
-    // O nome decorativo fica longo: se ele ainda fosse ao glypher, a pílula de quem reagiu perderia a figura.
-    expect(coracao?.textContent?.length ?? 0).toBeGreaterThan(16);
-    // Uma vez basta: a cada nó novo do React o hook roda de novo, e o texto não se multiplica.
+    expect(joinha?.getAttribute("data-enois-reaction-glyph")).toBeNull();
+    // Uma vez basta: a cada nó novo do React o hook roda de novo, e a casa não muda mais.
     attachReactionFavorites(document);
-    expect(coracao?.textContent).toBe(" :enois_heart_purple: ");
-    // Quem não está na fileira fica como o DS deixou.
+    expect(coracao?.textContent).toBe(PURPLE_HEART_EMOJI);
     expect(grade.querySelector('[data-reaction-emoji="LOVE"]')?.textContent).toBe("❤️");
   });
 
-  it("no compacto do DS, o botão de figura que ficou sem texto ganha o emoji dela", () => {
+  it("no compacto do DS, o botão de figura que ficou sem texto fica como o site desenhou", () => {
     const { grade } = montarComoODesignSystem();
     const risos = grade.querySelector<HTMLButtonElement>('[data-reaction-emoji="LAUGH"]');
     if (risos) risos.textContent = "";
     attachReactionFavorites(document);
-    expect(risos?.textContent).toBe("😂");
+    // O CSS pinta a casa; escrever o emoji nela era o que a grade do "+" quebrava no 1º clique.
+    expect(risos?.textContent).toBe("");
   });
 
   it("no modal, monta a barra da fileira com estrela e setas", () => {
@@ -191,8 +192,9 @@ describe("attachReactionFavorites", () => {
       popover.querySelector<HTMLElement>(
         `[data-reaction-favorita="${tipo}"] > [data-reaction-emoji]`,
       )?.textContent;
-    expect(icone("LIKE")).toBe(`${REACTION_FIGURE_EMOJIS.LIKE}\uFE0E`);
-    expect(icone("LAUGH")).toBe(`${REACTION_FIGURE_EMOJIS.LAUGH}\uFE0E`);
+    // O texto é o do seletor (o que o CSS dela casa), e não a figura com o seletor de variação.
+    expect(icone("LIKE")).toBe(REACTION_PICKER_EMOJIS.LIKE);
+    expect(icone("LAUGH")).toBe(REACTION_PICKER_EMOJIS.LAUGH);
     // O coração roxo é o código que o leitor de glifo desenha (o caminho do arquivo não pinta).
     expect(icone("HEART_PURPLE")).toBe(":enois_heart_purple:");
   });

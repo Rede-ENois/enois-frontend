@@ -96,7 +96,8 @@ export function attachReactionPickerNav(
 ): void {
   const popovers = root.querySelectorAll<HTMLElement>("[data-radix-popper-content-wrapper] > div");
   for (const popover of popovers) {
-    const grid = popover.querySelector<HTMLElement>("div.grid.grid-cols-6");
+    // A grade do seletor é filha direta do painel: a da barra de favoritas não é a lista dele.
+    const grid = popover.querySelector<HTMLElement>(":scope > div.grid.grid-cols-6");
     if (!grid) continue;
     const isExpanded =
       grid.querySelector("[data-reaction-emoji]") !== null &&
