@@ -27,7 +27,9 @@ describe("showcaseTeaserOf", () => {
       username: "ana souza",
       name: "Ana Souza",
       avatarUrl: null,
+      title: "Desenho e construo interfaces",
       headline: "Desenho e construo interfaces",
+      publishedAt: "20/11/2026",
       href: "/portfolio/ana%20souza",
     });
   });
@@ -106,9 +108,17 @@ describe("portfolioTeaserOf", () => {
       username: "ana",
       name: "Ana Souza",
       avatarUrl: "avatar.png",
+      title: "Ana Souza",
       headline: "Ana Souza Desenho e construo interfaces.",
+      publishedAt: "20/11/2026",
       href: "/portfolio/ana",
     });
+  });
+
+  it("página sem título e sem data legível não inventa nenhum dos dois", () => {
+    const card = portfolioTeaserOf({ ...published, html: null, publishedAt: "" }, profile);
+    expect(card.title).toBeNull();
+    expect(card.publishedAt).toBeNull();
   });
 });
 
