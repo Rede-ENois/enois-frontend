@@ -7,10 +7,11 @@ import {
   useReacoesFavoritasStore,
 } from "@/stores/reacoes-favoritas.store";
 import { PURPLE_HEART_REACTION } from "@/types/application/reaction/any-reaction-type";
-import type { ReactionType } from "@/types/application/reaction/reaction-type";
+import type { RetratoDoCompacto } from "@/types/lib/reactions/retrato-do-compacto";
 
 import { getEnoisEmojiByCode } from "@/lib/emotes/enois-pack";
 import { FAVORITAS_MAX, FAVORITAS_PADRAO, fileiraDaEscolha } from "@/lib/reactions/favoritas";
+import { attachReactionPickerNav } from "@/lib/reactions/reaction-picker-nav";
 
 /**
  * Põe a fileira de reações favoritas da pessoa no seletor.
@@ -29,7 +30,6 @@ import { FAVORITAS_MAX, FAVORITAS_PADRAO, fileiraDaEscolha } from "@/lib/reactio
 const ESCOLHA_ATTR = "data-reaction-favoritas";
 /** A casa que entrou na fileira do compacto: a marca é só daqui (o `data-filled` é do app). */
 export const FILEIRA_ATTR = "data-reaction-na-fileira";
-const TOAST_ATTR = "data-reaction-favoritas-toast";
 
 const ICONE_TRACO =
   '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
@@ -41,7 +41,7 @@ const ICONE = {
     '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.4l5.9-.9z"/></svg>',
 };
 
-const LABELS = {
+export const LABELS = {
   titulo: "Suas reações favoritas",
   vazio: `Toque nas reações da lista para escolher até ${FAVORITAS_MAX} favoritas.`,
   desfavoritar: "Tirar dos favoritos",
@@ -57,15 +57,21 @@ const LABELS = {
  * O texto é o código com que a figurinha é escrita no texto (`:enois_heart_purple:`), que o leitor
  * deste arquivo já desenha como 💜.
  */
-function comFigura(tipo: string, atual: string | null): string | null {
+/**
+ * A figura que a casa de uma favorita mostra. Só a favorita é redesenha — é ela que vai para a
+ * primeira linha —, e a que já está certa não entra no retrato (o retrato é a assinatura da passada).
+ */
+function comFigura(tipo: string, naFileira: boolean, atual: string | null): string | null {
   if (tipo === PURPLE_HEART_REACTION) {
     const codigo = getEnoisEmojiByCode(tipo.toLowerCase())?.code;
     if (!codigo) return null;
     const marcado = `:${codigo}:`;
     return atual?.includes(marcado) && !atual.includes("/") ? null : ` ${marcado} `;
   }
-  const figura = REACTION_FIGURE_EMOJIS[tipo as ReactionType];
-  return figura && !atual?.trim() ? figura : null;
+  const figura = (REACTION_FIGURE_EMOJIS as Record<string, string>)[tipo] ?? null;
+  if (!figura) return null;
+  // Fora da fileira, um ícone que perdeu o texto ainda ganha a figura; a que já tem fica como o DS deixou.
+  return naFileira || !atual?.trim() ? figura : null;
 }
 
 /** A fileira do compacto, ou `null` para deixar o desenho do design system como está. */
@@ -77,27 +83,87 @@ function fileiraDoCompacto(favoritas: string[], escolheu: boolean): string[] | n
   return mesmoPadrao ? null : [...FAVORITAS_PADRAO];
 }
 
-function marcarCompacto(grade: HTMLElement): void {
+/** Só mexe no DOM o que mudou: a passada roda a cada nó novo e não pode acordar o leitor dela. */
+function ajustar(el: Element | null, atributo: string, valor: string | null): void {
+  if (!el || el.getAttribute(atributo) === valor) return;
+  if (valor === null) el.removeAttribute(atributo);
+  else el.setAttribute(atributo, valor);
+}
+
+function ajustarOrdem(el: HTMLElement, ordem: number | null): void {
+  const atual = el.style.getPropertyValue("order");
+  if (ordem === null) {
+    if (atual !== "") el.style.removeProperty("order");
+  } else if (atual !== String(ordem)) {
+    el.style.setProperty("order", String(ordem));
+  }
+}
+
+/**
+ * O que a passada do compacto quer no DOM, sem tocar em nada: a fileira que o CSS desenha e o texto
+ * das figurinhas que o design system deixou vazio. Sem diferença, a passada não escreve — e é a
+ * escrita que a chama de novo (`attributes`/`characterData` acordam o leitor de glifos, que acorda
+ * a passada).
+ */
+function retratoDoCompacto(grade: HTMLElement): RetratoDoCompacto {
   const { favoritas, escolheu } = useReacoesFavoritasStore.getState();
   const fileira = fileiraDoCompacto(favoritas, escolheu);
-  const popover = grade.closest<HTMLElement>("[data-radix-popper-content-wrapper] > div");
-  const posicao = new Map<string, number>();
-  fileira?.forEach((tipo, i) => posicao.set(tipo, i));
+  const texto = new Map<HTMLElement, string>();
   for (const el of grade.querySelectorAll<HTMLElement>("[data-reaction-emoji]")) {
     const tipo = el.getAttribute("data-reaction-emoji") ?? "";
-    const ordem = posicao.get(tipo);
-    if (ordem === undefined) {
-      el.removeAttribute(FILEIRA_ATTR);
-      el.style.removeProperty("order");
-    } else {
-      el.setAttribute(FILEIRA_ATTR, "sim");
-      el.style.setProperty("order", String(ordem));
-    }
-    const texto = comFigura(tipo, el.textContent);
-    if (texto !== null) el.textContent = texto;
+    const figura = comFigura(tipo, fileira?.includes(tipo) ?? false, el.textContent);
+    if (figura !== null && el.textContent !== figura) texto.set(el, figura);
   }
-  if (fileira && popover) popover.setAttribute("data-reaction-favoritas-fileira", "sim");
-  else popover?.removeAttribute("data-reaction-favoritas-fileira");
+  return { fileira, texto };
+}
+
+function assinaturaDoCompacto(grade: HTMLElement, alvo: RetratoDoCompacto): string {
+  const ordem = new Map<HTMLElement, number | null>();
+  const casas = grade.querySelectorAll<HTMLElement>("[data-reaction-emoji]");
+  for (const el of casas) {
+    const tipo = el.getAttribute("data-reaction-emoji") ?? "";
+    const indice = alvo.fileira?.indexOf(tipo) ?? -1;
+    ordem.set(el, indice < 0 ? null : indice);
+  }
+  const diferenças = casas.length
+    ? [...casas].filter((el) => {
+        const naFileira = ordem.get(el) !== null;
+        return (
+          el.style.getPropertyValue("order") !== (naFileira ? String(ordem.get(el)) : "") ||
+          el.getAttribute(FILEIRA_ATTR) !== (naFileira ? "sim" : null)
+        );
+      }).length
+    : 0;
+  return JSON.stringify([alvo.fileira, [...alvo.texto.keys()].length, diferenças]);
+}
+
+function desenharCompacto(grade: HTMLElement, alvo: RetratoDoCompacto): void {
+  const posicao = new Map<string, number>();
+  alvo.fileira?.forEach((tipo, i) => posicao.set(tipo, i));
+  for (const el of grade.querySelectorAll<HTMLElement>("[data-reaction-emoji]")) {
+    const tipo = el.getAttribute("data-reaction-emoji") ?? "";
+    const indice = posicao.get(tipo);
+    ajustar(el, FILEIRA_ATTR, indice === undefined ? null : "sim");
+    ajustarOrdem(el, indice ?? null);
+  }
+  for (const [el, texto] of alvo.texto) el.textContent = texto;
+}
+
+function marcarCompacto(grade: HTMLElement): void {
+  const alvo = retratoDoCompacto(grade);
+  const popover = grade.closest<HTMLElement>("[data-radix-popper-content-wrapper] > div");
+  const assinatura = assinaturaDoCompacto(grade, alvo);
+  if (popover?.dataset.fileira !== assinatura) {
+    desenharCompacto(grade, alvo);
+    if (popover) popover.dataset.fileira = assinatura;
+  }
+  ajustar(popover, "data-reaction-favoritas-fileira", alvo.fileira ? "sim" : null);
+  // O painel do "+" pode ter deixado a barra de favoritas: o compacto é só a fileira.
+  if (alvo.fileira && popover) {
+    for (const barra of popover.querySelectorAll<HTMLElement>(`:scope > [${ESCOLHA_ATTR}]`)) {
+      barra.remove();
+    }
+  }
 }
 
 const ARRASTO_MINIMO = 4;
@@ -188,9 +254,7 @@ function instalarArrasto(lista: HTMLElement): void {
 function marcarFileira(grade: HTMLElement, fileira: readonly string[]): void {
   const posicao = new Map(fileira.map((tipo, i) => [tipo, i]));
   for (const el of grade.querySelectorAll<HTMLElement>("[data-reaction-emoji]")) {
-    const ordem = posicao.get(el.getAttribute("data-reaction-emoji") ?? "");
-    if (ordem === undefined) el.style.removeProperty("order");
-    else el.style.setProperty("order", String(ordem));
+    ajustarOrdem(el, posicao.get(el.getAttribute("data-reaction-emoji") ?? "") ?? null);
   }
 }
 
@@ -303,35 +367,24 @@ function marcarExpandido(grade: HTMLElement): void {
   // A grade mostra quais são as favoritas: o CSS põe a estrela no canto de quem não é.
   for (const el of grade.querySelectorAll<HTMLElement>("[data-reaction-emoji]")) {
     const tipo = el.getAttribute("data-reaction-emoji") ?? "";
-    el.setAttribute("data-favorita", fileira.includes(tipo) ? "sim" : "nao");
+    ajustar(el, "data-favorita", fileira.includes(tipo) ? "sim" : "nao");
   }
   marcarFileira(grade, fileira);
 }
 
-function avisar(texto: string): void {
-  document.querySelector(`[${TOAST_ATTR}]`)?.remove();
-  const aviso = document.createElement("div");
-  aviso.setAttribute(TOAST_ATTR, "true");
-  aviso.setAttribute("role", "status");
-  aviso.textContent = texto;
-  document.body.append(aviso);
-  setTimeout(() => aviso.remove(), 2200);
+/** Os avisos do seletor ("Reações favoritas salvas"): quem mostra é o gancho, sem nó próprio. */
+const avisos: string[] = [];
+
+export function tirarAvisos(): string[] {
+  return avisos.splice(0);
 }
 
-/** Redesenha o compacto antes do "+": a grade do "+" não pode mandar na fileira da primeira linha. */
-function marcarCompactos(root: ParentNode): void {
-  for (const popover of root.querySelectorAll<HTMLElement>(
-    "[data-radix-popper-content-wrapper] > div",
-  )) {
-    const grade = popover.querySelector<HTMLElement>("div.grid.grid-cols-6");
-    if (grade && grade.querySelector('button[title="+"]') !== null) marcarCompacto(grade);
-  }
+function avisar(texto: string): void {
+  avisos.push(texto);
 }
 
 export function attachReactionFavorites(root: ParentNode = document): void {
   instalarToque();
-  // A passada do compacto vem primeiro: a do "+" põe os links de volta e não pode apagar a fileira.
-  marcarCompactos(root);
   for (const popover of root.querySelectorAll<HTMLElement>(
     "[data-radix-popper-content-wrapper] > div",
   )) {
@@ -340,6 +393,7 @@ export function attachReactionFavorites(root: ParentNode = document): void {
     const expandido =
       grade.querySelector("[data-reaction-emoji]") !== null &&
       grade.querySelector('button[title="+"]') === null;
+
     if (expandido) marcarExpandido(grade);
     else marcarCompacto(grade);
   }
@@ -383,31 +437,47 @@ function instalarToque(): void {
 
 /**
  * Mantém o seletor em dia com a fileira: a cada mudança do store (esta aba, outra aba ou escolha na
- * barra) e a cada nó novo do React no documento.
+ * barra), a cada nó novo do React no documento, e nas duas primeiras passadas (antes e depois da
+ * fileira guardada).
+ *
+ * A passada é uma só para o seletor inteiro — a fileira e a barra de rolagem do "+". Três
+ * `MutationObserver` no documento, cada um com a própria varredura, foi o que travava a página.
  */
 export function useReactionPickerFavorites(): void {
   useEffect(() => {
     if (typeof document === "undefined") return;
-    attachReactionFavorites(document);
-    void hidratarReacoesFavoritas().then(() => attachReactionFavorites(document));
+    let mudancas: MutationRecord[] = [];
+    const passada = () => {
+      attachReactionFavorites(document);
+      // A barra de rolagem é da grade do "+" que largou o botão "+" (o compacto que virou painel
+      // não é rolável). Ver o painel inteiro é o que a mantém no lugar quando o React troca os nós.
+      attachReactionPickerNav(document, mudancas);
+      mudancas = [];
+    };
+    passada();
+    void hidratarReacoesFavoritas().then(passada);
+    // O store já desenhou a fileira nova nesta passada; o ajuste de DOM dela voltaria aqui e
+    // desfaria a fileira.
+    let mudouFavoritas = false;
     const desinscrever = useReacoesFavoritasStore.subscribe((estado, anterior) => {
       if (estado.favoritas === anterior.favoritas && estado.escolheu === anterior.escolheu) return;
       mudouFavoritas = true;
-      attachReactionFavorites(document);
-      mudouFavoritas = false;
+      try {
+        passada();
+      } finally {
+        mudouFavoritas = false;
+      }
     });
-    // Quando as favoritas mudam, a passada nova já veio do store; um ajuste de DOM por causa dela
-    // reentraria aqui e desfaria a fileira recém-desenhada.
-    let mudouFavoritas = false;
-    const observer = new MutationObserver(() => {
+    const observer = new MutationObserver((removidas) => {
       if (mudouFavoritas) return;
-      attachReactionFavorites(document);
+      mudancas = removidas;
+      passada();
     });
     observer.observe(document.body, { childList: true, subtree: true });
     // Outra aba mudou a fileira: o store avisa e o seletor aberto se ajeita.
     const storage = (evento: StorageEvent) => {
       if (evento.key !== null && evento.key !== REACOES_FAVORITAS_STORAGE_KEY) return;
-      void hidratarReacoesFavoritas().then(() => attachReactionFavorites(document));
+      void hidratarReacoesFavoritas().then(passada);
     };
     window.addEventListener("storage", storage);
     return () => {
