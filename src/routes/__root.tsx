@@ -29,9 +29,7 @@ import {
   subscriptionDoPush,
 } from "@/lib/push-navigation";
 import { registerServiceWorker } from "@/lib/pwa";
-import { useReactionPickerFavorites } from "@/lib/reactions/reaction-picker-favorites";
-import { useReactionPickerNav } from "@/lib/reactions/reaction-picker-nav";
-import { useEnoisReactionGlyphs } from "@/lib/reactions/use-enois-reaction-glyphs";
+import { useReactionPicker } from "@/lib/reactions/reaction-picker";
 import { hasSession, isProtectedPath, shouldLeaveLanding } from "@/lib/require-auth";
 import { THEME_BOOTSTRAP_SCRIPT } from "@/lib/theme-bootstrap";
 import { useThemeSync } from "@/lib/theme/use-theme-sync";
@@ -224,9 +222,7 @@ function RootInsideProvider() {
 
   useThemeSync();
   useScrollDirection();
-  useEnoisReactionGlyphs();
-  useReactionPickerNav();
-  useReactionPickerFavorites();
+  useReactionPicker();
 
   useEffect(() => {
     registerServiceWorker();
