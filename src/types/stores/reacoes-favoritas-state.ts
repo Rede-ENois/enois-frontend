@@ -1,15 +1,11 @@
 /**
- * A fileira de reações favoritas e de onde ela veio.
+ * As últimas reações que a pessoa usou, na ordem (a primeira é a mais recente).
  *
- * `escolheu` separa "nunca escolheu" (a pessoa vê o padrão: joinha e coração roxo) de "escolheu
- * esta fileira" — no seletor compacto, só a escolha da pessoa substitui o que o design system
- * desenha.
+ * É daqui que o seletor compacto monta a fileira: nada é escolhido à mão, a reação que ela toca vai
+ * para a frente. `usar` é chamado pelo seletor inteiro (compacto e painel do "+").
  */
 export interface ReacoesFavoritasState {
-  favoritas: string[];
-  escolheu: boolean;
+  ultimas: string[];
 
-  alternar: (tipo: string) => void;
-  mover: (tipo: string, direcao: -1 | 1) => void;
-  posicionar: (tipo: string, indice: number) => void;
+  usar: (tipo: string) => void;
 }
