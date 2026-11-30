@@ -64,6 +64,9 @@ function ajustar(el: Element | null, atributo: string, valor: string | null): vo
   else el.setAttribute(atributo, valor);
 }
 
+/** A casa (ou o "+") que vai para o fim da fileira: depois de qualquer favorita. */
+const FIM_DA_FILEIRA = 99;
+
 function ajustarOrdem(el: HTMLElement, ordem: number | null): void {
   const atual = el.style.getPropertyValue("order");
   if (ordem === null) {
@@ -94,17 +97,20 @@ function retratoDoCompacto(grade: HTMLElement): RetratoDoCompacto {
 
 function assinaturaDoCompacto(grade: HTMLElement, alvo: RetratoDoCompacto): string {
   const ordem = new Map<HTMLElement, number | null>();
-  const casas = grade.querySelectorAll<HTMLElement>("[data-reaction-emoji]");
+  // A fileira é da grade inteira, o "+" inclusive: ele fica sempre no fim.
+  const casas = grade.querySelectorAll<HTMLElement>("[data-reaction-emoji], button[title='+']");
   for (const el of casas) {
     const tipo = el.getAttribute("data-reaction-emoji") ?? "";
-    const indice = alvo.fileira?.indexOf(tipo) ?? -1;
+    const indice = tipo === "" ? -1 : (alvo.fileira?.indexOf(tipo) ?? -1);
     ordem.set(el, indice < 0 ? null : indice);
   }
   const diferenças = casas.length
     ? [...casas].filter((el) => {
         const naFileira = ordem.get(el) !== null;
+        const fim = el.getAttribute("data-reaction-emoji") === null;
         return (
-          el.style.getPropertyValue("order") !== (naFileira ? String(ordem.get(el)) : "") ||
+          el.style.getPropertyValue("order") !==
+            (fim ? String(FIM_DA_FILEIRA) : naFileira ? String(ordem.get(el)) : "") ||
           el.getAttribute(FILEIRA_ATTR) !== (naFileira ? "sim" : null)
         );
       }).length
@@ -121,6 +127,9 @@ function desenharCompacto(grade: HTMLElement, alvo: RetratoDoCompacto): void {
     ajustar(el, FILEIRA_ATTR, indice === undefined ? null : "sim");
     ajustarOrdem(el, indice ?? null);
   }
+  // O "+" no DOM vem no meio das casas do design system; na fileira ele é o último.
+  const mais = grade.querySelector<HTMLElement>('button[title="+"]');
+  if (mais) ajustarOrdem(mais, FIM_DA_FILEIRA);
   for (const [el, texto] of alvo.texto) el.textContent = texto;
 }
 
@@ -147,6 +156,8 @@ function limparPainel(grade: HTMLElement): void {
     ajustarOrdem(el, null);
     ajustar(el, "data-favorita", null);
   }
+  const mais = grade.querySelector<HTMLElement>('button[title="+"]');
+  if (mais) ajustarOrdem(mais, null);
 }
 
 /** Os avisos do seletor ("Reações favoritas salvas"): quem mostra é o gancho, sem nó próprio. */

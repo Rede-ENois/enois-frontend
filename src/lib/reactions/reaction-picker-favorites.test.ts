@@ -36,10 +36,28 @@ function montarSeletor(
     mais.title = "+";
     grade.append(mais);
   }
+  // Como no design system: o "+" não fica no fim do DOM, mas no meio das casas.
+  if (!expandido) {
+    const mais = grade.querySelector<HTMLElement>('button[title="+"]');
+    const meio = grade.children[3];
+    if (mais && meio) grade.insertBefore(mais, meio);
+  }
   popover.append(grade);
   wrapper.append(popover);
   document.body.append(wrapper);
   return { popover, grade };
+}
+
+/** A ordem em que a grade desenha (o `order` inline; quem não tem fica no fim). */
+function ordemNaGrade(grade: HTMLElement): string[] {
+  return [...grade.children]
+    .map((el, i) => ({
+      nome: el.getAttribute("data-reaction-emoji") ?? (el as HTMLElement).title,
+      ordem: Number((el as HTMLElement).style.order || Infinity),
+      i,
+    }))
+    .sort((a, b) => a.ordem - b.ordem || a.i - b.i)
+    .map((item) => item.nome);
 }
 
 /** O compacto de verdade: a figura vem pelo CSS e o coração roxo chega como o caminho do arquivo. */
@@ -127,6 +145,28 @@ describe("attachReactionFavorites", () => {
     expect(grade.style.getPropertyValue("grid-template-columns")).toBe("");
     // Uma favorita fora do compacto continua na fileira (ela aparece quando o "+" abre o painel).
     expect(popover.getAttribute("data-reaction-favoritas-fileira")).toBe("sim");
+  });
+
+  it('o "+" é o último da fileira, mesmo estando no meio das casas no DOM', () => {
+    useReacoesFavoritasStore.setState({
+      favoritas: ["LIKE", "HEART_PURPLE", "LAUGH", "ROFL", "WOW"],
+      escolheu: true,
+    });
+    const { grade } = montarSeletor(false);
+    // O "+" nasce no DOM antes de LAUGH, ROFL e WOW.
+    expect([...grade.children].indexOf(grade.querySelector("button[title='+']") as Element)).toBe(
+      3,
+    );
+    attachReactionFavorites(document);
+    expect(ordemNaGrade(grade).slice(0, 6)).toEqual([
+      "LIKE",
+      "HEART_PURPLE",
+      "LAUGH",
+      "ROFL",
+      "WOW",
+      "+",
+    ]);
+    expect(grade.querySelector<HTMLElement>("button[title='+']")?.style.order).toBe("99");
   });
 
   it('fileira vazia esconde todas as reações do compacto e deixa o "+" — que reabre a lista', () => {
@@ -291,6 +331,9 @@ describe("attachReactionFavorites", () => {
     const expandido = montarSeletor(true);
     attachReactionFavorites(document);
     expect(expandido.grade.querySelector("[data-reaction-na-fileira]")).toBeNull();
+    expect(
+      [...expandido.grade.children].every((el) => (el as HTMLElement).style.order === ""),
+    ).toBe(true);
     window.localStorage.clear();
   });
 
