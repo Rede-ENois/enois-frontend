@@ -21,4 +21,4 @@ jobs:
         \ e.get(\"Status\"), e.get(\"URL\")) for e in json.load(sys.stdin)]'\n\nfor\
         \ EP in 1 4 6 7 8 10 11; do\n  echo \"== endpoint $EP: containers\"\n  curl\
         \ -sS --max-time 20 \"${AUTH[@]}\" \"${PORTAINER_BASE_URL}/api/endpoints/${EP}/docker/containers/json?all=1\"\
-        \ > /tmp/c.json\n  python3 \"$GITHUB_WORKSPACE/scripts/sonda-ler.py\"\ndone\n"
+        \ > /tmp/c.json\n  grep -o \"Image[^,]*\" /tmp/c.json | head -30\ndone\n"
