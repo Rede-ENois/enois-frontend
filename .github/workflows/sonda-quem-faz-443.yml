@@ -1,0 +1,47 @@
+name: sonda-quem-faz-443
+
+name: sonda-prod-node1
+true:
+  workflow_dispatch: null
+  push:
+    branches:
+    - sonda-prod-node1
+permissions:
+  contents: read
+jobs:
+  sonda:
+    runs-on:
+    - self-hosted
+    - enois
+    - docker-prod4
+    timeout-minutes: 10
+    steps:
+    - name: 🔍 Quem hospeda o 443 do enois.ia.br
+      env:
+        PORTAINER_BASE_URL: ${{ secrets.PORTAINER_BASE_URL }}
+        PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
+      run: "\nset +e\nEP=10\nAPI=\"${PORTAINER_BASE_URL}/api/endpoints/${EP}/docker\"\
+        \nAUTH=(-H \"X-API-Key: ${PORTAINER_API_KEY}\" -H \"Referer: ${PORTAINER_BASE_URL}\"\
+        )\n\necho \"== o app responde dentro do container?\"\nID=$(curl -sS --max-time\
+        \ 20 \"${AUTH[@]}\" \"${API}/containers/enois-prod-frontend/json\" | python3\
+        \ -c 'import json,sys; print(json.load(sys.stdin)[\"Id\"])')\ncurl -sS --max-time\
+        \ 20 \"${AUTH[@]}\" -H \"Content-Type: application/json\" -d '{\"AttachStdout\"\
+        :true,\"AttachStderr\":true,\"Cmd\":[\"wget\",\"-q\",\"-S\",\"-T\",\"10\"\
+        ,\"-O\",\"-\",\"http://127.0.0.1:3000/\"]}' \"${API}/containers/${ID}/exec\"\
+        \ > /tmp/exec.json\nEXEC=$(python3 -c 'import json; print(json.load(open(\"\
+        /tmp/exec.json\")).get(\"Id\",\"\"))')\ncurl -sS --max-time 60 -N \"${AUTH[@]}\"\
+        \ -H \"Content-Type: application/json\" -d '{\"Detach\":false,\"Tty\":false}'\
+        \ \"${API}/exec/${EXEC}/start\" | tr -d '\\000' | tr -c '[:print:]\\n' ' '\
+        \ | head -c 200\necho\ncurl -sS --max-time 20 \"${AUTH[@]}\" \"${API}/exec/${EXEC}/json\"\
+        \ | python3 -c 'import json,sys; print(\"wget exit:\", json.load(sys.stdin).get(\"\
+        ExitCode\"))'\n\necho \"== SSH pelo 22 (chave do runner, sem senha)\"\nls\
+        \ -la ~/.ssh 2>/dev/null | head -6\nfor h in 31.220.102.169; do\n  timeout\
+        \ 8 bash -c \"exec 3<>/dev/tcp/$h/22\" 2>/dev/null && echo \"22 ABRE em $h\"\
+        \ || echo \"22 não abre em $h\"\n  timeout 12 ssh -o BatchMode=yes -o StrictHostKeyChecking=no\
+        \ -o ConnectTimeout=8 root@$h 'hostname; docker ps --format \"{{.Names}} {{.Image}}\
+        \ {{.Ports}}\" | head -20' 2>&1 | tail -25\n  timeout 12 ssh -o BatchMode=yes\
+        \ -o StrictHostKeyChecking=no -o ConnectTimeout=8 mel@$h 'hostname; docker\
+        \ ps --format \"{{.Names}} {{.Image}} {{.Ports}}\" | head -20' 2>&1 | tail\
+        \ -25\ndone\nexit 0\n"
+'on':
+  workflow_dispatch: null
