@@ -1,0 +1,72 @@
+name: sonda-net-web
+permissions:
+  contents: read
+jobs:
+  sonda:
+    runs-on:
+    - self-hosted
+    - enois
+    - docker-prod4
+    timeout-minutes: 10
+    steps:
+    - name: 🔍 Do docker-prod4 para fora
+      env:
+        PORTAINER_BASE_URL: ${{ secrets.PORTAINER_BASE_URL }}
+        PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
+      run: '
+
+        set +e
+
+        ip -4 addr show 2>/dev/null | grep -E "inet " | head -6
+
+        ip -4 route 2>/dev/null | head -5
+
+        echo "== controle"
+
+        curl -sS -o /dev/null -w ''qa-front 154.12.230.97:443 -> %{http_code} %{time_total}s\n''
+        -m 15 -k https://enois-qa.b7cloud.tech/feed 2>&1 | tail -1
+
+        curl -sS -o /dev/null -w ''qa-api 154.12.230.97 api -> %{http_code} %{time_total}s\n''
+        -m 15 -k https://enois-api-qa.b7cloud.tech/api/actuator/health 2>&1 | tail
+        -1
+
+        echo "== prod: quem responde no 80/443 e o que muda no caminho"
+
+        curl -sS -o /dev/null -w ''prod IP:80 -> %{http_code} %{time_total}s\n'' -m
+        15 http://31.220.102.169/ 2>&1 | tail -1
+
+        curl -sS -o /dev/null -w ''prod IP:443 -> %{http_code} %{time_total}s (ip
+        %{remote_ip})\n'' -m 45 -k https://31.220.102.169/ 2>&1 | tail -1
+
+        curl -sS -o /dev/null -w ''prod www -> %{http_code} %{time_total}s (ip %{remote_ip})\n''
+        -m 45 https://www.enois.ia.br/ 2>&1 | tail -1
+
+        getent ahosts enois.ia.br | head -4
+
+        echo "== cabeçalhos do 504 direto no IP:443"
+
+        echo | timeout 20 openssl s_client -connect 31.220.102.169:443 -servername
+        enois.ia.br -quiet 2>/dev/null | head -c 0
+
+        printf ''GET / HTTP/1.1\r\nHost: enois.ia.br\r\nConnection: close\r\n\r\n''
+        > /tmp/req.txt
+
+        timeout 60 openssl s_client -connect 31.220.102.169:443 -servername enois.ia.br
+        -quiet < /tmp/req.txt 2>/dev/null | head -c 700
+
+        echo
+
+        echo "== o api-q para o prod api: diferença de ALB?"
+
+        curl -sS -o /dev/null -w ''api prod (cloudflare) -> %{http_code} %{time_total}s
+        ip %{remote_ip}\n'' -m 30 https://api.enois.ia.br/api/actuator/health 2>&1
+        | tail -1
+
+        exit 0
+
+        '
+'on':
+  workflow_dispatch: null
+  push:
+    branches:
+    - sonda-net-web
