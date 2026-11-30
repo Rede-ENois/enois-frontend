@@ -107,8 +107,14 @@ function assinaturaDoCompacto(grade: HTMLElement, alvo: RetratoDoCompacto): stri
 }
 
 function desenharCompacto(grade: HTMLElement, alvo: RetratoDoCompacto): void {
+  // Cada casa ocupa uma coluna; o "+" vem logo depois delas e as casas de fora saem do desenho, então
+  // a grade tem exatamente uma coluna por casa desenhada — sem as colunas vazias de depois do "+".
   const posicao = new Map<string, number>();
   alvo.fileira.forEach((tipo, i) => posicao.set(tipo, i));
+  grade.style.setProperty(
+    "grid-template-columns",
+    `repeat(${alvo.fileira.length + 1}, minmax(0, 1fr))`,
+  );
   for (const el of grade.querySelectorAll<HTMLElement>("[data-reaction-emoji]")) {
     const tipo = el.getAttribute("data-reaction-emoji") ?? "";
     const indice = posicao.get(tipo);
@@ -153,6 +159,7 @@ function limparPainel(grade: HTMLElement): void {
     ajustarOrdem(el, null);
     ajustar(el, "data-favorita", null);
   }
+  grade.style.removeProperty("grid-template-columns");
   const mais = grade.querySelector<HTMLElement>('button[title="+"]');
   if (mais) ajustarOrdem(mais, null);
 }
