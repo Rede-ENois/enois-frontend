@@ -136,9 +136,9 @@ describe("attachReactionFavorites", () => {
     // O "+" não é reação: ele fica depois delas e não ganha a marca da fileira.
     const mais = grade.querySelector<HTMLElement>('button[title="+"]');
     expect(mais?.getAttribute("data-reaction-na-fileira")).toBeNull();
-    // A grade não recebe coluna nem fluxo própria: o desenho é o do design system.
+    // A grade não ganha fluxo próprio: as casas desenhadas ocupam uma coluna cada, sem as vazias.
     expect(grade.style.getPropertyValue("grid-auto-flow")).toBe("");
-    expect(grade.style.getPropertyValue("grid-template-columns")).toBe("");
+    expect(grade.style.getPropertyValue("grid-template-columns")).toMatch(/^repeat\(4, /);
     // A fileira vale enquanto houver uso guardado, mesmo que só uma parte esteja no compacto.
     expect(popover.getAttribute("data-reaction-favoritas-fileira")).toBe("sim");
   });
@@ -153,6 +153,8 @@ describe("attachReactionFavorites", () => {
       3,
     );
     attachReactionFavorites(document);
+    // A grade tem uma coluna por casa desenhada, sem as vazias de depois do "+".
+    expect(grade.style.getPropertyValue("grid-template-columns")).toMatch(/^repeat\(6, /);
     expect(ordemNaGrade(grade).slice(0, 6)).toEqual([
       "LIKE",
       "HEART_PURPLE",
