@@ -1,0 +1,56 @@
+name: sonda-ipv6
+permissions:
+  contents: read
+jobs:
+  sonda:
+    runs-on:
+    - self-hosted
+    - enois
+    - docker-prod4
+    timeout-minutes: 10
+    steps:
+    - name: 🔍 O IPv6 daqui chega ao Cloudflare e a porta 80 do node1
+      env:
+        PORTAINER_BASE_URL: ${{ secrets.PORTAINER_BASE_URL }}
+        PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
+      run: '
+
+        set +e
+
+        echo "== ipv6 neste runner?"
+
+        curl -6 -sS -o /dev/null -w ''cloudflare api.enois.ia.br v6 -> %{http_code}
+        ip=%{remote_ip} total=%{time_total}\n'' -m 15 https://api.enois.ia.br/ 2>&1
+        | tail -1
+
+        curl -6 -sS -o /dev/null -w ''cloudflare www.cloudflare.com v6 -> %{http_code}
+        total=%{time_total}\n'' -m 15 https://www.cloudflare.com/ 2>&1 | tail -1
+
+        curl -4 -sS -o /dev/null -w ''cloudflare api.enois.ia.br v4 -> %{http_code}
+        ip=%{remote_ip} total=%{time_total}\n'' -m 15 https://api.enois.ia.br/ 2>&1
+        | tail -1
+
+        echo
+
+        echo "== porta 80 do node1 responde?"
+
+        timeout 10 bash -c ''exec 3<>/dev/tcp/31.220.102.169/80 && printf "GET / HTTP/1.0\r\nHost:
+        enois.ia.br\r\n\r\n" >&3 && timeout 8 cat <&3 | head -c 400'' 2>/dev/null
+
+        echo
+
+        echo "== porta 80 de enois-qa para comparar"
+
+        timeout 10 bash -c ''exec 3<>/dev/tcp/154.12.230.97/80 && printf "GET / HTTP/1.0\r\nHost:
+        enois-qa.b7cloud.tech\r\n\r\n" >&3 && timeout 8 cat <&3 | head -c 200'' 2>/dev/null
+
+        echo
+
+        exit 0
+
+        '
+'on':
+  workflow_dispatch: null
+  push:
+    branches:
+    - sonda-ipv6
