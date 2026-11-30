@@ -1,0 +1,38 @@
+name: sonda-backend-si
+permissions:
+  contents: read
+jobs:
+  sonda:
+    runs-on:
+    - self-hosted
+    - enois
+    - docker-prod4
+    timeout-minutes: 10
+    steps:
+    - name: 🔍 O backend de produção responde?
+      env:
+        PORTAINER_BASE_URL: ${{ secrets.PORTAINER_BASE_URL }}
+        PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
+      run: "\nset +e\nAPI=\"${PORTAINER_BASE_URL}/api/endpoints/11/docker\"\nAUTH=(-H\
+        \ \"X-API-Key: ${PORTAINER_API_KEY}\" -H \"Referer: ${PORTAINER_BASE_URL}\"\
+        )\nID=$(curl -sS --max-time 20 \"${AUTH[@]}\" \"${API}/containers/enois-prod-backend/json\"\
+        \ | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"Id\"])')\ncurl\
+        \ -sS --max-time 20 \"${AUTH[@]}\" -H \"Content-Type: application/json\" \\\
+        \n  -d '{\"AttachStdout\":true,\"AttachStderr\":true,\"Cmd\":[\"/bin/sh\"\
+        ,\"-c\",\"for p in 8080 3000 80 8081; do echo \\\"-- porta $p\\\"; (curl -sS\
+        \ -o /dev/null -w \\\"%{http_code}\\\" --max-time 5 http://127.0.0.1:$p/ ||\
+        \ wget -q -S -O /dev/null -T 5 http://127.0.0.1:$p/ ) 2>&1 | head -2; done;\
+        \ echo; ls /bin | grep -iE \\\"^(curl|wget|busybox)$\\\"; echo done\"]}' \\\
+        \n  \"${API}/containers/${ID}/exec\" > /tmp/exec.json\nEXEC=$(python3 -c 'import\
+        \ json; print(json.load(open(\"/tmp/exec.json\")).get(\"Id\",\"\"))')\necho\
+        \ \"exec $EXEC\"\ncurl -sS --max-time 60 -N \"${AUTH[@]}\" -H \"Content-Type:\
+        \ application/json\" -d '{\"Detach\":false,\"Tty\":false}' \"${API}/exec/${EXEC}/start\"\
+        \ | tr -d '\\000' | tr -c '[:print:]\\n' ' ' | head -c 1500\necho\ncurl -sS\
+        \ --max-time 20 \"${AUTH[@]}\" \"${API}/exec/${EXEC}/json\" | python3 -c 'import\
+        \ json,sys; print(\"exit:\", json.load(sys.stdin).get(\"ExitCode\"))'\nexit\
+        \ 0\n"
+'on':
+  workflow_dispatch: null
+  push:
+    branches:
+    - sonda-backend-si
