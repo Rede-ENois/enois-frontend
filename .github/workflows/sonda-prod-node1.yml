@@ -1,0 +1,90 @@
+# Sonda descartável (sem deploy): roda no runner self-hosted que tem o Portainer e fala com o
+# endpoint 10 (enois-node1, onde mora o front de produção). Só LÊ: stack, container, logs e portas.
+# Apagar com: gh workflow delete sonda-prod-node1.yml --repo Rede-ENois/enois-frontend
+name: sonda-prod-node1
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [sonda-prod-node1]
+
+permissions:
+  contents: read
+
+jobs:
+  sonda:
+    runs-on: [self-hosted, enois, docker-prod4]
+    timeout-minutes: 10
+    steps:
+      - name: 🔍 Ler enois-node1 (endpoint 10)
+        env:
+          PORTAINER_BASE_URL: ${{ secrets.PORTAINER_BASE_URL }}
+          PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
+        run: |
+          set +e
+          EP=10
+          API="${PORTAINER_BASE_URL}/api/endpoints/${EP}/docker"
+          AUTH=(-H "X-API-Key: ${PORTAINER_API_KEY}" -H "Referer: ${PORTAINER_BASE_URL}")
+
+          echo "== endpoints e status (visão do Portainer)"
+          curl -sS --max-time 20 "${AUTH[@]}" "${PORTAINER_BASE_URL}/api/endpoints" \
+            | python3 -c 'import json,sys
+for e in json.load(sys.stdin):
+    print(e.get("Id"), e.get("Name"), e.get("Status"), (e.get("Snapshots") or [{}])[0].get("TotalCPU"), (e.get("Snapshots") or [{}])[0].get("TotalMemory"))'
+
+          echo "== info do endpoint 10"
+          curl -sS -o /dev/null -w 'ping -> %{http_code}\n' --max-time 20 "${AUTH[@]}" "${API}/_ping"
+          curl -sS --max-time 20 "${AUTH[@]}" "${API}/info" \
+            | python3 -c 'import json,sys
+d=json.load(sys.stdin)
+print("host", (d.get("Name") or "")[:40], "containers", d.get("Containers"), "running", d.get("ContainersRunning"), "mem", d.get("MemTotal"), "ncpu", d.get("NCPU"))
+print("warnings", d.get("Warnings"))' 2>&1
+
+          echo "== containers (todos) no endpoint 10"
+          curl -sS --max-time 20 "${AUTH[@]}" "${API}/containers/json?all=1" \
+            | python3 -c 'import json,sys
+for c in json.load(sys.stdin):
+    print(c.get("Names"), c.get("State"), c.get("Status"), c.get("Image"), c.get("Ports"), c.get("Id")[:12])' 2>&1
+
+          echo "== stack 352"
+          curl -sS --max-time 20 "${AUTH[@]}" "${PORTAINER_BASE_URL}/api/stacks/352?endpointId=${EP}" \
+            | python3 -c 'import json,sys
+try:
+    d=json.load(sys.stdin)
+    print({k: d.get(k) for k in ("Id","Name","Status","EndpointId","CreatedBy","GitConfig")})
+except Exception as ex:
+    print("sem JSON:", ex)' 2>&1
+
+          echo "== health do container enois-prod-frontend (via API, se existir)"
+          curl -sS --max-time 20 "${AUTH[@]}" "${API}/containers/enois-prod-frontend/json" \
+            | python3 -c 'import json,sys
+try:
+    d=json.load(sys.stdin)
+    st=d.get("State",{})
+    print("status", st.get("Status"), "running", st.get("Running"), "restarting", st.get("Restarting"), "oomkilled", st.get("OOMKilled"), "exit", st.get("ExitCode"))
+    print("restartcount", d.get("RestartCount"), "started", st.get("StartedAt"), "finished", st.get("FinishedAt"))
+    print("error", st.get("Error"))
+    host=d.get("HostConfig",{})
+    print("mem", host.get("Memory"), "swap", host.get("MemorySwap"), "restart policy", host.get("RestartPolicy"))
+    print("ports", d.get("NetworkSettings",{}).get("Ports"))
+except Exception as ex:
+    print("container não encontrado ou sem JSON:", ex)' 2>&1
+
+          echo "== últimas 80 linhas do log do container"
+          curl -sS --max-time 30 "${AUTH[@]}" "${API}/containers/enois-prod-frontend/logs?stdout=1&stderr=1&tail=80&timestamps=1" \
+            | tr -d '\000\r' | head -80
+
+          echo "== logs da stack (Portainer), últimas 60"
+          curl -sS --max-time 30 "${AUTH[@]}" "${PORTAINER_BASE_URL}/api/stacks/352/logs?endpointId=${EP}&tail=60" \
+            | python3 -c 'import json,sys
+try:
+    d=json.load(sys.stdin)
+    for l in (d.get("logs") or [])[-60:]:
+        print(l.rstrip())
+except Exception as ex:
+    print("sem JSON:", ex)' 2>&1
+
+          echo "== de onde o runner (docker-prod4) enxerga o site e o node1"
+          getent hosts enois.ia.br
+          curl -sS -v -o /dev/null --max-time 20 https://enois.ia.br 2>&1 | grep -E "Connected to|subject:|issuer:|TLS|HTTP/|timed out|error" | head -12
+          exit 0
