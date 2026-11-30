@@ -1,0 +1,47 @@
+# Sonda descartável: procura quem responde HTTP/1.1 + 404 "page not found" no servidor do
+# enois.ia.br (o 443 recebe TLS e 301 do 80, mas nenhum HTTP: o pedido some em silêncio).
+# Apagar com: gh workflow delete sonda-procura-3000.yml --repo Rede-ENois/enois-frontend
+name: sonda-procura-3000
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [sonda-procura-3000]
+
+permissions:
+  contents: read
+
+jobs:
+  sonda:
+    runs-on: [self-hosted, enois, docker-prod4]
+    timeout-minutes: 10
+    steps:
+      - name: 🔍 Onde está o servidor que faz o 443 do enois.ia.br
+        env:
+          PORTAINER_BASE_URL: ${{ secrets.PORTAINER_BASE_URL }}
+          PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
+        run: |
+          set +e
+          AUTH=(-H "X-API-Key: ${PORTAINER_API_KEY}" -H "Referer: ${PORTAINER_BASE_URL}")
+          for ep in 10 11 8; do
+            API="${PORTAINER_BASE_URL}/api/endpoints/${ep}/docker"
+            echo "== endpoint $ep"
+            curl -sS --max-time 20 "${AUTH[@]}" "${API}/containers/json" > /tmp/ps.json
+            python3 -c 'import json; print(" ".join(c.get("Id","") for c in json.load(open("/tmp/ps.json"))))' > /tmp/ids.txt
+            for id in $(cat /tmp/ids.txt); do
+              curl -sS --max-time 20 "${AUTH[@]}" "${API}/containers/${id}/json" > /tmp/c.json
+              NAME=$(python3 -c 'import json; print(json.load(open("/tmp/c.json")).get("Name","?"))')
+              IMG=$(python3 -c 'import json; d=json.load(open("/tmp/c.json")); print((d.get("Config") or {}).get("Image","?"))')
+              echo "-- $NAME ($IMG)"
+              curl -sS --max-time 20 "${AUTH[@]}" -H "Content-Type: application/json" \
+                -d '{"AttachStdout":true,"AttachStderr":true,"Cmd":["sh","-c","(wget -q -S -T 5 -O - http://127.0.0.1:3000/ 2>&1 || wget -q -S -T 5 -O - http://127.0.0.1:80/ 2>&1 || wget -q -S -T 5 -O - http://127.0.0.1:8080/ 2>&1) | head -c 600"]}' \
+                "${API}/containers/${id}/exec" > /tmp/exec.json 2>/dev/null
+              EXEC=$(python3 -c 'import json; print(json.load(open("/tmp/exec.json")).get("Id",""))' 2>/dev/null)
+              [ -z "$EXEC" ] && { echo "   (sem exec: imagem sem shell)"; continue; }
+              curl -sS --max-time 40 -N "${AUTH[@]}" -H "Content-Type: application/json" \
+                -d '{"Detach":false,"Tty":false}' "${API}/exec/${EXEC}/start" 2>/dev/null \
+                | tr -d '\000' | tr -c '[:print:]\n' ' ' | head -c 700
+              echo
+            done
+          done
+          exit 0
