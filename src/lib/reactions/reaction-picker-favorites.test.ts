@@ -2,6 +2,7 @@
 import { PURPLE_HEART_EMOJI, REACTION_PICKER_EMOJIS } from "@/constants/reaction-emojis";
 import {
   REACOES_FAVORITAS_STORAGE_KEY,
+  hidratarReacoesFavoritas,
   useReacoesFavoritasStore,
 } from "@/stores/reacoes-favoritas.store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -123,6 +124,8 @@ describe("attachReactionFavorites", () => {
     expect(marcadas(grade)).toEqual(["LIKE", "LAUGH"]);
     const risos = grade.querySelector<HTMLElement>('[data-reaction-emoji="LAUGH"]');
     expect(risos?.style.getPropertyValue("order")).toBe("0");
+    // Duas usadas e o "+": três colunas, sem as vazias da grade do design system.
+    expect(grade.style.getPropertyValue("grid-template-columns")).toMatch(/^repeat\(3, /);
   });
 
   it("a fileira mostra toda última usada que já está no compacto, e só ela (a casa de fora sai)", () => {
@@ -136,7 +139,7 @@ describe("attachReactionFavorites", () => {
     // O "+" não é reação: ele fica depois delas e não ganha a marca da fileira.
     const mais = grade.querySelector<HTMLElement>('button[title="+"]');
     expect(mais?.getAttribute("data-reaction-na-fileira")).toBeNull();
-    // A grade não ganha fluxo próprio: as casas desenhadas ocupam uma coluna cada, sem as vazias.
+    // A grade não ganha fluxo próprio: as três usadas e o "+" ocupam quatro colunas, sem as vazias.
     expect(grade.style.getPropertyValue("grid-auto-flow")).toBe("");
     expect(grade.style.getPropertyValue("grid-template-columns")).toMatch(/^repeat\(4, /);
     // A fileira vale enquanto houver uso guardado, mesmo que só uma parte esteja no compacto.
@@ -353,6 +356,37 @@ describe("attachReactionFavorites", () => {
       [...expandido.grade.children].every((el) => (el as HTMLElement).style.order === ""),
     ).toBe(true);
     window.localStorage.clear();
+  });
+
+  it("quem já tinha favoritas: o formato antigo sai e o uso novo vira a fileira", async () => {
+    // O que a estrela deixou no navegador: a lista escolhida à mão, e nenhuma "última" ainda.
+    window.localStorage.setItem(
+      REACOES_FAVORITAS_STORAGE_KEY,
+      JSON.stringify({
+        state: { favoritas: ["LAUGH", "ROFL"], escolheu: true, ultimas: [] },
+        version: 0,
+      }),
+    );
+    const { popover, grade } = montarSeletor(false);
+    const desenhar = () => {
+      attachReactionFavorites(document);
+      return [...grade.querySelectorAll<HTMLElement>("[data-reaction-na-fileira]")]
+        .sort((a, b) => Number(a.style.order) - Number(b.style.order))
+        .map((el) => el.getAttribute("data-reaction-emoji"));
+    };
+    await hidratarReacoesFavoritas();
+    expect(desenhar()).toEqual([]);
+    expect(popover.hasAttribute("data-reaction-favoritas-fileira")).toBe(false);
+    // A pessoa usa uma reação: é ela que o reduzido mostra, e não a favorita antiga.
+    grade
+      .querySelector<HTMLElement>('[data-reaction-emoji="LOVE"]')
+      ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(desenhar()).toEqual(["LOVE"]);
+    expect(popover.getAttribute("data-reaction-favoritas-fileira")).toBe("sim");
+    // Uma usada e o "+": duas colunas (antes eram as seis do design system, com quatro vazias).
+    expect(grade.style.getPropertyValue("grid-template-columns")).toMatch(/^repeat\(2, /);
+    expect(useReacoesFavoritasStore.getState().ultimas).toEqual(["LOVE"]);
+    expect(window.localStorage.getItem(REACOES_FAVORITAS_STORAGE_KEY)).not.toContain("favoritas");
   });
 
   it("a marca do app (`data-filled`) não faz a casa fora da fileira ficar na linha", () => {

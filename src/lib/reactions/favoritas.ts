@@ -4,9 +4,6 @@ import { REACTION_TYPES } from "@/types/application/reaction/reaction-type";
 /** Quantas reações cabem na fileira do seletor compacto, fora o botão "+". */
 export const FAVORITAS_MAX = 5;
 
-/** O padrão de quem nunca reagiu: as duas primeiras do seletor (joinha e coração roxo). */
-export const FAVORITAS_PADRAO: readonly string[] = ["LIKE", PURPLE_HEART_REACTION];
-
 /** Toda reação oficial, com o coração roxo: o que o seletor e as pílulas podem desenhar. */
 const REACOES_OFICIAIS: ReadonlySet<string> = new Set<string>([
   ...REACTION_TYPES,
@@ -46,14 +43,11 @@ export function usarReacao(ultimas: readonly string[], tipo: string): string[] {
 
 /**
  * A fileira que o compacto mostra: as últimas usadas que o seletor ainda tem, na ordem delas. Sem
- * nenhuma, o padrão (as duas primeiras do seletor).
+ * nenhuma, a fileira é vazia — e o compacto fica como o design system desenha (nada é escondido).
  */
 export function fileiraDasUltimas(
   ultimas: readonly string[],
   elegiveis: readonly string[],
 ): string[] {
-  const fileira = ultimas.filter(
-    (tipo, i) => elegiveis.includes(tipo) && ultimas.indexOf(tipo) === i,
-  );
-  return fileira.length > 0 ? fileira.slice(0, FAVORITAS_MAX) : [...FAVORITAS_PADRAO];
+  return ultimas.filter((tipo, i) => elegiveis.includes(tipo) && ultimas.indexOf(tipo) === i);
 }

@@ -109,12 +109,12 @@ function assinaturaDoCompacto(grade: HTMLElement, alvo: RetratoDoCompacto): stri
 function desenharCompacto(grade: HTMLElement, alvo: RetratoDoCompacto): void {
   // Cada casa ocupa uma coluna; o "+" vem logo depois delas e as casas de fora saem do desenho, então
   // a grade tem exatamente uma coluna por casa desenhada — sem as colunas vazias de depois do "+".
+  // Sem nenhuma usada, o compacto é o design system e tem o "+" como uma casa da grade dele: as
+  // colunas são as de antes; com fileira, só as casas desenhadas é que ocupam coluna.
+  const colunas = Math.max(alvo.fileira.length + 1, alvo.texto.size);
   const posicao = new Map<string, number>();
   alvo.fileira.forEach((tipo, i) => posicao.set(tipo, i));
-  grade.style.setProperty(
-    "grid-template-columns",
-    `repeat(${alvo.fileira.length + 1}, minmax(0, 1fr))`,
-  );
+  grade.style.setProperty("grid-template-columns", `repeat(${colunas}, minmax(0, 1fr))`);
   for (const el of grade.querySelectorAll<HTMLElement>("[data-reaction-emoji]")) {
     const tipo = el.getAttribute("data-reaction-emoji") ?? "";
     const indice = posicao.get(tipo);
