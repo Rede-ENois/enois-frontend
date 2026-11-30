@@ -1,11 +1,4 @@
-name: sonda-quem-faz-443
-
 name: sonda-prod-node1
-true:
-  workflow_dispatch: null
-  push:
-    branches:
-    - sonda-prod-node1
 permissions:
   contents: read
 jobs:
@@ -45,3 +38,6 @@ jobs:
         \ -25\ndone\nexit 0\n"
 'on':
   workflow_dispatch: null
+  push:
+    branches:
+    - sonda-quem-faz-443
