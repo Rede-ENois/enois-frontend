@@ -1,15 +1,16 @@
 import { useEffect } from "react";
 
-import { PURPLE_HEART_EMOJI } from "@/constants/reaction-emojis";
+import { PURPLE_HEART_EMOJI, REACTION_PICKER_EMOJIS } from "@/constants/reaction-emojis";
 import {
   REACOES_FAVORITAS_STORAGE_KEY,
   hidratarReacoesFavoritas,
   useReacoesFavoritasStore,
 } from "@/stores/reacoes-favoritas.store";
 import { PURPLE_HEART_REACTION } from "@/types/application/reaction/any-reaction-type";
+import type { GradeDoHistorico } from "@/types/lib/reactions/grade-do-historico";
 import type { RetratoDoCompacto } from "@/types/lib/reactions/retrato-do-compacto";
 
-import { fileiraDasUltimas } from "@/lib/reactions/favoritas";
+import { casasDoCompacto, fileiraDoCompacto } from "@/lib/reactions/favoritas";
 import { attachReactionPickerNav } from "@/lib/reactions/reaction-picker-nav";
 
 /**
@@ -24,14 +25,23 @@ import { attachReactionPickerNav } from "@/lib/reactions/reaction-picker-nav";
  * - no painel do "+", nada muda: é a lista inteira do design system, como ele desenha;
  * - o toque numa reação — no compacto ou no painel — a leva para a frente das últimas usadas.
  */
-
 /** O painel do seletor: o filho direto do wrapper. */
 const POPOVER = "div[data-radix-popper-content-wrapper] > div";
 /** A casa que entrou na fileira do compacto: a marca é só daqui (o `data-filled` é do app). */
 export const FILEIRA_ATTR = "data-reaction-na-fileira";
-
-const SEM_VARIACAO = /\uFE0F/g;
-
+/** O nome da casa do compacto pela figura que o design system desenha nele (a casa da grade). */
+function casaDaGrade(figura: string): string | undefined {
+  return casasDoCompacto().find((tipo) => REACTION_PICKER_EMOJIS[tipo] === figura);
+}
+/** A casa de uma reação pela sua figura: o caminho do arquivo e o emoji são a mesma casa. */
+function casaDaFigura(figura: string | null): string | undefined {
+  const texto = figura?.trim() ?? "";
+  // O compacto põe o código do tipo na casa e a figura como texto dela; o design system às vezes põe
+  // a figura na própria casa (e o coração roxo, o caminho do arquivo).
+  if (casasDoCompacto().includes(texto)) return texto;
+  const arquivo = /\/([a-z0-9_]+)\.[a-z]+$/i.exec(texto)?.[1]?.toUpperCase() ?? texto;
+  return casaDaGrade(arquivo) ?? casaDaGrade(texto);
+}
 /**
  * A casa do seletor: com só o emoji dela, é assim que ela fica (o CSS pinta pela casa). Com o
  * caminho do arquivo — o que o design system põe no coração roxo —, o caminho é texto na casa e o
@@ -43,17 +53,14 @@ function textoDaCasa(tipo: string, atual: string | null): string | null {
   if (tipo === PURPLE_HEART_REACTION && texto.includes("/")) return PURPLE_HEART_EMOJI;
   return null;
 }
-
 /** Só mexe no DOM o que mudou: a passada roda a cada nó novo e não pode acordar o leitor dela. */
 function ajustar(el: Element | null, atributo: string, valor: string | null): void {
   if (!el || el.getAttribute(atributo) === valor) return;
   if (valor === null) el.removeAttribute(atributo);
   else el.setAttribute(atributo, valor);
 }
-
 /** A casa (ou o "+") que vai para o fim da fileira: depois das últimas usadas. */
 const FIM_DA_FILEIRA = 99;
-
 function ajustarOrdem(el: HTMLElement, ordem: number | null): void {
   const atual = el.style.getPropertyValue("order");
   if (ordem === null) {
@@ -62,7 +69,6 @@ function ajustarOrdem(el: HTMLElement, ordem: number | null): void {
     el.style.setProperty("order", String(ordem));
   }
 }
-
 /**
  * O que a passada do compacto quer no DOM, sem tocar em nada: a fileira que o CSS desenha e o texto
  * das figurinhas que o design system deixou vazio. Sem diferença, a passada não escreve — e é a
@@ -70,10 +76,13 @@ function ajustarOrdem(el: HTMLElement, ordem: number | null): void {
  * a passada).
  */
 function retratoDoCompacto(grade: HTMLElement): RetratoDoCompacto {
-  const { ultimas } = useReacoesFavoritasStore.getState();
   const casas = [...grade.querySelectorAll<HTMLElement>("[data-reaction-emoji]")];
-  const elegiveis = casas.map((el) => el.getAttribute("data-reaction-emoji") ?? "");
-  const fileira = fileiraDasUltimas(ultimas, elegiveis);
+  const desenhadas = casas.map((el) => el.getAttribute("data-reaction-emoji") ?? "");
+  // A casa do compacto é a da primeira casa que a grade desenha: a casa é o lugar do seletor (o
+  // post, a mensagem), não o texto de cada reação.
+  const casa = casaDaFigura(desenhadas[0] ?? null);
+  const historia = casa ? useReacoesFavoritasStore.getState().grades[casa] : undefined;
+  const fileira = fileiraDoCompacto(historia).filter((tipo) => desenhadas.includes(tipo));
   const texto = new Map<HTMLElement, string>();
   for (const el of casas) {
     const tipo = el.getAttribute("data-reaction-emoji") ?? "";
@@ -82,7 +91,6 @@ function retratoDoCompacto(grade: HTMLElement): RetratoDoCompacto {
   }
   return { fileira, texto };
 }
-
 function assinaturaDoCompacto(grade: HTMLElement, alvo: RetratoDoCompacto): string {
   const ordem = new Map<HTMLElement, number | null>();
   // A fileira é da grade inteira, o "+" inclusive: ele fica sempre no fim.
@@ -103,9 +111,8 @@ function assinaturaDoCompacto(grade: HTMLElement, alvo: RetratoDoCompacto): stri
         );
       }).length
     : 0;
-  return JSON.stringify([alvo.fileira, [...alvo.texto.keys()].length, diferenças]);
+  return JSON.stringify([alvo.fileira, alvo.texto.size, diferenças]);
 }
-
 function desenharCompacto(grade: HTMLElement, alvo: RetratoDoCompacto): void {
   // Cada casa ocupa uma coluna; o "+" vem logo depois delas e as casas de fora saem do desenho, então
   // a grade tem exatamente uma coluna por casa desenhada — sem as colunas vazias de depois do "+".
@@ -126,15 +133,13 @@ function desenharCompacto(grade: HTMLElement, alvo: RetratoDoCompacto): void {
   if (mais) ajustarOrdem(mais, FIM_DA_FILEIRA);
   for (const [el, texto] of alvo.texto) el.textContent = texto;
 }
-
 /**
- * Sem últimas guardadas, o compacto fica como o design system desenha: a fileira do padrão já é o
- * começo da grade dele, e esconder o resto não mudaria nada.
+ * Sem história guardada nesta casa, o compacto fica como o design system desenha: a fileira do
+ * padrão já é o começo da grade dele, e esconder o resto não mudaria nada.
  */
-function fileiraVale(ultimas: readonly string[]): boolean {
-  return ultimas.length > 0;
+function fileiraVale(historia: GradeDoHistorico | undefined): boolean {
+  return (historia?.ultimas.length ?? 0) > 0;
 }
-
 function marcarCompacto(grade: HTMLElement): void {
   const alvo = retratoDoCompacto(grade);
   const popover = grade.closest<HTMLElement>(POPOVER);
@@ -143,10 +148,10 @@ function marcarCompacto(grade: HTMLElement): void {
     desenharCompacto(grade, alvo);
     if (popover) popover.dataset.fileira = assinatura;
   }
-  const ultimas = useReacoesFavoritasStore.getState().ultimas;
-  ajustar(popover, "data-reaction-favoritas-fileira", fileiraVale(ultimas) ? "sim" : null);
+  const casa = casaDoCompacto(popover);
+  const historia = casa ? useReacoesFavoritasStore.getState().grades[casa] : undefined;
+  ajustar(popover, "data-reaction-favoritas-fileira", fileiraVale(historia) ? "sim" : null);
 }
-
 /**
  * O painel do "+" desenha a lista inteira do design system: nenhuma casa da grade dele é
  * reordenada, marcada ou escondida, e o `order` da fileira do compacto não vale para ele.
@@ -163,7 +168,6 @@ function limparPainel(grade: HTMLElement): void {
   const mais = grade.querySelector<HTMLElement>('button[title="+"]');
   if (mais) ajustarOrdem(mais, null);
 }
-
 export function attachReactionFavorites(root: ParentNode = document): void {
   instalarToque();
   for (const popover of root.querySelectorAll<HTMLElement>(POPOVER)) {
@@ -175,9 +179,12 @@ export function attachReactionFavorites(root: ParentNode = document): void {
     else limparPainel(grade);
   }
 }
-
+/** A casa do compacto de um popover: a figura na primeira casa que ele desenha. */
+function casaDoCompacto(popover: HTMLElement | null): string | undefined {
+  const primeira = popover?.querySelector<HTMLElement>("[data-reaction-emoji]");
+  return casaDaFigura(primeira?.getAttribute("data-reaction-emoji") ?? "");
+}
 const INSTALADO = "data-reaction-favoritas-toque";
-
 /**
  * A grade do seletor não tem gancho do React: uma `capture` no documento, uma vez, cuida do uso.
  *
@@ -199,12 +206,18 @@ function instalarToque(): void {
       if (!casa || !casa.closest("div.grid.grid-cols-6")) return;
       const tipo = casa.getAttribute("data-reaction-emoji");
       if (!tipo) return;
-      useReacoesFavoritasStore.getState().usar(tipo);
+      // A casa é a do compacto onde a reação está: cada seletor tem o próprio histórico.
+      const casaDoHistorico = casaDoCompacto(casa.closest<HTMLElement>(POPOVER));
+      if (!casaDoHistorico) return;
+      const estado = useReacoesFavoritasStore.getState();
+      if (casa.closest<HTMLElement>(POPOVER)?.querySelector('button[title="+"]')) {
+        estado.tocar(casaDoHistorico, tipo);
+      }
+      estado.usar(casaDoHistorico, tipo);
     },
     true,
   );
 }
-
 /**
  * Mantém o seletor em dia com a fileira: a cada mudança do store (esta aba ou outra aba), a cada nó
  * novo do React no documento, e nas duas primeiras passadas (antes e depois da fileira guardada).
@@ -229,7 +242,7 @@ export function useReactionPickerFavorites(): void {
     // desfaria a fileira.
     let mudouFavoritas = false;
     const desinscrever = useReacoesFavoritasStore.subscribe((estado, anterior) => {
-      if (estado.ultimas === anterior.ultimas) return;
+      if (estado.grades === anterior.grades) return;
       mudouFavoritas = true;
       try {
         passada();
