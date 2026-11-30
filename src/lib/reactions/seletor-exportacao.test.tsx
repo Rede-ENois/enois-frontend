@@ -125,9 +125,8 @@ describe("seletor do design system, com a passada da página", () => {
     expect(document.querySelector('button[title="+"]')).not.toBeNull();
   });
 
-  it('no primeiro "+", a lista inteira aparece como o design system desenhou e a fileira continua', async () => {
+  it('no primeiro "+", a lista inteira aparece como o design system desenhou, sem a fileira', async () => {
     await abrir();
-    // A escolha mudou: a barra de favoritas saiu do DOM do React, como no app.
     const antes = casas().length;
     await act(() => {
       document.querySelector<HTMLButtonElement>('button[title="+"]')?.click();
@@ -136,10 +135,10 @@ describe("seletor do design system, com a passada da página", () => {
 
     const depois = casas();
     expect(depois.length).toBeGreaterThan(antes);
-    // O painel do "+" nasce expandido depois do compacto: a passada desenha a barra de escolha
-    // e a fileira do compacto não vale para ele.
-    expect(document.querySelector("[data-reaction-favoritas]")).not.toBeNull();
+    // O "+" abre a lista inteira do design system: nada de fileira nem de barra por cima.
+    expect(document.querySelector("[data-reaction-favoritas]")).toBeNull();
     expect(popover()?.hasAttribute("data-reaction-favoritas-fileira")).toBe(false);
+    expect(popover()?.querySelector("[data-reaction-na-fileira]")).toBeNull();
     // A casa do seletor é do design system: o leitor de glifos não põe a marca nem troca o texto
     // dela (é a regra que deixava a grade sem figura no primeiro clique, #1226).
     const grade = popover()?.querySelector(":scope > div.grid.grid-cols-6");
