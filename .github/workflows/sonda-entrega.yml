@@ -1,0 +1,38 @@
+# Sonda descartável (sem deploy): roda no ubuntu-latest e fala com o Portainer.
+# Objetivo: descobrir POR QUE o traefik de enois.ia.br dá 504.
+# Apagar com: gh workflow delete sonda-entrega.yml --repo Rede-ENois/enois-frontend
+name: sonda-entrega
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [sonda-entrega]
+
+permissions:
+  contents: read
+
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 🔍 Procurar o traefik e testar de cada host
+        env:
+          PORTAINER_BASE_URL: ${{ secrets.PORTAINER_BASE_URL }}
+          PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
+        run: |
+          set +e
+          AUTH=(-H "X-API-Key: ${PORTAINER_API_KEY}" -H "Referer: ${PORTAINER_BASE_URL}")
+
+          echo "== endpoints"
+          curl -sS --max-time 20 "${AUTH[@]}" "${PORTAINER_BASE_URL}/api/endpoints" \
+            | python3 -c 'import json,sys; [print(e["Id"], e.get("Name"), e.get("Status"), e.get("URL")) for e in json.load(sys.stdin)]'
+
+          for EP in 1 4 6 7 8 10 11; do
+            echo "== endpoint $EP: containers"
+            curl -sS --max-time 20 "${AUTH[@]}" "${PORTAINER_BASE_URL}/api/endpoints/${EP}/docker/containers/json?all=1" \
+              | python3 -c 'import json,sys
+try: l=json.load(sys.stdin)
+except Exception: sys.exit()
+for c in l: print("  ", c.get("Names"), c.get("Image"), c.get("State"), c.get("Ports"))' 2>/dev/null
+          done
