@@ -1,0 +1,40 @@
+name: sonda-backend-ports
+permissions:
+  contents: read
+jobs:
+  sonda:
+    runs-on:
+    - self-hosted
+    - enois
+    - docker-prod4
+    timeout-minutes: 10
+    steps:
+    - name: 🔍 Portas publicadas dos dois hosts
+      env:
+        PORTAINER_BASE_URL: ${{ secrets.PORTAINER_BASE_URL }}
+        PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
+      run: "\nset +e\nAUTH=(-H \"X-API-Key: ${PORTAINER_API_KEY}\" -H \"Referer: ${PORTAINER_BASE_URL}\"\
+        )\nfor ep in 10 11 8; do\n  API=\"${PORTAINER_BASE_URL}/api/endpoints/${ep}/docker\"\
+        \n  echo \"== endpoint $ep\"\n  curl -sS --max-time 20 \"${AUTH[@]}\" \"${API}/containers/json\"\
+        \ > /tmp/ps.json\n  python3 -c '\nimport json\nfor c in json.load(open(\"\
+        /tmp/ps.json\")):\n    ports = sorted({str(p.get(\"PublicPort\")) + \"/\"\
+        \ + p.get(\"Type\",\"\") for p in (c.get(\"Ports\") or []) if p.get(\"PublicPort\"\
+        )})\n    print(\"  \", \",\".join(c.get(\"Names\") or []), (c.get(\"Image\"\
+        ) or \"\").split(\"/\")[-1], \"->\", \" \".join(ports))\n'\ndone\necho \"\
+        == 80/443 de cada IP, de dentro do runner\"\nfor ip in 31.220.102.169; do\n\
+        \  for p in 80 443 22; do\n    timeout 6 bash -c \"exec 3<>/dev/tcp/$ip/$p\"\
+        \ 2>/dev/null && echo \"  $ip:$p abre\" || echo \"  $ip:$p não abre\"\n  done\n\
+        done\necho \"== as portas Alt-Svc/ALPN do cert do enois.ia.br chegam no backend?\"\
+        \nfor i in 1 2 3; do\n  S=$(date +%s)\n  curl -sS -o /dev/null -w \"  https://enois.ia.br\
+        \ -> %{http_code} em %{time_total}s (ip %{remote_ip})\\n\" -m 65 https://enois.ia.br/\
+        \ 2>&1 | tail -1\n  E=$(date +%s); echo \"  levou $((E-S))s\"\ndone\necho\
+        \ \"== e o backend por nome?\"\ncurl -sS -o /dev/null -w \"  https://api.enois.ia.br/api/actuator/health\
+        \ -> %{http_code} em %{time_total}s\\n\" -m 40 https://api.enois.ia.br/api/actuator/health\
+        \ 2>&1 | tail -1\ncurl -sS -o /dev/null -w \"  https://enois-api-qa.b7cloud.tech/api/actuator/health\
+        \ -> %{http_code} em %{time_total}s\\n\" -m 20 https://enois-api-qa.b7cloud.tech/api/actuator/health\
+        \ 2>&1 | tail -1\nexit 0\n"
+'on':
+  workflow_dispatch: null
+  push:
+    branches:
+    - sonda-backend-ports
