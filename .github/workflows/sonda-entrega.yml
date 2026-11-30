@@ -1,24 +1,29 @@
 name: sonda-entrega
+
 on:
-  workflow_dispatch: ''
+  workflow_dispatch:
   push:
-    branches:
-    - sonda-entrega
+    branches: [sonda-entrega]
+
 permissions:
   contents: read
+
 jobs:
   sonda:
     runs-on: ubuntu-latest
-    timeout-minutes: '10'
+    timeout-minutes: 10
     steps:
-    - name: 🔍 Procurar o traefik e testar de cada host
-      env:
-        PORTAINER_BASE_URL: ${{ secrets.PORTAINER_BASE_URL }}
-        PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
-      run: "set +e\nAUTH=(-H \"X-API-Key: ${PORTAINER_API_KEY}\" -H \"Referer: ${PORTAINER_BASE_URL}\"\
-        )\n\necho \"== endpoints\"\ncurl -sS --max-time 20 \"${AUTH[@]}\" \"${PORTAINER_BASE_URL}/api/endpoints\"\
-        \ \\\n  | python3 -c 'import json,sys; [print(e[\"Id\"], e.get(\"Name\"),\
-        \ e.get(\"Status\"), e.get(\"URL\")) for e in json.load(sys.stdin)]'\n\nfor\
-        \ EP in 1 4 6 7 8 10 11; do\n  echo \"== endpoint $EP: containers\"\n  curl\
-        \ -sS --max-time 20 \"${AUTH[@]}\" \"${PORTAINER_BASE_URL}/api/endpoints/${EP}/docker/containers/json?all=1\"\
-        \ > /tmp/c.json\n  grep -o \"Image[^,]*\" /tmp/c.json | head -30\ndone\n"
+      - name: Listar containers de cada endpoint
+        env:
+          PORTAINER_BASE_URL: ${{ secrets.PORTAINER_BASE_URL }}
+          PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
+        run: |
+          set +e
+          AUTH=(-H "X-API-Key: ${PORTAINER_API_KEY}" -H "Referer: ${PORTAINER_BASE_URL}")
+          curl -sS --max-time 20 "${AUTH[@]}" "${PORTAINER_BASE_URL}/api/endpoints" -o /tmp/eps.json
+          grep -o '"Name":"[^"]*"\|"Id":[0-9]*\|"Status":[0-9]*' /tmp/eps.json | head -60
+          for EP in 1 4 6 7 8 10 11; do
+            echo "== endpoint $EP"
+            curl -sS --max-time 20 "${AUTH[@]}" "${PORTAINER_BASE_URL}/api/endpoints/${EP}/docker/containers/json?all=1" -o /tmp/c.json
+            grep -o '"Image":"[^"]*"\|"Names":\[[^]]*\]' /tmp/c.json | head -40
+          done
