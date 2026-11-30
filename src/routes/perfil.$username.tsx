@@ -92,6 +92,7 @@ import { withoutRepeatedPosts } from "@/lib/feed/repeated-posts";
 import { croppedFile } from "@/lib/media/cropped-file";
 import { connectionAction } from "@/lib/network/connection-action";
 import { buildShareTags } from "@/lib/open-graph";
+import { useMyPortfolioEntry } from "@/lib/portfolio/use-my-portfolio-entry";
 import { authorNameStyle } from "@/lib/profile-name-style";
 import { resolveProfileLook } from "@/lib/profile/profile-look";
 import { profileQueries } from "@/lib/query-options/profiles";
@@ -228,6 +229,9 @@ function Profile() {
 
   const user = liveProfile ?? loaderUser;
   const isOwnProfile = me?.id === user.id;
+  // O editor do portfólio fica a um clique do próprio perfil, publicado ou não: até a primeira
+  // publicação, a entrada do feed e a do Explorar não existem, e a página ficava sem caminho.
+  const myPortfolio = useMyPortfolioEntry();
   // The professional side is a separate interface: on the own profile this is the way across.
   const professional = useProfessionalIdentity();
 
@@ -649,6 +653,7 @@ function Profile() {
                       onEditBioHtml={() => setBioOpen(true)}
                       onEditAppearance={() => setAppearanceOpen(true)}
                       onEditLook={() => setLookOpen(true)}
+                      portfolio={myPortfolio.isSuccess ? { href: "/portfolio/editar" } : null}
                       photoBusy={avatarUpload.status === "uploading"}
                       coverBusy={bannerUpload.status === "uploading"}
                       professional={

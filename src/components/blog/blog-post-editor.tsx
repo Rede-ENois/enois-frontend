@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 
+import { BLOG_CONTENT_MAX_LENGTH } from "@/constants/blog";
 import { texts } from "@/texts";
 import type { BlogPost } from "@/types/application/blog/blog-post";
 import type { BlogPostFormat } from "@/types/application/blog/blog-post-format";
@@ -322,7 +323,7 @@ export function BlogPostEditor({
                   onChange={(value) => setBody(value)}
                   placeholder={texts.blog.editor.textHint}
                   className="min-h-[60vh] rounded-2xl border border-border bg-muted/40 px-3 py-2 text-sm font-normal"
-                  maxLength={20_000}
+                  maxLength={BLOG_CONTENT_MAX_LENGTH}
                   toolbar
                 />
               )}
@@ -341,7 +342,7 @@ export function BlogPostEditor({
               }
               emptyPreview="Cole um HTML para ver a pré-visualização."
               frameTitle={texts.blog.newPost}
-              maxLength={20_000}
+              maxLength={BLOG_CONTENT_MAX_LENGTH}
               previewClassName="-mx-3 -mb-3 mt-3 h-[60vh] w-full"
             />
           )}
