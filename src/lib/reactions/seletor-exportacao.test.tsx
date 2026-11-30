@@ -11,7 +11,6 @@ import { ReactionPicker } from "@rede-enois/design-system/domain";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { FAVORITAS_PADRAO } from "./favoritas";
 import { useReactionPickerFavorites } from "./reaction-picker-favorites";
 import { useEnoisReactionGlyphs } from "./use-enois-reaction-glyphs";
 
@@ -98,7 +97,7 @@ describe("seletor do design system, com a passada da página", () => {
   });
 
   beforeEach(() => {
-    useReacoesFavoritasStore.setState({ favoritas: [...FAVORITAS_PADRAO], escolheu: false });
+    useReacoesFavoritasStore.setState({ ultimas: [] });
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
@@ -149,8 +148,8 @@ describe("seletor do design system, com a passada da página", () => {
     }
   });
 
-  it("com a escolha feita, o compacto põe as favoritas na frente sem tocar no texto das casas", async () => {
-    useReacoesFavoritasStore.setState({ favoritas: ["LAUGH", "LIKE"], escolheu: true });
+  it("com uso guardado, o compacto põe as últimas na frente sem tocar no texto das casas", async () => {
+    useReacoesFavoritasStore.setState({ ultimas: ["LAUGH", "LIKE"] });
     await abrir();
 
     expect(popover()?.getAttribute("data-reaction-favoritas-fileira")).toBe("sim");
