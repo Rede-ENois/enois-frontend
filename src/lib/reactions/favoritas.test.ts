@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   FAVORITAS_MAX,
-  FAVORITAS_PADRAO,
   ehTipoDeReacao,
   fileiraDasUltimas,
   reacaoDoCodigo,
@@ -78,8 +77,8 @@ describe("usarReacao", () => {
 describe("fileiraDasUltimas", () => {
   const SELETOR = ["LIKE", "HEART_PURPLE", "LOVE", "LAUGH", "ROFL", "WOW"];
 
-  it("sem uso guardado, mostra o padrão (joinha e coração roxo)", () => {
-    expect(fileiraDasUltimas([], SELETOR)).toEqual([...FAVORITAS_PADRAO]);
+  it("sem uso guardado, não há fileira (o compacto fica como o design system desenha)", () => {
+    expect(fileiraDasUltimas([], SELETOR)).toEqual([]);
   });
 
   it("mostra as últimas usadas na ordem delas", () => {
@@ -93,7 +92,7 @@ describe("fileiraDasUltimas", () => {
     ]);
   });
 
-  it("nada válido guardado cai no padrão", () => {
-    expect(fileiraDasUltimas(["APOSENTADA"], SELETOR)).toEqual([...FAVORITAS_PADRAO]);
+  it("nada válido guardado também deixa a fileira vazia", () => {
+    expect(fileiraDasUltimas(["APOSENTADA"], SELETOR)).toEqual([]);
   });
 });

@@ -84,6 +84,33 @@ describe("store de reações favoritas", () => {
     }
   });
 
+  it("tira do navegador o formato antigo e deixa só as últimas (quem já tinha favoritas)", async () => {
+    // O formato da estrela ficava gravado junto: depois da leitura, o arquivo fica só com as últimas.
+    semear({ favoritas: ["LAUGH", "LIKE"], escolheu: true, ultimas: ["WOW", "LIKE"] });
+    await hidratarReacoesFavoritas();
+    expect(useReacoesFavoritasStore.getState().ultimas).toEqual(["WOW", "LIKE"]);
+    expect(JSON.parse(falso.armazenamento.getItem(CHAVE) ?? "{}").state).toEqual({
+      ultimas: ["WOW", "LIKE"],
+    });
+  });
+
+  it("sem nada de útil no arquivo antigo, as últimas só aparecem depois do primeiro uso", async () => {
+    semear({ favoritas: ["LAUGH", "LIKE"], escolheu: true });
+    await hidratarReacoesFavoritas();
+    expect(useReacoesFavoritasStore.getState().ultimas).toEqual([]);
+    expect(JSON.parse(falso.armazenamento.getItem(CHAVE) ?? "{}").state).toEqual({ ultimas: [] });
+    // O primeiro uso grava a fileira nova (e a próxima hidratação a traz).
+    useReacoesFavoritasStore.getState().usar("LOVE");
+    await hidratarReacoesFavoritas();
+    expect(useReacoesFavoritasStore.getState().ultimas).toEqual(["LOVE"]);
+  });
+
+  it("um arquivo quebrado no navegador não derruba a leitura", async () => {
+    falso.armazenamento.setItem(CHAVE, "{nao-e-json");
+    await expect(hidratarReacoesFavoritas()).resolves.toBeUndefined();
+    expect(useReacoesFavoritasStore.getState().ultimas).toEqual([]);
+  });
+
   it("usar põe a reação na frente e sobe a que já estava lá", () => {
     useReacoesFavoritasStore.getState().usar("LOVE");
     expect(useReacoesFavoritasStore.getState().ultimas).toEqual(["LOVE"]);
