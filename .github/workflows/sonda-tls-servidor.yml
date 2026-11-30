@@ -1,0 +1,67 @@
+name: sonda-tls-servidor
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [sonda-tls-servidor]
+
+permissions:
+  contents: read
+
+jobs:
+  sonda:
+    runs-on: [self-hosted, enois, docker-prod4]
+    timeout-minutes: 10
+    steps:
+      - name: 🔍 Qual servidor TLS atende o enois.ia.br
+        env:
+          PORTAINER_BASE_URL: ${{ secrets.PORTAINER_BASE_URL }}
+          PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
+        run: |
+          set +e
+          AUTH=(-H "X-API-Key: ${PORTAINER_API_KEY}" -H "Referer: ${PORTAINER_BASE_URL}")
+
+          echo "== o que o navegador recebe no enois.ia.br com HTTP/1.0 curto"
+          curl -sS -o /dev/null -w 'code=%{http_code} remote=%{remote_ip} tls=%{time_appconnect} ttfb=%{time_starttransfer}\n' --http1.0 -m 15 https://enois.ia.br/ 2>&1 | tail -2
+          curl -sS -o /dev/null -w 'code=%{http_code} remote=%{remote_ip} tls=%{time_appconnect} ttfb=%{time_starttransfer}\n' -m 15 https://enois.ia.br/feed 2>&1 | tail -2
+
+          echo "== em que porta o SSH do node1 mora (o 443 pode estar repassado pra la)"
+          for ep in 10 11 8; do
+            API="${PORTAINER_BASE_URL}/api/endpoints/${ep}/docker"
+            echo "-- endpoint $ep"
+            IDS=$(curl -sS --max-time 20 "${AUTH[@]}" "${API}/containers/json" | python3 -c 'import json,sys; print(" ".join(c.get("Id","") for c in json.load(sys.stdin)))')
+            for id in $IDS; do
+              PORT=$(curl -sS --max-time 20 "${AUTH[@]}" "${API}/containers/${id}/json" > /tmp/c.json && python3 -c 'import json; d=json.load(open("/tmp/c.json")); print((d.get("Config") or {}).get("Hostname"))')
+              # o sshd roda como processo do host, não do container; procuramos a porta publicada do 22
+              curl -sS --max-time 20 "${AUTH[@]}" "${API}/containers/${id}/json" | python3 -c '
+              import json,sys
+              d = json.load(sys.stdin)
+              ports = (d.get("HostConfig") or {}).get("PortBindings") or {}
+              print("   ", (d.get("Name") or "?"), ports)
+              '
+            done
+          done
+
+          echo "== a sonda de rede interna do Portainer vê a porta 22 do node1?"
+          for ep in 10 11 8; do
+            for port in 22 443 80; do
+              curl -sS --max-time 40 -o /tmp/pr.json -w "" -X POST "${AUTH[@]}" -H "Content-Type: application/json" \
+                "${PORTAINER_BASE_URL}/api/endpoints/${ep}/docker/containers/json" > /dev/null 2>&1
+            done
+          done
+          echo "(o Portainer não expõe checker de porta pela API; seguimos com o SSH de teste)"
+
+          echo "== SSH de dentro do runner (só apresentação de chave, sem shell remoto: -o BatchMode e comando 'true')"
+          for host in 31.220.102.169 localhost 127.0.0.1; do
+            timeout 8 bash -c "exec 3<>/dev/tcp/${host}/22" 2>/dev/null && echo "  SSH ABRE em ${host}:22" || echo "  SSH não abre em ${host}:22"
+          done
+          echo "chaves do runner:"; ls -la ~/.ssh 2>/dev/null | head -10
+
+          echo "== o Portainer guarda HTTPS sozinho? (as portas dele no host)"
+          for ep in 1 10; do
+            curl -sS --max-time 20 "${AUTH[@]}" "${PORTAINER_BASE_URL}/api/endpoints/${ep}/docker/info" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("   ep", d.get("Name"), (d.get("OperatingSystem") or ""))' 2>/dev/null
+          done
+
+          echo "== TLS do enois.ia.br tem ALPN h2 (provável Caddy) e responde 404 por fora do node1"
+          echo | timeout 10 openssl s_client -connect 31.220.102.169:443 -servername enois.ia.br -alpn h2,http/1.1 2>&1 | grep -E "ALPN protocol" | head -2
+          exit 0
