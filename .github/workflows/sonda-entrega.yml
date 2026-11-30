@@ -31,8 +31,9 @@ jobs:
           for EP in 1 4 6 7 8 10 11; do
             echo "== endpoint $EP: containers"
             curl -sS --max-time 20 "${AUTH[@]}" "${PORTAINER_BASE_URL}/api/endpoints/${EP}/docker/containers/json?all=1" \
-              | python3 -c 'import json,sys
-try: l=json.load(sys.stdin)
-except Exception: sys.exit()
-for c in l: print("  ", c.get("Names"), c.get("Image"), c.get("State"), c.get("Ports"))' 2>/dev/null
+              > /tmp/c.json
+            python3 -c 'import json
+try: l=json.load(open("/tmp/c.json"))
+except Exception: l=[]
+for c in l: print("  ", c.get("Names"), c.get("Image"), c.get("State"), c.get("Ports"))'
           done
