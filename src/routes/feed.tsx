@@ -806,8 +806,8 @@ export function Home() {
     publishingRef.current = true;
     const formData = new FormData(event.currentTarget);
     setPublishError(null);
-    // Publicação replicada sai como BUSINESS: é o tipo que o perfil profissional assina e o que
-    // o feed corporativo lista (#723).
+    // Espelho no feed profissional (#723 / #1248): o post social permanece social; o backend
+    // cria a cópia BUSINESS quando alsoCorporate=true (não forçar type BUSINESS aqui).
     const replicada = crossPosting;
     try {
       let mediaIds: string[] = [];
@@ -816,7 +816,7 @@ export function Home() {
       }
       const result = await createPost.mutateAsync({
         content: pageMode ? "" : content,
-        type: replicada ? "BUSINESS" : resolvedPostType,
+        type: resolvedPostType,
         mediaIds,
         mediaSpoiler,
         ...(pageMode ? { pageHtml } : {}),
@@ -825,13 +825,14 @@ export function Home() {
         mentionedUserIds: pageMode ? [] : mentionedUserIds,
         topic,
         website: String(formData.get("website") ?? ""),
+        ...(replicada ? { alsoCorporate: true } : {}),
       });
       if (result.failure !== null) {
         throw result.failure;
       }
       const created = result.post;
-      // "Também no LinkedIn": só para publicações da identidade PROFISSIONAL (o perfil pessoal
-      // nunca compartilha no LinkedIn), replicadas no feed profissional inclusive.
+      // "Também no LinkedIn": só quando a identidade ativa é PROFISSIONAL. Cross-post a partir
+      // do social deixa o `created` como post social — não oferecer LinkedIn nesse caso.
       setDraft("");
       setMentionedUserIds([]);
       setPostType("INSIGHT");
@@ -843,7 +844,12 @@ export function Home() {
       // Publicou: o rascunho não tem mais o que guardar.
       setRascunhoSalvoEm(null);
       void feedApi.discardDraft().catch(() => {});
-      void handlePublished(created?.id ?? null, postType === "BUSINESS" || replicada);
+      if (replicada) {
+        void queryClient.invalidateQueries({
+          queryKey: feedQueryKey("CORPORATE", undefined, undefined),
+        });
+      }
+      void handlePublished(created?.id ?? null, identity === "CORPORATE");
     } catch (err) {
       // Replicar sem perfil profissional ativo: a oferta desmarcou (o post segue no feed social
       // ao enviar de novo); qualquer outro erro fica na mensagem da publicação.

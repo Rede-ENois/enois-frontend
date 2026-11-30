@@ -14,8 +14,8 @@ import { Home } from "./feed";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 /**
- * #723: a oferta de publicar também no feed profissional. Marcada, a publicação sai como
- * BUSINESS (é o tipo que o perfil profissional assina); recusada pelo backend, a oferta
+ * #723 / #1248: oferta de publicar também no feed profissional. Marcada, o payload mantém o
+ * tipo social e envia `alsoCorporate: true` (o backend espelha em BUSINESS). Recusada, a oferta
  * desmarca sozinha para o post ainda sair no feed social.
  */
 
@@ -195,7 +195,7 @@ describe("publicar também no feed profissional", () => {
     vi.clearAllMocks();
     mocks.draft.value = "";
     mocks.postType.value = "INSIGHT";
-    mocks.create.mockResolvedValue({ id: "p1", type: "BUSINESS" });
+    mocks.create.mockResolvedValue({ id: "p1", type: "INSIGHT" });
     localStorage.setItem("connect-grow-last-topic", "TECNOLOGIA");
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     host = document.createElement("div");
@@ -211,7 +211,7 @@ describe("publicar também no feed profissional", () => {
     localStorage.clear();
   });
 
-  it("nasce desmarcada e, quando marcada, a publicação sai como BUSINESS", async () => {
+  it("nasce desmarcada e, quando marcada, manda alsoCorporate com o tipo social", async () => {
     await mount();
     expect(host.textContent).toContain("Publicar também no feed profissional");
     await act(async () =>
@@ -228,11 +228,12 @@ describe("publicar também no feed profissional", () => {
     expect(mocks.create).toHaveBeenCalledTimes(1);
     expect(mocks.create.mock.calls[0]![0]).toMatchObject({
       content: "novo projeto",
-      type: "BUSINESS",
+      type: "PROJECT",
+      alsoCorporate: true,
     });
   });
 
-  it("desmarcada (o padrão), a publicação fica no tipo do feed social", async () => {
+  it("desmarcada (o padrão), a publicação fica no tipo do feed social sem alsoCorporate", async () => {
     await mount();
     await act(async () =>
       host.querySelector<HTMLButtonElement>('[data-testid="pick-type"]')!.click(),
@@ -244,6 +245,7 @@ describe("publicar também no feed profissional", () => {
 
     expect(mocks.create).toHaveBeenCalledTimes(1);
     expect(mocks.create.mock.calls[0]![0]).toMatchObject({ type: "PROJECT" });
+    expect(mocks.create.mock.calls[0]![0]).not.toHaveProperty("alsoCorporate");
   });
 
   it("sem perfil profissional ativo, a recusa desmarca a oferta e explica", async () => {
@@ -258,7 +260,10 @@ describe("publicar também no feed profissional", () => {
     await submit();
 
     expect(mocks.create).toHaveBeenCalledTimes(1);
-    expect(mocks.create.mock.calls[0]![0]).toMatchObject({ type: "BUSINESS" });
+    expect(mocks.create.mock.calls[0]![0]).toMatchObject({
+      type: "INSIGHT",
+      alsoCorporate: true,
+    });
     expect(checkbox()?.checked).toBe(false);
     const alert = host.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain(texts.feed.composer.crossPost.noProfile);
@@ -269,5 +274,6 @@ describe("publicar também no feed profissional", () => {
     await submit();
     expect(mocks.create).toHaveBeenCalledTimes(2);
     expect(mocks.create.mock.calls[1]![0]).toMatchObject({ type: "INSIGHT" });
+    expect(mocks.create.mock.calls[1]![0]).not.toHaveProperty("alsoCorporate");
   });
 });
