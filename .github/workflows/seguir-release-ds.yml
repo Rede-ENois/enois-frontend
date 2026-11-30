@@ -75,6 +75,29 @@ jobs:
             exit 0
           fi
 
+          # O `ds-release` chega quando a tag é criada no design system, e o publish daquela tag
+          # roda em paralelo: em 2026-11-30 09:15 o front instalou 0.48.7 quatro segundos antes de o
+          # publish começar e o lock falhou com `ETARGET: No matching version found`. Esperar o
+          # pacote existir no registry é o que separa "a versão saiu" de "a versão já está baixável".
+          #
+          # Teto de 10 min: um publish que não sai não pode prender a fila do lock para sempre; se
+          # estourar, o passo falha dizendo qual versão não apareceu.
+          espera_no_registro() {
+            local tentativa
+            for tentativa in $(seq 1 60); do
+              if npm view "@rede-enois/design-system@$versao" version >/dev/null 2>&1; then
+                echo "design system $versao disponível no registry (tentativa $tentativa)."
+                return 0
+              fi
+              echo "design system $versao ainda não publicado (tentativa $tentativa/60); aguardando 10s."
+              sleep 10
+            done
+            echo "::error::@rede-enois/design-system@$versao não apareceu no registry em 10 minutos."
+            return 1
+          }
+
+          espera_no_registro
+
           npm install "@rede-enois/design-system@$versao" --save --package-lock-only --ignore-scripts --no-audit --no-fund
           npm ci --ignore-scripts --no-audit --no-fund
 
