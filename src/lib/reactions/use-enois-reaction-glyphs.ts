@@ -97,18 +97,14 @@ function syncElementGlyph(element: Element): void {
   if (element.hasAttribute("data-reaction-emoji")) {
     const pickerType = element.getAttribute("data-reaction-emoji");
     if (pickerType && Object.hasOwn(REACTION_LABELS, pickerType)) {
-      element.setAttribute("data-enois-reaction-glyph", pickerType);
+      // A casa do seletor é do CSS: o `data-reaction-emoji` pinta a figura, e o texto dela é o do
+      // design system. O leitor não mexe no texto — trocá-lo pela figura de outro tipo, ou tirá-lo
+      // de dentro da casa, deixava a grade sem figura no primeiro clique (#1226). Só o tooltip vem
+      // daqui, que não é nó do React.
       const label = REACTION_LABELS[pickerType];
       if (element.getAttribute("title") !== label) {
         element.setAttribute("title", label);
       }
-      // O coração roxo chega como o caminho da figura: o botão com só ele fica sem figura no
-      // CSS, que pinta pelo emoji, e o leitor de tela lê o nome de arquivo.
-      const figura =
-        pickerType === PURPLE_HEART_REACTION
-          ? PURPLE_HEART_EMOJI
-          : REACTION_FIGURE_EMOJIS[pickerType as ReactionType];
-      if (figura && element.textContent?.trim() !== figura) element.textContent = figura;
     }
     return;
   }

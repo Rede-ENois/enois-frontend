@@ -1,5 +1,6 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 
+import { texts } from "@/texts";
 import type { PortfolioMedia } from "@/types/application/portfolio/portfolio-media";
 import type { PortfolioPages } from "@/types/application/portfolio/portfolio-pages";
 import type { PublishedPortfolio } from "@/types/application/portfolio/published-portfolio";
@@ -8,6 +9,7 @@ import { PortfolioShowcase } from "@rede-enois/design-system/domain";
 import { mediaApi, projectsApi } from "@/lib/api";
 import { resolveCdnUrl } from "@/lib/api/media";
 import { firstPageUrl, serveObject } from "@/lib/portfolio/portfolio-pages";
+import { usePortfolioShare } from "@/lib/portfolio/portfolio-share";
 import {
   mediaIdsOf,
   mediaKindOf,
@@ -48,6 +50,7 @@ export function PublicPortfolio({
   );
 
   const mediaIds = mediaIdsOf(portfolio.blocks);
+  const share = usePortfolioShare(username, texts.portfolio.seoTitle(name));
 
   const projects = useQuery({
     queryKey: ["user-projects", username],
@@ -100,6 +103,8 @@ export function PublicPortfolio({
       renderHtmlFrame={(props) => <SandboxedHtmlFrame {...props} />}
       // O PDF é a impressão do navegador: a vitrine aberta vira arquivo em "salvar como PDF".
       onPrint={() => window.print()}
+      onShare={() => void share.share()}
+      shareStatus={share.status}
     />
   );
 }

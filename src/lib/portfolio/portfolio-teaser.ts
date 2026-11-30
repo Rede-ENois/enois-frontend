@@ -5,6 +5,7 @@ import type { Profile } from "@/types/application/profile/profile";
 import type { PortfolioExploreCard } from "@rede-enois/design-system/domain";
 
 import { ApiError } from "../api-client";
+import { dataCurta } from "../date/format";
 
 const ENTITIES: Record<string, string> = {
   "&nbsp;": " ",
@@ -61,21 +62,26 @@ export function portfolioTeaserOf(
     username: profile.username,
     name: profile.name,
     avatarUrl: profile.avatar,
+    title: titleOf(portfolio.html),
     headline: headlineOf(portfolio.html),
+    publishedAt: dataCurta(portfolio.publishedAt) || null,
     href: portfolioHref(profile.username),
   };
 }
 
 /**
- * Uma vitrine do catálogo no formato do Explorar. O título da página passa por `headlineOf` porque
- * o servidor só garante texto depois das tags, não que ele caiba no card.
+ * Uma vitrine do catálogo no formato do Explorar. O servidor manda o título da página (que serve
+ * de título e de primeira frase) já em texto, mas sem limite de tamanho: ele passa por `headlineOf`
+ * para caber no card.
  */
 export function showcaseTeaserOf(showcase: PortfolioShowcaseSummary): PortfolioExploreCard {
   return {
     username: showcase.username,
     name: showcase.name,
     avatarUrl: showcase.avatarUrl,
+    title: showcase.title ? headlineOf(showcase.title) : null,
     headline: headlineOf(showcase.title),
+    publishedAt: dataCurta(showcase.publishedAt) || null,
     href: portfolioHref(showcase.username),
   };
 }
