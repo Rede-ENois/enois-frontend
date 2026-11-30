@@ -56,9 +56,9 @@ function NotificationsPage() {
         <NotificationsPanel
           {...panel}
           variant="page"
-          hasMore={list.hasNextPage}
+          hasMoreByTab={list.hasMoreByTab}
           loadingMore={list.isFetchingNextPage}
-          onLoadMore={() => void list.fetchNextPage()}
+          onLoadMore={(tab) => void list.fetchNextPageOf(tab)}
         />
       </div>
     </AppContainer>

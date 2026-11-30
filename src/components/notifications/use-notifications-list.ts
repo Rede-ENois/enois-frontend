@@ -4,7 +4,7 @@ import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 
 import type { PageResponse } from "@/types/application/api/page-response";
 import type { Notification } from "@/types/application/notification/notification";
-import type { InterfaceContext } from "@rede-enois/design-system/domain";
+import type { InterfaceContext, NotificationTab } from "@rede-enois/design-system/domain";
 
 import { notificationsApi } from "@/lib/api";
 import { useInboxPollInterval } from "@/lib/message-stream";
@@ -95,12 +95,16 @@ export function useNotificationsList(context: InterfaceContext, enabled = true) 
     latest: mergeNotices(
       lists.map((list) => list.data?.pages[0]?.items.slice(0, PREVIEW_SIZE) ?? []),
     ),
-    hasNextPage: lists.some((list) => list.hasNextPage),
+    hasMoreByTab: {
+      novas: unreadFirst.hasNextPage && endsInUnread(unreadFirst.data?.pages),
+      historico: recent.hasNextPage,
+    },
     isFetching: lists.some((list) => list.isFetching),
+    // Cada clique avança uma lista só, então a união já é a lista da aba clicada. O painel tem um
+    // único `loadingMore` e não conta qual aba está aberta.
     isFetchingNextPage: lists.some((list) => list.isFetchingNextPage),
-    // O frontend não sabe qual aba do painel está aberta: "Carregar mais" avança as duas listas.
-    fetchNextPage: () =>
-      Promise.all(lists.filter((list) => list.hasNextPage).map((list) => list.fetchNextPage())),
+    fetchNextPageOf: (tab: Exclude<NotificationTab, "solicitacoes">) =>
+      (tab === "novas" ? unreadFirst : recent).fetchNextPage(),
     refetch,
   };
 }
@@ -119,6 +123,15 @@ function mergeNotices(pages: Notification[][]): Notification[] {
     if (isFirstOrReadVersion(notice, byId.get(notice.id))) byId.set(notice.id, notice);
   }
   return [...byId.values()].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+}
+
+/**
+ * Se o último aviso carregado da lista de não lidos primeiro ainda é não lido. O servidor manda os
+ * não lidos antes dos lidos, então um lido no fim do que já veio quer dizer que não sobrou não lido
+ * nas páginas seguintes. Sem páginas, ou com a última vazia, não há o que oferecer.
+ */
+function endsInUnread(pages: PageResponse<Notification>[] | undefined): boolean {
+  return pages?.at(-1)?.items.at(-1)?.read === false;
 }
 
 function isFirstOrReadVersion(notice: Notification, known: Notification | undefined): boolean {

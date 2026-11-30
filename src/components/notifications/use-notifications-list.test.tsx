@@ -169,7 +169,7 @@ describe("lista de avisos compartilhada", () => {
       nextCursor: null,
     });
     await act(async () => {
-      await page.fetchNextPage();
+      await page.fetchNextPageOf("historico");
     });
     await flush();
 
@@ -347,22 +347,24 @@ describe("lista de avisos compartilhada", () => {
     expect(page.items.map((item) => [item.id, item.read])).toEqual([["same", true]]);
   });
 
-  it("carregar mais avança cada lista pelo próprio cursor e só a que tem próxima página", async () => {
+  it("carregar mais em Novas pede só a lista de não lidos primeiro, pelo cursor dela", async () => {
     mocks.live.mockReturnValue(true);
     serveLists({
       unreadFirst: [
         { items: [notice("u1", false, "2026-11-02T09:00:00Z")], nextCursor: "proxima-de-novas" },
         { items: [notice("u2", false, "2026-11-01T09:00:00Z")], nextCursor: null },
       ],
-      recent: [{ items: [notice("r1", true, "2026-11-02T10:00:00Z")], nextCursor: null }],
+      recent: [
+        { items: [notice("r1", true, "2026-11-02T10:00:00Z")], nextCursor: "proxima-do-historico" },
+      ],
     });
     await render();
-    expect(page.hasNextPage).toBe(true);
+    expect(page.hasMoreByTab.novas).toBe(true);
     // Esquece as buscas da montagem: daqui para frente, só conta o que "Carregar mais" pedir.
     mocks.list.mockClear();
 
     await act(async () => {
-      await page.fetchNextPage();
+      await page.fetchNextPageOf("novas");
     });
     await flush();
 
@@ -370,13 +372,15 @@ describe("lista de avisos compartilhada", () => {
       unreadFirst: true,
     });
     expect(page.items.map((item) => item.id)).toEqual(["r1", "u1", "u2"]);
-    expect(page.hasNextPage).toBe(false);
+    expect(page.hasMoreByTab).toEqual({ novas: false, historico: true });
   });
 
-  it("carregar mais na lista que alimenta o Histórico devolve o cursor dela, sem pedir os não lidos primeiro", async () => {
+  it("carregar mais no Histórico pede só a lista que o alimenta, pelo cursor dela", async () => {
     mocks.live.mockReturnValue(true);
     serveLists({
-      unreadFirst: [{ items: [], nextCursor: null }],
+      unreadFirst: [
+        { items: [notice("u1", false, "2026-11-02T09:00:00Z")], nextCursor: "proxima-de-novas" },
+      ],
       recent: [
         { items: [notice("r1", true, "2026-11-02T10:00:00Z")], nextCursor: "proxima-do-historico" },
         { items: [notice("r0", true, "2026-11-01T10:00:00Z")], nextCursor: null },
@@ -387,12 +391,50 @@ describe("lista de avisos compartilhada", () => {
     mocks.list.mockClear();
 
     await act(async () => {
-      await page.fetchNextPage();
+      await page.fetchNextPageOf("historico");
     });
     await flush();
 
     expect(mocks.list).toHaveBeenCalledExactlyOnceWith("proxima-do-historico", 10, "SOCIAL");
-    expect(page.items.map((item) => item.id)).toEqual(["r1", "r0"]);
+    expect(page.items.map((item) => item.id)).toEqual(["r1", "u1", "r0"]);
+  });
+
+  it("Novas só oferece mais enquanto o último aviso carregado da lista dela está não lido", async () => {
+    mocks.live.mockReturnValue(true);
+    serveLists({
+      unreadFirst: [
+        {
+          items: [
+            notice("u1", false, "2026-11-02T09:00:00Z"),
+            notice("r1", true, "2026-11-02T10:00:00Z"),
+          ],
+          nextCursor: "proxima-de-novas",
+        },
+      ],
+      recent: [{ items: [], nextCursor: null }],
+    });
+    await render();
+
+    expect(page.hasMoreByTab.novas).toBe(false);
+  });
+
+  it("Novas oferece mais quando a lista dela termina num não lido e tem próxima página", async () => {
+    mocks.live.mockReturnValue(true);
+    serveLists({
+      unreadFirst: [
+        {
+          items: [
+            notice("u1", false, "2026-11-02T09:00:00Z"),
+            notice("u2", false, "2026-11-01T09:00:00Z"),
+          ],
+          nextCursor: "proxima-de-novas",
+        },
+      ],
+      recent: [{ items: [], nextCursor: null }],
+    });
+    await render();
+
+    expect(page.hasMoreByTab.novas).toBe(true);
   });
 
   it("ler um aviso não faz o não lido seguinte sumir de Novas", async () => {
@@ -418,7 +460,7 @@ describe("lista de avisos compartilhada", () => {
     );
     await render();
     await act(async () => {
-      await page.fetchNextPage();
+      await page.fetchNextPageOf("novas");
     });
     await flush();
 
