@@ -41,20 +41,82 @@ export const useReacoesFavoritasStore = create<ReacoesFavoritasState>()(
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
       partialize: (s): ReacoesFavoritasStorageState => ({ ultimas: s.ultimas }),
-      merge: (guardado, atual) => {
-        const valor = (guardado ?? {}) as ReacoesFavoritasStorageState;
-        return { ...atual, ultimas: normalizar(valor.ultimas) };
-      },
+      merge: mergeDoPersist,
     },
   ),
 );
+
+/** As chaves do `enois-reacoes-favoritas` que o formato antigo (favorita escolhida à mão) gravava. */
+const CHAVES_DO_FORMATO_ANTIGO = ["favoritas", "escolheu"];
+
+/**
+ * Tira do navegador o que o formato antigo deixou.
+ *
+ * O `persist` só regrava quando o uso muda, então quem já tinha ajustado as favoritas por estrela
+ * ficaria com `favoritas`/`escolheu` no `localStorage` até reagir de novo. E a hidratação, sem nada
+ * novo para ler, pularia o aviso ao seletor — o reduzido desenharia com as últimas e mostraria a
+ * lista inteira do design system. Apagar o resto do formato antigo deixa o arquivo com as últimas só.
+ */
+function apagarFormatoAntigo(): void {
+  if (typeof localStorage === "undefined") return;
+  const guardado = lerChave();
+  if (!guardado) return;
+  let dados: unknown;
+  try {
+    dados = JSON.parse(guardado);
+  } catch {
+    return;
+  }
+  const estado = (dados as { state?: Record<string, unknown> } | null)?.state;
+  if (!estado || typeof estado !== "object") return;
+  if (!CHAVES_DO_FORMATO_ANTIGO.some((chave) => chave in estado)) return;
+  for (const chave of CHAVES_DO_FORMATO_ANTIGO) delete estado[chave];
+  localStorage.setItem(REACOES_FAVORITAS_STORAGE_KEY, JSON.stringify(dados));
+}
 
 /**
  * Traz as últimas reações guardadas para dentro do store.
  *
  * O store nasce sem ler o navegador (`skipHydration`) para desenhar sempre o mesmo HTML no servidor
- * e no primeiro render; a leitura acontece uma vez, depois da montagem, por quem monta o seletor.
+ * e no primeiro render; a leitura acontece depois da montagem, por quem monta o seletor.
+ *
+ * A leitura do navegador é feita aqui, e não pelo `rehydrate` do `persist`: um arquivo quebrado (ou
+ * uma leitura que deu erro) deixa o `persist` para sempre sem avisar que terminou, e aí a passada do
+ * seletor nunca vem e o reduzido não desenha. A forma do arquivo é a mesma do `persist`:
+ * `{ state, version }`; a mesa é o `merge` das opções dele.
  */
-export function hidratarReacoesFavoritas(): Promise<void> {
-  return Promise.resolve(useReacoesFavoritasStore.persist.rehydrate());
+export async function hidratarReacoesFavoritas(): Promise<void> {
+  apagarFormatoAntigo();
+  const dados = lerGuardado();
+  const estado = useReacoesFavoritasStore.getState();
+  useReacoesFavoritasStore.setState(
+    { ...estado, ...mergeDoPersist(dados?.state ?? undefined, estado) },
+    true,
+  );
+}
+
+/** O arquivo do navegador (`{ state, version }`); nada que não dê para ler vira arquivo vazio. */
+function lerGuardado(): { state?: unknown } | null {
+  const guardado = lerChave();
+  if (!guardado) return null;
+  try {
+    return JSON.parse(guardado) as { state?: unknown } | null;
+  } catch {
+    return null;
+  }
+}
+
+/** O texto da chave no navegador; sem navegador (ou sem permissão de leitura), nada. */
+function lerChave(): string | null {
+  try {
+    return localStorage.getItem(REACOES_FAVORITAS_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** O `merge` das opções do `persist`: o que o navegador guardou por cima do estado atual. */
+function mergeDoPersist<T>(guardado: unknown, atual: T): T {
+  const valor = (guardado ?? {}) as ReacoesFavoritasStorageState;
+  return { ...atual, ultimas: normalizar(valor.ultimas) };
 }
