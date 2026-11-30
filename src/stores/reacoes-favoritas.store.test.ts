@@ -2,9 +2,13 @@ import type { GradeDoHistorico } from "@/types/lib/reactions/grade-do-historico"
 import type { ReacoesFavoritasState } from "@/types/stores/reacoes-favoritas-state";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { FAVORITAS_MAX } from "@/lib/reactions/favoritas";
+import { FAVORITAS_MAX, casasDoCompacto } from "@/lib/reactions/favoritas";
 
-import { hidratarReacoesFavoritas, useReacoesFavoritasStore } from "./reacoes-favoritas.store";
+import {
+  HISTORICO_COMUM,
+  hidratarReacoesFavoritas,
+  useReacoesFavoritasStore,
+} from "./reacoes-favoritas.store";
 
 /**
  * O store resolve `window.localStorage` na importação, num ambiente sem DOM: o falso precisa
@@ -105,21 +109,19 @@ describe("store de reações favoritas", () => {
       },
     });
     await hidratarReacoesFavoritas();
-    // WOW e SAD só existem no painel do "+": não são casa do histórico desta.
-    expect(daCasa()?.ultimas).toEqual(["LIKE", "LOVE", "LAUGH", "ROFL"]);
-    // O arquivo tinha oito códigos: quatro casas, depois do corte e do descarte.
-    expect(daCasa()?.ultimas).toHaveLength(4);
+    // "curtida" e o arquivo não são reação do seletor; as outras são, e o limite corta as últimas.
+    expect(daCasa()?.ultimas).toEqual(["LIKE", "LOVE", "LAUGH", "ROFL", "WOW"]);
+    expect(daCasa()?.ultimas).toHaveLength(5);
   });
 
-  // Só as casas do compacto têm histórico: uma reação que só existe no painel do "+" (SKULL é uma
-  // delas, depois das cinco primeiras) não é história do reduzido.
-  it("a reação que só existe no painel do + não vira casa do histórico", async () => {
+  // A escolha feita no "+" também é uso: a reação que só existe lá (SKULL é uma delas) entra no
+  // histórico da casa, mas não vira casa própria.
+  it("a reação que só existe no painel do + entra no histórico da casa, sem virar casa", async () => {
     semear({
       grades: { LIKE: { ultimas: ["SKULL", "VIBE", "LIKE"] }, SKULL: { ultimas: ["LIKE"] } },
     });
     await hidratarReacoesFavoritas();
-    expect(daCasa()?.ultimas).toEqual(["LIKE"]);
-    // A casa SKULL guardada não entra (o que o store não conhece não vira histórico).
+    expect(daCasa()?.ultimas).toEqual(["SKULL", "VIBE", "LIKE"]);
     expect(useReacoesFavoritasStore.getState().grades).not.toHaveProperty("SKULL");
   });
 
@@ -150,8 +152,11 @@ describe("store de reações favoritas", () => {
       grades: { LIKE: { ultimas: ["WOW", "LIKE"] } },
     });
     await hidratarReacoesFavoritas();
-    expect(daCasa()?.ultimas).toEqual(["LIKE"]);
-    expect(noNavegador().state).toMatchObject({ grades: { LIKE: { ultimas: ["LIKE"] } } });
+    // A escolha feita no "+" (WOW) também é uso: a lista inteira volta como estava gravada.
+    expect(daCasa()?.ultimas).toEqual(["WOW", "LIKE"]);
+    expect(noNavegador().state).toMatchObject({
+      grades: { LIKE: { ultimas: ["WOW", "LIKE"] } },
+    });
     expect(noNavegador().state).not.toHaveProperty("favoritas");
     expect(noNavegador().state).not.toHaveProperty("escolheu");
   });
@@ -160,7 +165,9 @@ describe("store de reações favoritas", () => {
     semear({ favoritas: ["LAUGH", "LIKE"], escolheu: true });
     semAcoes((s) => ({ ...s, grades: {} }));
     await hidratarReacoesFavoritas();
-    expect(useReacoesFavoritasStore.getState().grades).toEqual({});
+    // As listas ficam vazias (a casa que o `persist` gravou ainda pode estar no arquivo, sem uso).
+    const grades = useReacoesFavoritasStore.getState().grades;
+    expect(Object.values(grades).every((g) => g.ultimas.length === 0)).toBe(true);
     // O primeiro uso grava o histórico no estado. Ele vai para o navegador junto com a passada do
     // `persist` que fica pendente da última escrita (e que pode ser a de um teste anterior): aqui
     // o teste não mexe no arquivo da chave — a gravação e a leitura são do `persist`.
@@ -207,10 +214,13 @@ describe("store de reações favoritas", () => {
     expect(daCasa("HEART_PURPLE")?.ultimas).toEqual(["LAUGH"]);
   });
 
-  it("o que só existe no painel do + não tem casa: não entra no histórico", () => {
+  it("o que só existe no painel do + entra no histórico sem mudar a fileira do reduzido", () => {
     useReacoesFavoritasStore.getState().usar("LIKE", "WOW");
+    expect(daCasa("LIKE")?.ultimas).toEqual(["WOW"]);
+    // O toque é só das casas do compacto: uma reação que o reduzido não desenha não é tocada.
+    const semToque = daCasa("LIKE");
     useReacoesFavoritasStore.getState().tocar("LIKE", "WOW");
-    expect(useReacoesFavoritasStore.getState().grades).toEqual({});
+    expect(daCasa("LIKE")).toBe(semToque);
   });
 
   it("o toque numa casa do compacto põe ela na frente e guarda a recência", () => {
@@ -228,10 +238,21 @@ describe("store de reações favoritas", () => {
     expect(daCasa()).toBe(antes);
   });
 
-  it("os toques guardados voltam, e o que não é casa sai", async () => {
-    semear({ grades: { LIKE: { ultimas: ["LIKE"], toques: { ROFL: 4, LAUGH: 2, WOW: 9 } } } });
+  it("os toques guardados voltam, e o que não é reação sai", async () => {
+    semear({
+      grades: { LIKE: { ultimas: ["LIKE"], toques: { ROFL: 4, LAUGH: 2, APOSENTADA: 9 } } },
+    });
     await hidratarReacoesFavoritas();
     expect(daCasa()?.toques).toEqual({ ROFL: 4, LAUGH: 2 });
+  });
+
+  it("o histórico comum guarda a escolha sem casa e não é casa de publicação", () => {
+    useReacoesFavoritasStore.getState().usar(HISTORICO_COMUM, "LIKE");
+    useReacoesFavoritasStore.getState().usar(HISTORICO_COMUM, "LOVE");
+    expect(daCasa(HISTORICO_COMUM)?.ultimas).toEqual(["LOVE", "LIKE"]);
+    // Ele não é a casa de nenhuma publicação: o reduzido não o desenha.
+    expect(casasDoCompacto()).not.toContain(HISTORICO_COMUM);
+    expect(useReacoesFavoritasStore.getState().grades).toHaveProperty(HISTORICO_COMUM);
   });
 
   it("grava o uso no navegador", () => {

@@ -44,11 +44,17 @@ export function anterioresDaFileira(ultimas: readonly string[], tipo: string): s
   return ultimas.filter((item) => item !== tipo && REACOES_OFICIAIS.has(item));
 }
 
+/** Uma reação que o seletor desenha (o compacto desenha as cinco primeiras, o "+" todas). */
+export function ehTipoDeReacao(valor: unknown): valor is string {
+  return typeof valor === "string" && Object.hasOwn(REACTION_PICKER_EMOJIS, valor);
+}
+
 /**
  * As casas do compacto, na ordem do design system: ele desenha as cinco primeiras e o "+".
  *
- * A casa é uma só: uma reação que não está nas casas do compacto (a lista inteira só abre pelo "+")
- * não é o histórico dele. As casas são lidas na hora (`casasDoCompacto`), não na importação: um
+ * O reduzido desenha essas cinco, mas a escolha feita no "+" também é uso: todas as reações do
+ * seletor entram no histórico, e o reduzido fica com as casas dele (a do "+" espera a próxima vez
+ * que o "+" abrir). As casas são lidas na hora (`casasDoCompacto`), não na importação: um
  * teste que isola o store com um simulacro do design system não deve derrubar quem lê o módulo.
  */
 export function casasDoCompacto(): string[] {

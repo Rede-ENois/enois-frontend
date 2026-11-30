@@ -2,6 +2,7 @@ import { useEffect } from "react";
 
 import { PURPLE_HEART_EMOJI, REACTION_PICKER_EMOJIS } from "@/constants/reaction-emojis";
 import {
+  HISTORICO_COMUM,
   REACOES_FAVORITAS_STORAGE_KEY,
   hidratarReacoesFavoritas,
   useReacoesFavoritasStore,
@@ -29,7 +30,7 @@ import { attachReactionPickerNav } from "@/lib/reactions/reaction-picker-nav";
 const POPOVER = "div[data-radix-popper-content-wrapper] > div";
 /** A casa que entrou na fileira do compacto: a marca é só daqui (o `data-filled` é do app). */
 export const FILEIRA_ATTR = "data-reaction-na-fileira";
-/** O nome da casa do compacto pela figura que o design system desenha nele (a casa da grade). */
+/** A casa de uma figura do compacto, quando a figura é o código da casa. */
 function casaDaGrade(figura: string): string | undefined {
   return casasDoCompacto().find((tipo) => REACTION_PICKER_EMOJIS[tipo] === figura);
 }
@@ -39,8 +40,8 @@ function casaDaFigura(figura: string | null): string | undefined {
   // O compacto põe o código do tipo na casa e a figura como texto dela; o design system às vezes põe
   // a figura na própria casa (e o coração roxo, o caminho do arquivo).
   if (casasDoCompacto().includes(texto)) return texto;
-  const arquivo = /\/([a-z0-9_]+)\.[a-z]+$/i.exec(texto)?.[1]?.toUpperCase() ?? texto;
-  return casaDaGrade(arquivo) ?? casaDaGrade(texto);
+  const arquivo = /\/([a-z0-9_]+)\.[a-z]+$/i.exec(texto)?.[1]?.toUpperCase() ?? texto.toUpperCase();
+  return casaDaGrade(arquivo) ?? casaDaGrade(texto.toUpperCase());
 }
 /**
  * A casa do seletor: com só o emoji dela, é assim que ela fica (o CSS pinta pela casa). Com o
@@ -179,38 +180,47 @@ export function attachReactionFavorites(root: ParentNode = document): void {
     else limparPainel(grade);
   }
 }
-/** A casa do compacto de um popover: a figura na primeira casa que ele desenha. */
+/** A casa do compacto de um popover: a primeira casa que ele desenha. */
 function casaDoCompacto(popover: HTMLElement | null): string | undefined {
   const primeira = popover?.querySelector<HTMLElement>("[data-reaction-emoji]");
-  return casaDaFigura(primeira?.getAttribute("data-reaction-emoji") ?? "");
+  const tipo = primeira?.getAttribute("data-reaction-emoji") ?? "";
+  // A casa da grade é o código da primeira casa; a figura só serve para as versões do design system
+  // que põem a figura no lugar do código (o coração roxo, o caminho do arquivo).
+  return casasDoCompacto().includes(tipo) ? tipo : casaDaFigura(tipo);
 }
-const INSTALADO = "data-reaction-favoritas-toque";
+/** A marca do `documentElement` da escuta de toque: ela é uma por documento, como no app. */
+export const SEM_ESCUTA = "data-reaction-favoritas-toque";
 /**
  * A grade do seletor não tem gancho do React: uma `capture` no documento, uma vez, cuida do uso.
  *
  * A reação tocada — no compacto ou no painel do "+" — vai para a frente das últimas usadas. O toque
  * que o design system já trata segue igual: o painel não muda de comportamento.
+ *
+ * A casa sai do popover que contém o alvo, na hora do clique. Procurar a partir do "seletor que a
+ * escuta achou" foi a causa de um bug: varrendo de um seletor que já saiu da página, o navegador vai
+ * até o `<body>` e de lá desce no seletor vivo; numa página sem seletor, ele ainda desce no
+ * seletor removido, e o toque caiu na casa errada.
  */
 function instalarToque(): void {
-  if (document.documentElement.hasAttribute(INSTALADO)) return;
-  document.documentElement.setAttribute(INSTALADO, "sim");
+  if (document.documentElement.hasAttribute(SEM_ESCUTA)) return;
+  document.documentElement.setAttribute(SEM_ESCUTA, "sim");
   document.addEventListener(
     "click",
     (evento) => {
       const alvo = evento.target instanceof Element ? evento.target : null;
       if (!alvo) return;
       // Só o toque na casa do seletor conta; a pílula de quem reagiu no post não é uma reação feita.
-      const casa = alvo.closest<HTMLElement>(
-        "[data-radix-popper-content-wrapper] [data-reaction-emoji]",
-      );
-      if (!casa || !casa.closest("div.grid.grid-cols-6")) return;
+      const casa = alvo.closest<HTMLElement>("[data-reaction-emoji]");
+      const popover = casa?.closest<HTMLElement>(POPOVER) ?? null;
+      const grade = popover?.querySelector<HTMLElement>("div.grid.grid-cols-6");
+      if (!casa || !popover || !grade?.contains(casa)) return;
       const tipo = casa.getAttribute("data-reaction-emoji");
       if (!tipo) return;
-      // A casa é a do compacto onde a reação está: cada seletor tem o próprio histórico.
-      const casaDoHistorico = casaDoCompacto(casa.closest<HTMLElement>(POPOVER));
-      if (!casaDoHistorico) return;
+      // O histórico é da casa onde o seletor está; sem casa reconhecível (o painel do "+" aberto
+      // sem o compacto ao lado, numa variante do design system), a escolha fica no histórico comum.
+      const casaDoHistorico = casaDoCompacto(popover) ?? HISTORICO_COMUM;
       const estado = useReacoesFavoritasStore.getState();
-      if (casa.closest<HTMLElement>(POPOVER)?.querySelector('button[title="+"]')) {
+      if (popover.querySelector('button[title="+"]')) {
         estado.tocar(casaDoHistorico, tipo);
       }
       estado.usar(casaDoHistorico, tipo);

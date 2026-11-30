@@ -8,6 +8,7 @@ import {
   FAVORITAS_MAX,
   anterioresDaFileira,
   casasDoCompacto,
+  ehTipoDeReacao,
   usarReacao,
 } from "@/lib/reactions/favoritas";
 
@@ -20,8 +21,9 @@ export const REACOES_FAVORITAS_STORAGE_KEY = "enois-reacoes-favoritas";
 /**
  * Traz uma grade guardada para uma forma válida.
  *
- * Nada do que veio do navegador é confiável: o código tem de ser uma casa que o compacto tem (o que
- * só existe no painel do "+" não é histórico dele), sem repetir e no máximo `FAVORITAS_MAX`; o resto
+ * Nada do que veio do navegador é confiável: o código tem de ser uma reação de verdade (o compacto
+ * completo desenha o design system inteiro; o reduzido fica com as casas dele), sem repetir e no
+ * máximo `FAVORITAS_MAX`; o resto
  * é descartado e o excesso, cortado. Lista vazia fica vazia: o compacto mostra o desenho do design
  * system até a primeira reação usada.
  *
@@ -36,13 +38,13 @@ function normalizar(valor: unknown): GradeDoHistorico {
   return { ultimas: normalizarUltimas(dados.ultimas), toques: normalizarToques(dados.toques) };
 }
 
-/** As últimas de uma casa: só as casas do compacto, sem repetir e no máximo cinco. */
+/** As últimas de uma casa: só reações de verdade, sem repetir e no máximo cinco. */
 function normalizarUltimas(valor: unknown): string[] {
   const dados = { ultimas: valor };
   const ultimas: string[] = [];
   if (Array.isArray(dados.ultimas)) {
     for (const item of dados.ultimas) {
-      if (ehCasa(item) && !ultimas.includes(item) && ultimas.length < FAVORITAS_MAX) {
+      if (ehTipoDeReacao(item) && !ultimas.includes(item) && ultimas.length < FAVORITAS_MAX) {
         ultimas.push(item);
       }
     }
@@ -50,25 +52,43 @@ function normalizarUltimas(valor: unknown): string[] {
   return ultimas;
 }
 
-/** Uma casa que o compacto pode desenhar (as cinco do design system); as do "+" não são histórico. */
+/**
+ * Uma casa de histórico: as do compacto e o histórico comum (as escolhas sem casa). "LIKE" é as duas
+ * coisas — o histórico da casa LIKE, com a ordem dela, e a reação LIKE num histórico qualquer.
+ */
 function ehCasa(valor: unknown): valor is string {
-  return typeof valor === "string" && casasDoCompacto().includes(valor);
+  return (
+    typeof valor === "string" && (casasDoCompacto().includes(valor) || valor === HISTORICO_COMUM)
+  );
 }
 
-/** O `toques` guardado: só casas de verdade, das mais recentes, e só o recorte que importa. */
+/** O `toques` guardado: só reações de verdade, das mais recentes, e só o recorte que importa. */
 function normalizarToques(valor: unknown): Record<string, number> {
   if (!valor || typeof valor !== "object") return {};
   const pares = Object.entries(valor as Record<string, unknown>)
     .filter(
-      ([tipo, quando]) => ehCasa(tipo) && typeof quando === "number" && Number.isFinite(quando),
+      ([tipo, quando]) =>
+        ehTipoDeReacao(tipo) && typeof quando === "number" && Number.isFinite(quando),
     )
     .sort(([, a], [, b]) => (b as number) - (a as number))
     .slice(0, TOQUES_GUARDADOS);
   return Object.fromEntries(pares) as Record<string, number>;
 }
 
+/**
+ * O histórico das escolhas sem casa própria (o painel do "+" aberto sem o compacto ao lado). Ele não
+ * desenha o reduzido de nenhuma casa: só guarda as últimas usadas que não caem numa casa.
+ *
+ * Fica fora das ações do store: `casasDoCompacto` é `slice(0, FAVORITAS_MAX)` do seletor, e um
+ * simulacro do design system no teste com quatro reações tem "SKULL" como casa.
+ */
+export const HISTORICO_COMUM = "comum";
+
 /** O histórico de uma casa; a que ainda não tem é vazia. */
-function historiaDa(grade: string, grades: Record<string, GradeDoHistorico>): GradeDoHistorico {
+export function historiaDa(
+  grade: string,
+  grades: Record<string, GradeDoHistorico>,
+): GradeDoHistorico {
   return grades[grade] ?? { ultimas: [] };
 }
 
@@ -86,7 +106,6 @@ export const useReacoesFavoritasStore = create<ReacoesFavoritasState>()(
     () => ({
       grades: {},
 
-      // Só o compacto tem histórico; o que foi usado no painel do "+" só reage.
       usar: (casa: string, tipo: string) => guardarUso(casa, tipo, false),
 
       // O toque já põe a reação na frente: a passada do seletor roda antes da reação ser postada, e
@@ -121,12 +140,19 @@ export const useReacoesFavoritasStore = create<ReacoesFavoritasState>()(
  */
 function guardarUso(casa: string, tipo: string, toque: boolean): unknown {
   const grades = lerGrades();
-  if (!grades || !ehCasa(tipo)) return;
+  if (!grades || !ehCasa(casa) || !ehTipoDeReacao(tipo)) return;
+  // O toque só existe no reduzido: as casas dele, e uma reação que ele desenha.
+  if (toque && !casasDoCompacto().includes(tipo)) return;
   const proxima = comUso(grades, casa, tipo, toque);
   return useReacoesFavoritasStore.setState({ grades: proxima });
 }
 
-/** O histórico da casa com a reação usada (ou tocada) na frente. */
+/**
+ * O histórico da casa com a reação usada (ou tocada) na frente.
+ *
+ * O histórico comum guarda a escolha como ela foi feita (a lista inteira do "+"); ele não desenha
+ * o reduzido, então não é ele que troca a reação fora das casas pela do design system.
+ */
 function comUso(
   grades: Record<string, GradeDoHistorico>,
   casa: string,
@@ -137,11 +163,10 @@ function comUso(
   const toques = historia.toques ?? {};
   // Relógio só para a ordem (o guardado não é data): agora é o maior relógio de todos.
   const agora = Math.max(0, ...Object.values(toques)) + 1;
-  const ultimas = normalizarUltimas(
-    toque
-      ? [tipo, ...anterioresDaFileira(historia.ultimas, tipo)]
-      : usarReacao(historia.ultimas, tipo),
-  );
+  const todas = toque
+    ? [tipo, ...anterioresDaFileira(historia.ultimas, tipo)]
+    : usarReacao(historia.ultimas, tipo);
+  const ultimas = normalizarUltimas(todas);
   return comHistorico(grades, casa, {
     ultimas,
     ...(toque ? { toques: normalizarToques({ ...toques, [tipo]: agora }) } : {}),

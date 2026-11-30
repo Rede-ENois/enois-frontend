@@ -2,13 +2,14 @@
 import { PURPLE_HEART_EMOJI, REACTION_PICKER_EMOJIS } from "@/constants/reaction-emojis";
 import { REACTION_PICKER_EMOJIS as FIGURAS } from "@/constants/reaction-emojis";
 import {
+  HISTORICO_COMUM,
   REACOES_FAVORITAS_STORAGE_KEY,
   hidratarReacoesFavoritas,
   useReacoesFavoritasStore,
 } from "@/stores/reacoes-favoritas.store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { attachReactionFavorites } from "./reaction-picker-favorites";
+import { SEM_ESCUTA, attachReactionFavorites } from "./reaction-picker-favorites";
 
 /** As cinco primeiras reações do compacto (as casas) e as que só abrem pelo "+" (SKULL em diante). */
 const TIPOS = Object.keys(REACTION_PICKER_EMOJIS);
@@ -131,10 +132,11 @@ describe("attachReactionFavorites", () => {
     // uma casa fora do compacto (o coração roxo do teste da mensagem) some.
     useReacoesFavoritasStore.setState({ grades: {} });
 
-    // Cada teste começa sem seletor na página e sem a escuta de toque do teste anterior (cada
-    // teste a instala de novo, como o primeiro seletor do app).
+    // Cada teste começa sem seletor na página e com a escuta de toque do teste anterior desligada.
+    // A escuta guarda os nós que achou com ela valendo: reaproveitada no `document` limpo, ela
+    // andaria a partir de um popover que não está mais na página.
     document.body.innerHTML = "";
-    document.documentElement.removeAttribute("data-reaction-favoritas-toque");
+    document.documentElement.removeAttribute(SEM_ESCUTA);
   });
 
   afterEach(() => {
@@ -340,13 +342,29 @@ describe("attachReactionFavorites", () => {
     }
   });
 
-  it("usar uma reação do + que o compacto não tem não entra no histórico dele", () => {
+  it("usar uma reação do + que o compacto não tem entra no histórico da casa", () => {
     guardar("LIKE", ["LAUGH"]);
     const { grade } = montarSeletor(true, TIPOS);
     attachReactionFavorites(document);
-    // A reação do painel do "+" só existe lá: não é casa do compacto, então não é história dele.
+    // A reação do painel do "+" só existe lá, mas a escolha é uso desta casa: ela vai para a frente
+    // (a paginação aparece quando ela se repete no recorte).
     (grade.querySelector('[data-reaction-emoji="SKULL"]') as HTMLElement).click();
-    expect(guardado("LIKE")?.ultimas).toEqual(["LAUGH"]);
+    expect(guardado("LIKE")?.ultimas).toEqual(["SKULL", "LAUGH"]);
+  });
+
+  it("as casas do + que o design system põe na grade também entram no histórico da casa", () => {
+    const { popover, grade } = montarSeletor(false, TIPOS);
+    grade.querySelector('button[title="+"]')?.remove();
+    // O design system abriu o "+": as casas escondidas (SKULL, WOW, SAD) entraram na própria grade.
+    for (const tipo of DO_PAINEL) {
+      const botao = document.createElement("button");
+      botao.setAttribute("data-reaction-emoji", tipo);
+      grade.append(botao);
+    }
+    attachReactionFavorites(document);
+    (popover.querySelector('[data-reaction-emoji="WOW"]') as HTMLElement).click();
+    expect(guardado("LIKE")?.ultimas).toEqual(["WOW"]);
+    expect(guardado(HISTORICO_COMUM)).toBeUndefined();
   });
 
   it("usar uma reação no próprio compacto a põe na frente, sem reação dobrada", () => {
