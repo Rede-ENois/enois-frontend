@@ -4,14 +4,10 @@ import { describe, expect, it } from "vitest";
 import {
   FAVORITAS_MAX,
   FAVORITAS_PADRAO,
-  comFavorita,
   ehTipoDeReacao,
-  fileiraDaEscolha,
-  fileiraDeFavoritas,
-  moverFavorita,
-  posicionarFavorita,
+  fileiraDasUltimas,
   reacaoDoCodigo,
-  semFavorita,
+  usarReacao,
 } from "./favoritas";
 
 const MUITAS = Array.from({ length: FAVORITAS_MAX + 2 }, (_, i) => `REACAO${i}`);
@@ -58,97 +54,46 @@ describe("reacaoDoCodigo", () => {
   });
 });
 
-describe("semFavorita e comFavorita", () => {
-  it("tira só a reação pedida", () => {
-    expect(semFavorita(["LIKE", "LOVE"], "LIKE")).toEqual(["LOVE"]);
-    expect(semFavorita(["LOVE"], "LIKE")).toEqual(["LOVE"]);
+describe("usarReacao", () => {
+  it("põe a reação usada na frente", () => {
+    expect(usarReacao(["LIKE", "LAUGH"], "LOVE")).toEqual(["LOVE", "LIKE", "LAUGH"]);
   });
 
-  it("põe no fim, sem repetir e sem passar do limite", () => {
-    expect(comFavorita(["LIKE"], "LOVE")).toEqual(["LIKE", "LOVE"]);
-    expect(comFavorita(["LIKE", "LOVE"], "LIKE")).toEqual(["LIKE", "LOVE"]);
-    expect(comFavorita(MUITAS, "LOVE")).toEqual(MUITAS.slice(0, FAVORITAS_MAX));
-  });
-});
-
-describe("moverFavorita", () => {
-  it("troca de lugar uma casa por vez", () => {
-    expect(moverFavorita(["LIKE", "LOVE", "LAUGH"], "LOVE", -1)).toEqual(["LOVE", "LIKE", "LAUGH"]);
-    expect(moverFavorita(["LIKE", "LOVE", "LAUGH"], "LOVE", 1)).toEqual(["LIKE", "LAUGH", "LOVE"]);
+  it("a reação que já estava lá sobe para a frente, sem repetir", () => {
+    expect(usarReacao(["LIKE", "LAUGH", "LOVE"], "LAUGH")).toEqual(["LAUGH", "LIKE", "LOVE"]);
   });
 
-  it("não sai das pontas nem inventa reação", () => {
-    expect(moverFavorita(["LIKE", "LOVE"], "LIKE", -1)).toEqual(["LIKE", "LOVE"]);
-    expect(moverFavorita(["LIKE", "LOVE"], "LOVE", 1)).toEqual(["LIKE", "LOVE"]);
-    expect(moverFavorita(["LIKE"], "WOW", 1)).toEqual(["LIKE"]);
+  it("guarda no máximo cinco: a mais antiga sai", () => {
+    const cinco = ["A", "B", "C", "D", "E"];
+    expect(usarReacao(cinco, "F")).toEqual(["F", "A", "B", "C", "D"]);
+    expect(usarReacao(cinco, "E")).toEqual(["E", "A", "B", "C", "D"]);
+    expect(usarReacao(cinco, "E")).toHaveLength(FAVORITAS_MAX);
+  });
+
+  it("de fileira vazia, a primeira usada entra sozinha", () => {
+    expect(usarReacao([], "HEART_PURPLE")).toEqual(["HEART_PURPLE"]);
   });
 });
 
-describe("posicionarFavorita", () => {
-  it("põe a reação na casa pedida, empurrando as outras", () => {
-    expect(posicionarFavorita(["LIKE", "LOVE", "LAUGH"], "LIKE", 2)).toEqual([
+describe("fileiraDasUltimas", () => {
+  const SELETOR = ["LIKE", "HEART_PURPLE", "LOVE", "LAUGH", "ROFL", "WOW"];
+
+  it("sem uso guardado, mostra o padrão (joinha e coração roxo)", () => {
+    expect(fileiraDasUltimas([], SELETOR)).toEqual([...FAVORITAS_PADRAO]);
+  });
+
+  it("mostra as últimas usadas na ordem delas", () => {
+    expect(fileiraDasUltimas(["WOW", "LIKE", "LAUGH"], SELETOR)).toEqual(["WOW", "LIKE", "LAUGH"]);
+  });
+
+  it("ignora reação que o seletor não tem mais e repetição guardada", () => {
+    expect(fileiraDasUltimas(["APOSENTADA", "LOVE", "LOVE", "WOW"], SELETOR)).toEqual([
       "LOVE",
-      "LAUGH",
-      "LIKE",
-    ]);
-    expect(posicionarFavorita(["LIKE", "LOVE", "LAUGH"], "LAUGH", 0)).toEqual([
-      "LAUGH",
-      "LIKE",
-      "LOVE",
+      "WOW",
     ]);
   });
 
-  it("não muda a fileira para reação ausente e prende o índice nos limites", () => {
-    expect(posicionarFavorita(["LIKE", "LOVE"], "WOW", 1)).toEqual(["LIKE", "LOVE"]);
-    expect(posicionarFavorita(["LIKE", "LOVE"], "LIKE", 9)).toEqual(["LOVE", "LIKE"]);
-    expect(posicionarFavorita(["LIKE", "LOVE"], "LOVE", -3)).toEqual(["LOVE", "LIKE"]);
-    expect(posicionarFavorita(["LIKE", "LOVE"], "LOVE", 1)).toEqual(["LIKE", "LOVE"]);
-  });
-});
-
-describe("fileiraDeFavoritas", () => {
-  it("abre com o padrão (joinha e coração roxo) e completa até o limite", () => {
-    const elegiveis = ["LIKE", PURPLE_HEART_REACTION, "LOVE", "LAUGH", "ROFL", "SKULL", "WOW"];
-    expect(FAVORITAS_PADRAO).toEqual(["LIKE", PURPLE_HEART_REACTION]);
-    expect(fileiraDeFavoritas(FAVORITAS_PADRAO, elegiveis)).toEqual([
-      "LIKE",
-      PURPLE_HEART_REACTION,
-      "LOVE",
-      "LAUGH",
-      "ROFL",
-    ]);
-  });
-
-  it("respeita a ordem da escolha e ignora reação que o seletor não tem", () => {
-    const elegiveis = ["LIKE", PURPLE_HEART_REACTION, "LOVE", "LAUGH"];
-    expect(fileiraDeFavoritas(["LAUGH", "APOSENTADA", "LOVE"], elegiveis)).toEqual([
-      "LAUGH",
-      "LOVE",
-      "LIKE",
-      PURPLE_HEART_REACTION,
-    ]);
-  });
-
-  it("completa a fileira vazia com o que existe", () => {
-    expect(fileiraDeFavoritas([], ["LIKE", "LOVE"])).toEqual(["LIKE", "LOVE"]);
-  });
-});
-
-describe("fileiraDaEscolha", () => {
-  it("mostra só a escolha, na ordem dela", () => {
-    expect(fileiraDaEscolha(["LAUGH", "LIKE"], ["LIKE", "LOVE", "LAUGH", "ROFL"])).toEqual([
-      "LAUGH",
-      "LIKE",
-    ]);
-  });
-
-  it("não completa com outras reações e corta o que não existe mais", () => {
-    expect(fileiraDaEscolha(["APOSENTADA"], ["LIKE", "LOVE"])).toEqual([]);
-  });
-
-  it("sem repetir e no máximo FAVORITAS_MAX", () => {
-    expect(fileiraDaEscolha([...MUITAS, MUITAS[0]], MUITAS)).toEqual(
-      MUITAS.slice(0, FAVORITAS_MAX),
-    );
+  it("nada válido guardado cai no padrão", () => {
+    expect(fileiraDasUltimas(["APOSENTADA"], SELETOR)).toEqual([...FAVORITAS_PADRAO]);
   });
 });
