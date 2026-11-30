@@ -1,0 +1,59 @@
+name: sonda-fim-do-caminho
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [sonda-fim-do-caminho]
+
+permissions:
+  contents: read
+
+jobs:
+  sonda:
+    runs-on: [self-hosted, enois, docker-prod4]
+    timeout-minutes: 10
+    steps:
+      - name: 🔍 Onde o https para
+        env:
+          PORTAINER_BASE_URL: ${{ secrets.PORTAINER_BASE_URL }}
+          PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
+        run: |
+          set +e
+          API="${PORTAINER_BASE_URL}/api/endpoints/10/docker"
+          AUTH=(-H "X-API-Key: ${PORTAINER_API_KEY}" -H "Referer: ${PORTAINER_BASE_URL}")
+
+          echo "== 0. de onde o runner fala com o node1 e de onde chega o site"
+          getent hosts enois.ia.br
+          ip route get 31.220.102.169 2>/dev/null | head -1
+          curl -sS --max-time 20 "${AUTH[@]}" "${API}/containers/enois-prod-frontend/json" > /tmp/front.json
+          python3 -c 'import json; d=json.load(open("/tmp/front.json")); print("container ip", (d.get("NetworkSettings") or {}).get("IPAddress"))'
+
+          echo "== 1. do lado de fora: o 8106 do node1 abre e o 443 fala HTTP?"
+          for ip in 31.220.102.169 $(python3 -c 'print("")'); do
+            [ -z "$ip" ] && continue
+            echo "-- $ip"
+            timeout 8 bash -c "exec 3<>/dev/tcp/$ip/8106" 2>/dev/null && echo "  8106 ABRE" || echo "  8106 não abre"
+            echo | timeout 10 openssl s_client -connect $ip:443 -servername enois.ia.br 2>&1 | grep -E "subject=|issuer=|Verify return code|alert|error" | head -4
+            timeout 10 bash -c "exec 3<>/dev/tcp/$ip/443 && printf 'GET / HTTP/1.1\r\nHost: enois.ia.br\r\nConnection: close\r\n\r\n' >&3 && timeout 8 cat <&3 | head -c 400" 2>/dev/null
+            echo
+          done
+
+          echo "== 2. de dentro do container: o app responde no 3000?"
+          ID=$(python3 -c 'import json; print(json.load(open("/tmp/front.json"))["Id"])')
+          curl -sS --max-time 20 "${AUTH[@]}" -H "Content-Type: application/json" \
+            -d '{"AttachStdout":true,"AttachStderr":true,"Cmd":["wget","-q","-S","-T","10","-O","-","http://127.0.0.1:3000/"]}' \
+            "${API}/containers/${ID}/exec" > /tmp/exec.json
+          EXEC=$(python3 -c 'import json; print(json.load(open("/tmp/exec.json")).get("Id",""))')
+          echo "exec $EXEC"
+          curl -sS --max-time 60 -N "${AUTH[@]}" -H "Content-Type: application/json" \
+            -d '{"Detach":false,"Tty":false}' "${API}/exec/${EXEC}/start" | tr -d '\000' | tr -c '[:print:]\n' ' ' | head -c 1500
+          echo
+          curl -sS --max-time 20 "${AUTH[@]}" "${API}/exec/${EXEC}/json" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("exit do wget:", d.get("ExitCode"))'
+
+          echo "== 3. processos do container (o que está escutando)"
+          curl -sS --max-time 20 "${AUTH[@]}" "${API}/containers/${ID}/top?ps_args=eo" 2>/dev/null | head -c 800
+          echo
+
+          echo "== 4. logs do app (50) por se há crash depois do Listening"
+          curl -sS --max-time 30 "${AUTH[@]}" "${API}/containers/${ID}/logs?stdout=1&stderr=1&tail=50&timestamps=1" | tr -d '\000\r' | head -50
+          exit 0
