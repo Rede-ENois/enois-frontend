@@ -1,6 +1,29 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { decidirEnvio } from "./load";
+import { ApiError } from "@/lib/api-client";
+
+import { figurinhasApi } from "./api";
+import { sintomaDoArquivo } from "./arquivo";
+import { decidirEnvio, publicarFigurinha } from "./load";
+
+// GIF: a conferência local (mede o arquivo) é simulada; o teste quer só a tradução do servidor.
+
+vi.mock("./arquivo", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./arquivo")>();
+  return { ...actual, sintomaDoArquivo: vi.fn() };
+});
+vi.mock("./api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./api")>();
+  return {
+    ...actual,
+    figurinhasApi: {
+      ...actual.figurinhasApi,
+      criarEnvio: vi.fn(),
+      enviarImagem: vi.fn(),
+      publicar: vi.fn(),
+    },
+  };
+});
 
 /**
  * A decisão da tela vem do servidor, mas nunca pode virar "pode": enquanto a resposta não chega
@@ -39,6 +62,57 @@ describe("decidirEnvio", () => {
       pode: false,
       reputacaoMinima: 0,
       motivo: "LOW_REPUTATION",
+    });
+  });
+});
+
+/**
+ * Cada recusa do servidor tem o texto dela. O "Não foi possível enviar" (genérico) foi o que a Mel
+ * viu numa imagem comum: agora o código do corpo decide, e o genérico só sobra para rede/5xx
+ * fora do ar.
+ */
+describe("mensagemDeErro (via publicarFigurinha)", () => {
+  // Falso: a imagem já passou na conferência local (ela mede o arquivo), e o teste quer só a
+  // tradução do erro do servidor.
+  beforeEach(() => {
+    vi.mocked(sintomaDoArquivo).mockResolvedValue({
+      sintoma: null,
+      mimeType: "image/gif",
+      largura: 20,
+      altura: 20,
+    });
+  });
+
+  const arquivo = () =>
+    new File([new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 2])], "a.gif", {
+      type: "image/gif",
+    });
+  it("cada código do servidor vira o código que a tela traduz", async () => {
+    const casos: Array<[number, string, string]> = [
+      [400, "FIGURINHA_IMAGEM_INVALIDA", "FIGURINHA_IMAGEM_INVALIDA"],
+      [409, "FIGURINHA_CODIGO_EM_USO", "FIGURINHA_CODIGO_EM_USO"],
+      [409, "FIGURINHA_LIMITE_ATINGIDO", "FIGURINHA_LIMITE_ATINGIDO"],
+      [403, "EMAIL_NOT_VERIFIED", "EMAIL_NOT_VERIFIED"],
+      [422, "FIGURINHA_NOME_NAO_PERMITIDO", "FIGURINHA_NOME_NAO_PERMITIDO"],
+      [503, "FIGURINHAS_INDISPONIVEIS", "FIGURINHAS_INDISPONIVEIS"],
+    ];
+    for (const [status, code, esperado] of casos) {
+      vi.mocked(figurinhasApi.criarEnvio).mockRejectedValueOnce(
+        new ApiError(status, code, "texto do servidor", "/figurinhas/envios"),
+      );
+      const resultado = await publicarFigurinha(arquivo(), ":gato_blop:", "Gato blop");
+      // O caso vai na mensagem: o objeto devolvido não diz qual da lista falhou.
+      expect(resultado, `${status} ${code}`).toEqual({ ok: false, erro: esperado });
+    }
+  });
+
+  it("resposta sem código da API não vira recusa inventada: 5xx é envio fora do ar", async () => {
+    vi.mocked(figurinhasApi.criarEnvio).mockRejectedValueOnce(
+      new ApiError(502, undefined, "Bad Gateway", "/figurinhas/envios"),
+    );
+    expect(await publicarFigurinha(arquivo(), ":gato_blop:", "Gato blop")).toEqual({
+      ok: false,
+      erro: "FIGURINHAS_ENVIO_FALHOU",
     });
   });
 });

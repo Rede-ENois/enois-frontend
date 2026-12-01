@@ -224,6 +224,16 @@ describe("catálogo de figurinhas da comunidade", () => {
     page.unmount();
   });
 
+  it("o envio sempre aparece; o erro que aparecer tem explicação, não o genérico", async () => {
+    const page = renderPage();
+    await page.pronto();
+
+    // É o formulário de envio que a Mel usa para subir figurinha no celular.
+    expect(page.host.querySelector('input[type="file"]')).toBeTruthy();
+    expect(page.host.textContent).not.toContain("Não foi possível enviar a figurinha.");
+    page.unmount();
+  });
+
   it("com os números certos, o envio aparece com o seletor", async () => {
     const page = renderPage();
     await page.pronto();
