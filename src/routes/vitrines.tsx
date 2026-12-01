@@ -44,8 +44,8 @@ export const Route = createFileRoute("/vitrines")({
 });
 
 /**
- * A lista de vitrines: o que o Explorar mostrava como grade solta mora aqui, atrás de um card só
- * no hub. A própria vitrine fica em destaque no cabeçalho e o editor abre no botão ao lado dela;
+ * A lista de vitrines: o que o Explorar mostrava como grade solta mora aqui, atrás da sala
+ * "Vitrines" do hub. A própria vitrine fica em destaque com o editor no botão do cabeçalho;
  * abaixo, as demais publicadas, filtradas pela busca e paginadas pelo cursor do servidor.
  *
  * A busca mora no endereço (`?q=`): voltar para a lista devolve o termo e o link pode ser mandado.
@@ -60,18 +60,17 @@ function VitrinesPage() {
   const query = Route.useSearch().q ?? "";
   const mine = useMyPortfolioEntry();
   const catalog = useShowcaseCatalog();
+  const ownUsername = mine.data?.kind === "published" ? mine.data.card.username : undefined;
 
   const term = query.trim();
-  const others = catalog.showcases.filter(
-    (showcase) => showcase.username !== mine.data?.card?.username,
-  );
+  const others = catalog.showcases.filter((showcase) => showcase.username !== ownUsername);
   const visible = filterVitrines(others, term);
 
   const results: VitrineResultsState = catalog.isPending
     ? { kind: "loading" }
     : catalog.isError && catalog.showcases.length === 0
       ? { kind: "error", onRetry: () => void catalog.refetch() }
-      : visible.length === 0
+      : term.length > 0 && visible.length === 0
         ? { kind: "empty", searched: term.length > 0 }
         : { kind: "ready", showcases: visible };
 
