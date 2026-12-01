@@ -121,7 +121,7 @@ export const texts = {
       enviar: "Enviar figurinha",
       enviando: "Enviando...",
       publicado: "Figurinha enviada! Ela já está no catálogo.",
-      falhou: "Não foi possível enviar a figurinha. Confira a conexão e tente de novo.",
+      falhou: "Não foi possível enviar a figurinha agora. Recarregue a página e tente de novo.",
       arquivoGrande: "A imagem passa de 512 KB.",
       arquivoGrandeReducao:
         "A imagem não coube nem depois de reduzida para 400×400 (o limite é 512 KB). Escolha outra, ou recorte uma parte menor dela.",

@@ -5,7 +5,7 @@ import type { FigurinhaEnvio } from "@/types/application/figurinhas/figurinha-en
 import type { FigurinhaImagemEnviada } from "@/types/application/figurinhas/figurinha-imagem-enviada";
 import type { FigurinhaPublicada } from "@/types/application/figurinhas/figurinha-publicada";
 
-import { ApiError, api, apiUrl, buildQuery } from "@/lib/api-client";
+import { ApiError, api, apiUrl, buildQuery, sessionHeaders } from "@/lib/api-client";
 
 import { FIGURINHA_MAX_BYTES, FIGURINHA_MAX_LADO } from "./limites";
 
@@ -57,10 +57,13 @@ export const figurinhasApi = {
     const caminho = `/figurinhas/envios/${envio.mediaId}`;
     let resposta: Response;
     try {
+      // Os bytes vão numa requisição própria, fora do `api.post` — por isso ela repete o cabeçalho
+      // de escrita que o `sessionHeaders` leva em toda chamada. Sem ele o servidor responde
+      // `CSRF_REQUIRED` e a tela mostraria "não deu para enviar".
       resposta = await fetch(apiUrl(caminho), {
         method: "POST",
         credentials: "include",
-        headers: { "Content-Type": bytes.type || "application/octet-stream" },
+        headers: { ...sessionHeaders(), "Content-Type": bytes.type || "application/octet-stream" },
         body: bytes,
       });
     } catch {
