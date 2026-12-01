@@ -13,4 +13,6 @@ export type PreparoDoArquivo = {
   reduzida: boolean;
   /** O navegador não conseguiu ler as medidas (o servidor ainda decide). */
   ilegivel: boolean;
+  /** Continua acima de 512 KB mesmo depois da redução: a tela avisa antes de enviar. */
+  grande: boolean;
 };

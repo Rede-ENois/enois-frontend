@@ -101,7 +101,8 @@ export const texts = {
       arquivoAjuda: (kb: number) =>
         `PNG, JPG, GIF ou SVG de até ${kb} KB. A imagem abre para o recorte; o que passar de 400×400 é reduzido sozinho.`,
       recorte: "Recortar figurinha",
-      imagemReduzida: "A imagem foi reduzida para 400×400.",
+      imagemReduzida:
+        "A figurinha é o quadrado central da imagem, em 400×400. Se quiser outro pedaço, escolha de novo e ajuste o recorte.",
       imagemPronta: (largura: number, altura: number) => `Figurinha pronta: ${largura}×${altura}.`,
       envioSemReputacao: "Ainda não dá para enviar",
       reputacaoTitulo: "Para enviar figurinhas",
@@ -122,6 +123,9 @@ export const texts = {
       publicado: "Figurinha enviada! Ela já está no catálogo.",
       falhou: "Não foi possível enviar a figurinha. Confira a conexão e tente de novo.",
       arquivoGrande: "A imagem passa de 512 KB.",
+      arquivoGrandeReducao:
+        "A imagem não coube nem depois de reduzida para 400×400 (o limite é 512 KB). Escolha outra, ou recorte uma parte menor dela.",
+      escolherOutra: "Escolher outra imagem",
       formato: "A imagem precisa ser PNG, JPG, GIF ou SVG.",
       dimensoes: "A imagem precisa ter até 400×400 pixels.",
       imagemInvalida:
