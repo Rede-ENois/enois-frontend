@@ -106,11 +106,61 @@ describe("prepararArquivo", () => {
     expect((await prepararArquivo(svg, "a.svg")).arquivo.type).toBe("image/svg+xml");
   });
 
+  it("PNG que ainda passa de 512 KB em 400×400 é tentado menor antes do JPEG", async () => {
+    medidas["pesado.png"] = { largura: 1200, altura: 1200 };
+    // Só escala menor que 0,7 cabe: as primeiras tentativas em PNG ficam grandes demais.
+    const grande = FIGURINHA_MAX_BYTES + 1;
+    vi.mocked(document.createElement).mockImplementation(((tag: string) => {
+      const canvas = {
+        width: 0,
+        height: 0,
+        getContext: () => ({ drawImage: () => {} }),
+        toBlob: (resolve: (blob: Blob | null) => void, tipo: string) => {
+          reduzidaPara[tipo] = { largura: canvas.width, altura: canvas.height };
+          const tamanho = canvas.width <= FIGURINHA_MAX_LADO * 0.7 ? 1024 : grande;
+          resolve(new Blob([new Uint8Array(tamanho)], { type: tipo }));
+        },
+      };
+      return canvas as unknown as HTMLElement;
+    }) as typeof document.createElement);
+    const resultado = await prepararArquivo(png("pesado.png"), "pesado.png");
+
+    expect(resultado.arquivo.type).toBe("image/png");
+    expect(resultado.arquivo.size).toBe(1024);
+    expect(resultado.reduzida).toBe(true);
+    expect(resultado.grande).toBe(false);
+    // Nada de JPEG: o PNG menor já cabia.
+    expect(reduzidaPara["image/jpeg"]).toBeUndefined();
+  });
+
+  it("o que não cabe nem reduzido volta como grande, para a tela avisar antes de enviar", async () => {
+    medidas["nunca.png"] = { largura: 400, altura: 400 };
+    const pesado = new File([new Uint8Array(FIGURINHA_MAX_BYTES + 1)], "nunca.png", {
+      type: "image/png",
+    });
+    // Nenhuma tela devolve algo que caiba: nem PNG menor, nem JPEG.
+    vi.mocked(document.createElement).mockImplementation(((tag: string) => {
+      const canvas = {
+        width: 0,
+        height: 0,
+        getContext: () => ({ drawImage: () => {} }),
+        toBlob: (resolve: (blob: Blob | null) => void, tipo: string) =>
+          resolve(new Blob([new Uint8Array(FIGURINHA_MAX_BYTES + 1)], { type: tipo })),
+      };
+      return canvas as unknown as HTMLElement;
+    }) as typeof document.createElement);
+    const resultado = await prepararArquivo(pesado, "nunca.png");
+
+    expect(resultado.grande).toBe(true);
+    expect(resultado.reduzida).toBe(false);
+  });
+
   it("o que o navegador não consegue desenhar segue para o servidor decidir", async () => {
     const resultado = await prepararArquivo(png("quebrado.png"), "quebrado.png");
 
     expect(resultado.ilegivel).toBe(true);
     expect(resultado.reduzida).toBe(false);
+    expect(resultado.grande).toBe(false);
   });
 
   it("o recorte passa pelo mesmo ajuste", async () => {

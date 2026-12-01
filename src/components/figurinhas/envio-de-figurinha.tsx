@@ -165,24 +165,32 @@ export function EnvioDeFigurinha({ logado, aoPublicar, aoFechar }: EnvioDeFiguri
         acao: texts.figurinhas.envio.entrar,
         onAcao: () => void navigate({ to: "/entrar", search: { tab: "login" } }),
       }
-    : !permissao.pode
+    : imagem?.grande
       ? {
-          titulo: texts.figurinhas.envio.envioSemReputacao,
-          // Sem a resposta do servidor não há número para mostrar: "Você tem 0" seria mentira.
-          texto:
-            permissao.reputacaoMinima > 0
-              ? `${motivoDoEnvio(permissao)} ${texts.figurinhas.envio.reputacaoAjuda}`
-              : texts.figurinhas.envio.reputacaoVerificando,
-          acao:
-            permissao.reputacaoMinima > 0
-              ? texts.figurinhas.envio.diretrizes
-              : texts.figurinhas.envio.reputacaoRecarregar,
-          onAcao:
-            permissao.reputacaoMinima > 0
-              ? () => void navigate({ to: "/diretrizes" })
-              : () => void consultaDaPermissao.refetch(),
+          // A redução automática não deu conta do arquivo: melhor avisar aqui do que só no envio.
+          titulo: texts.figurinhas.envio.titulo,
+          texto: texts.figurinhas.envio.arquivoGrandeReducao,
+          acao: texts.figurinhas.envio.escolherOutra,
+          onAcao: () => setImagem(null),
         }
-      : null;
+      : !permissao.pode
+        ? {
+            titulo: texts.figurinhas.envio.envioSemReputacao,
+            // Sem a resposta do servidor não há número para mostrar: "Você tem 0" seria mentira.
+            texto:
+              permissao.reputacaoMinima > 0
+                ? `${motivoDoEnvio(permissao)} ${texts.figurinhas.envio.reputacaoAjuda}`
+                : texts.figurinhas.envio.reputacaoVerificando,
+            acao:
+              permissao.reputacaoMinima > 0
+                ? texts.figurinhas.envio.diretrizes
+                : texts.figurinhas.envio.reputacaoRecarregar,
+            onAcao:
+              permissao.reputacaoMinima > 0
+                ? () => void navigate({ to: "/diretrizes" })
+                : () => void consultaDaPermissao.refetch(),
+          }
+        : null;
 
   if (aviso) {
     return <FigurinhaComunidadeAviso {...aviso} />;

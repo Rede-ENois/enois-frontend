@@ -29,51 +29,95 @@ function paraBlob(tela: HTMLCanvasElement, tipo: string, qualidade?: number) {
 }
 
 /**
+ * O desenho num PNG de até 400×400, com a proporção. `reduzir` pega o que cabe em
+ * `alvoLargura × alvoAltura` mantendo a proporção da origem; sem nada a cortar devolve o PNG.
+ */
+function desenharPNG(
+  imagem: HTMLImageElement,
+  largura: number,
+  altura: number,
+  alvoLargura: number,
+  alvoAltura: number,
+): Promise<Blob | null> {
+  const escala = Math.min(FIGURINHA_MAX_LADO / alvoLargura, FIGURINHA_MAX_LADO / alvoAltura, 1);
+  const tela = document.createElement("canvas");
+  tela.width = Math.max(1, Math.round(largura * escala));
+  tela.height = Math.max(1, Math.round(altura * escala));
+  const pincel = tela.getContext("2d");
+  if (!pincel) return Promise.resolve(null);
+  pincel.drawImage(imagem, 0, 0, tela.width, tela.height);
+  return paraBlob(tela, "image/png");
+}
+
+/**
  * Reduz para caber em 400×400 mantendo a proporção. Sai em PNG, que guarda a transparência; se
- * ainda passar de 512 KB, sai em JPEG (o mesmo caminho que o servidor usa para a opaca).
+ * ainda passar de 512 KB, a tela tenta escalas menores (o PNG não tem ajuste de qualidade) e só
+ * então sai em JPEG. Antes disso o JPEG era tentado uma vez, e o tamanho não era conferido.
  */
 async function reduzir(blob: Blob, largura: number, altura: number): Promise<Blob | null> {
   const desenho = await desenhar(blob);
   if (!desenho) return null;
-  const escala = Math.min(FIGURINHA_MAX_LADO / largura, FIGURINHA_MAX_LADO / altura, 1);
-  const alvoLargura = Math.max(1, Math.round(largura * escala));
-  const alvoAltura = Math.max(1, Math.round(altura * escala));
-  const tela = document.createElement("canvas");
-  tela.width = alvoLargura;
-  tela.height = alvoAltura;
-  const pincel = tela.getContext("2d");
-  if (!pincel) {
+  try {
+    for (let escala = 0.8; escala >= 0.5; escala -= 0.1) {
+      const candidato = await desenharPNG(
+        desenho.imagem,
+        largura,
+        altura,
+        largura * escala,
+        altura * escala,
+      );
+      if (candidato && candidato.size <= FIGURINHA_MAX_BYTES) return candidato;
+    }
+  } finally {
     URL.revokeObjectURL(desenho.url);
-    return null;
   }
-  pincel.drawImage(desenho.imagem, 0, 0, alvoLargura, alvoAltura);
-  URL.revokeObjectURL(desenho.url);
-  const png = await paraBlob(tela, "image/png");
-  if (png && png.size <= FIGURINHA_MAX_BYTES) return png;
-  return paraBlob(tela, "image/jpeg", 0.85);
+  const tela = document.createElement("canvas");
+  const escala = Math.min(FIGURINHA_MAX_LADO / largura, FIGURINHA_MAX_LADO / altura, 1);
+  tela.width = Math.max(1, Math.round(largura * escala));
+  tela.height = Math.max(1, Math.round(altura * escala));
+  const pincel = tela.getContext("2d");
+  if (!pincel) return null;
+  pincel.drawImage(desenho.imagem, 0, 0, tela.width, tela.height);
+  const jpeg = await paraBlob(tela, "image/jpeg", 0.85);
+  return jpeg && jpeg.size <= FIGURINHA_MAX_BYTES ? jpeg : null;
 }
 
 /**
  * A imagem como figurinha, sem recusar o que cabe.
  *
  * GIF e SVG passam como vieram: reduzir um perderia a animação ou o vetor, e o servidor confere
- * os dois. PNG/JPG até 400×400 passam intactos; acima disso são reduzidos na hora.
+ * os dois. PNG/JPG até 400×400 passam intactos; acima disso são reduzidos na hora. O que ainda
+ * passa de 512 KB depois da redução volta como `grande` para a tela avisar antes de enviar — do
+ * contrário a pessoa só descobre na hora de subir.
  */
 export async function prepararArquivo(blob: Blob, nome: string): Promise<PreparoDoArquivo> {
   if (ehSvg(blob) || ehGif(blob)) {
-    return { arquivo: blob as File, largura: 0, altura: 0, reduzida: false, ilegivel: false };
+    return {
+      arquivo: blob as File,
+      largura: 0,
+      altura: 0,
+      reduzida: false,
+      ilegivel: false,
+      grande: blob.size > FIGURINHA_MAX_BYTES,
+    };
   }
   const arquivo = new File([blob], nome, { type: blob.type });
   const desenho = await desenhar(arquivo);
-  if (!desenho) return { arquivo, largura: 0, altura: 0, reduzida: false, ilegivel: true };
+  if (!desenho) {
+    const grande = arquivo.size > FIGURINHA_MAX_BYTES;
+    return { arquivo, largura: 0, altura: 0, reduzida: false, ilegivel: !grande, grande };
+  }
   const largura = desenho.imagem.naturalWidth;
   const altura = desenho.imagem.naturalHeight;
   URL.revokeObjectURL(desenho.url);
   if (largura <= FIGURINHA_MAX_LADO && altura <= FIGURINHA_MAX_LADO) {
-    return { arquivo, largura, altura, reduzida: false, ilegivel: false };
+    return { arquivo, largura, altura, reduzida: false, ilegivel: false, grande: false };
   }
   const reduzido = await reduzir(arquivo, largura, altura);
-  if (!reduzido) return { arquivo, largura, altura, reduzida: false, ilegivel: false };
+  if (reduzido === null) {
+    const grande = arquivo.size > FIGURINHA_MAX_BYTES;
+    return { arquivo, largura, altura, reduzida: false, ilegivel: !grande, grande };
+  }
   const base = nome.replace(/\.[^.]+$/, "");
   const extensao = reduzido.type === "image/png" ? "png" : "jpg";
   return {
@@ -82,6 +126,7 @@ export async function prepararArquivo(blob: Blob, nome: string): Promise<Preparo
     altura: Math.min(altura, FIGURINHA_MAX_LADO),
     reduzida: true,
     ilegivel: false,
+    grande: false,
   };
 }
 

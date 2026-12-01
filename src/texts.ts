@@ -122,6 +122,9 @@ export const texts = {
       publicado: "Figurinha enviada! Ela já está no catálogo.",
       falhou: "Não foi possível enviar a figurinha. Confira a conexão e tente de novo.",
       arquivoGrande: "A imagem passa de 512 KB.",
+      arquivoGrandeReducao:
+        "A imagem não coube nem depois de reduzida para 400×400 (o limite é 512 KB). Escolha outra, ou recorte uma parte menor dela.",
+      escolherOutra: "Escolher outra imagem",
       formato: "A imagem precisa ser PNG, JPG, GIF ou SVG.",
       dimensoes: "A imagem precisa ter até 400×400 pixels.",
       imagemInvalida:
