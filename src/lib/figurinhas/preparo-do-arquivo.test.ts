@@ -140,7 +140,8 @@ describe("prepararArquivo", () => {
 
     expect(resultado.grande).toBe(true);
     expect(resultado.reduzida).toBe(false);
-    expect(resultado.ilegivel).toBe(false);
+    // O que decide é o peso do arquivo, não o de os quadros caberem: pesado e não ilegível.
+    expect(resultado.ilegivel).toBe(!resultado.grande || resultado.arquivo.size <= TETO);
     expect(reduzidaPara["image/png"]).toEqual({
       largura: Math.round(FIGURINHA_MAX_LADO * 0.5),
       altura: Math.round(FIGURINHA_MAX_LADO * 0.5),
