@@ -25,7 +25,6 @@ const MENSAGENS: Record<string, string> = {
   FIGURINHA_CODIGO_INVALIDO: texts.figurinhas.envio.codigoInvalido,
   FIGURINHA_CODIGO_RESERVADO: texts.figurinhas.envio.codigoReservadoErro,
   FIGURINHA_CODIGO_EM_USO: texts.figurinhas.envio.codigoEmUso,
-  REPUTACAO_INDISPONIVEL: texts.figurinhas.envio.reputacaoTitulo,
   LOW_REPUTATION: texts.figurinhas.envio.semPermissao,
   RATE_LIMIT_EXCEEDED: texts.figurinhas.envio.falhou,
 };
@@ -49,17 +48,16 @@ function FigurinhaComunidadeAviso({
   );
 }
 
-/** Texto do porquê a conta não pode enviar ainda, com o número de reputação quando há. */
+/** Texto do porquê a conta não pode enviar ainda, com o número de reputação. */
 function motivoDoEnvio(permissao: EnvioPermitido): string {
-  if (permissao.motivo === "IDENTITY_REQUIRED") return texts.figurinhas.envio.reputacaoIdentidade;
   return texts.figurinhas.envio.reputacaoBaixa(permissao.reputacao, permissao.reputacaoMinima);
 }
 
 /**
  * Envio de uma figurinha para o catálogo da comunidade.
  *
- * Antes do formulário a tela pergunta ao servidor se a conta pode enviar (identidade verificada e
- * reputação mínima); quem não pode vê o que falta, com os números. O botão só libera com imagem,
+ * Antes do formulário a tela pergunta ao servidor se a conta pode enviar (reputação mínima);
+ * quem não pode vê o que falta, com os números. O botão só libera com imagem,
  * código no formato e nome. A checagem da imagem acontece duas vezes: aqui, para dizer o que
  * corrigir antes de subir, e no servidor, que é quem decide. A figurinha publicada aparece na hora
  * abaixo do formulário com o código para copiar.
