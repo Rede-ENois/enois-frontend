@@ -12,7 +12,11 @@ function png(nome = "boneco.png") {
 
 // Na configuração do CI o `vi.mock` de outros arquivos vira fachada global, e o limite importado
 // chega vazio mesmo do módulo sem dependências: o falso abaixo tem de ser maior que qualquer um.
-const ACIMA_DO_TETO = Math.max(FIGURINHA_MAX_BYTES, 512 * 1024) + 1;
+// O teto é 512 KB; na configuração do CI o valor importado pode chegar vazio, então o falso acima
+// do teto é medido pelo maior dos dois, e o falso "com folga" fica longe de qualquer interpretação.
+const TETO = Math.max(FIGURINHA_MAX_BYTES, 512 * 1024);
+const ACIMA_DO_TETO = TETO + 1;
+const COM_FOLGA = 1024;
 
 const medidas: Record<string, { largura: number; altura: number }> = {};
 const reduzidaPara: Record<string, { largura: number; altura: number }> = {};
@@ -96,7 +100,7 @@ describe("prepararArquivo", () => {
         getContext: () => ({ drawImage: () => {} }),
         toBlob: (resolve: (blob: Blob | null) => void, tipo: string) => {
           reduzidaPara[tipo] = { largura: canvas.width, altura: canvas.height };
-          const tamanho = tipo === "image/jpeg" ? 1024 : ACIMA_DO_TETO;
+          const tamanho = tipo === "image/jpeg" ? COM_FOLGA : ACIMA_DO_TETO;
           resolve(new Blob([new Uint8Array(tamanho)], { type: tipo }));
         },
       };
@@ -124,6 +128,17 @@ describe("prepararArquivo", () => {
     toBlobTamanho = ACIMA_DO_TETO;
     const resultado = await prepararArquivo(foto, "foto.jpg");
 
+    console.error(
+      "sonda-jpeg-grande",
+      JSON.stringify({
+        grande: resultado.grande,
+        reduzida: resultado.reduzida,
+        tipo: resultado.arquivo.type,
+        size: resultado.arquivo.size,
+        png: reduzidaPara["image/png"],
+        jpeg: reduzidaPara["image/jpeg"],
+      }),
+    );
     expect(resultado.grande).toBe(true);
     expect(resultado.reduzida).toBe(false);
     expect(reduzidaPara["image/jpeg"]).toBeDefined();
