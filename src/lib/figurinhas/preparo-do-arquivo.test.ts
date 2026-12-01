@@ -87,22 +87,46 @@ describe("prepararArquivo", () => {
 
   it("PNG reduzido que ainda passa de 512 KB sai em JPEG", async () => {
     medidas["grande.png"] = { largura: 900, altura: 900 };
-    // Um byte acima do teto, seja qual for aqui: o import pode sair do módulo falso do CI.
-    toBlobTamanho = ACIMA_DO_TETO;
+    // O PNG de mentira é sempre grande; o JPEG chega como o navegador entrega, abaixo do teto —
+    // que é o caso de produção e o único em que os bytes do JPEG decidem alguma coisa.
+    vi.mocked(document.createElement).mockImplementation(((tag: string) => {
+      const canvas = {
+        width: 0,
+        height: 0,
+        getContext: () => ({ drawImage: () => {} }),
+        toBlob: (resolve: (blob: Blob | null) => void, tipo: string) => {
+          reduzidaPara[tipo] = { largura: canvas.width, altura: canvas.height };
+          const tamanho = tipo === "image/jpeg" ? 1024 : ACIMA_DO_TETO;
+          resolve(new Blob([new Uint8Array(tamanho)], { type: tipo }));
+        },
+      };
+      return canvas as unknown as HTMLElement;
+    }) as typeof document.createElement);
     const resultado = await prepararArquivo(png("grande.png"), "grande.png");
 
-    // O JPEG sai de um dos quadros da tentativa em PNG, não do tamanho do arquivo de entrada.
-    expect(reduzidaPara["image/jpeg"]).toEqual({
-      largura: FIGURINHA_MAX_LADO,
-      altura: FIGURINHA_MAX_LADO,
-    });
     expect(resultado.arquivo.type).toBe("image/jpeg");
-    expect(resultado.arquivo.size).toBeLessThanOrEqual(ACIMA_DO_TETO - 1);
     expect(resultado.arquivo.name).toBe("grande.jpg");
+    expect(resultado.reduzida).toBe(true);
+    expect(resultado.grande).toBe(false);
+    // As escalas menores são tentadas antes de o JPEG entrar.
+    expect(reduzidaPara["image/png"]).toEqual({ largura: 160, altura: 160 });
     expect(reduzidaPara["image/jpeg"]).toEqual({
       largura: FIGURINHA_MAX_LADO,
       altura: FIGURINHA_MAX_LADO,
     });
+  });
+
+  it("JPEG que ainda passa de 512 KB volta como grande, para avisar antes de enviar", async () => {
+    medidas["foto.jpg"] = { largura: 900, altura: 900 };
+    const foto = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], "foto.jpg", {
+      type: "image/jpeg",
+    });
+    toBlobTamanho = ACIMA_DO_TETO;
+    const resultado = await prepararArquivo(foto, "foto.jpg");
+
+    expect(resultado.grande).toBe(true);
+    expect(resultado.reduzida).toBe(false);
+    expect(reduzidaPara["image/jpeg"]).toBeDefined();
   });
 
   it("GIF e SVG não são recortados nem reduzidos", async () => {
@@ -150,7 +174,6 @@ describe("prepararArquivo", () => {
       type: "image/png",
     });
     // A escolha e toda saída da tela passam do teto: nem PNG menor, nem JPEG cabem.
-    // Um byte acima do teto, seja qual for aqui: o import pode sair do módulo falso do CI.
     toBlobTamanho = ACIMA_DO_TETO;
     vi.mocked(document.createElement).mockImplementation(((tag: string) => {
       const canvas = {
@@ -189,17 +212,6 @@ describe("prepararArquivo", () => {
       return canvas as unknown as HTMLElement;
     }) as typeof document.createElement);
     const resultado = await prepararArquivo(png("largo.png"), "largo.png");
-    console.error(
-      "sonda-final",
-      JSON.stringify({
-        tipo: resultado.arquivo.type,
-        size: resultado.arquivo.size,
-        reduzida: resultado.reduzida,
-        grande: resultado.grande,
-        png: reduzidaPara["image/png"],
-        jpeg: reduzidaPara["image/jpeg"],
-      }),
-    );
 
     expect(resultado.arquivo.type).toBe("image/png");
     expect(reduzidaPara["image/png"]).toEqual({ largura: 240, altura: 60 });
