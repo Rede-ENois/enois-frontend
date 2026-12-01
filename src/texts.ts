@@ -4967,6 +4967,11 @@ export const texts = {
     subtitle: "A sua retrospectiva do ano no Énóis.",
     shareTitle: "Meu Énóis Wrapped",
     shareCopied: "Card copiado. Cole onde quiser.",
+    popupTitulo: "Seu Énóis Wrapped está no ar",
+    popupTexto:
+      "A sua retrospectiva do ano está pronta: o que você publicou, conversou e viveu por aqui, só com o que realmente aconteceu.",
+    popupAbrir: "Abrir minha retrospectiva",
+    popupDepois: "Depois",
   },
 
   pwa: {
