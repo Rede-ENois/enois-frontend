@@ -6,10 +6,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ApiError } from "@/lib/api-client";
+
 /**
  * A lista de vitrines: a própria em destaque com o editor, as outras publicadas, a busca (que mora
- * no endereço) e o "carregar mais" pelo cursor do servidor. O que o teste prende é o que a pessoa
- * vê: quem aparece, o que abre, e o que a busca filtra.
+ * no endereço) e o "carregar mais" pelo cursor do servidor. O que o teste prende é o que a pessoa vê: quem
+ * aparece, o que abre, e o que a busca filtra.
  */
 
 const mocks = vi.hoisted(() => ({
@@ -117,7 +119,14 @@ describe("lista de vitrines", () => {
     host.remove();
   });
 
-  it("a própria vitrine abre com o editor e as publicadas aparecem uma vez cada", async () => {
+  it("a própria em destaque abre com o editor e as publicadas aparecem uma vez cada", async () => {
+    mocks.list.mockResolvedValue({
+      items: [
+        showcase("bia", "Bia", "Ilustração e cerâmica"),
+        showcase("caio", "Caio", "Backend em Kotlin"),
+      ],
+      nextCursor: null,
+    });
     await render();
 
     expect(document.body.textContent).toContain("Sua vitrine");
@@ -126,6 +135,23 @@ describe("lista de vitrines", () => {
     // A própria aparece em destaque e não se repete na lista.
     expect(document.body.querySelectorAll('a[href="/portfolio/eu"]')).toHaveLength(1);
     expect(document.body.textContent).toContain("Editar minha vitrine");
+  });
+
+  it("sem publicação, o card convida para montar a própria vitrine, no editor", async () => {
+    // A leitura da própria é a primeira chamada de /portfolio: só ela responde sem vitrine.
+    mocks.byUsername.mockRejectedValueOnce(new ApiError(404, "PORTFOLIO_NOT_FOUND", "sem vitrine"));
+    mocks.list.mockResolvedValue({
+      items: [showcase("bia", "Bia", "Ilustração e cerâmica")],
+      nextCursor: null,
+    });
+    await render();
+
+    expect(document.body.textContent).toContain(
+      "Publique a sua página e as peças do seu trabalho.",
+    );
+    expect(document.body.querySelector('a[href="/portfolio/editar"]')).not.toBeNull();
+    expect(document.body.textContent).toContain("Editar minha vitrine");
+    expect(document.body.textContent).toContain("Ilustração e cerâmica");
   });
 
   it("a busca vai para o endereço e filtra por título, sem acento", async () => {

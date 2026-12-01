@@ -258,6 +258,7 @@ export const texts = {
       marketplace: { label: "Loja", description: "Cosméticos e itens com faíscas" },
       developers: { label: "Developers", description: "API e integrações do Énóis" },
       badges: { label: "Selos", description: "Conquistas e reconhecimentos" },
+      vitrines: { label: "Vitrines", description: "As páginas de apresentação da comunidade" },
       suggestions: { label: "Sugestões", description: "Ideias para o Énóis, votadas por todos" },
       moderation: { label: "Moderação", description: "Ajude a cuidar da comunidade" },
       jobs: { label: "Vagas", description: "Oportunidades de trabalho" },

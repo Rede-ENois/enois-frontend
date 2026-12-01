@@ -109,6 +109,15 @@ export const exploreItems: {
   },
   {
     section: "community",
+    href: "/vitrines",
+    text: texts.explore.items.vitrines,
+    icon: Briefcase,
+    color: "var(--table-1)",
+    module: null,
+    keywords: ["vitrines", "portfolio", "portfolios", "trabalho", "curriculo"],
+  },
+  {
+    section: "community",
     href: "/confessionario",
     text: texts.explore.items.confessionario,
     icon: ScrollText,
