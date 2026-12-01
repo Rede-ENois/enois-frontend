@@ -51,6 +51,7 @@ import { OnboardingRedirect } from "@/components/onboarding/onboarding-redirect"
 import { RouteErrorBoundary } from "@/components/route-error-boundary";
 import { SkipLink } from "@/components/skip-link";
 import { WhatsNewGate } from "@/components/whats-new/whats-new-gate";
+import { WrappedPopupGate } from "@/components/wrapped/wrapped-popup-gate";
 
 import appCss from "../styles.css?url";
 
@@ -306,6 +307,7 @@ function RootInsideProvider() {
         <HealthyUsageGuard />
         <OnboardingRedirect />
         <WhatsNewGate />
+        <WrappedPopupGate />
         <AgeGate />
         <AdminNoticeDialog />
       </CallsProvider>
