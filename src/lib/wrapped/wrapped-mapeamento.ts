@@ -68,6 +68,7 @@ function mapearParaDS(r: ApiRetrospectiva): DsRetrospectiva {
       porMes: r.ritmo.porMes,
       porDiaSemana: r.ritmo.porDiaSemana,
       porHora: r.ritmo.porHora,
+      comportamento: r.ritmo.comportamento,
     },
     perfil: {
       principal: r.perfil.principal,

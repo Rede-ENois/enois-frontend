@@ -111,6 +111,8 @@ describe("wrapped-mapeamento", () => {
     expect(vitrine.marcantes[0].propria).toBe(true);
     expect(vitrine.porMesDaConta[3].total).toBe(2);
     expect(vitrine.anoAtivo.diasAtivos).toBe(2);
+    expect(vitrine.ritmo.sentido).toBe("ESTAVEL");
+    expect(vitrine.ritmo.porTrimestre).toEqual([1, 1, 1, 1]);
   });
 
   it("a resposta que não está pronta não vira vitrine", () => {
