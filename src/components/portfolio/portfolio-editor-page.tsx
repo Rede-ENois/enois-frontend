@@ -45,6 +45,9 @@ export function PortfolioEditorPage() {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // O aviso de CSS é NOSSO, não do servidor: quando a folha volta ao tamanho aceito ele sai, e um
+  // erro do servidor continua na tela.
+  const [cssWarning, setCssWarning] = useState(false);
 
   const mine = useQuery({ queryKey: ["my-portfolio"], queryFn: () => portfolioApi.mine() });
   const projects = useQuery({ queryKey: ["my-projects"], queryFn: () => projectsApi.mine() });
@@ -80,6 +83,7 @@ export function PortfolioEditorPage() {
       }
       if (request.kind === "draft") setDraft(null);
       setError(null);
+      setCssWarning(false);
       toast(request.success);
     },
     onError: (failure, request) => {
@@ -99,6 +103,7 @@ export function PortfolioEditorPage() {
   ) => {
     if (save.isPending) return;
     setError(null);
+    setCssWarning(false);
     save.mutate(Object.assign(action, { kind, success, failure }));
   };
 
@@ -116,16 +121,19 @@ export function PortfolioEditorPage() {
       onDraftChange={(html) => {
         setDraft(html);
         // O aviso some assim que a folha volta ao tamanho que o servidor aceita.
-        setError((atual) =>
-          atual === texts.portfolio.cssTooLong(HTML_CSS_MAX_LENGTH) ? null : atual,
-        );
+        if (cssWarning && htmlCssTooLong(html) === null) {
+          setCssWarning(false);
+          setError((atual) =>
+            atual === texts.portfolio.cssTooLong(HTML_CSS_MAX_LENGTH) ? null : atual,
+          );
+        }
       }}
       onSaveDraft={() => {
         // O servidor recusaria (400, CSS_TOO_LONG) esta página; recusar aqui mostra o número e o
         // que ajustar antes de mandar, em vez de um erro depois de 150 mil caracteres irem e
         // voltarem.
-        const css = htmlCssTooLong(draft ?? "");
-        if (css !== null) {
+        if (htmlCssTooLong(draft ?? "") !== null) {
+          setCssWarning(true);
           setError(texts.portfolio.cssTooLong(HTML_CSS_MAX_LENGTH));
           return;
         }

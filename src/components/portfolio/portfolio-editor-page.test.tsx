@@ -101,6 +101,40 @@ describe("editor da vitrine e o teto de CSS", () => {
     expect(document.body.textContent).toContain("64.000");
   });
 
+  it("o aviso some assim que a folha volta ao tamanho aceito, antes mesmo de salvar", async () => {
+    await type(`<style>${"a{color:red}".repeat(6_000)}</style>`);
+    await act(async () => {
+      mocks.editorDraft?.();
+    });
+    await settle();
+    expect(document.body.textContent).toContain("64.000");
+
+    await type("<style>.a{color:red}</style>");
+
+    expect(document.body.textContent).not.toContain("64.000");
+    expect(mocks.saveDraft).not.toHaveBeenCalled();
+  });
+
+  it("soma folha e atributos: cada parte cabe, juntas não", async () => {
+    const folha = `<style>${"a{color:red}".repeat(5_000)}</style>`;
+    const atributo = `<p style="color:red;${"x".repeat(12_000)}">x</p>`;
+    await type(folha);
+    await act(async () => {
+      mocks.editorDraft?.();
+    });
+    await settle();
+    expect(mocks.saveDraft).toHaveBeenCalledTimes(1);
+
+    mocks.saveDraft.mockClear();
+    await type(`${folha}${atributo}`);
+    await act(async () => {
+      mocks.editorDraft?.();
+    });
+    await settle();
+    expect(mocks.saveDraft).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("64.000");
+  });
+
   it("com CSS que cabe, salva; o aviso some quando a folha volta ao tamanho aceito", async () => {
     await type(`<style>${"a{color:red}".repeat(6_000)}</style>`);
     await type("<style>.a{color:red}</style>");
