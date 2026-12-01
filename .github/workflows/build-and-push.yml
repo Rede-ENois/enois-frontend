@@ -505,9 +505,22 @@ jobs:
           "
 
           echo "==> PUT /stacks/${PROD_STACK_ID} (endpointId=${PORTAINER_ENDPOINT_ID_PROD})"
-          curl -sf -X PUT "${AUTH[@]}" -H "Content-Type: application/json" \
+          # `curl -sf` esconde o motivo: em 2026-12-01 o deploy falhou com exit 22 e o log nao dizia
+          # qual status nem por que. Agora o corpo sai no log e a mensagem vem do Portainer.
+          CODIGO=$(curl -s -o /tmp/stack-put.out -w '%{http_code}' \
+            -X PUT "${AUTH[@]}" -H "Content-Type: application/json" \
             "${PORTAINER_BASE_URL}/api/stacks/${PROD_STACK_ID}?endpointId=${PORTAINER_ENDPOINT_ID_PROD}" \
-            -d @/tmp/stack-update-payload.json
+            -d @/tmp/stack-update-payload.json) || CODIGO=000
+          echo "PUT /stacks/${PROD_STACK_ID} -> HTTP ${CODIGO}"
+          head -c 800 /tmp/stack-put.out || true
+          echo
+          case "${CODIGO}" in
+            2*) ;;
+            *)
+              echo "::error::o Portainer recusou a atualização da stack ${PROD_STACK_ID} (HTTP ${CODIGO})."
+              exit 1
+              ;;
+          esac
 
       - name: 🩺 Health check
         run: |
