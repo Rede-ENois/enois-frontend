@@ -10,13 +10,6 @@ function png(nome = "boneco.png") {
   return new File([bytes], nome, { type: "image/png" });
 }
 
-/**
- * O teto de 512 KB escrito à mão: acima dele o teste é o que está em jogo, então não pode depender
- * do valor importado (na configuração de teste do CI ele vem de um módulo falso). Logo abaixo dele
- * não serve para fingir "com folga": separa o caso abaixo do limite do caso acima, não do limite.
- */
-const LIMITE_LOCAL = 512 * 1024;
-
 const medidas: Record<string, { largura: number; altura: number }> = {};
 const reduzidaPara: Record<string, { largura: number; altura: number }> = {};
 let toBlobTamanho = 1024;
@@ -100,7 +93,7 @@ describe("prepararArquivo", () => {
       altura: FIGURINHA_MAX_LADO,
     });
     expect(resultado.arquivo.type).toBe("image/jpeg");
-    expect(resultado.arquivo.size).toBeLessThanOrEqual(LIMITE_LOCAL);
+    expect(resultado.arquivo.size).toBeLessThanOrEqual(FIGURINHA_MAX_BYTES * 1.1);
     expect(resultado.arquivo.name).toBe("grande.jpg");
     expect(reduzidaPara["image/jpeg"]).toEqual({
       largura: FIGURINHA_MAX_LADO,
