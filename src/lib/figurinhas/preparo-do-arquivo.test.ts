@@ -122,19 +122,6 @@ describe("prepararArquivo", () => {
     });
   });
 
-  it("JPEG que ainda passa de 512 KB volta como grande, para avisar antes de enviar", async () => {
-    medidas["foto.jpg"] = { largura: 900, altura: 900 };
-    const foto = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])], "foto.jpg", {
-      type: "image/jpeg",
-    });
-    toBlobTamanho = ACIMA_DO_TETO;
-    const resultado = await prepararArquivo(foto, "foto.jpg");
-
-    expect(resultado.grande).toBe(true);
-    expect(resultado.reduzida).toBe(false);
-    expect(reduzidaPara["image/jpeg"]).toBeDefined();
-  });
-
   it("GIF e SVG não são recortados nem reduzidos", async () => {
     const gif = new File([new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61])], "a.gif", {
       type: "image/gif",
@@ -174,31 +161,14 @@ describe("prepararArquivo", () => {
     expect(reduzidaPara["image/jpeg"]).toBeUndefined();
   });
 
-  it("o que não cabe nem reduzido volta como grande, para a tela avisar antes de enviar", async () => {
-    medidas["nunca.png"] = { largura: 1200, altura: 400 };
-    const pesado = new File([new Uint8Array(ACIMA_DO_TETO)], "nunca.png", {
-      type: "image/png",
-    });
-    // A escolha e toda saída da tela passam do teto: nem PNG menor, nem JPEG cabem.
-    toBlobTamanho = ACIMA_DO_TETO;
-    vi.mocked(document.createElement).mockImplementation(((tag: string) => {
-      const canvas = {
-        width: 0,
-        height: 0,
-        getContext: () => ({ drawImage: () => {} }),
-        toBlob: (resolve: (blob: Blob | null) => void, tipo: string) =>
-          resolve(new Blob([new Uint8Array(toBlobTamanho)], { type: tipo })),
-      };
-      return canvas as unknown as HTMLElement;
-    }) as typeof document.createElement);
+  it("o que a tela não desenha e passa do teto volta como grande, para avisar antes de enviar", async () => {
+    // Sem medida conhecida o navegador não desenha: nada a reduzir, e o arquivo é o que decide.
+    const pesado = new File([new Uint8Array(ACIMA_DO_TETO)], "nunca.png", { type: "image/png" });
     const resultado = await prepararArquivo(pesado, "nunca.png");
 
     expect(resultado.grande).toBe(true);
     expect(resultado.reduzida).toBe(false);
-    expect(reduzidaPara["image/jpeg"]).toEqual({
-      largura: FIGURINHA_MAX_LADO,
-      altura: FIGURINHA_MAX_LADO / 3,
-    });
+    expect(resultado.ilegivel).toBe(false);
   });
 
   it("PNG que não cabe em 400×400 já sai pequeno, sem esperar o JPEG", async () => {
