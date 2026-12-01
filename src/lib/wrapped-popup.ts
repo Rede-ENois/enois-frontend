@@ -1,24 +1,17 @@
 import { useWrappedPopupStore } from "@/stores/wrapped-popup.store";
 import type { WrappedResposta } from "@/types/application/wrapped/wrapped-resposta";
 
-/**
- * Fuso da janela do Wrapped: o mesmo do backend (`America/Sao_Paulo`). Quem decide se a
- * retrospectiva pode ser vista é o servidor (`FORA_DA_JANELA`); o front só repete a data para não
- * pedir uma ida e volta por tela aberta nos outros meses.
- */
-const FUSO = "America/Sao_Paulo";
-
-function mesEmSaoPaulo(instante: Date): number {
-  const mes = new Intl.DateTimeFormat("en", { timeZone: FUSO, month: "numeric" }).format(instante);
-  return Number(mes);
-}
+import { partesDaData } from "@/lib/date/format";
 
 /**
  * A retrospectiva do ano aparece de 1º de dezembro 00:00 até 1º de janeiro 00:00 (fuso de São
- * Paulo), como o backend. Em janeiro o mês é 1 e a janela já fechou.
+ * Paulo, o do app), como o backend. Em janeiro o mês é 1 e a janela já fechou.
+ *
+ * Quem decide de verdade é o servidor (`FORA_DA_JANELA`); o front só repete a data para não pedir
+ * uma ida e volta por tela aberta nos outros meses.
  */
 export function dentroDaJanelaDoWrapped(agora: Date = new Date()): boolean {
-  return mesEmSaoPaulo(agora) === 12;
+  return partesDaData(agora)?.mes === 12;
 }
 
 /** Fechado uma vez no navegador, o popup do ano não abre mais (ver `wrapped-popup.store`). */
