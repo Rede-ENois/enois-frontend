@@ -19,6 +19,12 @@ const ACIMA_DO_TETO = TETO + 1;
 const COM_FOLGA = 1024;
 
 const medidas: Record<string, { largura: number; altura: number }> = {};
+/** O pedaço da imagem que foi para a tela: `[x, y, lado]`, ou `[0, 0, 0]` num desenho inteiro. */
+let recorte: [number, number, number] = [0, 0, 0];
+function desenharNoTeste(...args: unknown[]) {
+  recorte =
+    args.length === 9 ? [args[1] as number, args[2] as number, args[3] as number] : [0, 0, 0];
+}
 const reduzidaPara: Record<string, { largura: number; altura: number }> = {};
 let toBlobTamanho = 1024;
 
@@ -47,7 +53,7 @@ beforeEach(() => {
   const canvas = {
     width: 0,
     height: 0,
-    getContext: () => ({ drawImage: () => {} }),
+    getContext: () => ({ drawImage: desenharNoTeste }),
     toBlob: (resolve: (blob: Blob | null) => void, tipo: string) => {
       reduzidaPara[tipo] = { largura: canvas.width, altura: canvas.height };
       resolve(new Blob([new Uint8Array(toBlobTamanho)], { type: tipo }));
@@ -63,6 +69,7 @@ afterEach(() => {
   for (const chave of Object.keys(medidas)) delete medidas[chave];
   for (const chave of Object.keys(reduzidaPara)) delete reduzidaPara[chave];
   toBlobTamanho = 1024;
+  recorte = [0, 0, 0];
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -76,16 +83,19 @@ describe("prepararArquivo", () => {
     expect(resultado.arquivo.name).toBe("boneco.png");
   });
 
-  it("imagem maior que 400×400 vira 400×400 em PNG, sem reclamação", async () => {
+  it("imagem maior que 400×400 vira o quadrado central de 400×400 em PNG", async () => {
     medidas["foto.png"] = { largura: 1600, altura: 800 };
     const resultado = await prepararArquivo(png("foto.png"), "foto.png");
 
     expect(resultado.reduzida).toBe(true);
     expect(resultado.arquivo.type).toBe("image/png");
+    expect(resultado).toMatchObject({ largura: FIGURINHA_MAX_LADO, altura: FIGURINHA_MAX_LADO });
     expect(reduzidaPara["image/png"]).toEqual({
       largura: FIGURINHA_MAX_LADO,
-      altura: FIGURINHA_MAX_LADO / 2,
+      altura: FIGURINHA_MAX_LADO,
     });
+    // O quadrado do meio: sobram 400 px de cada lado, nada em cima nem embaixo.
+    expect(recorte).toEqual([400, 0, 800]);
     expect(resultado.arquivo.name).toBe("foto.png");
   });
 
@@ -116,6 +126,25 @@ describe("prepararArquivo", () => {
     const menorPng = reduzidaPara["image/png"];
     expect(menorPng.largura).toBeGreaterThanOrEqual(FIGURINHA_MAX_LADO / 2);
     expect(menorPng.largura).toBeLessThan(FIGURINHA_MAX_LADO);
+    expect(reduzidaPara["image/jpeg"]).toEqual({
+      largura: FIGURINHA_MAX_LADO,
+      altura: FIGURINHA_MAX_LADO,
+    });
+  });
+
+  it("o que o navegador desenha, mas nada cabe, volta como grande", async () => {
+    medidas["pesado.png"] = { largura: 900, altura: 900 };
+    // PNG e JPEG acima do teto: a redução não tem o que devolver.
+    toBlobTamanho = ACIMA_DO_TETO;
+    const resultado = await prepararArquivo(png("pesado.png"), "pesado.png");
+
+    expect(resultado.grande).toBe(true);
+    expect(resultado.reduzida).toBe(false);
+    expect(resultado.ilegivel).toBe(false);
+    expect(reduzidaPara["image/png"]).toEqual({
+      largura: Math.round(FIGURINHA_MAX_LADO * 0.5),
+      altura: Math.round(FIGURINHA_MAX_LADO * 0.5),
+    });
     expect(reduzidaPara["image/jpeg"]).toEqual({
       largura: FIGURINHA_MAX_LADO,
       altura: FIGURINHA_MAX_LADO,
@@ -190,8 +219,35 @@ describe("prepararArquivo", () => {
     const resultado = await prepararArquivo(png("largo.png"), "largo.png");
 
     expect(resultado.arquivo.type).toBe("image/png");
-    expect(reduzidaPara["image/png"]).toEqual({ largura: 240, altura: 60 });
+    expect(reduzidaPara["image/png"]).toEqual({
+      largura: Math.round(FIGURINHA_MAX_LADO * 0.6),
+      altura: Math.round(FIGURINHA_MAX_LADO * 0.6),
+    });
     expect(reduzidaPara["image/jpeg"]).toBeUndefined();
+  });
+
+  it("o que não cabe depois da redução mas sai baixo do teto, avisa pelo `grande` do resultado", async () => {
+    medidas["quase.png"] = { largura: 900, altura: 900 };
+    // Nada em PNG cabe; o JPEG sai pequeno demais — e é ele que vai para o servidor, sem aviso.
+    vi.mocked(document.createElement).mockImplementation(((tag: string) => {
+      const canvas = {
+        width: 0,
+        height: 0,
+        getContext: () => ({ drawImage: () => {} }),
+        toBlob: (resolve: (blob: Blob | null) => void, tipo: string) => {
+          reduzidaPara[tipo] = { largura: canvas.width, altura: canvas.height };
+          const tamanho = tipo === "image/jpeg" ? COM_FOLGA : ACIMA_DO_TETO;
+          resolve(new Blob([new Uint8Array(tamanho)], { type: tipo }));
+        },
+      };
+      return canvas as unknown as HTMLElement;
+    }) as typeof document.createElement);
+    const resultado = await prepararArquivo(png("quase.png"), "quase.png");
+
+    expect(resultado.arquivo.type).toBe("image/jpeg");
+    expect(resultado.arquivo.size).toBe(COM_FOLGA);
+    expect(resultado.reduzida).toBe(true);
+    expect(resultado.grande).toBe(false);
   });
 
   it("o que o navegador não consegue desenhar segue para o servidor decidir", async () => {

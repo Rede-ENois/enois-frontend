@@ -28,76 +28,52 @@ function paraBlob(tela: HTMLCanvasElement, tipo: string, qualidade?: number) {
   return new Promise<Blob | null>((resolve) => tela.toBlob(resolve, tipo, qualidade));
 }
 
-/**
- * O desenho num PNG de até 400×400, com a proporção. `alvoLargura × alvoAltura` é o que se
- * quer, já dentro de 400×400; a proporção que vale é a do pedido, e o que limitar é 400.
- */
-function desenharPNG(
-  imagem: HTMLImageElement,
-  alvoLargura: number,
-  alvoAltura: number,
-): Promise<Blob | null> {
-  const escala = Math.min(FIGURINHA_MAX_LADO / alvoLargura, FIGURINHA_MAX_LADO / alvoAltura, 1);
+/** O desenho recortado ao centro num quadrado de `lado` pixels, com a tela já preparada. */
+function telaDoRecorte(imagem: HTMLImageElement, lado: number): HTMLCanvasElement | null {
   const tela = document.createElement("canvas");
-  tela.width = Math.max(1, Math.round(alvoLargura * escala));
-  tela.height = Math.max(1, Math.round(alvoAltura * escala));
-  const pincel = tela.getContext("2d");
-  if (!pincel) return Promise.resolve(null);
-  pincel.drawImage(imagem, 0, 0, tela.width, tela.height);
-  return paraBlob(tela, "image/png");
-}
-
-/**
- * Reduz para caber em 400×400 mantendo a proporção. Sai em PNG, que guarda a transparência; se
- * ainda passar de 512 KB, a tela tenta escalas menores (o PNG não tem ajuste de qualidade) e só
- * então sai em JPEG. Antes disso o JPEG era tentado uma vez, e o tamanho não era conferido.
- * A primeira tentativa é a 400×400 — a mesma de antes desta função; só as seguintes encolhem.
- */
-async function reduzir(blob: Blob, largura: number, altura: number): Promise<Blob | null> {
-  const desenho = await desenhar(blob);
-  if (!desenho) return null;
-  try {
-    const escala = Math.min(FIGURINHA_MAX_LADO / largura, FIGURINHA_MAX_LADO / altura, 1);
-    const alvoLargura = largura * escala;
-    const alvoAltura = altura * escala;
-    const cheio = await desenharPNG(desenho.imagem, alvoLargura, alvoAltura);
-    if (cheio && cheio.size <= FIGURINHA_MAX_BYTES) return cheio;
-    for (let menor = 0.8; menor >= 0.5; menor -= 0.1) {
-      const candidato = await desenharPNG(desenho.imagem, alvoLargura * menor, alvoAltura * menor);
-      if (candidato && candidato.size <= FIGURINHA_MAX_BYTES) return candidato;
-    }
-    const jpeg = await desenharJPEG(desenho.imagem, alvoLargura, alvoAltura);
-    // O teto já foi tentado em PNG cheio e em PNG menor; o JPEG é a última saída. Só o tamanho
-    // conferido dele (quando o navegador informa) pode descartá-lo.
-    return jpeg && (jpeg.size === 0 || jpeg.size <= FIGURINHA_MAX_BYTES) ? jpeg : null;
-  } finally {
-    URL.revokeObjectURL(desenho.url);
-  }
-}
-
-/** O desenho num JPEG a 85%, do mesmo tamanho que o PNG cheio teria. */
-async function desenharJPEG(
-  imagem: HTMLImageElement,
-  alvoLargura: number,
-  alvoAltura: number,
-): Promise<Blob | null> {
-  const escala = Math.min(FIGURINHA_MAX_LADO / alvoLargura, FIGURINHA_MAX_LADO / alvoAltura, 1);
-  const tela = document.createElement("canvas");
-  tela.width = Math.max(1, Math.round(alvoLargura * escala));
-  tela.height = Math.max(1, Math.round(alvoAltura * escala));
+  tela.width = lado;
+  tela.height = lado;
   const pincel = tela.getContext("2d");
   if (!pincel) return null;
-  pincel.drawImage(imagem, 0, 0, tela.width, tela.height);
+  const menor = Math.min(imagem.naturalWidth, imagem.naturalHeight);
+  const sobraX = (imagem.naturalWidth - menor) / 2;
+  const sobraY = (imagem.naturalHeight - menor) / 2;
+  pincel.drawImage(imagem, sobraX, sobraY, menor, menor, 0, 0, lado, lado);
+  return tela;
+}
+
+/** O recorte num PNG de `lado` pixels. */
+function desenharPNG(imagem: HTMLImageElement, lado: number): Promise<Blob | null> {
+  const tela = telaDoRecorte(imagem, lado);
+  return tela ? paraBlob(tela, "image/png") : Promise.resolve(null);
+}
+
+/**
+ * O recorte quadrado de 400×400, o menor que cabe em 512 KB. Sai em PNG, que guarda a
+ * transparência; se ainda passar do teto, a tela tenta lados menores (o PNG não tem ajuste de
+ * qualidade) e só então o JPEG, que não é conferido pelo tamanho: o teto já foi tentado nas
+ * duas formas antes dele, e o que não cabe em 400×400 não cabe aqui.
+ */
+async function reduzir(imagem: HTMLImageElement): Promise<Blob | null> {
+  const cheio = await desenharPNG(imagem, FIGURINHA_MAX_LADO);
+  if (cheio && cheio.size <= FIGURINHA_MAX_BYTES) return cheio;
+  for (let menor = 0.8; menor >= 0.5; menor -= 0.1) {
+    const lado = Math.round(FIGURINHA_MAX_LADO * menor);
+    const candidato = await desenharPNG(imagem, lado);
+    if (candidato && candidato.size <= FIGURINHA_MAX_BYTES) return candidato;
+  }
+  const tela = telaDoRecorte(imagem, FIGURINHA_MAX_LADO);
+  if (!tela) return null;
   return paraBlob(tela, "image/jpeg", 0.85);
 }
 
 /**
  * A imagem como figurinha, sem recusar o que cabe.
  *
- * GIF e SVG passam como vieram: reduzir um perderia a animação ou o vetor, e o servidor confere
- * os dois. PNG/JPG até 400×400 passam intactos; acima disso são reduzidos na hora. O que ainda
- * passa de 512 KB depois da redução volta como `grande` para a tela avisar antes de enviar — do
- * contrário a pessoa só descobre na hora de subir.
+ * GIF e SVG passam como vieram: recortar perderia a animação ou o vetor, e o servidor confere
+ * os dois. PNG/JPG até 400×400 passam intactos; acima disso viram o quadrado central de 400×400,
+ * com o teto de tamanho. O que ainda passa de 512 KB depois da redução volta como `grande` para a
+ * tela avisar antes de enviar — do contrário a pessoa só descobre na hora de subir.
  */
 export async function prepararArquivo(blob: Blob, nome: string): Promise<PreparoDoArquivo> {
   if (ehSvg(blob) || ehGif(blob)) {
@@ -116,27 +92,40 @@ export async function prepararArquivo(blob: Blob, nome: string): Promise<Preparo
     const grande = arquivo.size > FIGURINHA_MAX_BYTES;
     return { arquivo, largura: 0, altura: 0, reduzida: false, ilegivel: !grande, grande };
   }
-  const largura = desenho.imagem.naturalWidth;
-  const altura = desenho.imagem.naturalHeight;
-  URL.revokeObjectURL(desenho.url);
-  if (largura <= FIGURINHA_MAX_LADO && altura <= FIGURINHA_MAX_LADO) {
-    return { arquivo, largura, altura, reduzida: false, ilegivel: false, grande: false };
+  // Até 400×400 passa intacto. Acima disso a figurinha é o quadrado central — o mesmo recorte
+  // que a pessoa ajusta na foto de perfil — reduzido na hora.
+  if (
+    desenho.imagem.naturalWidth <= FIGURINHA_MAX_LADO &&
+    desenho.imagem.naturalHeight <= FIGURINHA_MAX_LADO
+  ) {
+    return {
+      arquivo,
+      largura: desenho.imagem.naturalWidth,
+      altura: desenho.imagem.naturalHeight,
+      reduzida: false,
+      ilegivel: false,
+      grande: false,
+    };
   }
-  const reduzido = await reduzir(arquivo, largura, altura);
-  if (reduzido === null) {
-    const grande = arquivo.size > FIGURINHA_MAX_BYTES;
-    return { arquivo, largura, altura, reduzida: false, ilegivel: !grande, grande };
+  try {
+    const reduzido = await reduzir(desenho.imagem);
+    if (reduzido === null) {
+      const grande = arquivo.size > FIGURINHA_MAX_BYTES;
+      return { arquivo, largura: 0, altura: 0, reduzida: false, ilegivel: !grande, grande };
+    }
+    const base = nome.replace(/\.[^.]+$/, "");
+    const extensao = reduzido.type === "image/png" ? "png" : "jpg";
+    return {
+      arquivo: new File([reduzido], `${base}.${extensao}`, { type: reduzido.type }),
+      largura: FIGURINHA_MAX_LADO,
+      altura: FIGURINHA_MAX_LADO,
+      reduzida: true,
+      ilegivel: false,
+      grande: reduzido.size > FIGURINHA_MAX_BYTES,
+    };
+  } finally {
+    URL.revokeObjectURL(desenho.url);
   }
-  const base = nome.replace(/\.[^.]+$/, "");
-  const extensao = reduzido.type === "image/png" ? "png" : "jpg";
-  return {
-    arquivo: new File([reduzido], `${base}.${extensao}`, { type: reduzido.type }),
-    largura: Math.min(largura, FIGURINHA_MAX_LADO),
-    altura: Math.min(altura, FIGURINHA_MAX_LADO),
-    reduzida: true,
-    ilegivel: false,
-    grande: false,
-  };
 }
 
 /**

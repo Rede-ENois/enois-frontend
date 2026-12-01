@@ -101,7 +101,8 @@ export const texts = {
       arquivoAjuda: (kb: number) =>
         `PNG, JPG, GIF ou SVG de até ${kb} KB. A imagem abre para o recorte; o que passar de 400×400 é reduzido sozinho.`,
       recorte: "Recortar figurinha",
-      imagemReduzida: "A imagem foi reduzida para 400×400.",
+      imagemReduzida:
+        "A figurinha é o quadrado central da imagem, em 400×400. Se quiser outro pedaço, escolha de novo e ajuste o recorte.",
       imagemPronta: (largura: number, altura: number) => `Figurinha pronta: ${largura}×${altura}.`,
       envioSemReputacao: "Ainda não dá para enviar",
       reputacaoTitulo: "Para enviar figurinhas",
