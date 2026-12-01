@@ -10,13 +10,6 @@ function png(nome = "boneco.png") {
   return new File([bytes], nome, { type: "image/png" });
 }
 
-/**
- * O teto de 512 KB, escrito aqui em vez de `FIGURINHA_MAX_BYTES`: na configuração de teste do CI o
- * import sai do módulo falso do cliente da API, com valores vazios — e o falso abaixo do limite
- * "cabe". O que se testa é a decisão da redução, que compara com o teto do próprio módulo real.
- */
-const LIMITE_LOCAL = 512 * 1024;
-
 const medidas: Record<string, { largura: number; altura: number }> = {};
 const reduzidaPara: Record<string, { largura: number; altura: number }> = {};
 let toBlobTamanho = 1024;
@@ -90,7 +83,8 @@ describe("prepararArquivo", () => {
 
   it("PNG reduzido que ainda passa de 512 KB sai em JPEG", async () => {
     medidas["grande.png"] = { largura: 900, altura: 900 };
-    toBlobTamanho = LIMITE_LOCAL;
+    // Um byte acima do teto, seja qual for aqui: o import pode sair do módulo falso do CI.
+    toBlobTamanho = FIGURINHA_MAX_BYTES + 1;
     const resultado = await prepararArquivo(png("grande.png"), "grande.png");
 
     expect(resultado.arquivo.type).toBe("image/jpeg");
@@ -147,7 +141,8 @@ describe("prepararArquivo", () => {
       type: "image/png",
     });
     // A escolha e toda saída da tela passam do teto: nem PNG menor, nem JPEG cabem.
-    toBlobTamanho = LIMITE_LOCAL;
+    // Um byte acima do teto, seja qual for aqui: o import pode sair do módulo falso do CI.
+    toBlobTamanho = FIGURINHA_MAX_BYTES + 1;
     vi.mocked(document.createElement).mockImplementation(((tag: string) => {
       const canvas = {
         width: 0,
