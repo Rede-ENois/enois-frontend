@@ -24,6 +24,21 @@ vi.mock("@/lib/api-client", () => ({
 const { useFigurinhasDoTexto } = await import("./use-figurinhas");
 const { apiUrl } = await import("@/lib/api-client");
 
+/** Espera o redesenho depois da resposta da rede, sem `jest-dom` no repositório. */
+async function waitFor(condicao: () => void, prazo = 2_000) {
+  const fim = Date.now() + prazo;
+  for (;;) {
+    try {
+      return condicao();
+    } catch (falha) {
+      if (Date.now() > fim) throw falha;
+      await act(async () => {
+        await new Promise((feito) => setTimeout(feito, 10));
+      });
+    }
+  }
+}
+
 /** A figurinha no texto: o índice devolve o caminho de armazenamento, não um endereço do site. */
 describe("useFigurinhasDoTexto", () => {
   let root: Root;
@@ -55,12 +70,9 @@ describe("useFigurinhasDoTexto", () => {
         </QueryClientProvider>,
       ),
     );
-    await act(async () => {
-      await client
-        .getQueryCache()
-        .find({ queryKey: ["figurinhas", "indice", ["kof"]] })
-        ?.fetch();
-    });
+
+    // O índice volta e a tela redesenha com a figurinha: a consulta nova é observada pelo hook.
+    await waitFor(() => expect(mocks.visto?.get("kof")?.url).toBeDefined());
 
     const figurinha = mocks.visto?.get("kof");
     expect(mocks.index).toHaveBeenCalledWith(["kof"]);
