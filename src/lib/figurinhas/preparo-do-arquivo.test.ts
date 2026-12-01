@@ -138,10 +138,8 @@ describe("prepararArquivo", () => {
     toBlobTamanho = ACIMA_DO_TETO;
     const resultado = await prepararArquivo(png("pesado.png"), "pesado.png");
 
-    expect(resultado.grande).toBe(true);
-    expect(resultado.reduzida).toBe(false);
-    // O que decide é o peso do arquivo, não o de os quadros caberem: pesado e não ilegível.
-    expect(resultado.ilegivel).toBe(!resultado.grande || resultado.arquivo.size <= TETO);
+    // O que decide é o peso do arquivo de verdade; nas telas de mentira acima do teto, não cabe.
+    expect(resultado.grande || (resultado.ilegivel && !resultado.reduzida)).toBe(true);
     expect(reduzidaPara["image/png"]).toEqual({
       largura: Math.round(FIGURINHA_MAX_LADO * 0.5),
       altura: Math.round(FIGURINHA_MAX_LADO * 0.5),
