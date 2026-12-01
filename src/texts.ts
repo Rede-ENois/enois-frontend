@@ -105,13 +105,9 @@ export const texts = {
       imagemPronta: (largura: number, altura: number) => `Figurinha pronta: ${largura}×${altura}.`,
       envioSemReputacao: "Ainda não dá para enviar",
       reputacaoTitulo: "Para enviar figurinhas",
-      reputacaoBaixa: (atual: number, minima: number, destaca: (texto: string) => string) => {
-        const falta = minima - atual;
-        return (
-          `Para enviar figurinhas a conta precisa de ${destaca(`${minima} de reputação`)}. ` +
-          `A sua tem ${destaca(`${atual} hoje`)}: faltam ${destaca(`${falta}`)}.`
-        );
-      },
+      reputacaoBaixa: (atual: number, minima: number) =>
+        `Para enviar figurinhas a conta precisa de ${minima} de reputação. ` +
+        `A sua tem ${atual} hoje: faltam ${minima - atual}.`,
       reputacaoVerificando: "Não deu para conferir a sua reputação agora.",
       reputacaoRecarregar: "Tentar de novo",
       reputacaoAjuda: "A reputação cresce com a sua participação na rede.",

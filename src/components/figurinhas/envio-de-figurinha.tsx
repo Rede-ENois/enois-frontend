@@ -51,11 +51,7 @@ function FigurinhaComunidadeAviso({
 
 /** Texto do porquê a conta não pode enviar ainda, com o número de reputação. */
 function motivoDoEnvio(permissao: EnvioPermitido): string {
-  return texts.figurinhas.envio.reputacaoBaixa(
-    permissao.reputacao,
-    permissao.reputacaoMinima,
-    (texto) => `*${texto}*`,
-  );
+  return texts.figurinhas.envio.reputacaoBaixa(permissao.reputacao, permissao.reputacaoMinima);
 }
 
 /**
