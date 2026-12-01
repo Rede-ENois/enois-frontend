@@ -57,13 +57,18 @@ describe("sintomaDoArquivo", () => {
     });
   });
 
-  it("o SVG grande demais é recusado pelas medidas do viewBox", async () => {
+  it("o SVG é vetor e não é recusado por medida: o que passa de 400×400 é encolhido na hora de desenhar", async () => {
     const svg = new File(
       ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 200"></svg>'],
       "a.svg",
       { type: "image/svg+xml" },
     );
-    expect(await sintomaDoArquivo(svg)).toEqual({ sintoma: "FIGURINHA_DIMENSOES" });
+    expect(await sintomaDoArquivo(svg)).toEqual({
+      sintoma: null,
+      mimeType: "image/svg+xml",
+      largura: 800,
+      altura: 200,
+    });
   });
 
   it("o SVG sem width/height nem viewBox não tem como ser medido", async () => {

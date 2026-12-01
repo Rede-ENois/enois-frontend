@@ -82,11 +82,15 @@ const TEMA_DO_SELETOR =
 /**
  * No celular a faixa vira uma coluna: ao lado de várias abas, o envio some para fora da tela. A
  * ordem do desenho é a das abas; só o envio sobe, para ficar em cima delas.
+ *
+ * Abas e envio são irmãos, e o envio sobe com `order`: a lista de abas rolava por cima dele — no
+ * celular, o último rótulo ("Da comunidade") cubria o botão, que continuava no lugar mas não
+ * recebia o toque. A faixa empilha sem sobreposição, e o envio fica acima das abas na pintura.
  */
 const TEMA_DA_FAIXA =
-  "flex min-w-0 flex-wrap items-center justify-between gap-x-2 max-sm:flex-col max-sm:items-start max-sm:gap-y-1";
+  "flex min-w-0 flex-wrap items-center justify-between gap-x-2 max-sm:flex-col max-sm:items-stretch max-sm:gap-y-2";
 const TEMA_DAS_ABAS = "min-w-0 max-sm:w-full max-sm:[&_[role=tablist]]:flex-wrap";
-const TEMA_DO_ENVIO = "max-sm:order-first";
+const TEMA_DO_ENVIO = "relative z-10 max-sm:order-first max-sm:w-full max-sm:[&>button]:w-full";
 /** A faixa de abas e a linha do envio dentro dela (o JSX só compõe as views). */
 const caixaDaFaixa = (tema: string, conteudo: ReactNode) =>
   createElement("div", { className: tema }, conteudo);

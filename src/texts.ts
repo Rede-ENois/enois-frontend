@@ -96,9 +96,11 @@ export const texts = {
     envio: {
       titulo: "Enviar uma figurinha",
       intro:
-        "PNG, JPG, GIF ou SVG, até 400×400 pixels e 512 KB. A imagem é conferida pelo servidor antes de entrar no catálogo, e o código fica reservado para ela.",
+        "PNG, JPG, GIF ou SVG, até 512 KB. A imagem grande é reduzida para 400×400 automaticamente, e a figurinha entra no catálogo com o código reservado para ela.",
       arquivo: "Imagem",
-      arquivoAjuda: (kb: number) => `Escolha um PNG, JPG, GIF ou SVG de até 400×400 e ${kb} KB.`,
+      arquivoAjuda: (kb: number) =>
+        `Escolha um PNG, JPG, GIF ou SVG de até ${kb} KB. Imagem maior que 400×400 é reduzida sozinha.`,
+      recortarTitulo: "Ajustar figurinha",
       reputacaoTitulo: "Para enviar figurinhas",
       reputacaoIdentidade:
         "Verifique sua identidade para liberar o envio de figurinhas. A verificação é o que conta a sua reputação.",
@@ -4967,6 +4969,11 @@ export const texts = {
     subtitle: "A sua retrospectiva do ano no Énóis.",
     shareTitle: "Meu Énóis Wrapped",
     shareCopied: "Card copiado. Cole onde quiser.",
+    popupTitulo: "Seu Énóis Wrapped está no ar",
+    popupTexto:
+      "A sua retrospectiva do ano está pronta: o que você publicou, conversou e viveu por aqui, só com o que realmente aconteceu.",
+    popupAbrir: "Abrir minha retrospectiva",
+    popupDepois: "Depois",
   },
 
   pwa: {

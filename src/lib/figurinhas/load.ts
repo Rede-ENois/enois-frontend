@@ -3,6 +3,7 @@ import type { PublicacaoFigurinha } from "@/types/application/figurinhas/publica
 
 import { figurinhasApi } from "./api";
 import { sintomaDoArquivo } from "./arquivo";
+import { abaixoDoLimite } from "./reduzir";
 
 /** Mesmo formato das figurinhas oficiais: sem espaço, colchete ou crase (não quebra o markdown). */
 const CODIGO = /^[^\s:[\]`]{1,64}$/u;
@@ -38,7 +39,8 @@ function mensagemDeErro(falha: unknown): string {
  * Envia e publica uma figurinha da comunidade.
  *
  * A conferência local da imagem é só cortesia (o servidor confere tudo de novo):
- * 1. o arquivo precisa ser PNG/JPG/GIF/SVG de verdade, até 400×400 e 512 KB (`arquivo.ts`);
+ * 1. o arquivo precisa ser PNG/JPG/GIF/SVG de verdade e até 512 KB (`arquivo.ts`); o que passa
+ *    de 400×400 é encolhido, não recusado (`reduzir.ts`);
  * 2. o servidor decide onde guardar (`/figurinhas/envios`) e confere os bytes antes de gravar;
  * 3. só depois o código e o nome são publicados.
  */
@@ -54,8 +56,10 @@ export async function publicarFigurinha(
   try {
     const info = await sintomaDoArquivo(arquivo);
     if (info.sintoma) return { ok: false, erro: info.sintoma };
-    const envio = await figurinhasApi.criarEnvio(info.mimeType, arquivo.size);
-    const imagem = await figurinhasApi.enviarImagem(envio, arquivo);
+    // O que passou de 400×400 chega aqui encolhido; sem nada a encolher, é o mesmo arquivo.
+    const final = await abaixoDoLimite(arquivo);
+    const envio = await figurinhasApi.criarEnvio(info.mimeType, final.size);
+    const imagem = await figurinhasApi.enviarImagem(envio, final);
     const publicada = await figurinhasApi.publicar(imagem.mediaId, codigo, nome.trim());
     return { ok: true, figurinha: publicada.figurinha };
   } catch (falha) {

@@ -2,6 +2,7 @@ import type { MimeDeFigurinha } from "@/types/application/figurinhas/mime-de-fig
 import type { SintomaDoArquivo } from "@/types/application/figurinhas/sintoma-do-arquivo";
 
 import { FIGURINHA_MAX_BYTES, FIGURINHA_MAX_LADO } from "./api";
+import { abaixoDoLimite } from "./reduzir";
 
 /**
  * Lê o arquivo local ANTES de enviar: tipo pelo conteúdo (os primeiros bytes), tamanho e medidas.
@@ -12,22 +13,32 @@ import { FIGURINHA_MAX_BYTES, FIGURINHA_MAX_LADO } from "./api";
  *
  * Quatro formatos: PNG, JPEG, GIF (animado; as medidas são do primeiro quadro) e SVG (vetor; as
  * medidas vêm do width/height ou do viewBox, e o servidor é quem sanitiza o arquivo).
+ *
+ * Passar de 400×400 não é recusa: o arquivo já chega encolhido (`abaixoDoLimite`, no recorte ou
+ * na escolha); se ainda passar — o enquadramento de uma foto grande —, é encolhido aqui e a
+ * checagem roda de novo sobre o resultado.
  */
 export async function sintomaDoArquivo(arquivo: File): Promise<SintomaDoArquivo> {
   if (arquivo.size > FIGURINHA_MAX_BYTES) return { sintoma: "FIGURINHA_ARQUIVO_GRANDE" };
   if (arquivo.size === 0) return { sintoma: "FIGURINHA_FORMATO" };
-  const cabecalho = new Uint8Array(await arquivo.slice(0, 8).arrayBuffer());
-  const mimeType = tipoPorBytes(cabecalho);
+  let cabecalho = new Uint8Array(await arquivo.slice(0, 8).arrayBuffer());
+  let mimeType = tipoPorBytes(cabecalho);
   if (!mimeType) return { sintoma: "FIGURINHA_FORMATO" };
 
-  const medidas =
+  let medidas =
     mimeType === "image/svg+xml"
       ? medidasDoSvg(await arquivo.text())
       : await medidasDaImagem(arquivo);
   if (!medidas) return { sintoma: "FIGURINHA_FALHOU" };
   if (medidas.largura > FIGURINHA_MAX_LADO || medidas.altura > FIGURINHA_MAX_LADO) {
-    return { sintoma: "FIGURINHA_DIMENSOES" };
+    const menor = await abaixoDoLimite(arquivo);
+    if (menor !== arquivo) {
+      cabecalho = new Uint8Array(await menor.slice(0, 8).arrayBuffer());
+      mimeType = tipoPorBytes(cabecalho) ?? mimeType;
+      medidas = (await medidasDaImagem(menor)) ?? medidas;
+    }
   }
+  if (arquivo.size > FIGURINHA_MAX_BYTES) return { sintoma: "FIGURINHA_ARQUIVO_GRANDE" };
   return { sintoma: null, mimeType, largura: medidas.largura, altura: medidas.altura };
 }
 

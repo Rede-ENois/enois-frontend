@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -8,10 +8,12 @@ import type { AvisoDeEnvio } from "@/types/application/figurinhas/aviso-de-envio
 import type { EnvioPermitido } from "@/types/application/figurinhas/envio-permitido";
 import type { FigurinhaComunidade } from "@/types/application/figurinhas/figurinha-comunidade";
 import { FigurinhaComunidadeEnvio, FigurinhaComunidadeRow } from "@rede-enois/design-system/domain";
+import { ImageCropDialog } from "@rede-enois/design-system/patterns";
 import { Button, EmptyState, useToast } from "@rede-enois/design-system/ui";
 
 import { figurinhasApi } from "@/lib/figurinhas/api";
 import { CODIGO_COMUNIDADE, publicarFigurinha } from "@/lib/figurinhas/load";
+import { abaixoDoLimite } from "@/lib/figurinhas/reduzir";
 
 /** O que dizer para cada recusa: a local (`sintomaDoArquivo`) e a do servidor, pelo código. */
 const MENSAGENS: Record<string, string> = {
@@ -60,6 +62,10 @@ function motivoDoEnvio(permissao: EnvioPermitido): string {
  * corrigir antes de subir, e no servidor, que é quem decide. A figurinha publicada aparece na hora
  * abaixo do formulário com o código para copiar.
  *
+ * A imagem escolhida abre o recorte da tela (o mesmo da foto de perfil), e o recorte é quadrado
+ * como a figurinha. Imagem que ainda passa de 400×400 em algum lado é encolhida na hora, sem
+ * aviso: a pessoa só vê a figurinha pronta.
+ *
  * `aoPublicar` deixa o seletor de figurinhas mostrar a nova na hora, sem esperar o cache expirar.
  */
 export function EnvioDeFigurinha({
@@ -76,6 +82,8 @@ export function EnvioDeFigurinha({
   const [erro, setErro] = useState<string | null>(null);
   const [publicada, setPublicada] = useState<FigurinhaComunidade | null>(null);
   const [seletor, setSeletor] = useState(0);
+  // O arquivo escolhido antes do recorte: o recorte devolve o quadrado como `arquivo`.
+  const [recortando, setRecortando] = useState<string | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -91,6 +99,34 @@ export function EnvioDeFigurinha({
     .trim()
     .replace(/^:+|:+$/g, "")
     .toLowerCase();
+
+  // O endereço da imagem em recorte é criado uma vez; sai quando o recorte fecha, por qualquer caminho.
+  useEffect(() => {
+    if (!recortando) return;
+    return () => URL.revokeObjectURL(recortando);
+  }, [recortando]);
+
+  const escolherArquivo = async (escolhido: File | null) => {
+    setErro(null);
+    if (!escolhido) {
+      setArquivo(null);
+      return;
+    }
+    // GIF animado e SVG são vetor/quadros: o recorte só tem o primeiro desenho, então eles seguem
+    // sem recorte. O resto abre o recorte da tela.
+    if (escolhido.type !== "image/gif" && escolhido.type !== "image/svg+xml") {
+      setRecortando(URL.createObjectURL(escolhido));
+      return;
+    }
+    setArquivo(await abaixoDoLimite(escolhido));
+  };
+
+  const aoRecortar = useCallback(async (blob: Blob) => {
+    const extensao = blob.type === "image/png" ? "png" : "jpg";
+    const recortada = new File([blob], `figurinha.${extensao}`, { type: blob.type });
+    setRecortando(null);
+    setArquivo(await abaixoDoLimite(recortada));
+  }, []);
 
   const enviar = async () => {
     if (!arquivo) return;
@@ -137,10 +173,7 @@ export function EnvioDeFigurinha({
       onCodigoChange={setCodigo}
       nome={nome}
       onNomeChange={setNome}
-      onArquivo={(escolhido) => {
-        setErro(null);
-        setArquivo(escolhido);
-      }}
+      onArquivo={(escolhido) => void escolherArquivo(escolhido)}
       arquivoReset={seletor}
       enviando={enviando}
       podeEnviar={!!arquivo && CODIGO_COMUNIDADE.test(codigoLimpo) && !!nome.trim()}
@@ -172,6 +205,18 @@ export function EnvioDeFigurinha({
           codigo={publicada.codigo}
           nome={publicada.nome}
           imagem={publicada.imagem}
+        />
+      )}
+      {recortando && (
+        <ImageCropDialog
+          open
+          onOpenChange={(aberto) => {
+            if (!aberto) setRecortando(null);
+          }}
+          imageSrc={recortando}
+          aspect={1}
+          title={texts.figurinhas.envio.recortarTitulo}
+          onCropComplete={aoRecortar}
         />
       )}
     </FigurinhaComunidadeEnvio>
