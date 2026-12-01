@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { apiUrl } from "@/lib/api-client";
+
 import { imagemDoIndice, origemDoCodigo, origemReservada } from "./figurinha-origem";
 
 /** A origem de um código decide qual catálogo responde — as duas nunca se cruzam. */
@@ -22,11 +24,11 @@ describe("origemDoCodigo", () => {
     expect(imagemDoIndice("https://cdn.example/fig.png")).toBe("https://cdn.example/fig.png");
   });
 
-  it("o caminho de armazenamento da comunidade sai pela API, não pelo site", () => {
+  it("o caminho de armazenamento da comunidade sai pela base da API", () => {
     // Relativo, ele ia para o site, que não serve a rota (404): o post ficava com o código no lugar.
-    // A base da API é `/api` em dev e o host da API no build — o que importa é não ser o caminho cru.
-    const url = imagemDoIndice("/storage/qa/media_1/file.png");
-    expect(url).not.toBe("/storage/qa/media_1/file.png");
-    expect(url.startsWith("/api/") || url.startsWith("https://api.example.test/")).toBe(true);
+    // A base é a mesma de toda chamada da API — a fonte de verdade, não um host escrito no teste.
+    const caminho = "/storage/qa/media_1/file.png";
+    expect(imagemDoIndice(caminho)).toBe(apiUrl(caminho));
+    expect(imagemDoIndice(caminho)).not.toBe(caminho);
   });
 });
