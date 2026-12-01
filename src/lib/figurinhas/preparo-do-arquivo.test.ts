@@ -87,6 +87,7 @@ describe("prepararArquivo", () => {
     const resultado = await prepararArquivo(png("grande.png"), "grande.png");
 
     expect(resultado.arquivo.type).toBe("image/jpeg");
+    expect(resultado.arquivo.size).toBeLessThanOrEqual(FIGURINHA_MAX_BYTES);
     expect(resultado.arquivo.name).toBe("grande.jpg");
     expect(reduzidaPara["image/jpeg"]).toEqual({
       largura: FIGURINHA_MAX_LADO,

@@ -53,11 +53,14 @@ function desenharPNG(
  * Reduz para caber em 400×400 mantendo a proporção. Sai em PNG, que guarda a transparência; se
  * ainda passar de 512 KB, a tela tenta escalas menores (o PNG não tem ajuste de qualidade) e só
  * então sai em JPEG. Antes disso o JPEG era tentado uma vez, e o tamanho não era conferido.
+ * A primeira tentativa é a 400×400 — a mesma de antes desta função; só as seguintes encolhem.
  */
 async function reduzir(blob: Blob, largura: number, altura: number): Promise<Blob | null> {
   const desenho = await desenhar(blob);
   if (!desenho) return null;
   try {
+    const cheio = await desenharPNG(desenho.imagem, largura, altura, largura, altura);
+    if (cheio && cheio.size <= FIGURINHA_MAX_BYTES) return cheio;
     for (let escala = 0.8; escala >= 0.5; escala -= 0.1) {
       const candidato = await desenharPNG(
         desenho.imagem,
