@@ -15,7 +15,7 @@ import { useEmotePage } from "@/lib/emotes/use-emotes";
 
 import { figurinhasApi } from "./api";
 import { codigosNoTexto } from "./autocomplete";
-import { origemDoCodigo } from "./figurinha-origem";
+import { imagemDoIndice, origemDoCodigo } from "./figurinha-origem";
 
 /** O menu do `:` mostra o que cabe numa rolagem curta; quem quer mais abre o catálogo. */
 export const FIGURINHAS_SUGERIDAS_MAX = 8;
@@ -46,7 +46,9 @@ export function useFigurinhasDoTexto(texto: string): Map<string, FigurinhaDoIndi
     const mapa = new Map<string, FigurinhaDoIndice>();
     for (const [codigo, url] of Object.entries(data ?? {})) {
       const code = codigo.replace(/^:|:$/g, "");
-      if (typeof url === "string" && url) mapa.set(code, { code, url, kind: origemDoCodigo(code) });
+      if (typeof url === "string" && url) {
+        mapa.set(code, { code, url: imagemDoIndice(url), kind: origemDoCodigo(code) });
+      }
     }
     return mapa;
   }, [data]);
