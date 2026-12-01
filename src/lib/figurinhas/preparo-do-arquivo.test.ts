@@ -139,14 +139,15 @@ describe("prepararArquivo", () => {
     const pesado = new File([new Uint8Array(FIGURINHA_MAX_BYTES + 1)], "nunca.png", {
       type: "image/png",
     });
-    // Nenhuma tela devolve algo que caiba: nem PNG menor, nem JPEG.
+    // A escolha e toda saída da tela passam do teto: nem PNG menor, nem JPEG cabem.
+    toBlobTamanho = FIGURINHA_MAX_BYTES + 1;
     vi.mocked(document.createElement).mockImplementation(((tag: string) => {
       const canvas = {
         width: 0,
         height: 0,
         getContext: () => ({ drawImage: () => {} }),
         toBlob: (resolve: (blob: Blob | null) => void, tipo: string) =>
-          resolve(new Blob([new Uint8Array(FIGURINHA_MAX_BYTES + 1)], { type: tipo })),
+          resolve(new Blob([new Uint8Array(toBlobTamanho)], { type: tipo })),
       };
       return canvas as unknown as HTMLElement;
     }) as typeof document.createElement);
