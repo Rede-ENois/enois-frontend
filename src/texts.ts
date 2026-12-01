@@ -98,7 +98,11 @@ export const texts = {
       intro:
         "PNG, JPG, GIF ou SVG, até 400×400 pixels e 512 KB. A imagem é conferida pelo servidor antes de entrar no catálogo, e o código fica reservado para ela.",
       arquivo: "Imagem",
-      arquivoAjuda: (kb: number) => `Escolha um PNG, JPG, GIF ou SVG de até 400×400 e ${kb} KB.`,
+      arquivoAjuda: (kb: number) =>
+        `PNG, JPG, GIF ou SVG de até ${kb} KB. A imagem abre para o recorte; o que passar de 400×400 é reduzido sozinho.`,
+      recorte: "Recortar figurinha",
+      imagemReduzida: "A imagem foi reduzida para 400×400.",
+      imagemPronta: (largura: number, altura: number) => `Figurinha pronta: ${largura}×${altura}.`,
       reputacaoTitulo: "Para enviar figurinhas",
       reputacaoIdentidade:
         "Verifique sua identidade para liberar o envio de figurinhas. A verificação é o que conta a sua reputação.",

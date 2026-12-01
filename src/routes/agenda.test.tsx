@@ -148,6 +148,17 @@ describe("rota /agenda", () => {
 
     const settle = () => act(() => new Promise<void>((done) => setTimeout(done, 0)));
 
+    /**
+     * A leitura da agenda não depende da lista de convites, e o dado chega no mesmo tique. Esperar
+     * só um deixava a pintura a cargo do relógio: no CI o React desenhava o mês depois dele, e o
+     * teste lia a agenda ainda vazia. Aqui a tela termina de se desenhar e de pintar antes de olhar.
+     */
+    const pronto = async () =>
+      act(async () => {
+        const comAtraso = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+        await Promise.all(Array.from({ length: 50 }, comAtraso));
+      });
+
     const render = async () => {
       await act(async () =>
         root.render(
@@ -161,10 +172,10 @@ describe("rota /agenda", () => {
 
     beforeEach(() => {
       vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-      // O compromisso do arquivo é de 10/11/2026 e a agenda abre no mês de hoje: com o relógio
-      // real, o caso da célula passa em novembro e falha em qualquer outro dia.
+      // A agenda abre no mês de hoje e os compromissos do teste são de novembro de 2026: aqui o
+      // relógio fica nesse mês, senão a célula some todo dia 1º e o teste depende do dia em que roda.
       vi.useFakeTimers({ toFake: ["Date"] });
-      vi.setSystemTime(new Date("2026-11-18T12:00:00Z"));
+      vi.setSystemTime(new Date("2026-11-15T12:00:00Z"));
       mocks.list.mockReset();
       mocks.conflicts.mockReset();
       mocks.pendingInvitations.mockReset();
@@ -215,6 +226,7 @@ describe("rota /agenda", () => {
       await render();
 
       // No mês a célula mostra a posição e guarda o título no nome acessível (#1109).
+      await pronto();
       const compromisso = host.querySelector('a[href="/agenda/cal_1"]');
       expect(compromisso?.getAttribute("aria-label")).toContain("Almoço");
     });
@@ -263,6 +275,10 @@ describe("rota /agenda", () => {
 
     beforeEach(() => {
       vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+      // A agenda abre no mês de hoje e os compromissos do teste são de novembro de 2026: aqui o
+      // relógio fica nesse mês, senão a célula some todo dia 1º e o teste depende do dia em que roda.
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-11-15T12:00:00Z"));
       mocks.list.mockReset();
       mocks.conflicts.mockReset();
       mocks.pendingInvitations.mockReset();
@@ -284,6 +300,7 @@ describe("rota /agenda", () => {
       host.remove();
       client.clear();
       vi.unstubAllGlobals();
+      vi.useRealTimers();
     });
 
     it("salvar com cadência cria o compromisso e começa a série sobre o id devolvido", async () => {
