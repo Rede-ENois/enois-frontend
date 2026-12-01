@@ -103,9 +103,17 @@ export const texts = {
       recorte: "Recortar figurinha",
       imagemReduzida: "A imagem foi reduzida para 400×400.",
       imagemPronta: (largura: number, altura: number) => `Figurinha pronta: ${largura}×${altura}.`,
+      envioSemReputacao: "Ainda não dá para enviar",
       reputacaoTitulo: "Para enviar figurinhas",
-      reputacaoBaixa: (atual: number, minima: number) =>
-        `Enviar figurinha pede pelo menos ${minima} de reputação. Você tem ${atual}.`,
+      reputacaoBaixa: (atual: number, minima: number, destaca: (texto: string) => string) => {
+        const falta = minima - atual;
+        return (
+          `Para enviar figurinhas a conta precisa de ${destaca(`${minima} de reputação`)}. ` +
+          `A sua tem ${destaca(`${atual} hoje`)}: faltam ${destaca(`${falta}`)}.`
+        );
+      },
+      reputacaoVerificando: "Não deu para conferir a sua reputação agora.",
+      reputacaoRecarregar: "Tentar de novo",
       reputacaoAjuda: "A reputação cresce com a sua participação na rede.",
       codigo: "Código",
       codigoAjuda: "É o que a pessoa digita entre dois-pontos. Letras minúsculas, números, _ e -.",
@@ -119,7 +127,6 @@ export const texts = {
       falhou: "Não foi possível enviar a figurinha.",
       arquivoGrande: "A imagem passa de 512 KB.",
       formato: "A imagem precisa ser PNG, JPG, GIF ou SVG.",
-      semPermissao: "Sua conta ainda não pode enviar figurinhas.",
       dimensoes: "A imagem precisa ter até 400×400 pixels.",
       codigoInvalido: "Escolha um código com 2 a 32 letras minúsculas, números, _ ou -.",
       codigoReservadoErro: "Esse prefixo é das figurinhas oficiais. Escolha outro código.",

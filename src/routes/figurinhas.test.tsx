@@ -197,7 +197,9 @@ describe("catálogo de figurinhas da comunidade", () => {
     const page = renderPage();
     await page.pronto();
 
-    expect(page.host.textContent).toContain("Você tem 40");
+    expect(page.host.textContent).toContain("100 de reputação");
+    expect(page.host.textContent).toContain("40 hoje");
+    expect(page.host.textContent).toContain("faltam 60");
     expect(page.host.querySelector('input[type="file"]')).toBeNull();
     page.unmount();
   });
@@ -212,8 +214,9 @@ describe("catálogo de figurinhas da comunidade", () => {
     const page = renderPage();
     await page.pronto();
 
-    expect(page.host.textContent).toContain("Você tem 0");
+    expect(page.host.textContent).toContain("Você tem 0 hoje");
     expect(page.host.textContent).not.toContain("identidade");
+    expect(page.host.textContent).not.toContain("ainda não pode enviar figurinhas");
     expect(page.host.querySelector('input[type="file"]')).toBeNull();
     page.unmount();
   });

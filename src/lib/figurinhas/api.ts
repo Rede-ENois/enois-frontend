@@ -4,7 +4,7 @@ import type { FigurinhaEnvio } from "@/types/application/figurinhas/figurinha-en
 import type { FigurinhaImagemEnviada } from "@/types/application/figurinhas/figurinha-imagem-enviada";
 import type { FigurinhaPublicada } from "@/types/application/figurinhas/figurinha-publicada";
 
-import { api, apiUrl, buildQuery } from "@/lib/api-client";
+import { ApiError, api, apiUrl, buildQuery } from "@/lib/api-client";
 
 /** Teto do arquivo, igual ao do backend (512 KB). */
 export const FIGURINHA_MAX_BYTES = 512 * 1024;
@@ -60,7 +60,13 @@ export const figurinhasApi = {
       body: bytes,
     });
     if (!resposta.ok) {
-      throw new Error(`FIGURINHA_ENVIO_FALHOU_${resposta.status}`);
+      const corpo = (await resposta.json().catch(() => null)) as { code?: string } | null;
+      throw new ApiError(
+        resposta.status,
+        corpo?.code,
+        corpo?.code ?? `FIGURINHA_ENVIO_FALHOU_${resposta.status}`,
+        `/figurinhas/envios/${envio.mediaId}`,
+      );
     }
     return (await resposta.json()) as FigurinhaImagemEnviada;
   },
