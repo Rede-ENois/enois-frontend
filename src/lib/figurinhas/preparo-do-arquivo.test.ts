@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { FIGURINHA_MAX_BYTES, FIGURINHA_MAX_LADO } from "./api";
+import { FIGURINHA_MAX_BYTES, FIGURINHA_MAX_LADO } from "./limites";
 import { prepararArquivo, recorteComoFigurinha } from "./preparo-do-arquivo";
 
 /** Um PNG de mentira: só o cabeçalho importa para o que a tela confere. */

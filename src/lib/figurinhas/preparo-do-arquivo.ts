@@ -1,6 +1,6 @@
 import type { PreparoDoArquivo } from "@/types/application/figurinhas/preparo-do-arquivo";
 
-import { FIGURINHA_MAX_BYTES, FIGURINHA_MAX_LADO } from "./api";
+import { FIGURINHA_MAX_BYTES, FIGURINHA_MAX_LADO } from "./limites";
 
 function ehSvg(arquivo: Blob): boolean {
   return arquivo.type === "image/svg+xml" || (arquivo as File).name?.toLowerCase().endsWith(".svg");

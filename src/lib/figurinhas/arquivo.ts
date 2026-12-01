@@ -1,7 +1,7 @@
 import type { MimeDeFigurinha } from "@/types/application/figurinhas/mime-de-figurinha";
 import type { SintomaDoArquivo } from "@/types/application/figurinhas/sintoma-do-arquivo";
 
-import { FIGURINHA_MAX_BYTES, FIGURINHA_MAX_LADO } from "./api";
+import { FIGURINHA_MAX_BYTES, FIGURINHA_MAX_LADO } from "./limites";
 
 /**
  * Lê o arquivo local ANTES de enviar: tipo pelo conteúdo (os primeiros bytes), tamanho e medidas.
