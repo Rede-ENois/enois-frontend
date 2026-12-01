@@ -107,10 +107,13 @@ function renderPage() {
   });
   return {
     host,
-    // A página só fica pronta quando o catálogo saiu de "carregando": esperar um número fixo de
-    // voltas deixa a resolução da promessa para o teste seguinte, que então recebe "Carregando".
+    // A página só fica pronta quando o catálogo saiu de "carregando" E a pergunta ao servidor
+    // sobre o envio terminou: a segunda vai para outra consulta e pode responder depois, e o
+    // botão de envio aparece no lugar do aviso enquanto a resposta não chega.
     pronto: async ({ esperaMs = 0 } = {}) => {
-      const motivo = () => host.textContent?.includes("Carregando figurinhas");
+      const motivo = () =>
+        host.textContent?.includes("Carregando figurinhas") ||
+        (mocks.idAtual.valor !== null && mocks.envioPermitido.mock.calls.length === 0);
       for (let turn = 0; turn < 100; turn += 1) {
         if (!motivo()) return;
         await act(async () => {});
