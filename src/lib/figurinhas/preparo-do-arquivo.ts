@@ -57,6 +57,7 @@ async function reduzir(blob: Blob, largura: number, altura: number): Promise<Blo
   const desenho = await desenhar(blob);
   if (!desenho) return null;
   try {
+    console.error("sonda-teto", FIGURINHA_MAX_BYTES, blob.size);
     const escala = Math.min(FIGURINHA_MAX_LADO / largura, FIGURINHA_MAX_LADO / altura, 1);
     const alvoLargura = largura * escala;
     const alvoAltura = altura * escala;
