@@ -17,14 +17,30 @@ import { figurinhasApi } from "@/lib/figurinhas/api";
 import { CODIGO_COMUNIDADE, decidirEnvio, publicarFigurinha } from "@/lib/figurinhas/load";
 import { prepararArquivo, recorteComoFigurinha } from "@/lib/figurinhas/preparo-do-arquivo";
 
-/** O que dizer para cada recusa: a local (`sintomaDoArquivo`) e a do servidor, pelo código. */
+/**
+ * O que dizer para cada recusa: a local (`sintomaDoArquivo`) e a do servidor, pelo código. O
+ * "Não foi possível enviar" fica só para o que não tem explicação própria (rede, servidor fora).
+ */
 const MENSAGENS: Record<string, string> = {
   FIGURINHA_ARQUIVO_GRANDE: texts.figurinhas.envio.arquivoGrande,
   FIGURINHA_FORMATO: texts.figurinhas.envio.formato,
   FIGURINHA_DIMENSOES: texts.figurinhas.envio.dimensoes,
+  FIGURINHA_IMAGEM_INVALIDA: texts.figurinhas.envio.imagemInvalida,
   FIGURINHA_CODIGO_INVALIDO: texts.figurinhas.envio.codigoInvalido,
   FIGURINHA_CODIGO_RESERVADO: texts.figurinhas.envio.codigoReservadoErro,
   FIGURINHA_CODIGO_EM_USO: texts.figurinhas.envio.codigoEmUso,
+  FIGURINHA_CODIGO_BANIDO: texts.figurinhas.envio.codigoBanido,
+  FIGURINHA_NOME_OBRIGATORIO: texts.figurinhas.envio.nomeObrigatorio,
+  FIGURINHA_NOME_LONGO: texts.figurinhas.envio.nomeLongo,
+  FIGURINHA_NOME_NAO_PERMITIDO: texts.figurinhas.envio.nomeNaoPermitido,
+  FIGURINHA_LIMITE_ATINGIDO: texts.figurinhas.envio.limiteAtingido,
+  FIGURINHA_ENVIO_NAO_ENCONTRADO: texts.figurinhas.envio.envioExpirado,
+  FIGURINHA_IMAGEM_NAO_ENVIADA: texts.figurinhas.envio.imagemNaoEnviada,
+  FIGURINHAS_INDISPONIVEIS: texts.figurinhas.envio.envioIndisponivel,
+  FIGURINHAS_ENVIO_FALHOU: texts.figurinhas.envio.envioIndisponivel,
+  EMAIL_NOT_VERIFIED: texts.figurinhas.envio.emailNaoVerificado,
+  UNAUTHENTICATED: texts.figurinhas.envio.sessaoExpirada,
+  NETWORK_ERROR: texts.figurinhas.envio.rede,
   RATE_LIMIT_EXCEEDED: texts.figurinhas.envio.falhou,
 };
 

@@ -1,3 +1,4 @@
+import { texts } from "@/texts";
 import type { EnvioPermitido } from "@/types/application/figurinhas/envio-permitido";
 import type { FigurinhaComunidadePagina } from "@/types/application/figurinhas/figurinha-comunidade-pagina";
 import type { FigurinhaEnvio } from "@/types/application/figurinhas/figurinha-envio";
@@ -53,19 +54,26 @@ export const figurinhasApi = {
     api.post<FigurinhaEnvio>("/figurinhas/envios", { mimeType, size }),
 
   enviarImagem: async (envio: FigurinhaEnvio, bytes: Blob) => {
-    const resposta = await fetch(apiUrl(`/figurinhas/envios/${envio.mediaId}`), {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": bytes.type || "application/octet-stream" },
-      body: bytes,
-    });
+    const caminho = `/figurinhas/envios/${envio.mediaId}`;
+    let resposta: Response;
+    try {
+      resposta = await fetch(apiUrl(caminho), {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": bytes.type || "application/octet-stream" },
+        body: bytes,
+      });
+    } catch {
+      // Rede caindo no meio do envio: o mesmo código do cliente da API, para a tela dizer a verdade.
+      throw new ApiError(0, "NETWORK_ERROR", texts.figurinhas.envio.rede, caminho);
+    }
     if (!resposta.ok) {
       const corpo = (await resposta.json().catch(() => null)) as { code?: string } | null;
       throw new ApiError(
         resposta.status,
         corpo?.code,
         corpo?.code ?? `FIGURINHA_ENVIO_FALHOU_${resposta.status}`,
-        `/figurinhas/envios/${envio.mediaId}`,
+        caminho,
       );
     }
     return (await resposta.json()) as FigurinhaImagemEnviada;
