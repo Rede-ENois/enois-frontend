@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { texts } from "@/texts";
 import type { FigurinhaComunidade } from "@/types/application/figurinhas/figurinha-comunidade";
+import type { PreparoDoArquivo } from "@/types/application/figurinhas/preparo-do-arquivo";
 import type { EmotePickerItem } from "@/types/components/emotes/emote-picker-item";
 import type { EmotePickerTab } from "@/types/components/emotes/emote-picker-tab";
 import type { ListaDoSeletorProps } from "@/types/components/emotes/lista-do-seletor-props";
@@ -30,6 +31,7 @@ import { filterEnoisEmojis, getEnoisEmojiSrc } from "@/lib/emotes/enois-pack";
 import { loadRecentEmotes, rememberRecentEmote } from "@/lib/emotes/recent-emotes";
 import { EMOTES_POR_PAGINA, useCatalogoDoSeletor, useEmoteIndex } from "@/lib/emotes/use-emotes";
 import { paginaDaComunidade } from "@/lib/figurinhas/pagina-da-comunidade";
+import { desenhavel } from "@/lib/figurinhas/preparo-do-arquivo";
 import { FIGURINHAS_POR_PAGINA } from "@/lib/figurinhas/use-figurinhas";
 
 import { EnvioDeFigurinha } from "@/components/figurinhas/envio-de-figurinha";
@@ -150,11 +152,50 @@ const paginaDaComunidadeSeletor = (page: number, termo: string) =>
 /** O código do seletor sem os dois-pontos é o que o campo de escrita insere. */
 const codigoDoSeletor = (codigo: string) => codigo.replace(/^:|:$/g, "");
 
-/** A figurinha recém-publicada já no formato da grade (o código cru, sem dois-pontos). */
-const figurinhaDoSeletor = (figurinha: FigurinhaComunidade) => ({
-  code: codigoDoSeletor(figurinha.codigo),
-  src: figurinha.imagem,
-});
+/**
+ * A figurinha recém-publicada já no formato da grade (o código cru, sem dois-pontos). O `src` é o
+ * endereço local dos bytes que subiram; a célula sabe desenhá-lo sem passar pelo CDN. O endereço
+ * é guardado pelo código, e não criado a cada desenho: um `blob:` novo por render é vazamento.
+ */
+const figurinhaDoSeletor = ({
+  figurinha,
+  preparo,
+}: {
+  figurinha: FigurinhaComunidade;
+  preparo: PreparoDoArquivo;
+}) => {
+  let url = enderecosPorCodigo.get(figurinha.codigo);
+  if (!url) {
+    url = URL.createObjectURL(desenhavel(preparo));
+    enderecosLocais.set(url, preparo.mimeType);
+    enderecosPorCodigo.set(figurinha.codigo, url);
+  }
+  return { code: codigoDoSeletor(figurinha.codigo), src: url };
+};
+
+/**
+ * Endereços que o navegador montou para um arquivo que ele já tem, com o tipo do arquivo: só eles
+ * podem ir para `<img src>` sem passar por `resolveCdnUrl` (que manda caminho relativo ao CDN e
+ * transformaria a figurinha recém-enviada num 404). A célula continua os conferindo antes de usar.
+ */
+const enderecosLocais = new Map<string, string>();
+const enderecosPorCodigo = new Map<string, string>();
+
+// Listas abertas agora: os endereços das publicadas só são soltos quando a última fecha (a gaveta
+// de envio fecha a dela, e a próxima abertura faz os seus).
+let listasAbertas = 0;
+
+/**
+ * A imagem da célula, ou `undefined` quando ela não pode ir para o `src` como está. O `blob:` só
+ * passa quando é deste seletor e do tipo de imagem que o envio aceita — um `blob:` de origem
+ * desconhecida nos dados do catálogo não vira `src`.
+ */
+const desenhoDaCelula = (src?: string): string | undefined => {
+  if (!src) return undefined;
+  if (!src.startsWith("blob:")) return resolveCdnUrl(emoteImageUrl(src));
+  const tipo = enderecosLocais.get(src);
+  return tipo?.startsWith("image/") ? src : undefined;
+};
 
 /**
  * A imagem que a grade desenha. O catálogo de terceiros já vem com o caminho do proxy; a figurinha
@@ -164,7 +205,7 @@ const figurinhaDoSeletor = (figurinha: FigurinhaComunidade) => ({
 const comDesenho = (itens: { code: string; src?: string }[]): EmotePickerItem[] =>
   itens.map((item) => ({
     code: item.code,
-    src: item.src ? resolveCdnUrl(emoteImageUrl(item.src)) : undefined,
+    src: desenhoDaCelula(item.src),
   }));
 
 /**
@@ -220,6 +261,18 @@ export function ListaDoSeletor({
     }, ESPERA_DA_BUSCA);
     return () => clearTimeout(timer);
   }, [busca, termo]);
+
+  // Os endereços das publicadas vivem enquanto houver uma lista aberta.
+  useEffect(() => {
+    listasAbertas += 1;
+    return () => {
+      listasAbertas -= 1;
+      if (listasAbertas > 0) return;
+      for (const url of enderecosLocais.keys()) URL.revokeObjectURL(url);
+      enderecosLocais.clear();
+      enderecosPorCodigo.clear();
+    };
+  }, []);
 
   const mostrarSeletor = (open: boolean) => {
     if (open) return;
@@ -302,7 +355,7 @@ export function ListaDoSeletor({
         ...(data?.items ?? [])
           .filter(
             (emote) =>
-              !publicadas.some((figurinha) => codigoDoSeletor(figurinha.codigo) === emote.code),
+              !publicadas.some(({ figurinha }) => codigoDoSeletor(figurinha.codigo) === emote.code),
           )
           .map((emote) => ({ code: emote.code, src: emote.thumb })),
       ]
@@ -310,6 +363,7 @@ export function ListaDoSeletor({
   const itens = comDesenho(crus);
   // O item volta do clique com o `src` desenhado; o Recentes precisa do cru por trás dele.
   const cruPorDesenho = new Map(crus.map((item, indice) => [itens[indice]?.src, item.src]));
+  // Os bytes das publicadas não voltam pelo clique: o Recentes guarda o endereço do servidor.
   const caminhoCru = (item: EmotePickerItem) => cruPorDesenho.get(item.src) ?? item.src;
 
   // As listas do aparelho e do pacote desenham aqui, nas mesmas células do DS; as de catálogo

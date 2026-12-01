@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { texts } from "@/texts";
 import type { FigurinhaComunidade } from "@/types/application/figurinhas/figurinha-comunidade";
+import type { PreparoDoArquivo } from "@/types/application/figurinhas/preparo-do-arquivo";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -21,11 +22,15 @@ vi.setConfig({ testTimeout: 20_000 });
 // O envio é outro caminho (arquivo, bytes, publicação) e tem os testes dele; aqui o que importa é
 // que o seletor leve até ele e receba de volta a figurinha publicada.
 vi.mock("@/components/figurinhas/envio-de-figurinha", () => ({
-  EnvioDeFigurinha: ({ aoPublicar }: { aoPublicar?: (f: FigurinhaComunidade) => void }) => (
+  EnvioDeFigurinha: ({
+    aoPublicar,
+  }: {
+    aoPublicar?: (f: FigurinhaComunidade, preparo: PreparoDoArquivo) => void;
+  }) => (
     <div>
       <p>FORMULARIO DE ENVIO</p>
 
-      <button type="button" onClick={() => aoPublicar?.(figurinhaPublicada)}>
+      <button type="button" onClick={() => aoPublicar?.(figurinhaPublicada, arquivoPublicado)}>
         PUBLICAR DE MENTIRA
       </button>
     </div>
@@ -48,6 +53,17 @@ const figurinhaPublicada: FigurinhaComunidade = {
   desativadoEm: null,
 };
 
+/** Os bytes que "subiram": a célula da nova desenha deles, não do CDN. */
+const arquivoPublicado: PreparoDoArquivo = {
+  arquivo: new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "nova.png", { type: "image/png" }),
+  largura: 128,
+  altura: 128,
+  reduzida: false,
+  ilegivel: false,
+  grande: false,
+  mimeType: "image/png",
+};
+
 const COMUNIDADE: FigurinhaComunidade[] = ["rei", "chora"].map((codigo, indice) => ({
   ...figurinhaPublicada,
   id: `id-${codigo}`,
@@ -65,6 +81,8 @@ vi.mock("@/lib/figurinhas/api", () => ({
 }));
 
 function semRede(input: RequestInfo | URL) {
+  // `blob:` não é rede: o jsdom não sabe buscar o arquivo local, e o que interessa é o `src`.
+  if (String(input).startsWith("blob:")) return new Promise<never>(() => {});
   const url = new URL(String(input), "http://localhost");
   if (url.pathname.endsWith("/emotes/index")) {
     return resposta({ entries: {}, generatedAt: "2026-10-29T00:00:00Z" });
@@ -246,6 +264,11 @@ describe("Seletor de figurinhas: comunidade e envio", () => {
     await esperarAte(() => celulas().includes("nova"));
 
     expect(celulas()).toEqual(["nova", "rei", "chora"]);
+    // A nova é a única desenhada dos bytes que subiram: o endereço do servidor vem do CDN, que é a
+    // espera que ela não tem.
+    const enderecos = [...document.querySelectorAll<HTMLImageElement>("img")].map((img) => img.src);
+    expect(enderecos.some((src) => src.startsWith("blob:"))).toBe(true);
+    expect(enderecos).not.toContain(figurinhaPublicada.imagem);
   });
 
   it("quem não entrou vê o envio do mesmo jeito: o formulário é que pede o login", async () => {

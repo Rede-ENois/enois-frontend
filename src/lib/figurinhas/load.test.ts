@@ -1,3 +1,4 @@
+import type { PreparoDoArquivo } from "@/types/application/figurinhas/preparo-do-arquivo";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api-client";
@@ -83,10 +84,17 @@ describe("mensagemDeErro (via publicarFigurinha)", () => {
     });
   });
 
-  const arquivo = () =>
-    new File([new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 2])], "a.gif", {
+  const arquivo = (): PreparoDoArquivo => ({
+    arquivo: new File([new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 2])], "a.gif", {
       type: "image/gif",
-    });
+    }),
+    largura: 20,
+    altura: 20,
+    reduzida: false,
+    ilegivel: false,
+    grande: false,
+    mimeType: "image/gif",
+  });
   it("cada código do servidor vira o código que a tela traduz", async () => {
     const casos: Array<[number, string, string]> = [
       [400, "FIGURINHA_IMAGEM_INVALIDA", "FIGURINHA_IMAGEM_INVALIDA"],

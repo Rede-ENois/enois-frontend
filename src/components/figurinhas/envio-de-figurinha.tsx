@@ -6,7 +6,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { texts } from "@/texts";
 import type { AvisoDeEnvio } from "@/types/application/figurinhas/aviso-de-envio";
 import type { EnvioPermitido } from "@/types/application/figurinhas/envio-permitido";
-import type { FigurinhaComunidade } from "@/types/application/figurinhas/figurinha-comunidade";
 import type { PreparoDoArquivo } from "@/types/application/figurinhas/preparo-do-arquivo";
 import type { EnvioDeFigurinhaProps } from "@/types/components/figurinhas/envio-de-figurinha-props";
 import { FigurinhaComunidadeEnvio, FigurinhaComunidadeRow } from "@rede-enois/design-system/domain";
@@ -15,7 +14,11 @@ import { Button, EmptyState, useToast } from "@rede-enois/design-system/ui";
 
 import { figurinhasApi } from "@/lib/figurinhas/api";
 import { CODIGO_COMUNIDADE, decidirEnvio, publicarFigurinha } from "@/lib/figurinhas/load";
-import { prepararArquivo, recorteComoFigurinha } from "@/lib/figurinhas/preparo-do-arquivo";
+import {
+  desenhavel,
+  prepararArquivo,
+  recorteComoFigurinha,
+} from "@/lib/figurinhas/preparo-do-arquivo";
 
 /**
  * O que dizer para cada recusa: a local (`sintomaDoArquivo`) e a do servidor, pelo código. O
@@ -93,7 +96,10 @@ export function EnvioDeFigurinha({ logado, aoPublicar, aoFechar }: EnvioDeFiguri
   const [nome, setNome] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [publicada, setPublicada] = useState<FigurinhaComunidade | null>(null);
+  // O que já é a figurinha, no navegador: o código e a imagem vinda dos bytes enviados.
+  const [publicada, setPublicada] = useState<{ codigo: string; nome: string; src: string } | null>(
+    null,
+  );
   const [seletor, setSeletor] = useState(0);
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -106,6 +112,13 @@ export function EnvioDeFigurinha({ logado, aoPublicar, aoFechar }: EnvioDeFiguri
     staleTime: 60_000,
   });
   const permissao = decidirEnvio(consultaDaPermissao.data);
+
+  // A figurinha recém-publicada é desenhada do arquivo enviado, não do endereço do servidor:
+  // baixá-la do bucket é o que demorava, e os bytes são exatamente a mesma imagem.
+  useEffect(() => {
+    if (!publicada) return;
+    return () => URL.revokeObjectURL(publicada.src);
+  }, [publicada]);
 
   // A URL do recorte vive enquanto ele está aberto; trocar ou fechar solta o objeto.
   useEffect(() => {
@@ -143,20 +156,24 @@ export function EnvioDeFigurinha({ logado, aoPublicar, aoFechar }: EnvioDeFiguri
     if (!imagem) return;
     setEnviando(true);
     setErro(null);
-    const resultado = await publicarFigurinha(imagem.arquivo, codigo, nome);
+    const resultado = await publicarFigurinha(imagem, codigo, nome);
     setEnviando(false);
     if (!resultado.ok) {
       setErro(MENSAGENS[resultado.erro] ?? texts.figurinhas.envio.falhou);
       return;
     }
-    setPublicada(resultado.figurinha);
+    setPublicada({
+      codigo: resultado.figurinha.codigo,
+      nome: resultado.figurinha.nome,
+      src: URL.createObjectURL(desenhavel(resultado.preparo)),
+    });
     toast(texts.figurinhas.envio.publicado, "success");
     setImagem(null);
     setCodigo("");
     setNome("");
     setSeletor((atual) => atual + 1);
     void queryClient.invalidateQueries({ queryKey: ["figurinhas"] });
-    aoPublicar?.(resultado.figurinha);
+    aoPublicar?.(resultado.figurinha, resultado.preparo);
     aoFechar?.();
   };
 
@@ -244,7 +261,7 @@ export function EnvioDeFigurinha({ logado, aoPublicar, aoFechar }: EnvioDeFiguri
           <FigurinhaComunidadeRow
             codigo={publicada.codigo}
             nome={publicada.nome}
-            imagem={publicada.imagem}
+            imagem={publicada.src}
           />
         )}
       </FigurinhaComunidadeEnvio>

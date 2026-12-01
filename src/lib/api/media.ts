@@ -59,6 +59,9 @@ export function resolveCdnUrl(url: string | null | undefined): string | undefine
   }
   if (cleaned.startsWith("http://") || cleaned.startsWith("https://")) return cleaned;
   if (isAppServedPath(cleaned)) return cleaned;
+  // Endereço que o navegador monta para um arquivo que ele mesmo tem (`blob:` da prévia local):
+  // não é caminho de CDN, e mandá-lo para lá vira um 404 com o nome do arquivo no lugar da imagem.
+  if (cleaned.startsWith("blob:")) return cleaned;
   return `${IMAGEKIT_URL_ENDPOINT}${cleaned.startsWith("/") ? "" : "/"}${cleaned}`;
 }
 

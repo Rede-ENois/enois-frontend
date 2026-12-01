@@ -1,5 +1,6 @@
 import type { EnvioPermitido } from "@/types/application/figurinhas/envio-permitido";
 import type { FigurinhaComunidade } from "@/types/application/figurinhas/figurinha-comunidade";
+import type { PreparoDoArquivo } from "@/types/application/figurinhas/preparo-do-arquivo";
 import type { PublicacaoFigurinha } from "@/types/application/figurinhas/publicacao-figurinha";
 
 import { ApiError } from "@/lib/api-client";
@@ -73,12 +74,16 @@ export function decidirEnvio(resposta: unknown): EnvioPermitido {
  * 1. o arquivo precisa ser PNG/JPG/GIF/SVG de verdade, até 400×400 e 512 KB (`arquivo.ts`);
  * 2. o servidor decide onde guardar (`/figurinhas/envios`) e confere os bytes antes de gravar;
  * 3. só depois o código e o nome são publicados.
+ *
+ * O preparo volta junto porque o arquivo são os mesmos bytes que a imagem publicada tem: com ele
+ * a tela mostra a figurinha nova na hora, sem esperar o download do servidor.
  */
 export async function publicarFigurinha(
-  arquivo: File,
+  preparo: PreparoDoArquivo,
   codigoDigitado: string,
   nome: string,
 ): Promise<PublicacaoFigurinha> {
+  const { arquivo } = preparo;
   const codigo = normalizarCodigo(codigoDigitado);
   if (!CODIGO.test(codigo.slice(1, -1)) || !CODIGO_COMUNIDADE.test(codigo.slice(1, -1))) {
     return { ok: false, erro: "FIGURINHA_CODIGO_INVALIDO" };
@@ -89,7 +94,7 @@ export async function publicarFigurinha(
     const envio = await figurinhasApi.criarEnvio(info.mimeType, arquivo.size);
     const imagem = await figurinhasApi.enviarImagem(envio, arquivo);
     const publicada = await figurinhasApi.publicar(imagem.mediaId, codigo, nome.trim());
-    return { ok: true, figurinha: publicada.figurinha };
+    return { ok: true, figurinha: publicada.figurinha, preparo };
   } catch (falha) {
     return { ok: false, erro: mensagemDeErro(falha) };
   }

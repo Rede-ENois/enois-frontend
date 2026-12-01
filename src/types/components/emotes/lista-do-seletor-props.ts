@@ -1,4 +1,5 @@
 import type { FigurinhaComunidade } from "@/types/application/figurinhas/figurinha-comunidade";
+import type { PreparoDoArquivo } from "@/types/application/figurinhas/preparo-do-arquivo";
 
 export type ListaDoSeletorProps = {
   /** Abriu/fechou de fora (o Radix do diálogo): o app acompanha. */
@@ -9,10 +10,14 @@ export type ListaDoSeletorProps = {
   onEnviar: () => void;
   /** Aba aberta ao montar: o catálogo, ou a comunidade de volta ao envio. */
   abaInicial: "third" | "community";
-  /** O que a gaveta de envio já publicou: entra na frente da página da comunidade. */
-  publicadas: FigurinhaComunidade[];
+  /**
+   * O que a gaveta de envio já publicou: entra na frente da página da comunidade. O preparo traz
+   * os bytes que subiram, e é com eles que a célula é desenhada — sem baixar do servidor uma imagem
+   * que o navegador acabou de mandar.
+   */
+  publicadas: { figurinha: FigurinhaComunidade; preparo: PreparoDoArquivo }[];
   /** Recebe a figurinha publicada pela gaveta, para a próxima abertura da lista. */
-  aoPublicar: (figurinha: FigurinhaComunidade) => void;
+  aoPublicar: (figurinha: FigurinhaComunidade, preparo: PreparoDoArquivo) => void;
   /**
    * O seletor abre dentro de outro diálogo (o de reações): sem o foco preso nele, o tab não pula
    * para a reação de trás, e o formulário de envio, que vem por cima, recebe o foco.

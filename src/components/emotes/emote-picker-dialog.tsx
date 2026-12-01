@@ -2,6 +2,7 @@ import { useCallback, useId, useState } from "react";
 
 import { texts } from "@/texts";
 import type { FigurinhaComunidade } from "@/types/application/figurinhas/figurinha-comunidade";
+import type { PreparoDoArquivo } from "@/types/application/figurinhas/preparo-do-arquivo";
 import type { EmotePickerDialogProps } from "@/types/components/emotes/emote-picker-dialog-props";
 import { EmotePickerIcon, EmotePickerTriggerButton } from "@rede-enois/design-system/domain";
 
@@ -36,14 +37,19 @@ export function EmotePickerDialog({
   const [aberto, setAberto] = useState(false);
   // O que foi publicado pela gaveta do envio. Fica aqui, e não na lista: a gaveta fecha o seletor, e
   // a próxima abertura começa na comunidade com a nova figurinha na frente da página.
-  const [publicadas, setPublicadas] = useState<FigurinhaComunidade[]>([]);
+  // Junto vai o arquivo que o navegador acabou de enviar: a lista desenha com ela, sem baixar do
+  // servidor uma figurinha que o próprio navegador acabou de mandar.
+  const [publicadas, setPublicadas] = useState<
+    { figurinha: FigurinhaComunidade; preparo: PreparoDoArquivo }[]
+  >([]);
   const [abaAoAbrir, setAbaAoAbrir] = useState<"third" | "community">("third");
   const botaoId = useId();
 
   // Os dois ganchos do seletor são estáveis: quem os chama é a gaveta, montada fora daqui, e ela
   // guarda a versão de onde foram tirados.
   const aoPublicar = useCallback(
-    (figurinha: FigurinhaComunidade) => setPublicadas((atuais) => [figurinha, ...atuais]),
+    (figurinha: FigurinhaComunidade, preparo: PreparoDoArquivo) =>
+      setPublicadas((atuais) => [{ figurinha, preparo }, ...atuais]),
     [],
   );
   const onEnviar = useCallback(() => {
