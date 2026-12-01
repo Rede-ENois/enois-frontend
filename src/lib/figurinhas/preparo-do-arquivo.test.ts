@@ -189,6 +189,17 @@ describe("prepararArquivo", () => {
       return canvas as unknown as HTMLElement;
     }) as typeof document.createElement);
     const resultado = await prepararArquivo(png("largo.png"), "largo.png");
+    console.error(
+      "sonda-final",
+      JSON.stringify({
+        tipo: resultado.arquivo.type,
+        size: resultado.arquivo.size,
+        reduzida: resultado.reduzida,
+        grande: resultado.grande,
+        png: reduzidaPara["image/png"],
+        jpeg: reduzidaPara["image/jpeg"],
+      }),
+    );
 
     expect(resultado.arquivo.type).toBe("image/png");
     expect(reduzidaPara["image/png"]).toEqual({ largura: 240, altura: 60 });

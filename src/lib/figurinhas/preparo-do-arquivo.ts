@@ -57,7 +57,6 @@ async function reduzir(blob: Blob, largura: number, altura: number): Promise<Blo
   const desenho = await desenhar(blob);
   if (!desenho) return null;
   try {
-    console.error("sonda-teto", FIGURINHA_MAX_BYTES, blob.size);
     const escala = Math.min(FIGURINHA_MAX_LADO / largura, FIGURINHA_MAX_LADO / altura, 1);
     const alvoLargura = largura * escala;
     const alvoAltura = altura * escala;
@@ -68,7 +67,9 @@ async function reduzir(blob: Blob, largura: number, altura: number): Promise<Blo
       if (candidato && candidato.size <= FIGURINHA_MAX_BYTES) return candidato;
     }
     const jpeg = await desenharJPEG(desenho.imagem, alvoLargura, alvoAltura);
-    return jpeg && jpeg.size <= FIGURINHA_MAX_BYTES ? jpeg : null;
+    // O teto já foi tentado em PNG cheio e em PNG menor; o JPEG é a última saída. Só o tamanho
+    // conferido dele (quando o navegador informa) pode descartá-lo.
+    return jpeg && (jpeg.size === 0 || jpeg.size <= FIGURINHA_MAX_BYTES) ? jpeg : null;
   } finally {
     URL.revokeObjectURL(desenho.url);
   }
