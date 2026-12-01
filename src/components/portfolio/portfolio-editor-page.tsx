@@ -13,6 +13,7 @@ import { useToast } from "@rede-enois/design-system/ui";
 
 import { portfolioApi, projectsApi } from "@/lib/api";
 import { ApiError } from "@/lib/api-client";
+import { HTML_CSS_MAX_LENGTH, htmlCssTooLong } from "@/lib/portfolio/portfolio-css";
 import { portfolioErrorText } from "@/lib/portfolio/portfolio-errors";
 import { toEditorBlock } from "@/lib/portfolio/portfolio-views";
 
@@ -112,15 +113,29 @@ export function PortfolioEditorPage() {
       error={error}
       pending={save.isPending}
       renderHtmlFrame={(props) => <SandboxedHtmlFrame {...props} />}
-      onDraftChange={setDraft}
-      onSaveDraft={() =>
+      onDraftChange={(html) => {
+        setDraft(html);
+        // O aviso some assim que a folha volta ao tamanho que o servidor aceita.
+        setError((atual) =>
+          atual === texts.portfolio.cssTooLong(HTML_CSS_MAX_LENGTH) ? null : atual,
+        );
+      }}
+      onSaveDraft={() => {
+        // O servidor recusaria (400, CSS_TOO_LONG) esta página; recusar aqui mostra o número e o
+        // que ajustar antes de mandar, em vez de um erro depois de 150 mil caracteres irem e
+        // voltarem.
+        const css = htmlCssTooLong(draft ?? "");
+        if (css !== null) {
+          setError(texts.portfolio.cssTooLong(HTML_CSS_MAX_LENGTH));
+          return;
+        }
         run(
           "draft",
           async () => ({ kind: "portfolio", portfolio: await portfolioApi.saveDraft(draft ?? "") }),
           texts.portfolio.pageSaved,
           texts.portfolio.savePageError,
-        )
-      }
+        );
+      }}
       onSaveBlock={(values, blockId) =>
         run(
           "block",

@@ -1,5 +1,7 @@
 import { texts } from "@/texts";
 
+import { HTML_CSS_MAX_LENGTH } from "@/lib/portfolio/portfolio-css";
+
 const BY_CODE: Record<string, string> = {
   MAX_PORTFOLIO_BLOCKS: texts.portfolio.blockLimit,
   PORTFOLIO_BLOCK_NOT_FOUND: texts.portfolio.blockMissing,
@@ -12,6 +14,7 @@ const BY_CODE: Record<string, string> = {
   PORTFOLIO_BLOCK_TITLE_TOO_LONG: texts.portfolio.titleTooLong,
   PORTFOLIO_BLOCK_TEXT_TOO_LONG: texts.portfolio.textTooLong,
   INVALID_PORTFOLIO_HTML: texts.portfolio.invalidPage,
+  CSS_TOO_LONG: texts.portfolio.cssTooLong(HTML_CSS_MAX_LENGTH),
 };
 
 /**
