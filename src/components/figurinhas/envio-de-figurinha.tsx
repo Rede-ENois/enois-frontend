@@ -14,7 +14,7 @@ import { ImageCropDialog } from "@rede-enois/design-system/patterns";
 import { Button, EmptyState, useToast } from "@rede-enois/design-system/ui";
 
 import { figurinhasApi } from "@/lib/figurinhas/api";
-import { CODIGO_COMUNIDADE, publicarFigurinha } from "@/lib/figurinhas/load";
+import { CODIGO_COMUNIDADE, decidirEnvio, publicarFigurinha } from "@/lib/figurinhas/load";
 import { prepararArquivo, recorteComoFigurinha } from "@/lib/figurinhas/preparo-do-arquivo";
 
 /** O que dizer para cada recusa: a local (`sintomaDoArquivo`) e a do servidor, pelo código. */
@@ -25,22 +25,23 @@ const MENSAGENS: Record<string, string> = {
   FIGURINHA_CODIGO_INVALIDO: texts.figurinhas.envio.codigoInvalido,
   FIGURINHA_CODIGO_RESERVADO: texts.figurinhas.envio.codigoReservadoErro,
   FIGURINHA_CODIGO_EM_USO: texts.figurinhas.envio.codigoEmUso,
-  LOW_REPUTATION: texts.figurinhas.envio.semPermissao,
   RATE_LIMIT_EXCEEDED: texts.figurinhas.envio.falhou,
 };
 
 /** Quem não pode enviar vê um aviso no lugar do formulário, com o caminho para destravar. */
 function FigurinhaComunidadeAviso({
+  titulo,
   texto,
   acao,
   onAcao,
 }: {
+  titulo: string;
   texto: string;
   acao: string;
   onAcao: () => void;
 }) {
   return (
-    <EmptyState title={texts.figurinhas.envio.titulo} description={texto}>
+    <EmptyState title={titulo} description={texto}>
       <Button size="sm" onClick={onAcao}>
         {acao}
       </Button>
@@ -80,12 +81,13 @@ export function EnvioDeFigurinha({ logado, aoPublicar, aoFechar }: EnvioDeFiguri
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
-  const { data: permissao } = useQuery({
+  const consultaDaPermissao = useQuery({
     queryKey: ["figurinhas", "envio-permitido"],
     queryFn: figurinhasApi.envioPermitido,
     enabled: logado,
     staleTime: 60_000,
   });
+  const permissao = decidirEnvio(consultaDaPermissao.data);
 
   // A URL do recorte vive enquanto ele está aberto; trocar ou fechar solta o objeto.
   useEffect(() => {
@@ -142,15 +144,27 @@ export function EnvioDeFigurinha({ logado, aoPublicar, aoFechar }: EnvioDeFiguri
 
   const aviso: AvisoDeEnvio | null = !logado
     ? {
+        titulo: texts.figurinhas.envio.titulo,
         texto: texts.figurinhas.envio.login,
         acao: texts.figurinhas.envio.entrar,
         onAcao: () => void navigate({ to: "/entrar", search: { tab: "login" } }),
       }
-    : permissao && !permissao.pode
+    : !permissao.pode
       ? {
-          texto: `${motivoDoEnvio(permissao)} ${texts.figurinhas.envio.reputacaoAjuda}`,
-          acao: texts.figurinhas.envio.diretrizes,
-          onAcao: () => void navigate({ to: "/diretrizes" }),
+          titulo: texts.figurinhas.envio.envioSemReputacao,
+          // Sem a resposta do servidor não há número para mostrar: "Você tem 0" seria mentira.
+          texto:
+            permissao.reputacaoMinima > 0
+              ? `${motivoDoEnvio(permissao)} ${texts.figurinhas.envio.reputacaoAjuda}`
+              : texts.figurinhas.envio.reputacaoVerificando,
+          acao:
+            permissao.reputacaoMinima > 0
+              ? texts.figurinhas.envio.diretrizes
+              : texts.figurinhas.envio.reputacaoRecarregar,
+          onAcao:
+            permissao.reputacaoMinima > 0
+              ? () => void navigate({ to: "/diretrizes" })
+              : () => void consultaDaPermissao.refetch(),
         }
       : null;
 
