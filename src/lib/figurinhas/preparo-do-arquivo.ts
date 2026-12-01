@@ -29,20 +29,18 @@ function paraBlob(tela: HTMLCanvasElement, tipo: string, qualidade?: number) {
 }
 
 /**
- * O desenho num PNG de até 400×400, com a proporção. `reduzir` pega o que cabe em
- * `alvoLargura × alvoAltura` mantendo a proporção da origem; sem nada a cortar devolve o PNG.
+ * O desenho num PNG de até 400×400, com a proporção. `alvoLargura × alvoAltura` é o que se
+ * quer, já dentro de 400×400; a proporção que vale é a do pedido, e o que limitar é 400.
  */
 function desenharPNG(
   imagem: HTMLImageElement,
-  largura: number,
-  altura: number,
   alvoLargura: number,
   alvoAltura: number,
 ): Promise<Blob | null> {
   const escala = Math.min(FIGURINHA_MAX_LADO / alvoLargura, FIGURINHA_MAX_LADO / alvoAltura, 1);
   const tela = document.createElement("canvas");
-  tela.width = Math.max(1, Math.round(largura * escala));
-  tela.height = Math.max(1, Math.round(altura * escala));
+  tela.width = Math.max(1, Math.round(alvoLargura * escala));
+  tela.height = Math.max(1, Math.round(alvoAltura * escala));
   const pincel = tela.getContext("2d");
   if (!pincel) return Promise.resolve(null);
   pincel.drawImage(imagem, 0, 0, tela.width, tela.height);
@@ -59,30 +57,36 @@ async function reduzir(blob: Blob, largura: number, altura: number): Promise<Blo
   const desenho = await desenhar(blob);
   if (!desenho) return null;
   try {
-    const cheio = await desenharPNG(desenho.imagem, largura, altura, largura, altura);
+    const escala = Math.min(FIGURINHA_MAX_LADO / largura, FIGURINHA_MAX_LADO / altura, 1);
+    const alvoLargura = largura * escala;
+    const alvoAltura = altura * escala;
+    const cheio = await desenharPNG(desenho.imagem, alvoLargura, alvoAltura);
     if (cheio && cheio.size <= FIGURINHA_MAX_BYTES) return cheio;
-    for (let escala = 0.8; escala >= 0.5; escala -= 0.1) {
-      const candidato = await desenharPNG(
-        desenho.imagem,
-        largura,
-        altura,
-        largura * escala,
-        altura * escala,
-      );
+    for (let menor = 0.8; menor >= 0.5; menor -= 0.1) {
+      const candidato = await desenharPNG(desenho.imagem, alvoLargura * menor, alvoAltura * menor);
       if (candidato && candidato.size <= FIGURINHA_MAX_BYTES) return candidato;
     }
+    const jpeg = await desenharJPEG(desenho.imagem, alvoLargura, alvoAltura);
+    return jpeg && jpeg.size <= FIGURINHA_MAX_BYTES ? jpeg : null;
   } finally {
     URL.revokeObjectURL(desenho.url);
   }
+}
+
+/** O desenho num JPEG a 85%, do mesmo tamanho que o PNG cheio teria. */
+async function desenharJPEG(
+  imagem: HTMLImageElement,
+  alvoLargura: number,
+  alvoAltura: number,
+): Promise<Blob | null> {
+  const escala = Math.min(FIGURINHA_MAX_LADO / alvoLargura, FIGURINHA_MAX_LADO / alvoAltura, 1);
   const tela = document.createElement("canvas");
-  const escala = Math.min(FIGURINHA_MAX_LADO / largura, FIGURINHA_MAX_LADO / altura, 1);
-  tela.width = Math.max(1, Math.round(largura * escala));
-  tela.height = Math.max(1, Math.round(altura * escala));
+  tela.width = Math.max(1, Math.round(alvoLargura * escala));
+  tela.height = Math.max(1, Math.round(alvoAltura * escala));
   const pincel = tela.getContext("2d");
   if (!pincel) return null;
-  pincel.drawImage(desenho.imagem, 0, 0, tela.width, tela.height);
-  const jpeg = await paraBlob(tela, "image/jpeg", 0.85);
-  return jpeg && jpeg.size <= FIGURINHA_MAX_BYTES ? jpeg : null;
+  pincel.drawImage(imagem, 0, 0, tela.width, tela.height);
+  return paraBlob(tela, "image/jpeg", 0.85);
 }
 
 /**

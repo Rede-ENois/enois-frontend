@@ -135,7 +135,7 @@ describe("prepararArquivo", () => {
   });
 
   it("o que não cabe nem reduzido volta como grande, para a tela avisar antes de enviar", async () => {
-    medidas["nunca.png"] = { largura: 400, altura: 400 };
+    medidas["nunca.png"] = { largura: 1200, altura: 400 };
     const pesado = new File([new Uint8Array(FIGURINHA_MAX_BYTES + 1)], "nunca.png", {
       type: "image/png",
     });
@@ -154,6 +154,33 @@ describe("prepararArquivo", () => {
 
     expect(resultado.grande).toBe(true);
     expect(resultado.reduzida).toBe(false);
+    expect(reduzidaPara["image/jpeg"]).toEqual({
+      largura: FIGURINHA_MAX_LADO,
+      altura: FIGURINHA_MAX_LADO / 3,
+    });
+  });
+
+  it("PNG que não cabe em 400×400 já sai pequeno, sem esperar o JPEG", async () => {
+    medidas["largo.png"] = { largura: 2000, altura: 500 };
+    const grande = FIGURINHA_MAX_BYTES + 1;
+    vi.mocked(document.createElement).mockImplementation(((tag: string) => {
+      const canvas = {
+        width: 0,
+        height: 0,
+        getContext: () => ({ drawImage: () => {} }),
+        toBlob: (resolve: (blob: Blob | null) => void, tipo: string) => {
+          reduzidaPara[tipo] = { largura: canvas.width, altura: canvas.height };
+          const tamanho = canvas.width <= FIGURINHA_MAX_LADO * 0.6 ? 1024 : grande;
+          resolve(new Blob([new Uint8Array(tamanho)], { type: tipo }));
+        },
+      };
+      return canvas as unknown as HTMLElement;
+    }) as typeof document.createElement);
+    const resultado = await prepararArquivo(png("largo.png"), "largo.png");
+
+    expect(resultado.arquivo.type).toBe("image/png");
+    expect(reduzidaPara["image/png"]).toEqual({ largura: 240, altura: 60 });
+    expect(reduzidaPara["image/jpeg"]).toBeUndefined();
   });
 
   it("o que o navegador não consegue desenhar segue para o servidor decidir", async () => {
