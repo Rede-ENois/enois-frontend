@@ -27,9 +27,13 @@ export function normalizarCodigo(digitado: string): string {
 
 function mensagemDeErro(falha: unknown): string {
   // O código do corpo é o que manda; a mensagem do erro só serve quando ele não veio.
-  const codigo = falha instanceof ApiError ? falha.code : undefined;
-  if (codigo === "LOW_REPUTATION") return codigo;
-  if (falha instanceof ApiError && falha.status === 429) return "RATE_LIMIT_EXCEEDED";
+  if (falha instanceof ApiError) {
+    if (falha.code === "LOW_REPUTATION") return falha.code;
+    if (falha.status === 429) return "RATE_LIMIT_EXCEEDED";
+    if (falha.code) return falha.code;
+    // Sem código no corpo, a resposta não seguiu o formato da API: a tela fala de rede/recusa.
+    return falha.status >= 500 ? "FIGURINHAS_ENVIO_FALHOU" : "FIGURINHA_FALHOU";
+  }
   const texto = falha instanceof Error ? falha.message : String(falha);
   // A recusa pelo portão de envio (LOW_REPUTATION) não tem o prefixo das outras e entra à parte.
   return /FIGURINHA_[A-Z_]+|LOW_REPUTATION/.exec(texto)?.[0] ?? "FIGURINHA_FALHOU";
