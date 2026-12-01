@@ -55,21 +55,18 @@ function desenharPNG(
  */
 async function reduzir(blob: Blob, largura: number, altura: number): Promise<Blob | null> {
   const desenho = await desenhar(blob);
-  console.error("sonda-inicio", blob.size, desenho !== null);
   if (!desenho) return null;
   try {
     const escala = Math.min(FIGURINHA_MAX_LADO / largura, FIGURINHA_MAX_LADO / altura, 1);
     const alvoLargura = largura * escala;
     const alvoAltura = altura * escala;
     const cheio = await desenharPNG(desenho.imagem, alvoLargura, alvoAltura);
-    console.error("sonda-cheio", alvoLargura, alvoAltura, cheio?.type, cheio?.size);
     if (cheio && cheio.size <= FIGURINHA_MAX_BYTES) return cheio;
     for (let menor = 0.8; menor >= 0.5; menor -= 0.1) {
       const candidato = await desenharPNG(desenho.imagem, alvoLargura * menor, alvoAltura * menor);
       if (candidato && candidato.size <= FIGURINHA_MAX_BYTES) return candidato;
     }
     const jpeg = await desenharJPEG(desenho.imagem, alvoLargura, alvoAltura);
-    console.error("sonda-jpeg", jpeg?.type, jpeg?.size);
     return jpeg && jpeg.size <= FIGURINHA_MAX_BYTES ? jpeg : null;
   } finally {
     URL.revokeObjectURL(desenho.url);
