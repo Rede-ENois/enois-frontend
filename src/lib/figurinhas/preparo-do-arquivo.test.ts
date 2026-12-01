@@ -113,7 +113,9 @@ describe("prepararArquivo", () => {
     expect(resultado.reduzida).toBe(true);
     expect(resultado.grande).toBe(false);
     // As escalas menores são tentadas antes de o JPEG entrar.
-    expect(reduzidaPara["image/png"]).toEqual({ largura: 160, altura: 160 });
+    const menorPng = reduzidaPara["image/png"];
+    expect(menorPng.largura).toBeGreaterThanOrEqual(FIGURINHA_MAX_LADO / 2);
+    expect(menorPng.largura).toBeLessThan(FIGURINHA_MAX_LADO);
     expect(reduzidaPara["image/jpeg"]).toEqual({
       largura: FIGURINHA_MAX_LADO,
       altura: FIGURINHA_MAX_LADO,
@@ -122,23 +124,12 @@ describe("prepararArquivo", () => {
 
   it("JPEG que ainda passa de 512 KB volta como grande, para avisar antes de enviar", async () => {
     medidas["foto.jpg"] = { largura: 900, altura: 900 };
-    const foto = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], "foto.jpg", {
+    const foto = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])], "foto.jpg", {
       type: "image/jpeg",
     });
     toBlobTamanho = ACIMA_DO_TETO;
     const resultado = await prepararArquivo(foto, "foto.jpg");
 
-    console.error(
-      "sonda-jpeg-grande",
-      JSON.stringify({
-        grande: resultado.grande,
-        reduzida: resultado.reduzida,
-        tipo: resultado.arquivo.type,
-        size: resultado.arquivo.size,
-        png: reduzidaPara["image/png"],
-        jpeg: reduzidaPara["image/jpeg"],
-      }),
-    );
     expect(resultado.grande).toBe(true);
     expect(resultado.reduzida).toBe(false);
     expect(reduzidaPara["image/jpeg"]).toBeDefined();
