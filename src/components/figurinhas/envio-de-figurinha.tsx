@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -7,11 +7,15 @@ import { texts } from "@/texts";
 import type { AvisoDeEnvio } from "@/types/application/figurinhas/aviso-de-envio";
 import type { EnvioPermitido } from "@/types/application/figurinhas/envio-permitido";
 import type { FigurinhaComunidade } from "@/types/application/figurinhas/figurinha-comunidade";
+import type { PreparoDoArquivo } from "@/types/application/figurinhas/preparo-do-arquivo";
+import type { EnvioDeFigurinhaProps } from "@/types/components/figurinhas/envio-de-figurinha-props";
 import { FigurinhaComunidadeEnvio, FigurinhaComunidadeRow } from "@rede-enois/design-system/domain";
+import { ImageCropDialog } from "@rede-enois/design-system/patterns";
 import { Button, EmptyState, useToast } from "@rede-enois/design-system/ui";
 
 import { figurinhasApi } from "@/lib/figurinhas/api";
 import { CODIGO_COMUNIDADE, publicarFigurinha } from "@/lib/figurinhas/load";
+import { prepararArquivo, recorteComoFigurinha } from "@/lib/figurinhas/preparo-do-arquivo";
 
 /** O que dizer para cada recusa: a local (`sintomaDoArquivo`) e a do servidor, pelo código. */
 const MENSAGENS: Record<string, string> = {
@@ -60,16 +64,14 @@ function motivoDoEnvio(permissao: EnvioPermitido): string {
  * corrigir antes de subir, e no servidor, que é quem decide. A figurinha publicada aparece na hora
  * abaixo do formulário com o código para copiar.
  *
- * `aoPublicar` deixa o seletor de figurinhas mostrar a nova na hora, sem esperar o cache expirar.
+ * Escolher a imagem abre o mesmo recorte da foto de perfil; o que passar de 400×400 é reduzido
+ * sozinho (GIF e SVG entram como vêm, sem recorte). `aoPublicar` deixa o seletor mostrar a nova na
+ * hora, sem esperar o cache expirar, e `aoFechar` fecha o formulário aberto por cima dele.
  */
-export function EnvioDeFigurinha({
-  logado,
-  aoPublicar,
-}: {
-  logado: boolean;
-  aoPublicar?: (figurinha: FigurinhaComunidade) => void;
-}) {
-  const [arquivo, setArquivo] = useState<File | null>(null);
+export function EnvioDeFigurinha({ logado, aoPublicar, aoFechar }: EnvioDeFigurinhaProps) {
+  const [imagem, setImagem] = useState<PreparoDoArquivo | null>(null);
+  // A imagem escolhida enquanto o recorte está aberto: o recorte é que vira a figurinha.
+  const [recorte, setRecorte] = useState<{ blob: Blob; src: string } | null>(null);
   const [codigo, setCodigo] = useState("");
   const [nome, setNome] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -87,16 +89,43 @@ export function EnvioDeFigurinha({
     staleTime: 60_000,
   });
 
+  // A URL do recorte vive enquanto ele está aberto; trocar ou fechar solta o objeto.
+  useEffect(() => {
+    if (!recorte) return;
+    return () => URL.revokeObjectURL(recorte.src);
+  }, [recorte]);
+
   const codigoLimpo = codigo
     .trim()
     .replace(/^:+|:+$/g, "")
     .toLowerCase();
 
+  const escolher = async (escolhido: File | null) => {
+    setErro(null);
+    setImagem(null);
+    if (!escolhido) return;
+    // GIF e SVG não têm o que recortar sem perder a graça (a animação, o vetor): entram como vêm.
+    const animado =
+      escolhido.type === "image/gif" ||
+      escolhido.type === "image/svg+xml" ||
+      /\.(gif|svg)$/i.test(escolhido.name);
+    if (animado) {
+      setImagem(await prepararArquivo(escolhido, escolhido.name));
+      return;
+    }
+    setRecorte({ blob: escolhido, src: URL.createObjectURL(escolhido) });
+  };
+
+  const concluirRecorte = async (blob: Blob) => {
+    setImagem(await recorteComoFigurinha(blob));
+    setRecorte(null);
+  };
+
   const enviar = async () => {
-    if (!arquivo) return;
+    if (!imagem) return;
     setEnviando(true);
     setErro(null);
-    const resultado = await publicarFigurinha(arquivo, codigo, nome);
+    const resultado = await publicarFigurinha(imagem.arquivo, codigo, nome);
     setEnviando(false);
     if (!resultado.ok) {
       setErro(MENSAGENS[resultado.erro] ?? texts.figurinhas.envio.falhou);
@@ -104,12 +133,13 @@ export function EnvioDeFigurinha({
     }
     setPublicada(resultado.figurinha);
     toast(texts.figurinhas.envio.publicado, "success");
-    setArquivo(null);
+    setImagem(null);
     setCodigo("");
     setNome("");
     setSeletor((atual) => atual + 1);
     void queryClient.invalidateQueries({ queryKey: ["figurinhas"] });
     aoPublicar?.(resultado.figurinha);
+    aoFechar?.();
   };
 
   const aviso: AvisoDeEnvio | null = !logado
@@ -131,49 +161,68 @@ export function EnvioDeFigurinha({
   }
 
   return (
-    <FigurinhaComunidadeEnvio
-      logado={logado}
-      codigo={codigo}
-      onCodigoChange={setCodigo}
-      nome={nome}
-      onNomeChange={setNome}
-      onArquivo={(escolhido) => {
-        setErro(null);
-        setArquivo(escolhido);
-      }}
-      arquivoReset={seletor}
-      enviando={enviando}
-      podeEnviar={!!arquivo && CODIGO_COMUNIDADE.test(codigoLimpo) && !!nome.trim()}
-      onEnviar={() => void enviar()}
-      erro={erro}
-      labels={{
-        titulo: texts.figurinhas.envio.titulo,
-        intro: texts.figurinhas.envio.intro,
-        arquivo: texts.figurinhas.envio.arquivo,
-        ajudaArquivo: texts.figurinhas.envio.arquivoAjuda,
-        codigo: texts.figurinhas.envio.codigo,
-        codigoExemplo: texts.figurinhas.envio.codigoExemplo,
-        codigoAjuda: texts.figurinhas.envio.codigoAjuda,
-        codigoReservado: texts.figurinhas.envio.codigoReservado,
-        nome: texts.figurinhas.envio.nome,
-        nomeAjuda: texts.figurinhas.envio.nomeAjuda,
-        dica: texts.figurinhas.envio.dica,
-        enviar: texts.figurinhas.envio.enviar,
-        enviando: texts.figurinhas.envio.enviando,
-        diretrizes: texts.figurinhas.envio.diretrizes,
-        entrar: texts.figurinhas.envio.entrar,
-        login: texts.figurinhas.envio.login,
-      }}
-      onAbrirDiretrizes={() => void navigate({ to: "/diretrizes" })}
-      onEntrar={() => void navigate({ to: "/entrar", search: { tab: "login" } })}
-    >
-      {publicada && (
-        <FigurinhaComunidadeRow
-          codigo={publicada.codigo}
-          nome={publicada.nome}
-          imagem={publicada.imagem}
+    <>
+      <FigurinhaComunidadeEnvio
+        logado={logado}
+        codigo={codigo}
+        onCodigoChange={setCodigo}
+        nome={nome}
+        onNomeChange={setNome}
+        onArquivo={(escolhido) => void escolher(escolhido)}
+        arquivoReset={seletor}
+        enviando={enviando}
+        podeEnviar={!!imagem && CODIGO_COMUNIDADE.test(codigoLimpo) && !!nome.trim()}
+        onEnviar={() => void enviar()}
+        erro={erro}
+        avisoArquivo={
+          imagem
+            ? imagem.reduzida
+              ? texts.figurinhas.envio.imagemReduzida
+              : texts.figurinhas.envio.imagemPronta(imagem.largura, imagem.altura)
+            : null
+        }
+        labels={{
+          titulo: texts.figurinhas.envio.titulo,
+          intro: texts.figurinhas.envio.intro,
+          arquivo: texts.figurinhas.envio.arquivo,
+          ajudaArquivo: texts.figurinhas.envio.arquivoAjuda,
+          codigo: texts.figurinhas.envio.codigo,
+          codigoExemplo: texts.figurinhas.envio.codigoExemplo,
+          codigoAjuda: texts.figurinhas.envio.codigoAjuda,
+          codigoReservado: texts.figurinhas.envio.codigoReservado,
+          nome: texts.figurinhas.envio.nome,
+          nomeAjuda: texts.figurinhas.envio.nomeAjuda,
+          dica: texts.figurinhas.envio.dica,
+          enviar: texts.figurinhas.envio.enviar,
+          enviando: texts.figurinhas.envio.enviando,
+          diretrizes: texts.figurinhas.envio.diretrizes,
+          entrar: texts.figurinhas.envio.entrar,
+          login: texts.figurinhas.envio.login,
+        }}
+        onAbrirDiretrizes={() => void navigate({ to: "/diretrizes" })}
+        onEntrar={() => void navigate({ to: "/entrar", search: { tab: "login" } })}
+      >
+        {publicada && (
+          <FigurinhaComunidadeRow
+            codigo={publicada.codigo}
+            nome={publicada.nome}
+            imagem={publicada.imagem}
+          />
+        )}
+      </FigurinhaComunidadeEnvio>
+
+      {recorte && (
+        <ImageCropDialog
+          open
+          onOpenChange={(aberto) => {
+            if (!aberto) setRecorte(null);
+          }}
+          imageSrc={recorte.src}
+          aspect={1}
+          title={texts.figurinhas.envio.recorte}
+          onCropComplete={concluirRecorte}
         />
       )}
-    </FigurinhaComunidadeEnvio>
+    </>
   );
 }

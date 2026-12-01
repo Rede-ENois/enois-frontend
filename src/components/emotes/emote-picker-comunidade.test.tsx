@@ -221,14 +221,14 @@ describe("Seletor de figurinhas: comunidade e envio", () => {
     expect(celulas()).toEqual([]);
   });
 
-  it("enviar abre o formulário e, ao fechar, volta para a comunidade com a nova na frente", async () => {
+  it("enviar abre o formulário por cima e, ao publicar, a lista fica na comunidade com a nova", async () => {
     await renderizar();
     await trocarAba(texts.emotes.tabCommunity);
     await esperarAte(() => celulas().includes("rei"));
 
     await act(async () => botaoComTexto(texts.emotes.botaoEnviar)?.click());
     await esperarAte(() => Boolean(document.body.textContent?.includes("FORMULARIO DE ENVIO")));
-    // O formulário vem por cima, com o título dele: a lista continua atrás, coberta.
+    // O formulário é outro diálogo, por cima da lista, e a lista continua no lugar dela.
     expect(
       [...document.querySelectorAll("[role=dialog]")].some((dialogo) =>
         dialogo.textContent?.includes(texts.figurinhas.envio.titulo),
@@ -239,13 +239,13 @@ describe("Seletor de figurinhas: comunidade e envio", () => {
     await act(async () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
-    await esperar();
-    await esperarAte(() => aba(texts.emotes.tabCommunity) !== undefined);
+
+    // Fechado, o formulário deixa a lista aberta na comunidade, com a publicada na frente.
+    await esperarAte(() => !document.body.textContent?.includes("FORMULARIO DE ENVIO"));
+    expect(aba(texts.emotes.tabCommunity)?.getAttribute("aria-selected")).toBe("true");
     await esperarAte(() => celulas().includes("nova"));
 
-    // Volta na comunidade, com a figurinha recém-publicada na frente da página do backend.
     expect(celulas()).toEqual(["nova", "rei", "chora"]);
-    expect(aba(texts.emotes.tabCommunity)?.getAttribute("aria-selected")).toBe("true");
   });
 
   it("quem não entrou vê o envio do mesmo jeito: o formulário é que pede o login", async () => {
