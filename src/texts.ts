@@ -2090,6 +2090,8 @@ export const texts = {
     titleTooLong: "O título da peça passa de 160 caracteres.",
     textTooLong: "O texto da peça passa de 4.000 caracteres.",
     invalidPage: "A página precisa de HTML válido.",
+    cssTooLong: (limit: number) =>
+      `O CSS da página passa de ${limit.toLocaleString("pt-BR")} caracteres e não pode ser salvo. Enxugue o CSS (ou tire os style repetidos de cada elemento) e salve de novo.`,
     loadError: "Não foi possível carregar sua vitrine.",
     showcasesLoadError: "Não foi possível carregar as outras vitrines.",
     loadMore: "Carregar mais vitrines",
