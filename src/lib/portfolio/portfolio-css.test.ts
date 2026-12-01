@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { HTML_CSS_MAX_LENGTH, htmlCssLength, htmlCssTooLong } from "./portfolio-css";
 
 /**
- * A conta do CSS da página, pela mesma régua do `SafeHtml` do backend: os blocos `<style>` e os
- * `style=""`. É ela que avisa antes do envio que o servidor vai recusar.
+ * A conta do CSS da página, pela régua do `SafeHtml` do backend: os blocos `<style>` e os
+ * `style=""` SOMADOS no documento inteiro, com o limite inclusivo. É ela que avisa antes do envio
+ * que o servidor vai recusar.
  */
 describe("CSS da página do portfólio", () => {
   it("soma os blocos <style> e os style de atributo", () => {
@@ -13,7 +14,7 @@ describe("CSS da página do portfólio", () => {
     );
   });
 
-  it("conta o bloco sem fechamento até o fim, como o shell que o testa", () => {
+  it("conta o bloco sem fechamento até o fim, como o backend", () => {
     expect(htmlCssLength("<style>.a{color:red}")).toBe(".a{color:red}".length);
   });
 
@@ -21,13 +22,20 @@ describe("CSS da página do portfólio", () => {
     expect(htmlCssLength("<stylex>.a{}</stylex>")).toBe(0);
   });
 
-  it("aceita o CSS no limite e recusa acima dele", () => {
+  it("soma folha e atributos: cada um sozinho cabe, juntos passam", () => {
     const folha = "a{color:red}".repeat(5_000);
+    const atributos = `color:red;${"x".repeat(12_000)}`;
     expect(folha.length).toBeLessThan(HTML_CSS_MAX_LENGTH);
-    const html = `<style>${folha}</style>`;
-    expect(htmlCssTooLong(html)).toBeNull();
-    expect(
-      htmlCssTooLong(`${html}<p style="color:red;background:${"x".repeat(12_000)}">x</p>`),
-    ).not.toBeNull();
+    expect(atributos.length).toBeLessThan(HTML_CSS_MAX_LENGTH);
+    expect(htmlCssTooLong(`<style>${folha}</style>`)).toBeNull();
+    expect(htmlCssTooLong(`<p style="${atributos}">x</p>`)).toBeNull();
+    expect(htmlCssTooLong(`<style>${folha}</style><p style="${atributos}">x</p>`)).not.toBeNull();
+  });
+
+  it("aceita exatamente o limite e recusa um caractere acima", () => {
+    expect(htmlCssTooLong(`<style>${"a".repeat(HTML_CSS_MAX_LENGTH)}</style>`)).toBeNull();
+    expect(htmlCssTooLong(`<style>${"a".repeat(HTML_CSS_MAX_LENGTH + 1)}</style>`)).toBe(
+      HTML_CSS_MAX_LENGTH + 1,
+    );
   });
 });
