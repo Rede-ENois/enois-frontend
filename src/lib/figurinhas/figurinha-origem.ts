@@ -1,5 +1,7 @@
 import type { FigurinhaOrigem } from "@/types/application/figurinhas/figurinha-origem";
 
+import { emoteImageUrl } from "@/lib/emotes/api";
+
 /** O catálogo do próprio site: `:enois_like:`, `:bttv_x:` e `:ffz_x:` (o backend reserva os nomes). */
 export const ORIGENS_RESERVADAS = ["enois_", "bttv_", "ffz_"] as const;
 
@@ -32,10 +34,13 @@ export function origemDoCodigo(codigo: string): FigurinhaOrigem {
 }
 
 /**
- * O caminho que veio no índice já é um endereço PÚBLICO completo (CDN/S3) ou do pacote do app
- * (`/emojis/...`). Fazer o caminho passar pelo CDN de mídia (ImageKit) mandava um endereço de S3
- * para lá e a figurinha sumia da tela.
+ * O endereço que o texto desenha para a figurinha do índice.
+ *
+ * Endereço completo e pacote do app (`/emojis/...`) vão como vieram. O caminho de armazenamento
+ * (`/storage/qa/media_.../file.png`) é servido pela API: deixá-lo relativo apontava para o site,
+ * que não tem essa rota — o índice respondia, mas a imagem dava 404 e o post mostrou o código
+ * escrito em vez da figurinha.
  */
 export function imagemDoIndice(caminho: string): string {
-  return caminho;
+  return emoteImageUrl(caminho);
 }

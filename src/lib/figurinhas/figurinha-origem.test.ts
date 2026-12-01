@@ -21,4 +21,11 @@ describe("origemDoCodigo", () => {
     expect(imagemDoIndice("/emojis/enois/like.png")).toBe("/emojis/enois/like.png");
     expect(imagemDoIndice("https://cdn.example/fig.png")).toBe("https://cdn.example/fig.png");
   });
+
+  it("o caminho de armazenamento da comunidade sai pelo host da API", () => {
+    // Relativo, ele aponta para o site, que não serve esta rota: o post ficava com o código no lugar.
+    expect(imagemDoIndice("/storage/qa/media_1/file.png")).toBe(
+      "https://api.example.test/storage/qa/media_1/file.png",
+    );
+  });
 });
