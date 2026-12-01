@@ -69,6 +69,7 @@ import { Route as SuporteRouteImport } from './routes/suporte'
 import { Route as TermometroRouteImport } from './routes/termometro'
 import { Route as TermosRouteImport } from './routes/termos'
 import { Route as VagasRouteImport } from './routes/vagas'
+import { Route as VitrinesRouteImport } from './routes/vitrines'
 import { Route as WrappedRouteImport } from './routes/wrapped'
 import { Route as AdminDocumentosRouteImport } from './routes/admin.documentos'
 import { Route as AgendaEntryIdRouteImport } from './routes/agenda.$entryId'
@@ -412,6 +413,11 @@ const VagasRoute = VagasRouteImport.update({
   path: '/vagas',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VitrinesRoute = VitrinesRouteImport.update({
+  id: '/vitrines',
+  path: '/vitrines',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WrappedRoute = WrappedRouteImport.update({
   id: '/wrapped',
   path: '/wrapped',
@@ -688,6 +694,7 @@ export interface FileRoutesByFullPath {
   '/termometro': typeof TermometroRoute
   '/termos': typeof TermosRoute
   '/vagas': typeof VagasRouteWithChildren
+  '/vitrines': typeof VitrinesRoute
   '/wrapped': typeof WrappedRoute
   '/admin/documentos': typeof AdminDocumentosRoute
   '/agenda/$entryId': typeof AgendaEntryIdRoute
@@ -792,6 +799,7 @@ export interface FileRoutesByTo {
   '/termometro': typeof TermometroRoute
   '/termos': typeof TermosRoute
   '/vagas': typeof VagasRouteWithChildren
+  '/vitrines': typeof VitrinesRoute
   '/wrapped': typeof WrappedRoute
   '/admin/documentos': typeof AdminDocumentosRoute
   '/agenda/$entryId': typeof AgendaEntryIdRoute
@@ -897,6 +905,7 @@ export interface FileRoutesById {
   '/termometro': typeof TermometroRoute
   '/termos': typeof TermosRoute
   '/vagas': typeof VagasRouteWithChildren
+  '/vitrines': typeof VitrinesRoute
   '/wrapped': typeof WrappedRoute
   '/admin/documentos': typeof AdminDocumentosRoute
   '/agenda/$entryId': typeof AgendaEntryIdRoute
@@ -1003,6 +1012,7 @@ export interface FileRouteTypes {
     | '/termometro'
     | '/termos'
     | '/vagas'
+    | '/vitrines'
     | '/wrapped'
     | '/admin/documentos'
     | '/agenda/$entryId'
@@ -1107,6 +1117,7 @@ export interface FileRouteTypes {
     | '/termometro'
     | '/termos'
     | '/vagas'
+    | '/vitrines'
     | '/wrapped'
     | '/admin/documentos'
     | '/agenda/$entryId'
@@ -1211,6 +1222,7 @@ export interface FileRouteTypes {
     | '/termometro'
     | '/termos'
     | '/vagas'
+    | '/vitrines'
     | '/wrapped'
     | '/admin/documentos'
     | '/agenda/$entryId'
@@ -1316,6 +1328,7 @@ export interface RootRouteChildren {
   TermometroRoute: typeof TermometroRoute
   TermosRoute: typeof TermosRoute
   VagasRoute: typeof VagasRouteWithChildren
+  VitrinesRoute: typeof VitrinesRoute
   WrappedRoute: typeof WrappedRoute
   AdminDocumentosRoute: typeof AdminDocumentosRoute
   AgendaAssinaturaRoute: typeof AgendaAssinaturaRoute
@@ -1763,6 +1776,13 @@ declare module '@tanstack/react-router' {
       path: '/vagas'
       fullPath: '/vagas'
       preLoaderRoute: typeof VagasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vitrines': {
+      id: '/vitrines'
+      path: '/vitrines'
+      fullPath: '/vitrines'
+      preLoaderRoute: typeof VitrinesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/wrapped': {
@@ -2301,6 +2321,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermometroRoute: TermometroRoute,
   TermosRoute: TermosRoute,
   VagasRoute: VagasRouteWithChildren,
+  VitrinesRoute: VitrinesRoute,
   WrappedRoute: WrappedRoute,
   AdminDocumentosRoute: AdminDocumentosRoute,
   AgendaAssinaturaRoute: AgendaAssinaturaRoute,

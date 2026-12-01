@@ -7,6 +7,8 @@ import { texts } from "@/texts";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ApiError } from "@/lib/api-client";
+
 /**
  * A rota do Explorar: o app traduz preferências, contagens e interface para o contrato do hub no
  * design system, e este teste prende exatamente essa tradução — os três estados de verdade
@@ -186,8 +188,6 @@ describe("vitrines no Explorar", () => {
         <QueryClientProvider
           client={
             new QueryClient({
-              // A leitura das vitrines é a mesma do app (60 s): devolver a consulta no cache faz
-              // o Explorar de cada teste reusar a resposta do teste anterior.
               defaultOptions: { queries: { retry: false, gcTime: 0 } },
             })
           }
@@ -234,86 +234,39 @@ describe("vitrines no Explorar", () => {
     host.remove();
   });
 
-  it("a própria vitrine vem em destaque e as outras com o nome de quem publicou", async () => {
-    mocks.portfolioList.mockResolvedValueOnce({
-      items: [
-        {
-          username: "eu",
-          name: "Eu",
-          avatarUrl: null,
-          version: 3,
-          publishedAt: "2026-11-22T12:00:00Z",
-          title: "Interfaces",
-        },
-        {
-          username: "bia",
-          name: "Bia",
-          avatarUrl: null,
-          version: 1,
-          publishedAt: "2026-11-21T12:00:00Z",
-          title: "Ilustração e cerâmica",
-        },
-      ],
-      nextCursor: null,
-    });
+  it("um card só de vitrines: a própria, com o abrir — e nenhuma vitrine solta", async () => {
     await render();
 
-    const vitrines = secao("Vitrines da comunidade");
-    if (!vitrines) throw new Error("seção de vitrines não renderizada");
-    expect(vitrines.textContent).toContain("Sua vitrine");
-    expect(vitrines.textContent).toContain("Bia");
-    expect(vitrines.textContent).toContain("Ilustração e cerâmica");
-    expect(vitrines.querySelectorAll('a[href="/portfolio/eu"]')).toHaveLength(1);
-    expect(vitrines.querySelector('a[href="/portfolio/bia"]')).not.toBeNull();
-  });
-
-  it("o carregar mais busca a página seguinte pelo cursor", async () => {
-    mocks.portfolioList
-      .mockResolvedValueOnce({
-        items: [
-          {
-            username: "bia",
-            name: "Bia",
-            avatarUrl: null,
-            version: 1,
-            publishedAt: "2026-11-21T12:00:00Z",
-            title: "Ilustração e cerâmica",
-          },
-        ],
-        nextCursor: "abc",
-      })
-      .mockResolvedValueOnce({
-        items: [
-          {
-            username: "caio",
-            name: "Caio",
-            avatarUrl: null,
-            version: 1,
-            publishedAt: "2026-11-19T12:00:00Z",
-            title: null,
-          },
-        ],
-        nextCursor: null,
-      });
-    await render();
-
-    const more = [...document.body.querySelectorAll("button")].find(
-      (item) => item.textContent?.trim() === "Carregar mais vitrines",
+    const vitrines = [...document.body.querySelectorAll("article")].find((item) =>
+      item.textContent?.includes("Sua vitrine"),
     );
-    if (!more) throw new Error("botão de carregar mais não renderizado");
-    await act(async () => more.click());
-    await settle();
-
-    expect(mocks.portfolioList).toHaveBeenLastCalledWith("abc", 12);
-    expect(document.body.textContent).toContain("Caio");
+    if (!vitrines) throw new Error("card de vitrines não renderizado");
+    expect(vitrines.textContent).toContain("Interfaces");
+    expect(vitrines.querySelector('a[href="/portfolio/eu"]')).not.toBeNull();
+    // As outras vitrines NÃO aparecem soltas no Explorar: é a lista que as mostra.
+    expect(mocks.portfolioList).not.toHaveBeenCalled();
   });
 
-  it("só as outras falhando: a própria continua e o aviso oferece tentar de novo", async () => {
-    mocks.portfolioList.mockRejectedValueOnce(new Error("rede fora"));
+  it("sem vitrine publicada, o card é o convite para montar a própria, no editor", async () => {
+    mocks.portfolioByUsername.mockRejectedValueOnce(
+      new ApiError(404, "PORTFOLIO_NOT_FOUND", "sem vitrine"),
+    );
     await render();
 
-    expect(document.body.textContent).toContain("Não foi possível carregar as outras vitrines.");
-    expect(document.body.textContent).toContain("Sua vitrine");
+    // O convite é o da seção de vitrines do design system, com a porta para o editor.
+    expect(document.body.textContent).toContain(
+      "Publique a sua página e as peças do seu trabalho.",
+    );
+    expect(document.body.textContent).toContain("Editar minha vitrine");
+    expect(document.body.querySelector('a[href="/portfolio/editar"]')).not.toBeNull();
+    expect(document.body.querySelector('a[href="/portfolio/eu"]')).toBeNull();
+  });
+
+  it("a própria vitrine falhando: o aviso com tentar de novo vem antes do hub", async () => {
+    mocks.portfolioByUsername.mockRejectedValueOnce(new Error("rede fora"));
+    await render();
+
+    expect(document.body.textContent).toContain("Não foi possível carregar sua vitrine.");
     expect(document.body.textContent).toContain("Desabafos");
   });
 });
