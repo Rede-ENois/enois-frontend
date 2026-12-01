@@ -172,7 +172,7 @@ describe("rota /agenda", () => {
 
     beforeEach(() => {
       vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-      // A agenda abre no mês de hoje e o compromisso do teste é de novembro de 2026: aqui o relógio
+      // A agenda abre no mês de hoje e os compromissos do teste são de novembro de 2026: aqui o
       // fica nesse mês, senão a célula some todo dia 1º e o teste depende do dia em que roda.
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2026-11-15T12:00:00Z"));
@@ -275,7 +275,7 @@ describe("rota /agenda", () => {
 
     beforeEach(() => {
       vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-      // A agenda abre no mês de hoje e o compromisso do teste é de novembro de 2026: aqui o relógio
+      // A agenda abre no mês de hoje e os compromissos do teste são de novembro de 2026: aqui o
       // fica nesse mês, senão a célula some todo dia 1º e o teste depende do dia em que roda.
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2026-11-15T12:00:00Z"));
