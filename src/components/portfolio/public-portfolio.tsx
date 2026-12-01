@@ -28,12 +28,7 @@ import { SandboxedHtmlFrame } from "@/components/post/sandboxed-html-frame";
  * vitrine, sem esticar o primeiro elemento que o autor escreveu.
  */
 function PortfolioPageFrame(props: SandboxedHtmlFrameViewProps) {
-  // O modo de página é do DS 0.48.10, e o app passa por cima da prop que esta versão do pacote
-  // não conhece; o cast sai junto com a troca da versão (`@rede-enois/design-system@^0.48.10`).
-  const page = { ...props, containerType: true, stretchFirstChild: false } as Parameters<
-    typeof SandboxedHtmlFrame
-  >[0];
-  return <SandboxedHtmlFrame {...page} />;
+  return <SandboxedHtmlFrame {...props} containerType stretchFirstChild={false} />;
 }
 
 /**

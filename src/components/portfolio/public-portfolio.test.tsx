@@ -19,8 +19,8 @@ vi.mock("@/lib/api", () => ({
   projectsApi: { byUser: vi.fn() },
 }));
 
-// O portfólio monta o DS de verdade (só o quadro é trocado): aqui cada peça do DS é um marcador
-// que repassa o que o app pediu ao quadro.
+// O quadro é o de verdade (do DS): o que o teste prende é o documento que ele monta para a
+// página. Só a vitrine é trocada, por um marcador que repassa o HTML ao quadro.
 vi.mock("@rede-enois/design-system/domain", async (importOriginal) => {
   const original = await importOriginal<Record<string, unknown>>();
   return {
@@ -36,11 +36,6 @@ vi.mock("@rede-enois/design-system/domain", async (importOriginal) => {
     ),
   };
 });
-vi.mock("@/components/post/sandboxed-html-frame", () => ({
-  SandboxedHtmlFrame: (props: Record<string, unknown>) => (
-    <iframe title={String(props.title)} data-props={JSON.stringify(props)} />
-  ),
-}));
 
 const { PublicPortfolio } = await import("./public-portfolio");
 
@@ -54,11 +49,8 @@ const portfolio: PublishedPortfolio = {
   blocks: [],
 };
 
-const frameProps = () =>
-  JSON.parse(document.body.querySelector("iframe")?.getAttribute("data-props") ?? "{}") as Record<
-    string,
-    unknown
-  >;
+/** O documento que o quadro do DS entregou ao navegador (o `srcdoc` do iframe). */
+const frameDocument = () => document.body.querySelector("iframe")?.getAttribute("srcdoc") ?? "";
 
 describe("vitrine publicada", () => {
   let root: Root;
@@ -97,14 +89,14 @@ describe("vitrine publicada", () => {
 
   it("lê a página com a altura da janela e sem esticar o primeiro elemento do autor", async () => {
     await render();
-    const props = frameProps();
+    const doc = frameDocument();
 
     // Modo página: o quadro entrega a altura da janela ao <html> do autor antes de medir — sem
     // isso, um div de 100% do autor mede zero e o quadro vira uma faixa com o topo da página.
-    expect(props.containerType).toBe(true);
-    // O primeiro filho é a página dela; esticá-lo é o que empurra o resto para fora do quadro.
-    expect(props.stretchFirstChild).toBe(false);
-    expect(props.autoHeight).toBeUndefined();
-    expect(props.html).toBe(portfolio.html);
+    expect(doc).toContain("html,body{margin:0;height:100%;");
+    // O primeiro filho é a página dela; esticá-lo até a altura do quadro é o que empurra o resto
+    // para fora da tela e deixa só o topo visível.
+    expect(doc).not.toContain("body>:first-child{min-height:100%");
+    expect(doc).toContain(portfolio.html);
   });
 });
