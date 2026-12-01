@@ -172,6 +172,10 @@ describe("rota /agenda", () => {
 
     beforeEach(() => {
       vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+      // A agenda abre no mês de hoje e o compromisso do teste é de novembro de 2026: aqui o relógio
+      // fica nesse mês, senão a célula some todo dia 1º e o teste depende do dia em que roda.
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-11-15T12:00:00Z"));
       mocks.list.mockReset();
       mocks.conflicts.mockReset();
       mocks.pendingInvitations.mockReset();
@@ -190,6 +194,7 @@ describe("rota /agenda", () => {
       host.remove();
       client.clear();
       vi.unstubAllGlobals();
+      vi.useRealTimers();
     });
 
     it("mostra o convite mesmo fora do período na tela", async () => {
@@ -270,6 +275,10 @@ describe("rota /agenda", () => {
 
     beforeEach(() => {
       vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+      // A agenda abre no mês de hoje e o compromisso do teste é de novembro de 2026: aqui o relógio
+      // fica nesse mês, senão a célula some todo dia 1º e o teste depende do dia em que roda.
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-11-15T12:00:00Z"));
       mocks.list.mockReset();
       mocks.conflicts.mockReset();
       mocks.pendingInvitations.mockReset();
@@ -291,6 +300,7 @@ describe("rota /agenda", () => {
       host.remove();
       client.clear();
       vi.unstubAllGlobals();
+      vi.useRealTimers();
     });
 
     it("salvar com cadência cria o compromisso e começa a série sobre o id devolvido", async () => {
