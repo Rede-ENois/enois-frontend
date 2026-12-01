@@ -161,6 +161,10 @@ describe("rota /agenda", () => {
 
     beforeEach(() => {
       vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+      // O compromisso do arquivo é de 10/11/2026 e a agenda abre no mês de hoje: com o relógio
+      // real, o caso da célula passa em novembro e falha em qualquer outro dia.
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-11-18T12:00:00Z"));
       mocks.list.mockReset();
       mocks.conflicts.mockReset();
       mocks.pendingInvitations.mockReset();
@@ -179,6 +183,7 @@ describe("rota /agenda", () => {
       host.remove();
       client.clear();
       vi.unstubAllGlobals();
+      vi.useRealTimers();
     });
 
     it("mostra o convite mesmo fora do período na tela", async () => {
