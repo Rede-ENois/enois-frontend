@@ -1,11 +1,10 @@
 /**
- * A decisão do servidor sobre o envio de figurinha: identidade verificada e reputação mínima
- * (`GET /figurinhas/envios/pode`). `motivo` diz o que falta para a tela explicar.
+ * A decisão do servidor sobre o envio de figurinha: reputação mínima (`GET
+ * /figurinhas/envios/pode`). `motivo` diz o que falta para a tela explicar.
  */
 export interface EnvioPermitido {
   pode: boolean;
   reputacao: number;
   reputacaoMinima: number;
-  identidadeVerificada: boolean;
-  motivo: "IDENTITY_REQUIRED" | "LOW_REPUTATION" | null;
+  motivo: "LOW_REPUTATION" | null;
 }
