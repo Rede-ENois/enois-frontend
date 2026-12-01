@@ -1,9 +1,8 @@
 import type { WrappedResposta } from "@/types/application/wrapped/wrapped-resposta";
 import type { WrappedRetrospectiva } from "@/types/application/wrapped/wrapped-retrospectiva";
-import type { WrappedRetrospectiva as WrappedRetroDS } from "@rede-enois/design-system/domain";
 import { describe, expect, it } from "vitest";
 
-import { paraEstado, textoCompartilhado } from "./wrapped-mapeamento";
+import { paraEstadoDaPagina, paraVitrine, textoCompartilhado } from "./wrapped-mapeamento";
 
 /**
  * A tradução da resposta do backend para os estados e view models do design system. O backend
@@ -67,6 +66,12 @@ const base: WrappedRetrospectiva = {
     credibilidade: 500,
   },
   comunidades: [],
+  porMesDaConta: Array.from({ length: 12 }, (_, i) =>
+    i === 3
+      ? { total: 2, publicacoes: 1, comentarios: 0, recebidas: 1, feitas: 0 }
+      : { total: 0, publicacoes: 0, comentarios: 0, recebidas: 0, feitas: 0 },
+  ),
+  anoAtivo: { diasAtivos: 2, maiorDia: 1, porDia: [0, 1, 1] },
   encerramento: { temaPrincipal: "rust", caracteristica: "CRIADOR", estatistica: null },
 };
 
@@ -81,31 +86,39 @@ const resposta = (
 
 describe("wrapped-mapeamento", () => {
   it("sem resposta é carregando", () => {
-    expect(paraEstado(undefined)).toEqual({ kind: "loading" });
+    expect(paraEstadoDaPagina(undefined)).toEqual({ kind: "loading" });
   });
 
   it("FORA_DA_JANELA e NOT_FOUND nunca viram retrospectiva", () => {
-    expect(paraEstado(resposta("FORA_DA_JANELA", null))).toEqual({ kind: "fora-da-janela" });
-    expect(paraEstado(resposta("NOT_FOUND", null))).toEqual({ kind: "fora-da-janela" });
+    expect(paraEstadoDaPagina(resposta("FORA_DA_JANELA", null))).toEqual({
+      kind: "fora-da-janela",
+    });
+    expect(paraEstadoDaPagina(resposta("NOT_FOUND", null))).toEqual({ kind: "fora-da-janela" });
   });
 
   it("NOT_READY e NAO_ELEGIVEL não fabricam dada", () => {
-    expect(paraEstado(resposta("NOT_READY", null))).toEqual({ kind: "nao-pronta" });
-    expect(paraEstado(resposta("NAO_ELEGIVEL", null))).toEqual({ kind: "sem-dados" });
+    expect(paraEstadoDaPagina(resposta("NOT_READY", null))).toEqual({ kind: "nao-pronta" });
+    expect(paraEstadoDaPagina(resposta("NAO_ELEGIVEL", null))).toEqual({ kind: "sem-dados" });
   });
 
-  it("READY monta os view models com os links do app", () => {
-    const estado = paraEstado(resposta("READY", base));
-    expect(estado.kind).toBe("ready");
-    if (estado.kind !== "ready") return;
-    const r = estado.retrospectiva;
-    expect(r.metricas.interacoesRecebidas).toBe(13);
-    expect(r.publicacoesMarcantes[0].href).toBe("/post/p1");
-    expect(r.publicacoesMarcantes[0].motivo).toBe("PROPRIA");
+  it("READY monta a vitrine com os links do app", () => {
+    const vitrine = paraVitrine(base);
+    expect(vitrine).not.toBeNull();
+    if (!vitrine) return;
+    expect(vitrine.metricas.interacoesRecebidas).toBe(13);
+    expect(vitrine.marcantes[0].href).toBe("/post/p1");
+    expect(vitrine.marcantes[0].autorHref).toBe("/perfil/ana");
+    expect(vitrine.marcantes[0].propria).toBe(true);
+    expect(vitrine.porMesDaConta[3].total).toBe(2);
+    expect(vitrine.anoAtivo.diasAtivos).toBe(2);
+  });
+
+  it("a resposta que não está pronta não vira vitrine", () => {
+    expect(paraVitrine(null)).toBeNull();
   });
 
   it("o texto compartilhado usa o tema, nunca conteúdo privado", () => {
-    const texto = textoCompartilhado(paraEstadoRetro(), "Ana");
+    const texto = textoCompartilhado(paraVitrine(base), "Ana");
     expect(texto).toContain("Ana");
     expect(texto).toContain("rust");
     expect(texto).not.toContain("texto público");
@@ -115,9 +128,3 @@ describe("wrapped-mapeamento", () => {
     expect(textoCompartilhado(null, "Ana")).toContain("Ana");
   });
 });
-
-function paraEstadoRetro(): WrappedRetroDS {
-  const estado = paraEstado(resposta("READY", base));
-  if (estado.kind !== "ready") throw new Error("esperava ready");
-  return estado.retrospectiva;
-}

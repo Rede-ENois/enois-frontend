@@ -1,39 +1,47 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { texts } from "@/texts";
-import type { WrappedEstado } from "@rede-enois/design-system/domain";
-import { WrappedExperience } from "@rede-enois/design-system/domain";
 
 import { wrappedApi } from "@/lib/api";
 import { useCurrentUser } from "@/lib/current-user";
-import { WRAPPED_ANO, paraEstado, textoCompartilhado } from "@/lib/wrapped/wrapped-mapeamento";
+import {
+  anoDoWrapped,
+  paraEstadoDaPagina,
+  paraVitrine,
+  retrospectivaDa,
+  textoCompartilhado,
+} from "@/lib/wrapped/wrapped-mapeamento";
+
+import { WrappedTelas } from "./wrapped-telas";
 
 /** A página do Wrapped: carrega a retrospectiva da própria sessão e compartilha o texto do card. */
 export function WrappedContainer() {
   const user = useCurrentUser();
   const pronto = user.data != null;
+  // O ano é relido a cada busca da consulta: a página aberta na virada do ano pega o ano novo.
   const consulta = useQuery({
-    queryKey: ["wrapped", WRAPPED_ANO, pronto],
-    queryFn: () => wrappedApi.retrospectiva(WRAPPED_ANO),
+    queryKey: ["wrapped", "atual", pronto],
+    queryFn: () => wrappedApi.retrospectiva(anoDoWrapped()),
     enabled: pronto,
     staleTime: 5 * 60_000,
   });
 
-  const estado: WrappedEstado = consulta.isError
-    ? { kind: "error", message: mensagem(consulta.error) }
-    : paraEstado(consulta.data);
+  const estado = consulta.isError
+    ? { kind: "error" as const, message: mensagem(consulta.error) }
+    : paraEstadoDaPagina(consulta.data);
 
-  const nome = user.data?.name || user.data?.username || "";
+  const vitrine = paraVitrine(retrospectivaDa(consulta.data));
 
   const compartilhar = () => {
-    const texto = textoCompartilhado(estado.kind === "ready" ? estado.retrospectiva : null, nome);
+    const texto = textoCompartilhado(vitrine, user.data?.name || user.data?.username || "");
     void compartilharTexto(texto);
   };
 
   return (
-    <WrappedExperience
-      state={estado}
-      nome={nome}
+    <WrappedTelas
+      estado={estado}
+      vitrine={vitrine}
+      nome={user.data?.name || user.data?.username || ""}
       onRetry={() => void consulta.refetch()}
       onShare={compartilhar}
     />
