@@ -76,7 +76,6 @@ describe("useFigurinhasDoTexto", () => {
 
     const figurinha = mocks.visto?.get("kof");
     expect(mocks.index).toHaveBeenCalledWith(["kof"]);
-    expect(figurinha?.url).toBe(apiUrl("/storage/qa/media_bd01/file.png"));
     expect(figurinha?.url).toBe("https://api.example.test/api/storage/qa/media_bd01/file.png");
     expect(apiUrl).toHaveBeenCalledWith("/storage/qa/media_bd01/file.png");
     expect(figurinha?.kind).toBe("COMUNIDADE");
