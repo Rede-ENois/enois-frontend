@@ -137,7 +137,6 @@ describe("catálogo de figurinhas da comunidade", () => {
       pode: true,
       reputacao: 250,
       reputacaoMinima: 100,
-      identidadeVerificada: true,
       motivo: null,
     });
     mocks.idAtual.valor = "u1";
@@ -193,7 +192,6 @@ describe("catálogo de figurinhas da comunidade", () => {
       pode: false,
       reputacao: 40,
       reputacaoMinima: 100,
-      identidadeVerificada: true,
       motivo: "LOW_REPUTATION",
     });
     const page = renderPage();
@@ -204,18 +202,18 @@ describe("catálogo de figurinhas da comunidade", () => {
     page.unmount();
   });
 
-  it("sem identidade verificada, o envio pede a verificação", async () => {
+  it("o aviso do envio fala só de reputação, nunca pede identidade", async () => {
     mocks.envioPermitido.mockResolvedValue({
       pode: false,
       reputacao: 0,
       reputacaoMinima: 100,
-      identidadeVerificada: false,
-      motivo: "IDENTITY_REQUIRED",
+      motivo: "LOW_REPUTATION",
     });
     const page = renderPage();
     await page.pronto();
 
-    expect(page.host.textContent).toContain("Verifique sua identidade");
+    expect(page.host.textContent).toContain("Você tem 0");
+    expect(page.host.textContent).not.toContain("identidade");
     expect(page.host.querySelector('input[type="file"]')).toBeNull();
     page.unmount();
   });

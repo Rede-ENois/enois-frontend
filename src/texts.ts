@@ -104,8 +104,6 @@ export const texts = {
       imagemReduzida: "A imagem foi reduzida para 400×400.",
       imagemPronta: (largura: number, altura: number) => `Figurinha pronta: ${largura}×${altura}.`,
       reputacaoTitulo: "Para enviar figurinhas",
-      reputacaoIdentidade:
-        "Verifique sua identidade para liberar o envio de figurinhas. A verificação é o que conta a sua reputação.",
       reputacaoBaixa: (atual: number, minima: number) =>
         `Enviar figurinha pede pelo menos ${minima} de reputação. Você tem ${atual}.`,
       reputacaoAjuda: "A reputação cresce com a sua participação na rede.",
