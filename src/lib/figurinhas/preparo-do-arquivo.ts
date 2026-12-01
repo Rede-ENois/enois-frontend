@@ -56,26 +56,20 @@ function desenharPNG(
 async function reduzir(blob: Blob, largura: number, altura: number): Promise<Blob | null> {
   const desenho = await desenhar(blob);
   if (!desenho) return null;
-  const feitos: string[] = [];
   try {
     const escala = Math.min(FIGURINHA_MAX_LADO / largura, FIGURINHA_MAX_LADO / altura, 1);
     const alvoLargura = largura * escala;
     const alvoAltura = altura * escala;
     const cheio = await desenharPNG(desenho.imagem, alvoLargura, alvoAltura);
-    feitos.push(`png ${cheio?.type} ${cheio?.size}`);
     if (cheio && cheio.size <= FIGURINHA_MAX_BYTES) return cheio;
     for (let menor = 0.8; menor >= 0.5; menor -= 0.1) {
       const candidato = await desenharPNG(desenho.imagem, alvoLargura * menor, alvoAltura * menor);
-      feitos.push(`png${menor.toFixed(1)} ${candidato?.type} ${candidato?.size}`);
       if (candidato && candidato.size <= FIGURINHA_MAX_BYTES) return candidato;
     }
     const jpeg = await desenharJPEG(desenho.imagem, alvoLargura, alvoAltura);
-    feitos.push(`jpeg ${jpeg?.type} ${jpeg?.size}`);
     return jpeg && jpeg.size <= FIGURINHA_MAX_BYTES ? jpeg : null;
   } finally {
     URL.revokeObjectURL(desenho.url);
-    // Sondagem temporária para achar por que o recorte não chega no JPEG.
-    console.error("sonda-reduzir", JSON.stringify({ largura, altura, feitos }));
   }
 }
 
