@@ -41,6 +41,8 @@ const MENSAGENS: Record<string, string> = {
   EMAIL_NOT_VERIFIED: texts.figurinhas.envio.emailNaoVerificado,
   UNAUTHENTICATED: texts.figurinhas.envio.sessaoExpirada,
   NETWORK_ERROR: texts.figurinhas.envio.rede,
+  // 403 do filtro de sessão por cookie: o servidor recusou a requisição, não é a conexão.
+  CSRF_REQUIRED: texts.figurinhas.envio.falhou,
   RATE_LIMIT_EXCEEDED: texts.figurinhas.envio.falhou,
 };
 
