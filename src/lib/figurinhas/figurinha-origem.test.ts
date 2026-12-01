@@ -22,10 +22,11 @@ describe("origemDoCodigo", () => {
     expect(imagemDoIndice("https://cdn.example/fig.png")).toBe("https://cdn.example/fig.png");
   });
 
-  it("o caminho de armazenamento da comunidade sai pelo host da API", () => {
-    // Relativo, ele aponta para o site, que não serve esta rota: o post ficava com o código no lugar.
-    expect(imagemDoIndice("/storage/qa/media_1/file.png")).toBe(
-      "https://api.example.test/storage/qa/media_1/file.png",
-    );
+  it("o caminho de armazenamento da comunidade sai pela API, não pelo site", () => {
+    // Relativo, ele ia para o site, que não serve a rota (404): o post ficava com o código no lugar.
+    // A base da API é `/api` em dev e o host da API no build — o que importa é não ser o caminho cru.
+    const url = imagemDoIndice("/storage/qa/media_1/file.png");
+    expect(url).not.toBe("/storage/qa/media_1/file.png");
+    expect(url.startsWith("/api/") || url.startsWith("https://api.example.test/")).toBe(true);
   });
 });
