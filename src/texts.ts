@@ -4974,7 +4974,10 @@ export const texts = {
     librarySearchPlaceholder: "Buscar por personagem ou sistema...",
   },
 
-  /** A rota do Énóis Wrapped: só o que a rota orquestra; desenho e texto da experiência vêm do DS. */
+  /**
+   * O Énóis Wrapped: a casca (carregando, sem dados, ainda não pronta, erro) usa as mensagens do
+   * DS; estas são as das telas da página, da capa ao fecho.
+   */
   wrapped: {
     seoTitle: "Seu Énóis Wrapped · Énóis",
     title: "Seu Énóis Wrapped",
@@ -4986,6 +4989,84 @@ export const texts = {
       "A sua retrospectiva do ano está pronta: o que você publicou, conversou e viveu por aqui, só com o que realmente aconteceu.",
     popupAbrir: "Abrir minha retrospectiva",
     popupDepois: "Depois",
+    etapa: (atual: number, total: number) => `Tela ${atual} de ${total}`,
+    listaDeTelas: "Telas da sua retrospectiva",
+    voltar: "Voltar",
+    avancar: "Avançar",
+    compartilhar: "Compartilhar",
+    verPublicacao: "Ver a publicação",
+    verPerfil: "Ver o perfil",
+    verComunidade: "Abrir a comunidade",
+
+    capaEtiqueta: (ano: number) => `Meu ${ano}`,
+    capaFrase: "o seu ano, em números e gráficos",
+    capaSub: "Tudo aqui aconteceu de verdade: cada número é um dia seu no Énóis.",
+    labelPublicacoes: "publicações",
+    labelComentarios: "comentários",
+    labelInteracoes: "interações",
+    interacoesRecebidas: "interações recebidas",
+    labelInteracoesSub: "feitas e recebidas",
+    labelComunidades: "comunidades",
+    labelDiasAtivos: "dias com Énóis",
+    labelMovimento: "movimento no ano",
+    graficoMeses: "Publicações por mês",
+    graficoSemana: "Dias da semana",
+    graficoAno: "Seu ano, dia a dia",
+    graficoHoras: "Horas do dia",
+    legendaPublicacoes: "publicações",
+    legendaComentarios: "comentários",
+    legendaRecebidas: "recebidas",
+    legendaFeitas: "feitas",
+
+    telaCapa: "Seu ano em números",
+    telaAssuntos: "Seus maiores assuntos",
+    telaAssuntosTexto: "O que mais apareceu no seu texto e nas suas conversas.",
+    assuntosPublicados: "Sobre o que você publicou",
+    assuntosComentados: "Onde você mais conversou",
+
+    telaMarcantes: "Os posts que marcaram seu ano",
+    marcantePropria: "Rendeu",
+    marcanteComunidade: "Você participou",
+    marcanteMetrica: "interações na publicação",
+    marcanteMetricaPropria: "interações que ela rendeu",
+
+    telaTretas: "Suas maiores tretas",
+    telaTretasTexto: "Discussões em que você não deixou o assunto passar batido.",
+    tretaComentarios: "comentários seus",
+    tretaDias: (dias: number) => `um debate que durou ${dias} dias`,
+    tretaMesmoDia: "tudo no mesmo dia",
+
+    telaInteracoes: "Com quem você mais se cruzou",
+    telaInteracoesTexto: "As pessoas que estiveram do seu lado, de um jeito ou de outro.",
+    vezes: "interações",
+    vezesSingular: "interação",
+    euFuiAtras: "você foi atrás",
+    veioAtras: "veio até você",
+
+    telaRitmo: "Seu ritmo no Énóis",
+    picoMes: (mes: string) => `O mês mais movimentado foi ${mes}`,
+    picoDia: (dia: string) => `E a ${dia} era o seu dia`,
+    picoHora: (hora: string) => `Sua hora favorita: ${hora}`,
+    cresceu: "A segunda metade do ano foi mais movimentada que a primeira.",
+    desacelerou: "A segunda metade foi mais calma que a primeira.",
+
+    telaComunidades: "Comunidades que você movimentou",
+    publicacoes: "publicações",
+    publicacaoSingular: "publicação",
+
+    telaPerfil: "Seu perfil de participação",
+    telaImpacto: "Seu impacto na comunidade",
+    diasComÉnois: (dias: number) => (dias === 1 ? "1 dia com Énóis" : `${dias} dias com Énóis`),
+    impactoConversas: "publicações que geraram conversa",
+    impactoCredibilidade: (valor: string) => `Sua credibilidade hoje: ${valor}`,
+
+    telaFecho: "Um feliz ano novo",
+    fechoTitulo: (ano: number) => `${ano} foi assim`,
+    fechoNome: (nome: string) => `${nome}, esse foi o seu ano no Énóis.`,
+    fechoFrase: "Esse foi o seu ano no Énóis.",
+    encerramentoTema: (tema: string) => `Seu tema do ano: ${tema}`,
+    obrigado:
+      "Obrigado por fazer parte da comunidade. O que você publica e conversa por aqui torna o Énóis mais de todo mundo.",
   },
 
   pwa: {

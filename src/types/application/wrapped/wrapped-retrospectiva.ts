@@ -1,8 +1,10 @@
+import type { WrappedAnoAtivo } from "./wrapped-ano-ativo.js";
 import type { WrappedAssunto } from "./wrapped-assunto.js";
 import type { WrappedComunidade } from "./wrapped-comunidade.js";
 import type { WrappedEncerramento } from "./wrapped-encerramento.js";
 import type { WrappedImpacto } from "./wrapped-impacto.js";
 import type { WrappedInteracao } from "./wrapped-interacao.js";
+import type { WrappedMes } from "./wrapped-mes.js";
 import type { WrappedMetricas } from "./wrapped-metricas.js";
 import type { WrappedPerfil } from "./wrapped-perfil.js";
 import type { WrappedPublicacao } from "./wrapped-publicacao.js";
@@ -24,5 +26,7 @@ export type WrappedRetrospectiva = {
   perfil: WrappedPerfil;
   impacto: WrappedImpacto;
   comunidades: WrappedComunidade[];
+  porMesDaConta: WrappedMes[];
+  anoAtivo: WrappedAnoAtivo;
   encerramento: WrappedEncerramento;
 };
