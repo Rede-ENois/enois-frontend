@@ -1,28 +1,16 @@
-import { PURPLE_HEART_REACTION } from "@/types/application/reaction/any-reaction-type";
+import { REACTION_PICKER_EMOJIS } from "@/constants/reaction-emojis";
 import { describe, expect, it } from "vitest";
 
 import {
   FAVORITAS_MAX,
-  ehTipoDeReacao,
+  casasDoCompacto,
   fileiraDasUltimas,
+  fileiraDoCompacto,
   reacaoDoCodigo,
   usarReacao,
 } from "./favoritas";
 
 const MUITAS = Array.from({ length: FAVORITAS_MAX + 2 }, (_, i) => `REACAO${i}`);
-
-describe("ehTipoDeReacao", () => {
-  it("aceita o tipo de reação e o coração roxo", () => {
-    expect(ehTipoDeReacao("LIKE")).toBe(true);
-    expect(ehTipoDeReacao(PURPLE_HEART_REACTION)).toBe(true);
-  });
-
-  it("recusa o que não é reação", () => {
-    for (const valor of [null, 3, "", "like", "LIKE!", "/emojis/enois/like.svg", "A".repeat(41)]) {
-      expect(ehTipoDeReacao(valor)).toBe(false);
-    }
-  });
-});
 
 describe("reacaoDoCodigo", () => {
   it("lê o código da reação e o código como ele se escreve no texto", () => {
@@ -63,10 +51,29 @@ describe("usarReacao", () => {
   });
 
   it("guarda no máximo cinco: a mais antiga sai", () => {
-    const cinco = ["A", "B", "C", "D", "E"];
-    expect(usarReacao(cinco, "F")).toEqual(["F", "A", "B", "C", "D"]);
-    expect(usarReacao(cinco, "E")).toEqual(["E", "A", "B", "C", "D"]);
-    expect(usarReacao(cinco, "E")).toHaveLength(FAVORITAS_MAX);
+    const cinco = ["LIKE", "LOVE", "LAUGH", "ROFL", "HEART_PURPLE"];
+    expect(usarReacao(cinco, "LIKE")).toEqual(["LIKE", "LOVE", "LAUGH", "ROFL", "HEART_PURPLE"]);
+    // A reação nova entra na frente e a mais antiga sai pelo fim.
+    expect(usarReacao(cinco, "HEART_PURPLE")).toEqual([
+      "HEART_PURPLE",
+      "LIKE",
+      "LOVE",
+      "LAUGH",
+      "ROFL",
+    ]);
+    expect(usarReacao(cinco, "HEART_PURPLE")).toHaveLength(FAVORITAS_MAX);
+  });
+
+  // O coração roxo é oficial; o resto fora do seletor (arquivo antigo) não ocupava casa e uma das
+  // recém-usadas saía. É isso que fazia "usei cinco, só tem duas" com lista longa no navegador.
+  it("tira da lista o código que não é reação do site", () => {
+    expect(usarReacao(["APOSENTADA", "HEART_PURPLE", "LIKE"], "LOVE")).toEqual([
+      "LOVE",
+      "HEART_PURPLE",
+      "LIKE",
+    ]);
+    const grande = Array.from({ length: FAVORITAS_MAX + 3 }, (_, i) => `INEXISTENTE${i}`);
+    expect(usarReacao([...grande, "LIKE"], "LOVE")).toEqual(["LOVE", "LIKE"]);
   });
 
   it("de fileira vazia, a primeira usada entra sozinha", () => {
@@ -75,24 +82,60 @@ describe("usarReacao", () => {
 });
 
 describe("fileiraDasUltimas", () => {
-  const SELETOR = ["LIKE", "HEART_PURPLE", "LOVE", "LAUGH", "ROFL", "WOW"];
-
-  it("sem uso guardado, não há fileira (o compacto fica como o design system desenha)", () => {
-    expect(fileiraDasUltimas([], SELETOR)).toEqual([]);
+  it("sem uso no compacto, não há fileira (o compacto fica como o design system desenha)", () => {
+    expect(fileiraDasUltimas([])).toEqual([]);
   });
 
-  it("mostra as últimas usadas na ordem delas", () => {
-    expect(fileiraDasUltimas(["WOW", "LIKE", "LAUGH"], SELETOR)).toEqual(["WOW", "LIKE", "LAUGH"]);
+  it("mostra as últimas usadas do compacto na ordem delas", () => {
+    expect(fileiraDasUltimas(["ROFL", "LIKE", "LAUGH"])).toEqual(["ROFL", "LIKE", "LAUGH"]);
   });
 
-  it("ignora reação que o seletor não tem mais e repetição guardada", () => {
-    expect(fileiraDasUltimas(["APOSENTADA", "LOVE", "LOVE", "WOW"], SELETOR)).toEqual([
+  // Cada casa do compacto está no design system: o histórico de uma casa nunca tem reação fora
+  // dele (o `usar` e o `tocar` só guardam casa), e o que é casa fica como está.
+  it("não perde casa do design system", () => {
+    const casas = Object.keys(REACTION_PICKER_EMOJIS).slice(0, FAVORITAS_MAX);
+    expect(fileiraDasUltimas(casas)).toEqual(casas);
+    const [primeira] = casasDoCompacto();
+    expect(fileiraDasUltimas([primeira])).toEqual([primeira]);
+  });
+
+  // "SAD" é uma reação de verdade, e o texto "SAD" não é o começo de "SADISMO" nenhum: o que não
+  // está entre as casas do compacto sai, independente de ser oficial ou não.
+  it("a casa do compacto é a do design system, mesmo reação de verdade", () => {
+    expect(fileiraDasUltimas(["SAD", "WOW", "LAUGH"])).toEqual(["LAUGH"]);
+  });
+
+  it("a reação do painel do + (fora das casas do compacto) não entra na fileira", () => {
+    expect(fileiraDasUltimas(["VIBE", "LOVE", "SKULL", "WOW"])).toEqual(["LOVE"]);
+    expect(fileiraDasUltimas(["APOSENTADA"])).toEqual([]);
+  });
+});
+
+describe("fileiraDoCompacto", () => {
+  // As casas do compacto do design system: as cinco do desenho dele, na ordem dele.
+  const grade = (ultimas: string[], toques: Record<string, number> = {}) => ({ ultimas, toques });
+
+  it("o histórico do compacto vem na frente, e as casas do design system completam até cinco", () => {
+    expect(fileiraDoCompacto(grade(["LAUGH", "LIKE"]), casasDoCompacto())).toEqual([
+      "LAUGH",
+      "LIKE",
+      "HEART_PURPLE",
       "LOVE",
-      "WOW",
+      "ROFL",
     ]);
   });
 
-  it("nada válido guardado também deixa a fileira vazia", () => {
-    expect(fileiraDasUltimas(["APOSENTADA"], SELETOR)).toEqual([]);
+  it("o que foi tocado no compacto vem antes das casas que nunca foram tocadas", () => {
+    expect(fileiraDoCompacto(grade(["LIKE"], { ROFL: 1, LAUGH: 2 }), casasDoCompacto())).toEqual([
+      "LIKE",
+      "LAUGH",
+      "ROFL",
+      "HEART_PURPLE",
+      "LOVE",
+    ]);
+  });
+
+  it("sem o compacto na página, a fileira é só o design system", () => {
+    expect(fileiraDoCompacto(undefined, casasDoCompacto())).toEqual(casasDoCompacto());
   });
 });

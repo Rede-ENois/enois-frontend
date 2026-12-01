@@ -98,10 +98,12 @@ export const texts = {
       intro:
         "PNG, JPG, GIF ou SVG, até 400×400 pixels e 512 KB. A imagem é conferida pelo servidor antes de entrar no catálogo, e o código fica reservado para ela.",
       arquivo: "Imagem",
-      arquivoAjuda: (kb: number) => `Escolha um PNG, JPG, GIF ou SVG de até 400×400 e ${kb} KB.`,
+      arquivoAjuda: (kb: number) =>
+        `PNG, JPG, GIF ou SVG de até ${kb} KB. A imagem abre para o recorte; o que passar de 400×400 é reduzido sozinho.`,
+      recorte: "Recortar figurinha",
+      imagemReduzida: "A imagem foi reduzida para 400×400.",
+      imagemPronta: (largura: number, altura: number) => `Figurinha pronta: ${largura}×${altura}.`,
       reputacaoTitulo: "Para enviar figurinhas",
-      reputacaoIdentidade:
-        "Verifique sua identidade para liberar o envio de figurinhas. A verificação é o que conta a sua reputação.",
       reputacaoBaixa: (atual: number, minima: number) =>
         `Enviar figurinha pede pelo menos ${minima} de reputação. Você tem ${atual}.`,
       reputacaoAjuda: "A reputação cresce com a sua participação na rede.",
@@ -254,6 +256,7 @@ export const texts = {
       marketplace: { label: "Loja", description: "Cosméticos e itens com faíscas" },
       developers: { label: "Developers", description: "API e integrações do Énóis" },
       badges: { label: "Selos", description: "Conquistas e reconhecimentos" },
+      vitrines: { label: "Vitrines", description: "As páginas de apresentação da comunidade" },
       suggestions: { label: "Sugestões", description: "Ideias para o Énóis, votadas por todos" },
       moderation: { label: "Moderação", description: "Ajude a cuidar da comunidade" },
       jobs: { label: "Vagas", description: "Oportunidades de trabalho" },
@@ -2087,10 +2090,18 @@ export const texts = {
     titleTooLong: "O título da peça passa de 160 caracteres.",
     textTooLong: "O texto da peça passa de 4.000 caracteres.",
     invalidPage: "A página precisa de HTML válido.",
+    cssTooLong: (limit: number) =>
+      `O CSS da página passa de ${limit.toLocaleString("pt-BR")} caracteres e não pode ser salvo. Enxugue o CSS (ou tire os style repetidos de cada elemento) e salve de novo.`,
     loadError: "Não foi possível carregar sua vitrine.",
     showcasesLoadError: "Não foi possível carregar as outras vitrines.",
     loadMore: "Carregar mais vitrines",
     retry: "Tentar de novo",
+    directoryTitle: "Vitrines",
+    directoryDescription: "As páginas de apresentação que a comunidade publicou.",
+    searchPlaceholder: "Buscar vitrines por título ou por quem publicou...",
+    searchEmpty: "Nenhuma vitrine carregada bate com essa busca.",
+    emptyDirectory: "Ainda não há vitrines publicadas.",
+    editMine: "Editar minha vitrine",
   },
   blog: {
     readingTime: (minutes: number) => `${minutes} min de leitura estimada`,
@@ -4967,6 +4978,11 @@ export const texts = {
     subtitle: "A sua retrospectiva do ano no Énóis.",
     shareTitle: "Meu Énóis Wrapped",
     shareCopied: "Card copiado. Cole onde quiser.",
+    popupTitulo: "Seu Énóis Wrapped está no ar",
+    popupTexto:
+      "A sua retrospectiva do ano está pronta: o que você publicou, conversou e viveu por aqui, só com o que realmente aconteceu.",
+    popupAbrir: "Abrir minha retrospectiva",
+    popupDepois: "Depois",
   },
 
   pwa: {

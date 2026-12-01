@@ -4,6 +4,7 @@ import { texts } from "@/texts";
 import type { PortfolioMedia } from "@/types/application/portfolio/portfolio-media";
 import type { PortfolioPages } from "@/types/application/portfolio/portfolio-pages";
 import type { PublishedPortfolio } from "@/types/application/portfolio/published-portfolio";
+import type { SandboxedHtmlFrameViewProps } from "@/types/components/post/sandboxed-html-frame-view-props";
 import { PortfolioShowcase } from "@rede-enois/design-system/domain";
 
 import { mediaApi, projectsApi } from "@/lib/api";
@@ -18,6 +19,22 @@ import {
 } from "@/lib/portfolio/portfolio-views";
 
 import { SandboxedHtmlFrame } from "@/components/post/sandboxed-html-frame";
+
+/**
+ * A página da vitrine é HTML de página inteira — muita vez um único `div` de 100% de altura, que
+ * só tem altura se o documento dele tiver janela. No quadro de documento (o padrão), esse HTML é
+ * medido dentro de alguns pixels, o CSS dele não tem o que preencher, e o quadro vira uma faixa
+ * com o topo da página. Aqui ele é lido como página: a altura do conteúdo no tamanho real da
+ * vitrine, sem esticar o primeiro elemento que o autor escreveu.
+ */
+function PortfolioPageFrame(props: SandboxedHtmlFrameViewProps) {
+  // O modo de página é do DS 0.48.10, e o app passa por cima da prop que esta versão do pacote
+  // não conhece; o cast sai junto com a troca da versão (`@rede-enois/design-system@^0.48.10`).
+  const page = { ...props, containerType: true, stretchFirstChild: false } as Parameters<
+    typeof SandboxedHtmlFrame
+  >[0];
+  return <SandboxedHtmlFrame {...page} />;
+}
 
 /**
  * A vitrine profissional de uma pessoa, do jeito que qualquer um a vê.
@@ -100,7 +117,7 @@ export function PublicPortfolio({
       html={portfolio.html ?? null}
       publishedAt={portfolio.publishedAt}
       blocks={portfolio.blocks.map((block) => toShowcaseBlock(block, projectMap, mediaMap))}
-      renderHtmlFrame={(props) => <SandboxedHtmlFrame {...props} />}
+      renderHtmlFrame={(props) => <PortfolioPageFrame {...props} />}
       // O PDF é a impressão do navegador: a vitrine aberta vira arquivo em "salvar como PDF".
       onPrint={() => window.print()}
       onShare={() => void share.share()}

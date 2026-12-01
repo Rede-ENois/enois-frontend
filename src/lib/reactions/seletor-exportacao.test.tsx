@@ -97,7 +97,11 @@ describe("seletor do design system, com a passada da página", () => {
   });
 
   beforeEach(() => {
-    useReacoesFavoritasStore.setState({ ultimas: [] });
+    // As casas ficam na lista, vazias: um `setState` de "menos casas" tiraria as ações do store.
+    const grades = useReacoesFavoritasStore.getState().grades;
+    useReacoesFavoritasStore.setState({
+      grades: Object.fromEntries(Object.keys(grades).map((casa) => [casa, { ultimas: [] }])),
+    });
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
@@ -149,7 +153,9 @@ describe("seletor do design system, com a passada da página", () => {
   });
 
   it("com uso guardado, o compacto põe as últimas na frente sem tocar no texto das casas", async () => {
-    useReacoesFavoritasStore.setState({ ultimas: ["LAUGH", "LIKE"] });
+    // O histórico do compacto (a casa da grade, o primeiro desenho do design system).
+    const casa = Object.keys(REACTION_PICKER_EMOJIS)[0];
+    useReacoesFavoritasStore.setState({ grades: { [casa]: { ultimas: ["LAUGH", "LIKE"] } } });
     await abrir();
 
     expect(popover()?.getAttribute("data-reaction-favoritas-fileira")).toBe("sim");
