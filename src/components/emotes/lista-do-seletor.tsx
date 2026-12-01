@@ -37,29 +37,6 @@ import { EnvioDeFigurinha } from "@/components/figurinhas/envio-de-figurinha";
 /** Pausa da busca: sem ela, cada tecla vira uma página nova no backend. */
 const ESPERA_DA_BUSCA = 250;
 
-/** A caixa do seletor: dele sai o envio, que fecha a lista e mostra o formulário por cima. */
-function FormularioDeEnvioDoSeletor({
-  aberto,
-  onFechar,
-  onPublicada,
-}: {
-  aberto: boolean;
-  onFechar: () => void;
-  onPublicada: (figurinha: FigurinhaComunidade) => void;
-}) {
-  const logado = Boolean(getCurrentUserId());
-
-  return (
-    <Dialog open={aberto} onOpenChange={(open) => (open ? undefined : onFechar())}>
-      <DialogContent>
-        <DialogTitle>{texts.figurinhas.envio.titulo}</DialogTitle>
-
-        <EnvioDeFigurinha logado={logado} aoPublicar={onPublicada} />
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 /** A rolagem da grade, com a página que está chegando ainda por baixo, apagada. */
 const gradeRolavel = (stale: boolean) =>
   `min-h-52 max-h-96 min-w-0 overflow-y-auto overscroll-contain pr-1 ${stale ? "opacity-60 transition-opacity" : ""}`;
@@ -80,13 +57,13 @@ const caixa = (tema: string, children: ReactNode) =>
 const TEMA_DO_SELETOR =
   "grid grid-rows-[auto_auto_auto_minmax(0,1fr)_auto_auto] max-h-[85dvh] max-w-md overflow-hidden p-4";
 /**
- * No celular a faixa vira uma coluna: ao lado de várias abas, o envio some para fora da tela. A
- * ordem do desenho é a das abas; só o envio sobe, para ficar em cima delas.
+ * No celular o envio vira uma linha inteira em cima das abas: ao lado delas, no mesmo flex da
+ * faixa, o botão saía do lugar em que se procura e ficava coberto pela grade. Sozinho na linha,
+ * ele aparece como o mesmo botão do formulário.
  */
-const TEMA_DA_FAIXA =
-  "flex min-w-0 flex-wrap items-center justify-between gap-x-2 max-sm:flex-col max-sm:items-start max-sm:gap-y-1";
-const TEMA_DAS_ABAS = "min-w-0 max-sm:w-full max-sm:[&_[role=tablist]]:flex-wrap";
-const TEMA_DO_ENVIO = "max-sm:order-first";
+const TEMA_DA_FAIXA = "flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-2";
+const TEMA_DAS_ABAS = "min-w-0 max-sm:order-last max-sm:w-full max-sm:[&_[role=tablist]]:flex-wrap";
+const TEMA_DO_ENVIO = "max-sm:order-first max-sm:w-full";
 /** A faixa de abas e a linha do envio dentro dela (o JSX só compõe as views). */
 const caixaDaFaixa = (tema: string, conteudo: ReactNode) =>
   createElement("div", { className: tema }, conteudo);
@@ -198,10 +175,10 @@ export function ListaDoSeletor({
   onSelect,
   onEnviar,
   abaInicial,
+  publicadas,
+  aoPublicar,
+  protegido = false,
 }: ListaDoSeletorProps) {
-  // O que foi publicado enquanto este seletor está aberto, na frente da página do backend.
-  const [publicadas, setPublicadas] = useState<FigurinhaComunidade[]>([]);
-  const [enviando, setEnviando] = useState(false);
   const [busca, setBusca] = useState("");
   const [termo, setTermo] = useState("");
   const [pagina, setPagina] = useState(1);
@@ -259,11 +236,11 @@ export function ListaDoSeletor({
   // app na hora.
   const mostrandoBusca = mostrandoRecentes && Boolean(busca.trim());
 
-  const aoPublicar = (figurinha: FigurinhaComunidade) =>
-    setPublicadas((atuais) => [figurinha, ...atuais]);
+  // O formulário de envio é outro diálogo por cima deste. Ele fecha ao publicar: a lista segue
+  // aberta, na comunidade, já com a nova figurinha.
+  const [envio, setEnvio] = useState(false);
   const abrirEnvio = () => {
-    setEnviando(true);
-    onEnviar();
+    setEnvio(true);
   };
 
   const escolher = (code: string, thumb?: string) => {
@@ -334,7 +311,10 @@ export function ListaDoSeletor({
 
   return (
     <>
-      <Dialog open onOpenChange={mostrarSeletor}>
+      {/* O segundo diálogo (o formulário) vai para o corpo: dentro de outro modal, o Radix o põe
+          atrás da lista, e o envio parecia não abrir. Da escrita, ele continua no corpo pela
+          fileira do Radix. */}
+      <Dialog open onOpenChange={mostrarSeletor} modal={!protegido}>
         <DialogContent {...{ className: TEMA_DO_SELETOR }}>
           <DialogHeader>
             <DialogTitle>{texts.emotes.title}</DialogTitle>
@@ -358,7 +338,12 @@ export function ListaDoSeletor({
 
               {caixaDaFaixa(
                 TEMA_DO_ENVIO,
-                <Button type="button" variant="ghost" size="sm" onClick={abrirEnvio}>
+                <Button
+                  type="button"
+                  size="sm"
+                  {...{ className: "max-sm:w-full" }}
+                  onClick={abrirEnvio}
+                >
                   {texts.emotes.botaoEnviar}
                 </Button>,
               )}
@@ -435,16 +420,24 @@ export function ListaDoSeletor({
             </Fragment>
           )}
 
+          <Dialog open={envio} onOpenChange={setEnvio}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>{texts.figurinhas.envio.titulo}</DialogTitle>
+              </DialogHeader>
+
+              <EnvioDeFigurinha
+                logado={Boolean(getCurrentUserId())}
+                aoPublicar={aoPublicar}
+                aoFechar={() => setEnvio(false)}
+              />
+            </DialogContent>
+          </Dialog>
+
           {/* A dica do rodapé é a mesma da view, e diz como o código entra no texto. */}
           <MetaLine {...{ className: "pt-2" }}>{texts.emotes.hint}</MetaLine>
         </DialogContent>
       </Dialog>
-
-      <FormularioDeEnvioDoSeletor
-        aberto={enviando}
-        onFechar={() => setEnviando(false)}
-        onPublicada={aoPublicar}
-      />
     </>
   );
 }

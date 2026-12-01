@@ -3,4 +3,6 @@ export type EmotePickerDialogProps = {
   onOpenChange?: (open: boolean) => void;
   /** Escolheu uma figurinha: o código entra no texto (`:KEKW:`). */
   onSelect: (code: string) => void;
+  /** O seletor abre dentro de outro diálogo (ver `ListaDoSeletorProps.protegido`). */
+  protegido?: boolean;
 };

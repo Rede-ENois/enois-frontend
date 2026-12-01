@@ -1,6 +1,7 @@
-import { useId, useState } from "react";
+import { useCallback, useId, useState } from "react";
 
 import { texts } from "@/texts";
+import type { FigurinhaComunidade } from "@/types/application/figurinhas/figurinha-comunidade";
 import type { EmotePickerDialogProps } from "@/types/components/emotes/emote-picker-dialog-props";
 import { EmotePickerIcon, EmotePickerTriggerButton } from "@rede-enois/design-system/domain";
 
@@ -24,14 +25,34 @@ import { ListaDoSeletor } from "./lista-do-seletor";
  * da página de figurinhas: a publicada entra na frente da grade na hora, com o código para copiar,
  * e o que era envio vira mais uma figurinha para escolher no texto.
  *
- * Aqui ficam o estado de aberto, a aba da abertura e o botão que abre: a caixa do seletor é a
- * `ListaDoSeletor`, montada a cada abertura (e ela mesma hospeda o formulário de envio).
+ * Aqui ficam o estado de aberto, a aba da abertura, as figurinhas publicadas pela gaveta de envio
+ * e o botão que abre: a caixa do seletor é a `ListaDoSeletor`, montada a cada abertura.
  */
-export function EmotePickerDialog({ onOpenChange, onSelect }: EmotePickerDialogProps) {
+export function EmotePickerDialog({
+  onOpenChange,
+  onSelect,
+  protegido = false,
+}: EmotePickerDialogProps) {
   const [aberto, setAberto] = useState(false);
+  // O que foi publicado pela gaveta do envio. Fica aqui, e não na lista: a gaveta fecha o seletor, e
+  // a próxima abertura começa na comunidade com a nova figurinha na frente da página.
+  const [publicadas, setPublicadas] = useState<FigurinhaComunidade[]>([]);
   const [abaAoAbrir, setAbaAoAbrir] = useState<"third" | "community">("third");
-  // O botão anuncia o seletor por `aria-controls`: o id é o do diálogo que ele abre.
   const botaoId = useId();
+
+  // Os dois ganchos do seletor são estáveis: quem os chama é a gaveta, montada fora daqui, e ela
+  // guarda a versão de onde foram tirados.
+  const aoPublicar = useCallback(
+    (figurinha: FigurinhaComunidade) => setPublicadas((atuais) => [figurinha, ...atuais]),
+    [],
+  );
+  const onEnviar = useCallback(() => {
+    setAbaAoAbrir("community");
+    // O envio é a gaveta do `EnviosFlutuantes`, não um diálogo dentro deste: a lista sai de cena
+    // e só volta na próxima abertura, já na comunidade.
+    setAberto(false);
+    onOpenChange?.(false);
+  }, [onOpenChange]);
 
   const abrir = () => {
     setAberto(true);
@@ -49,11 +70,16 @@ export function EmotePickerDialog({ onOpenChange, onSelect }: EmotePickerDialogP
         <ListaDoSeletor
           onAbertoMudou={fechar}
           onSelect={onSelect}
-          onEnviar={() => setAbaAoAbrir("community")}
+          onEnviar={onEnviar}
           abaInicial={abaAoAbrir}
+          publicadas={publicadas}
+          aoPublicar={aoPublicar}
+          protegido={protegido}
         />
       )}
 
+      {/* A caixa da lista cobre o botão, mas ele fica por baixo: fechada, é dele que se abre o
+          seletor de novo. */}
       <EmotePickerTriggerButton
         id={botaoId}
         trigger={<EmotePickerIcon />}
