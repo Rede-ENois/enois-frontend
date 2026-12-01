@@ -134,12 +134,15 @@ describe("prepararArquivo", () => {
 
   it("o que o navegador desenha, mas nada cabe, volta como grande", async () => {
     medidas["pesado.png"] = { largura: 900, altura: 900 };
-    // PNG e JPEG acima do teto: a redução não tem o que devolver.
+    // Entrada acima do teto e PNG/JPEG acima do teto: o ramo de nada caber decide pelo arquivo.
+    const pesado = new File([new Uint8Array(ACIMA_DO_TETO)], "pesado.png", { type: "image/png" });
     toBlobTamanho = ACIMA_DO_TETO;
-    const resultado = await prepararArquivo(png("pesado.png"), "pesado.png");
+    const resultado = await prepararArquivo(pesado, "pesado.png");
 
-    // O que decide é o peso do arquivo de verdade; nas telas de mentira acima do teto, não cabe.
-    expect(resultado.grande || (resultado.ilegivel && !resultado.reduzida)).toBe(true);
+    expect(resultado.grande).toBe(true);
+    expect(resultado.reduzida).toBe(false);
+    expect(resultado.ilegivel).toBe(false);
+    // A redução completa: o PNG cheio, as menores e o JPEG.
     expect(reduzidaPara["image/png"]).toEqual({
       largura: Math.round(FIGURINHA_MAX_LADO * 0.5),
       altura: Math.round(FIGURINHA_MAX_LADO * 0.5),
