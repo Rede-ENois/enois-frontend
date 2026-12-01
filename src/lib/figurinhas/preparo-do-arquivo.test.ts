@@ -83,7 +83,7 @@ describe("prepararArquivo", () => {
 
   it("PNG reduzido que ainda passa de 512 KB sai em JPEG", async () => {
     medidas["grande.png"] = { largura: 900, altura: 900 };
-    toBlobTamanho = FIGURINHA_MAX_BYTES * 2;
+    toBlobTamanho = (FIGURINHA_MAX_BYTES * 1.1) | 0;
     const resultado = await prepararArquivo(png("grande.png"), "grande.png");
 
     expect(resultado.arquivo.type).toBe("image/jpeg");
@@ -140,7 +140,7 @@ describe("prepararArquivo", () => {
       type: "image/png",
     });
     // A escolha e toda saída da tela passam do teto: nem PNG menor, nem JPEG cabem.
-    toBlobTamanho = FIGURINHA_MAX_BYTES * 2;
+    toBlobTamanho = (FIGURINHA_MAX_BYTES * 1.1) | 0;
     vi.mocked(document.createElement).mockImplementation(((tag: string) => {
       const canvas = {
         width: 0,
