@@ -10,6 +10,10 @@ function png(nome = "boneco.png") {
   return new File([bytes], nome, { type: "image/png" });
 }
 
+// Na configuração do CI o `vi.mock` de outros arquivos vira fachada global, e o limite importado
+// chega vazio mesmo do módulo sem dependências: o falso abaixo tem de ser maior que qualquer um.
+const ACIMA_DO_TETO = Math.max(FIGURINHA_MAX_BYTES, 512 * 1024) + 1;
+
 const medidas: Record<string, { largura: number; altura: number }> = {};
 const reduzidaPara: Record<string, { largura: number; altura: number }> = {};
 let toBlobTamanho = 1024;
@@ -84,7 +88,7 @@ describe("prepararArquivo", () => {
   it("PNG reduzido que ainda passa de 512 KB sai em JPEG", async () => {
     medidas["grande.png"] = { largura: 900, altura: 900 };
     // Um byte acima do teto, seja qual for aqui: o import pode sair do módulo falso do CI.
-    toBlobTamanho = FIGURINHA_MAX_BYTES + 1;
+    toBlobTamanho = ACIMA_DO_TETO;
     const resultado = await prepararArquivo(png("grande.png"), "grande.png");
 
     // O JPEG sai de um dos quadros da tentativa em PNG, não do tamanho do arquivo de entrada.
@@ -93,7 +97,7 @@ describe("prepararArquivo", () => {
       altura: FIGURINHA_MAX_LADO,
     });
     expect(resultado.arquivo.type).toBe("image/jpeg");
-    expect(resultado.arquivo.size).toBeLessThanOrEqual(FIGURINHA_MAX_BYTES * 1.1);
+    expect(resultado.arquivo.size).toBeLessThanOrEqual(ACIMA_DO_TETO - 1);
     expect(resultado.arquivo.name).toBe("grande.jpg");
     expect(reduzidaPara["image/jpeg"]).toEqual({
       largura: FIGURINHA_MAX_LADO,
@@ -116,7 +120,7 @@ describe("prepararArquivo", () => {
   it("PNG que ainda passa de 512 KB em 400×400 é tentado menor antes do JPEG", async () => {
     medidas["pesado.png"] = { largura: 1200, altura: 1200 };
     // Só escala menor que 0,7 cabe: as primeiras tentativas em PNG ficam grandes demais.
-    const grande = FIGURINHA_MAX_BYTES + 1;
+    const grande = ACIMA_DO_TETO;
     vi.mocked(document.createElement).mockImplementation(((tag: string) => {
       const canvas = {
         width: 0,
@@ -142,12 +146,12 @@ describe("prepararArquivo", () => {
 
   it("o que não cabe nem reduzido volta como grande, para a tela avisar antes de enviar", async () => {
     medidas["nunca.png"] = { largura: 1200, altura: 400 };
-    const pesado = new File([new Uint8Array(FIGURINHA_MAX_BYTES + 1)], "nunca.png", {
+    const pesado = new File([new Uint8Array(ACIMA_DO_TETO)], "nunca.png", {
       type: "image/png",
     });
     // A escolha e toda saída da tela passam do teto: nem PNG menor, nem JPEG cabem.
     // Um byte acima do teto, seja qual for aqui: o import pode sair do módulo falso do CI.
-    toBlobTamanho = FIGURINHA_MAX_BYTES + 1;
+    toBlobTamanho = ACIMA_DO_TETO;
     vi.mocked(document.createElement).mockImplementation(((tag: string) => {
       const canvas = {
         width: 0,
@@ -170,7 +174,7 @@ describe("prepararArquivo", () => {
 
   it("PNG que não cabe em 400×400 já sai pequeno, sem esperar o JPEG", async () => {
     medidas["largo.png"] = { largura: 2000, altura: 500 };
-    const grande = FIGURINHA_MAX_BYTES + 1;
+    const grande = ACIMA_DO_TETO;
     vi.mocked(document.createElement).mockImplementation(((tag: string) => {
       const canvas = {
         width: 0,
