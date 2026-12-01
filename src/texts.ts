@@ -2095,6 +2095,12 @@ export const texts = {
     showcasesLoadError: "Não foi possível carregar as outras vitrines.",
     loadMore: "Carregar mais vitrines",
     retry: "Tentar de novo",
+    directoryTitle: "Vitrines",
+    directoryDescription: "As páginas de apresentação que a comunidade publicou.",
+    searchPlaceholder: "Buscar vitrines por título ou por quem publicou...",
+    searchEmpty: "Nenhuma vitrine carregada bate com essa busca.",
+    emptyDirectory: "Ainda não há vitrines publicadas.",
+    editMine: "Editar minha vitrine",
   },
   blog: {
     readingTime: (minutes: number) => `${minutes} min de leitura estimada`,

@@ -1,33 +1,23 @@
 import type { ReactNode } from "react";
 
 import { texts } from "@/texts";
-import {
-  PortfolioExploreError,
-  PortfolioExploreSection as PortfolioExploreSectionView,
-} from "@rede-enois/design-system/domain";
+import { PortfolioCard, PortfolioExploreError } from "@rede-enois/design-system/domain";
 
-import { usePortfolioShare } from "@/lib/portfolio/portfolio-share";
-import { showcaseTeaserOf } from "@/lib/portfolio/portfolio-teaser";
 import { useMyPortfolioEntry } from "@/lib/portfolio/use-my-portfolio-entry";
-import { useShowcaseCatalog } from "@/lib/portfolio/use-showcase-catalog";
 
 const EDITOR_HREF = "/portfolio/editar";
 
 /**
- * A seção de vitrines no Explorar, com as outras seções como conteúdo: a de quem está lendo em
- * destaque e as demais publicadas ao lado.
+ * O card de vitrines no Explorar, com o hub como conteúdo: um cartão só, não a grade de vitrines
+ * soltas entre as salas. Publicada, a própria vitrine é o `PortfolioCard` do design system no modo
+ * "sua vitrine"; sem publicação, ele vira o convite para montar a dela, direto no editor. As
+ * outras vitrines moram em `/vitrines`, atrás do card de lá.
  *
- * Cada leitura falha sozinha. Enquanto a própria vitrine chega, o hub desenha sozinho; se ela
- * falha, o aviso com "tentar de novo" vem antes do hub em vez de a seção sumir sem explicação. Se
- * só as outras falham, a própria continua e o próprio "carregar mais" vira o tentar de novo.
- *
- * Só a própria vitrine ganha o compartilhar: é a única cujo endereço faz sentido mandar para
- * alguém a partir daqui, e o gesto sai pelo menu do sistema ou pela cópia do link.
+ * Enquanto a própria vitrine chega, o hub desenha sozinho; se ela falha, o aviso com "tentar de
+ * novo" vem antes do hub em vez de o card sumir sem explicação.
  */
 export function PortfolioExploreSection({ children }: { children: ReactNode }) {
   const mine = useMyPortfolioEntry();
-  const catalog = useShowcaseCatalog();
-  const share = usePortfolioShare(mine.data?.card?.username ?? "", texts.portfolio.editorTitle);
 
   if (mine.isPending) return <>{children}</>;
 
@@ -46,26 +36,9 @@ export function PortfolioExploreSection({ children }: { children: ReactNode }) {
   }
 
   return (
-    <PortfolioExploreSectionView
-      mine={mine.data.card}
-      cards={catalog.showcases
-        .filter((showcase) => showcase.username !== mine.data.card?.username)
-        .map(showcaseTeaserOf)}
-      editorHref={EDITOR_HREF}
-      onShare={() => void share.share()}
-      shareStatus={share.status}
-      onLoadMore={catalog.hasNextPage ? () => void catalog.fetchNextPage() : undefined}
-      loadingMore={catalog.isFetchingNextPage}
-      loadMoreLabel={
-        catalog.hasNextPage
-          ? texts.portfolio.loadMore
-          : catalog.isError
-            ? texts.portfolio.retry
-            : null
-      }
-      loadMoreError={catalog.isError ? texts.portfolio.showcasesLoadError : null}
-    >
+    <>
+      <PortfolioCard card={mine.data.card} editorHref={EDITOR_HREF} mine />
       {children}
-    </PortfolioExploreSectionView>
+    </>
   );
 }
