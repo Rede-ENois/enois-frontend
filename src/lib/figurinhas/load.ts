@@ -1,5 +1,8 @@
+import type { EnvioPermitido } from "@/types/application/figurinhas/envio-permitido";
 import type { FigurinhaComunidade } from "@/types/application/figurinhas/figurinha-comunidade";
 import type { PublicacaoFigurinha } from "@/types/application/figurinhas/publicacao-figurinha";
+
+import { ApiError } from "@/lib/api-client";
 
 import { figurinhasApi } from "./api";
 import { sintomaDoArquivo } from "./arquivo";
@@ -23,15 +26,40 @@ export function normalizarCodigo(digitado: string): string {
 }
 
 function mensagemDeErro(falha: unknown): string {
+  // O código do corpo é o que manda; a mensagem do erro só serve quando ele não veio.
+  const codigo = falha instanceof ApiError ? falha.code : undefined;
+  if (codigo === "LOW_REPUTATION") return codigo;
+  if (falha instanceof ApiError && falha.status === 429) return "RATE_LIMIT_EXCEEDED";
   const texto = falha instanceof Error ? falha.message : String(falha);
-  // O backend devolve o código no corpo; o cliente da API o inclui na mensagem. A recusa pelo
-  // portão de envio (LOW_REPUTATION) não tem o prefixo das outras e entra na lista à parte.
-  const codigo = /FIGURINHA_[A-Z_]+|LOW_REPUTATION/.exec(texto)?.[0];
-  // O envio dos bytes não passa pelo cliente `api`, então o erro dele não carrega o código do corpo.
-  const status = /FIGURINHA_ENVIO_FALHOU_(\d{3})/.exec(texto)?.[1];
-  if (status === "403") return "LOW_REPUTATION";
-  if (status === "429") return "RATE_LIMIT_EXCEEDED";
-  return codigo ?? "FIGURINHA_FALHOU";
+  // A recusa pelo portão de envio (LOW_REPUTATION) não tem o prefixo das outras e entra à parte.
+  return /FIGURINHA_[A-Z_]+|LOW_REPUTATION/.exec(texto)?.[0] ?? "FIGURINHA_FALHOU";
+}
+
+/**
+ * A tela diz o que falta pelo número, que vem do servidor. Quando a permissão não carrega (a
+ * consulta ainda voando, uma falha de rede), o padrão é "não pode": o envio fica fechado, e a
+ * recusa é sempre `LOW_REPUTATION` — o texto genérico de "sem permissão" não tem número.
+ */
+const SEM_PERMISSAO: EnvioPermitido = {
+  pode: false,
+  reputacao: 0,
+  reputacaoMinima: 0,
+  motivo: "LOW_REPUTATION",
+};
+
+/**
+ * Se esta conta pode enviar agora. Resposta sem a forma da decisão (o cliente da API devolve o
+ * corpo cru quando o servidor responde outra coisa) conta como sem permissão.
+ */
+export function decidirEnvio(resposta: unknown): EnvioPermitido {
+  const decisao = resposta as Partial<EnvioPermitido> | null;
+  if (!decisao || typeof decisao.pode !== "boolean") return SEM_PERMISSAO;
+  return {
+    pode: decisao.pode,
+    reputacao: typeof decisao.reputacao === "number" ? decisao.reputacao : 0,
+    reputacaoMinima: typeof decisao.reputacaoMinima === "number" ? decisao.reputacaoMinima : 0,
+    motivo: decisao.pode ? null : "LOW_REPUTATION",
+  };
 }
 
 /**
