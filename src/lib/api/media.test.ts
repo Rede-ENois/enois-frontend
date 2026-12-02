@@ -77,6 +77,14 @@ describe("withImageKitOriginal", () => {
     expect(resolveCdnUrl(url)).not.toContain("imagekit.io");
   });
 
+  it("mantém o endereço local que o navegador monta, como a figurinha recém-enviada", () => {
+    // A figurinha publicada é desenhada dos bytes que saíram do navegador: mandar o `blob:` para o
+    // CDN troca a imagem por um 404, que é exatamente a demora que ela evita.
+    const url = "blob:https://enois.ia.br/6f1c2a34-0b7d-4c1e-9a55-2f0e1d3c4b5a";
+
+    expect(resolveCdnUrl(url)).toBe(url);
+  });
+
   it("ainda manda para o CDN o caminho relativo que é do CDN", () => {
     expect(resolveCdnUrl("/a/b.png")).toMatch(/^https?:\/\/\S*\/a\/b\.png$/);
   });

@@ -15,4 +15,6 @@ export type PreparoDoArquivo = {
   ilegivel: boolean;
   /** Continua acima de 512 KB mesmo depois da redução: a tela avisa antes de enviar. */
   grande: boolean;
+  /** O tipo que o envio declara ao servidor, lido dos bytes do arquivo. */
+  mimeType: string;
 };
