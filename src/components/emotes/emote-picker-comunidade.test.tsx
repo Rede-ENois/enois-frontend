@@ -195,11 +195,24 @@ async function renderizar(
 async function fecharClicando() {
   const gatilho = botaoDoSeletor(document);
   expect(gatilho, "botão do seletor").toBeTruthy();
-  await act(async () => {
-    gatilho?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
-    gatilho?.click();
-  });
-  await esperarAte(() => aba(texts.emotes.tabCommunity) === undefined, 4_000, "lista fechou");
+  // O Radix libera o clique por `pointerdown` dentro da árvore do diálogo; só o `click` sozinho cai
+  // na armadilha de foco e a lista nem abre, dependendo do tempo (já aconteceu no CI).
+  const listaAberta = () => aba(texts.emotes.tabCommunity) !== undefined;
+  for (let tentativa = 1; listaAberta(); tentativa++) {
+    // O Radix só libera o clique no gatilho depois do foco de saída do diálogo, que ele agenda numa
+    // tarefa própria (setTimeout 0). O clique repetido é o que o usuário faz quando o primeiro não
+    // pega; sem o teto, um seletor que não fecha vira laço infinito.
+    expect(tentativa, "o clique no gatilho fecha a lista").toBeLessThanOrEqual(4);
+    await esperar(300);
+    const alvo = botaoDoSeletor(document);
+    if (!alvo) break;
+    await act(async () => {
+      alvo.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      alvo.click();
+    });
+    await esperar(50);
+  }
+  await esperarAte(() => !listaAberta(), 6_000, "lista fechou");
   await esperar(300);
 }
 
