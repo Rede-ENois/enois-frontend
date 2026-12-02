@@ -9,23 +9,12 @@ import { api, buildQuery } from "../api-client";
 export const notificationsApi = {
   /**
    * `context`: notifications of that interface plus the account-wide ones (omitted = all).
-   * `unreadFirst`: unread rows first (newest to oldest), then the read ones; the cursor becomes a
-   * position in that order, opaque to the client. Without it the request is the plain arrival-order
-   * list.
+   * `unreadFirst`: os não lidos vêm antes dos lidos — é o que garante que a aba "Novas" consiga
+   * mostrar tudo o que o sino conta antes de a lista chegar ao fim (#1147).
    */
-  list: (
-    cursor?: string | null,
-    limit = 20,
-    context?: InterfaceContext,
-    options?: { unreadFirst?: boolean },
-  ) =>
+  list: (cursor?: string | null, limit = 20, context?: InterfaceContext, unreadFirst = false) =>
     api.get<PageResponse<Notification>>(
-      `/notifications${buildQuery({
-        cursor,
-        limit,
-        context,
-        unreadFirst: options?.unreadFirst === true ? true : undefined,
-      })}`,
+      `/notifications${buildQuery({ cursor, limit, context, unreadFirst: unreadFirst || undefined })}`,
     ),
 
   /** Unread count per area, for the menu and dock signals (same `context` filter as `list`). */

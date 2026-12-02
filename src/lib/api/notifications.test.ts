@@ -21,7 +21,7 @@ function requestedUrl(): URL {
 describe("notificationsApi.list", () => {
   afterEach(() => vi.mocked(api.get).mockReset());
 
-  it("sem a opção, pede a lista em ordem de chegada", async () => {
+  it("sem unreadFirst, pede a lista em ordem de chegada", async () => {
     vi.mocked(api.get).mockResolvedValueOnce({ items: [], nextCursor: null });
 
     await notificationsApi.list(null, 10, "SOCIAL");
@@ -37,7 +37,7 @@ describe("notificationsApi.list", () => {
   it("com unreadFirst, pede os não lidos primeiro e repassa o cursor recebido", async () => {
     vi.mocked(api.get).mockResolvedValueOnce({ items: [], nextCursor: null });
 
-    await notificationsApi.list("proxima-de-novas", 10, "SOCIAL", { unreadFirst: true });
+    await notificationsApi.list("proxima-de-novas", 10, "SOCIAL", true);
 
     const url = requestedUrl();
     expect(url.pathname).toBe("/notifications");
@@ -50,7 +50,7 @@ describe("notificationsApi.list", () => {
   it("unreadFirst falso não vai na URL", async () => {
     vi.mocked(api.get).mockResolvedValueOnce({ items: [], nextCursor: null });
 
-    await notificationsApi.list(null, 10, "SOCIAL", { unreadFirst: false });
+    await notificationsApi.list(null, 10, "SOCIAL", false);
 
     const url = requestedUrl();
     expect(url.searchParams.has("unreadFirst")).toBe(false);

@@ -14,6 +14,9 @@ import { markReadInCache } from "@/lib/notification-read-cache";
 
 import { useNotificationsList } from "./use-notifications-list";
 
+const lite = vi.hoisted(() => ({ on: false }));
+vi.mock("@/lib/use-lite-mode", () => ({ useLiteMode: () => lite.on }));
+
 const mocks = vi.hoisted(() => ({ list: vi.fn(), live: vi.fn() }));
 
 /** Intervalo curto de verdade: o teste espera a recarga acontecer, sem relógio falso. */
@@ -65,8 +68,8 @@ function serveLists(pages: {
 }) {
   const queues = { unreadFirst: [...pages.unreadFirst], recent: [...pages.recent] };
   vi.mocked(notificationsApi.list).mockImplementation(
-    async (_cursor, _limit, _context, options) => {
-      const queue = options?.unreadFirst ? queues.unreadFirst : queues.recent;
+    async (_cursor, _limit, _context, unreadFirst) => {
+      const queue = unreadFirst ? queues.unreadFirst : queues.recent;
       const page = queue.length > 1 ? queue.shift() : queue[0];
       if (!page) throw new Error("serveLists: lista sem página");
       return page;
@@ -140,12 +143,27 @@ describe("lista de avisos compartilhada", () => {
     await render();
 
     expect(mocks.list).toHaveBeenCalledTimes(2);
-    // Dez por página: a lista carrega aos poucos, como o feed e as mensagens. A lista que alimenta
-    // o Histórico vai sem opção nenhuma, exatamente como antes.
+    // Dez por página: a lista carrega aos poucos, como o feed e as mensagens. `unreadFirst` é o
+    // que faz a aba "Novas" encontrar o aviso não lido que o sino conta (#1147). A lista que
+    // alimenta o Histórico vai sem ele, exatamente como antes.
     expect(mocks.list).toHaveBeenCalledWith(null, 10, "SOCIAL");
-    expect(mocks.list).toHaveBeenCalledWith(null, 10, "SOCIAL", { unreadFirst: true });
+    expect(mocks.list).toHaveBeenCalledWith(null, 10, "SOCIAL", true);
     expect(page.items).toHaveLength(1);
     expect(page.items[0].id).toBe("n1");
+  });
+
+  it("no modo econômico a página é maior, também com os não lidos primeiro", async () => {
+    lite.on = true;
+    mocks.live.mockReturnValue(true);
+    try {
+      await render();
+    } finally {
+      lite.on = false;
+    }
+
+    expect(mocks.list).toHaveBeenCalledTimes(2);
+    expect(mocks.list).toHaveBeenCalledWith(null, 30, "SOCIAL");
+    expect(mocks.list).toHaveBeenCalledWith(null, 30, "SOCIAL", true);
   });
 
   it("não repete a mesma notificação quando ela aparece em duas páginas", async () => {
@@ -211,7 +229,7 @@ describe("lista de avisos compartilhada", () => {
 
     const unreadFirstFlags = vi
       .mocked(notificationsApi.list)
-      .mock.calls.map((call) => call[3]?.unreadFirst === true)
+      .mock.calls.map((call) => call[3] === true)
       .sort();
     expect(unreadFirstFlags).toEqual([false, true]);
   });
@@ -253,7 +271,7 @@ describe("lista de avisos compartilhada", () => {
     await flush();
 
     // A recarga de Novas pede os não lidos primeiro.
-    expect(mocks.list).toHaveBeenCalledWith(null, 10, "SOCIAL", { unreadFirst: true });
+    expect(mocks.list).toHaveBeenCalledWith(null, 10, "SOCIAL", true);
     // A recarga do Histórico pede a lista em ordem de chegada, sem opção.
     expect(mocks.list).toHaveBeenCalledWith(null, 10, "SOCIAL");
   });
@@ -268,8 +286,8 @@ describe("lista de avisos compartilhada", () => {
     );
     const reaction = notice("r1", false, "2026-11-02T09:00:00Z");
     vi.mocked(notificationsApi.list).mockImplementation(
-      async (_cursor, _limit, _context, options) =>
-        options?.unreadFirst
+      async (_cursor, _limit, _context, unreadFirst) =>
+        unreadFirst
           ? { items: [reaction], nextCursor: null }
           : { items: readMessages, nextCursor: "2026-11-02T10:10:00Z" },
     );
@@ -368,9 +386,7 @@ describe("lista de avisos compartilhada", () => {
     });
     await flush();
 
-    expect(mocks.list).toHaveBeenCalledExactlyOnceWith("proxima-de-novas", 10, "SOCIAL", {
-      unreadFirst: true,
-    });
+    expect(mocks.list).toHaveBeenCalledExactlyOnceWith("proxima-de-novas", 10, "SOCIAL", true);
     expect(page.items.map((item) => item.id)).toEqual(["r1", "u1", "u2"]);
     expect(page.hasMoreByTab).toEqual({ novas: false, historico: true });
   });
@@ -448,8 +464,8 @@ describe("lista de avisos compartilhada", () => {
       notice(id, false, `2026-11-0${9 - index}T10:00:00Z`),
     );
     vi.mocked(notificationsApi.list).mockImplementation(
-      async (cursor, _limit, _context, options) => {
-        if (!options?.unreadFirst) return { items: [], nextCursor: null };
+      async (cursor, _limit, _context, unreadFirst) => {
+        if (!unreadFirst) return { items: [], nextCursor: null };
         const start = cursor ? Number(cursor) : 0;
         const end = start + 2;
         return {

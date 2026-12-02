@@ -79,14 +79,9 @@ const unread = Array.from({ length: 12 }, (_, i) => notice(`u${i + 1}`, false, 1
 function serve() {
   const calls = { unreadFirst: 0, recent: 0 };
   mocks.list.mockImplementation(
-    async (
-      cursor: string | null,
-      _size: number,
-      _ctx: string,
-      options?: { unreadFirst?: boolean },
-    ) => {
-      const all = options?.unreadFirst ? [...unread, ...read] : [...read, ...unread];
-      if (options?.unreadFirst) calls.unreadFirst++;
+    async (cursor: string | null, _size: number, _ctx: string, unreadFirst?: boolean) => {
+      const all = unreadFirst ? [...unread, ...read] : [...read, ...unread];
+      if (unreadFirst) calls.unreadFirst++;
       else calls.recent++;
       const start = cursor === null ? 0 : Number(cursor) * PAGE_SIZE;
       const page = start / PAGE_SIZE;

@@ -24,6 +24,13 @@ import { useLiteMode } from "@/lib/use-lite-mode";
 export const PAGE_SIZE = 10;
 
 /**
+ * No modo econômico a página é maior: a lista é lida com os NÃO LIDOS primeiro (issue #1147), e
+ * um aviso não lido fora da primeira página é justamente o que deixava a aba "Novas" vazia com o
+ * sino contando.
+ */
+export const LITE_PAGE_SIZE = 30;
+
+/**
  * How many rows of each list the bell previews, sliced from the page it already has so the bell
  * costs no extra request. The slice is per list, so the bell can show up to twice this many.
  */
@@ -42,6 +49,8 @@ export function useNotificationsList(context: InterfaceContext, enabled = true) 
   // segurança para o sino não ficar parado até a pessoa recarregar a página.
   const pollMs = useInboxPollInterval(NOTIFICATIONS_POLL_MS, lite);
 
+  const pageSize = lite ? LITE_PAGE_SIZE : PAGE_SIZE;
+
   const shared = {
     initialPageParam: null as string | null,
     getNextPageParam: (last: PageResponse<Notification>) => last.nextCursor ?? undefined,
@@ -55,15 +64,14 @@ export function useNotificationsList(context: InterfaceContext, enabled = true) 
 
   const recent = useInfiniteQuery({
     ...shared,
-    queryKey: ["notifications", context, "recent"],
-    queryFn: ({ pageParam }) => notificationsApi.list(pageParam, PAGE_SIZE, context),
+    queryKey: ["notifications", context, "recent", lite],
+    queryFn: ({ pageParam }) => notificationsApi.list(pageParam, pageSize, context),
   });
 
   const unreadFirst = useInfiniteQuery({
     ...shared,
-    queryKey: ["notifications", context, "unread-first"],
-    queryFn: ({ pageParam }) =>
-      notificationsApi.list(pageParam, PAGE_SIZE, context, { unreadFirst: true }),
+    queryKey: ["notifications", context, "unread-first", lite],
+    queryFn: ({ pageParam }) => notificationsApi.list(pageParam, pageSize, context, true),
     // O backend pagina esta lista por posição: ler um aviso já carregado faz os seguintes subirem
     // uma posição, e o cursor guardado pularia um não lido. Até o backend paginar por chave, a
     // renovação (`inbox-sync`) refaz todas as páginas desta lista.
