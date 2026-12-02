@@ -1641,6 +1641,11 @@ export const texts = {
       topic: "Assunto",
       topicRequired: "Escolha o assunto",
       topicHint: "Obrigatório. Coloca o post nos filtros certos do feed.",
+      draftDiscardError: "Não foi possível confirmar a exclusão do rascunho.",
+      draftRetryDiscard: "Tentar excluir novamente",
+      draftCreationUncertain:
+        "Não foi possível confirmar o primeiro salvamento. Confira seus rascunhos antes de tentar novamente.",
+      draftSaveError: "Não foi possível salvar o rascunho. O texto continua no editor.",
       schedule: "Agendar",
       scheduleDate: "Data e hora",
       scheduleConfirm: "Agendar publicação",

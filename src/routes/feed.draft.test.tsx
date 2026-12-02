@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   draftApi: vi.fn(),
   saveDraft: vi.fn(),
   discardDraft: vi.fn(),
+  toast: vi.fn(),
   list: vi.fn(),
   create: vi.fn(),
   uploadAll: vi.fn(),
@@ -35,9 +36,13 @@ vi.mock("@/lib/api", () => ({
     list: mocks.list,
     corporate: vi.fn().mockResolvedValue({ items: [], nextCursor: null, lastSeenAt: null }),
     scheduled: vi.fn().mockResolvedValue([]),
-    draft: mocks.draftApi,
-    saveDraft: mocks.saveDraft,
-    discardDraft: mocks.discardDraft,
+    drafts: async () => {
+      const { draft } = await mocks.draftApi();
+      return { drafts: draft ? [draft] : [] };
+    },
+    createDraft: mocks.saveDraft,
+    saveDraftById: (_id: string, input: unknown) => mocks.saveDraft(input),
+    discardDraftById: mocks.discardDraft,
     create: mocks.create,
   },
   mediaApi: { get: vi.fn() },
@@ -132,7 +137,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
 
 vi.mock("@rede-enois/design-system/ui", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@rede-enois/design-system/ui")>();
-  return { ...actual, useToast: () => ({ toast: vi.fn() }) };
+  return { ...actual, useToast: () => ({ toast: mocks.toast }) };
 });
 vi.mock("@rede-enois/design-system/patterns", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@rede-enois/design-system/patterns")>();
@@ -194,6 +199,7 @@ describe("rascunho do compositor", () => {
     mocks.discardDraft.mockResolvedValue({ status: "DISCARDED" });
     // Compor via atalho abre o compositor; os testes de restauração trocam para undefined.
     mocks.rota.compor = "POST";
+    localStorage.setItem("session_active", "1");
     localStorage.setItem("connect-grow-last-topic", "TECNOLOGIA");
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     host = document.createElement("div");
@@ -247,6 +253,28 @@ describe("rascunho do compositor", () => {
     expect(area!.value).toBe("texto novo daqui");
   });
 
+  it("não restaura a resposta atrasada depois de digitar e apagar", async () => {
+    let resolveDraft!: (value: { draft: typeof rascunhoServidor }) => void;
+    mocks.draftApi.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveDraft = resolve;
+        }),
+    );
+    await montar();
+    digitar(host, "novo");
+    digitar(host, "");
+    await act(async () => {
+      resolveDraft({ draft: rascunhoServidor });
+      await vi.advanceTimersByTimeAsync(1600);
+    });
+    expect(host.querySelector<HTMLTextAreaElement>('[data-testid="composer-draft"]')?.value).toBe(
+      "",
+    );
+    expect(mocks.saveDraft).not.toHaveBeenCalled();
+    expect(mocks.discardDraft).not.toHaveBeenCalled();
+  });
+
   it("salva sozinho 1,5s depois da última tecla", async () => {
     await montar();
     digitar(host, "anotando uma ideia");
@@ -264,8 +292,30 @@ describe("rascunho do compositor", () => {
         content: "anotando uma ideia",
         topic: "TECNOLOGIA",
       }),
+      expect.any(AbortSignal),
     );
     expect(host.textContent).toContain("Rascunho salvo");
+  });
+
+  it("exclui o rascunho salvo quando o texto é apagado por inteiro", async () => {
+    await montar();
+    digitar(host, "texto que será apagado");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1600);
+    });
+    digitar(host, "");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1600);
+    });
+    expect(mocks.discardDraft).toHaveBeenCalledWith(rascunhoServidor.id, expect.any(AbortSignal));
+    expect(client.getQueryData(["feed", "drafts", null])).toEqual({ drafts: [] });
+    expect(host.textContent).not.toContain("Rascunho salvo");
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    await montar();
+    expect(host.querySelector<HTMLTextAreaElement>('[data-testid="composer-draft"]')?.value).toBe(
+      "",
+    );
   });
 
   it("digitar pouco não salva rascunho vazio", async () => {
@@ -300,6 +350,38 @@ describe("rascunho do compositor", () => {
     const area = host.querySelector<HTMLTextAreaElement>('[data-testid="composer-draft"]');
     expect(area).not.toBeNull();
     expect(area!.value).toBe("");
+    expect(host.textContent).not.toContain("Rascunho salvo");
+  });
+
+  it("avisa quando apagar falha e confirma o descarte ao tentar novamente", async () => {
+    mocks.rota.compor = undefined;
+    mocks.draftApi.mockResolvedValue({ draft: rascunhoServidor });
+    mocks.discardDraft.mockRejectedValueOnce(new Error("sem rede"));
+    await montar();
+    expect(host.textContent).toContain("Rascunho salvo");
+    expect(host.textContent).toContain("Descartar rascunho");
+
+    digitar(host, "");
+    await act(async () => {});
+    expect(host.querySelector<HTMLTextAreaElement>('[data-testid="composer-draft"]')?.value).toBe(
+      "",
+    );
+    expect(host.textContent).not.toContain("Rascunho salvo");
+    expect(host.textContent).not.toContain("Descartar rascunho");
+    expect(client.getQueryData(["feed", "drafts", null])).toEqual({ drafts: [rascunhoServidor] });
+    expect(mocks.toast).toHaveBeenCalledWith(
+      "Não foi possível confirmar a exclusão do rascunho.",
+      "error",
+      expect.objectContaining({ label: "Tentar excluir novamente" }),
+    );
+
+    const retry = mocks.toast.mock.lastCall?.[2];
+    await act(async () => retry.onClick());
+    expect(mocks.discardDraft.mock.calls.map(([id]) => id)).toEqual([
+      rascunhoServidor.id,
+      rascunhoServidor.id,
+    ]);
+    expect(client.getQueryData(["feed", "drafts", null])).toEqual({ drafts: [] });
     expect(host.textContent).not.toContain("Rascunho salvo");
   });
 

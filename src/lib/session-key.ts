@@ -64,7 +64,7 @@ export function isSessionKeyEvent(event: StorageEvent) {
   return event.key === SESSION_KEY;
 }
 
-function subscribe(listener: () => void) {
+export function subscribeSessionKey(listener: () => void) {
   listeners.add(listener);
   const onStorage = (event: StorageEvent) => {
     if (event.key === null || isSessionKeyEvent(event)) listener();
@@ -77,5 +77,5 @@ function subscribe(listener: () => void) {
 }
 
 export function useSessionKey(): string | null {
-  return useSyncExternalStore(subscribe, getSessionKey, () => null);
+  return useSyncExternalStore(subscribeSessionKey, getSessionKey, () => null);
 }

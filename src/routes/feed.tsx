@@ -116,6 +116,7 @@ import {
   feedRefreshOptions,
   refreshFeedFirstPage,
 } from "@/lib/feed/post-query-cache";
+import { useComposerDraft } from "@/lib/feed/use-composer-draft";
 import { useFeedTab } from "@/lib/feed/use-feed-tab";
 import {
   effectiveIdentity,
@@ -127,6 +128,7 @@ import { mediaPreviewUrl } from "@/lib/media-preview-url";
 import { usePullToRefresh } from "@/lib/pull-to-refresh";
 import { requireAuth } from "@/lib/require-auth";
 import { ogMetas } from "@/lib/seo";
+import { useSessionKey } from "@/lib/session-key";
 import { uploadComposerMedia } from "@/lib/upload-composer-media";
 import { useIsAuthenticated } from "@/lib/use-auth";
 import { VideoLimitError } from "@/lib/use-media-upload";
@@ -374,6 +376,11 @@ export const FeedPostRow = memo(function FeedPostRow({
 
 // Exportada para o teste da guarda de duplo envio; a rota continua montando pelo Route.
 export function Home() {
+  const session = useSessionKey();
+  return <FeedHome key={session ?? ""} />;
+}
+
+function FeedHome() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const authenticated = useIsAuthenticated();
@@ -583,85 +590,76 @@ export function Home() {
   });
   const scheduledList = scheduledQuery.data ?? [];
 
-  // Rascunho do compositor (V332): um por conta, em qualquer dispositivo. Salva sozinho
-  // enquanto a pessoa escreve; publicar, agendar ou descartar apaga.
-  const draftQuery = useQuery({
-    queryKey: ["feed", "draft"],
-    queryFn: () => feedApi.draft(),
-    enabled: authenticated && !composerLocked,
-  });
-  const [rascunhoSalvoEm, setRascunhoSalvoEm] = useState<string | null>(null);
+  const draftEnabled = authenticated && !composerLocked;
+  const { coordinator, query: draftQuery, status: draftStatus } = useComposerDraft(draftEnabled);
+  const draftEditor = useRef({ initialized: false, edited: false });
+  const markDraftEdited = () => {
+    draftEditor.current.edited = true;
+    draftEditor.current.initialized = true;
+    coordinator.markEdited();
+  };
 
-  // Restaurar o rascunho do servidor UMA vez, e só se o compositor está intocado aqui — quem
-  // já começou a escrever não é sobrescrito pelo que veio de outro dispositivo. Mídia anexada
-  // não faz parte do rascunho (os arquivos só sobem ao publicar): quem restaurar reanexa.
-  const rascunhoRestauradoRef = useRef(false);
   useEffect(() => {
-    const salvo = draftQuery.data?.draft;
-    if (!salvo || rascunhoRestauradoRef.current) return;
-    rascunhoRestauradoRef.current = true;
-    const compositorIntacto =
-      draft.trim() === "" &&
-      media.length === 0 &&
-      pageHtml === "" &&
-      articleBody === "" &&
-      normalizePollOptions(pollOptions).length === 0;
-    if (!compositorIntacto) return;
-    setPostType(resolveFeedPostType(identity, salvo.type as PostView["type"]));
-    setDraft(salvo.content ?? "");
-    setPageHtml(salvo.pageHtml ?? "");
-    setArticleBody(salvo.articleBody ?? "");
-    if (salvo.topic) setTopic(salvo.topic);
-    if (salvo.pollOptions.length > 0) setPollOptions([...salvo.pollOptions]);
-    setPollMultipleChoice(salvo.pollMultipleChoice);
-    setPollEndsAt(salvo.pollEndsAt ? valorDeDataLocal(new Date(salvo.pollEndsAt)) : undefined);
-    setMentionedUserIds(salvo.mentionedUserIds);
+    if (!draftEnabled || draftEditor.current.initialized) return;
+    if (
+      !coordinator.hasEdited() &&
+      (!draftQuery.isFetchedAfterMount || draftQuery.isFetching || draftQuery.isError)
+    )
+      return;
+    draftEditor.current.initialized = true;
+    const saved = coordinator.restore(draftQuery.data?.drafts[0] ?? null);
+    if (!saved) return;
+    setPostType(resolveFeedPostType(identity, saved.type as PostView["type"]));
+    setDraft(saved.content ?? "");
+    setPageHtml(saved.pageHtml ?? "");
+    setArticleBody(saved.articleBody ?? "");
+    if (saved.topic) setTopic(saved.topic);
+    if (saved.pollOptions?.length) setPollOptions([...saved.pollOptions]);
+    setPollMultipleChoice(saved.pollMultipleChoice ?? false);
+    setPollEndsAt(saved.pollEndsAt ? valorDeDataLocal(new Date(saved.pollEndsAt)) : undefined);
+    setMentionedUserIds(saved.mentionedUserIds ?? []);
     setComposerOpen(true);
-    setRascunhoSalvoEm(salvo.updatedAt);
-    // Regravar o que acabou de chegar é escrita à toa: o primeiro autosave depois da
-    // restauração é pulado; a próxima mudança de verdade salva.
-    pularAutosaveRef.current = true;
-    // Roda uma vez, quando o rascunho chega (a guarda do ref impede repetição).
-  }, [draftQuery.data]);
+  }, [
+    coordinator,
+    draftEnabled,
+    draftQuery.data,
+    draftQuery.isFetchedAfterMount,
+    draftQuery.isFetching,
+    draftQuery.isError,
+    identity,
+  ]);
 
-  // Autosave: 1,5s depois da última mudança, o estado do compositor viaja para o servidor.
-  // Mesma régua mínima do backend: só salva quando há algo para restaurar. Falha no autosave
-  // é silenciosa — a pessoa segue escrevendo, e o rascunho anterior continua lá.
-  const pularAutosaveRef = useRef(false);
-  const saveDraftMutation = useMutation({
-    mutationFn: (data: Parameters<typeof feedApi.saveDraft>[0]) => feedApi.saveDraft(data),
-    onSuccess: (resposta) => setRascunhoSalvoEm(resposta.draft.updatedAt),
-  });
   useEffect(() => {
-    if (!authenticated || composerLocked) return;
-    const temConteudo =
-      (pageMode ? pageHtml.trim() !== "" : draft.trim() !== "") ||
-      (articleMode && articleBody.trim() !== "") ||
-      (pollMode && normalizePollOptions(pollOptions).length > 0);
-    if (!temConteudo) return;
-    const id = setTimeout(() => {
-      if (pularAutosaveRef.current) {
-        pularAutosaveRef.current = false;
-        return;
-      }
-      saveDraftMutation.mutate({
+    if (!draftEnabled || !draftEditor.current.edited) return;
+    const options = normalizePollOptions(pollOptions);
+    const hasText = Boolean(draft.trim());
+    const hasHtml = Boolean(pageHtml.trim());
+    const hasBody = Boolean(articleBody.trim());
+    const valid = pageMode
+      ? hasHtml
+      : articleMode
+        ? hasText && hasBody
+        : hasText || (pollMode && options.length > 0);
+    const empty = !hasText && !hasHtml && !hasBody && !options.length;
+    coordinator.update(
+      {
         type: resolvedPostType,
         content: pageMode ? "" : draft,
         ...(pageMode ? { pageHtml } : {}),
         ...(articleMode ? { articleBody } : {}),
         ...(topic ? { topic } : {}),
-        ...(pollMode ? { pollOptions: normalizePollOptions(pollOptions) } : {}),
-        ...(pollMode ? { pollMultipleChoice } : {}),
+        ...(pollMode ? { pollOptions: options, pollMultipleChoice } : {}),
         ...(pollMode && pollEndsAt ? { pollEndsAt: new Date(pollEndsAt).toISOString() } : {}),
         ...(pageMode ? {} : { mentionedUserIds }),
-      });
-    }, 1500);
-    return () => clearTimeout(id);
+      },
+      valid,
+      empty,
+    );
   }, [
-    authenticated,
-    composerLocked,
+    coordinator,
+    draftEnabled,
     draft,
-    postType,
+    resolvedPostType,
     pageMode,
     pageHtml,
     articleMode,
@@ -674,10 +672,22 @@ export function Home() {
     mentionedUserIds,
   ]);
 
-  /** Descartar apaga o rascunho salvo E limpa o compositor: começar de novo é isso. */
+  useEffect(() => {
+    if (draftStatus.error === "discard") {
+      toast(texts.feed.composer.draftDiscardError, "error", {
+        label: texts.feed.composer.draftRetryDiscard,
+        onClick: coordinator.retry,
+      });
+    } else if (draftStatus.error === "creation-uncertain") {
+      toast(texts.feed.composer.draftCreationUncertain, "error");
+    } else if (draftStatus.error === "save") {
+      toast(texts.feed.composer.draftSaveError, "error");
+    }
+  }, [coordinator, draftStatus.error, toast]);
+
   const descartarRascunho = () => {
-    setRascunhoSalvoEm(null);
-    void feedApi.discardDraft().catch(() => {});
+    markDraftEdited();
+    coordinator.discard();
     setDraft("");
     setMentionedUserIds([]);
     setPostType("INSIGHT");
@@ -759,8 +769,7 @@ export function Home() {
       setScheduleAt("");
       setSchedulingOpen(false);
       // Agendou: o rascunho não tem mais o que guardar.
-      setRascunhoSalvoEm(null);
-      void feedApi.discardDraft().catch(() => {});
+      coordinator.discard();
     } catch {
       // o motivo já foi para o publishError pelo onError da mutation
     }
@@ -841,8 +850,7 @@ export function Home() {
       setArticleBody("");
       setPollOptions(["", ""]);
       // Publicou: o rascunho não tem mais o que guardar.
-      setRascunhoSalvoEm(null);
-      void feedApi.discardDraft().catch(() => {});
+      coordinator.discard();
       void handlePublished(created?.id ?? null, postType === "BUSINESS" || replicada);
     } catch (err) {
       // Replicar sem perfil profissional ativo: a oferta desmarcou (o post segue no feed social
@@ -861,6 +869,7 @@ export function Home() {
   };
 
   const addMediaFiles = (files: File[]) => {
+    if (files.length) markDraftEdited();
     if (files.length === 0) return;
 
     for (const file of files) {
@@ -1166,6 +1175,7 @@ export function Home() {
                   <MentionTextarea
                     value={draft}
                     onChange={(val, ids) => {
+                      markDraftEdited();
                       setDraft(val);
                       setMentionedUserIds(ids);
                     }}
@@ -1195,11 +1205,20 @@ export function Home() {
               {pollMode && (
                 <PollComposer
                   options={pollOptions}
-                  onChange={setPollOptions}
+                  onChange={(options) => {
+                    markDraftEdited();
+                    setPollOptions(options);
+                  }}
                   multipleChoice={pollMultipleChoice}
-                  onMultipleChoiceChange={setPollMultipleChoice}
+                  onMultipleChoiceChange={(value) => {
+                    markDraftEdited();
+                    setPollMultipleChoice(value);
+                  }}
                   endsAt={pollEndsAt}
-                  onEndsAtChange={setPollEndsAt}
+                  onEndsAtChange={(value) => {
+                    markDraftEdited();
+                    setPollEndsAt(value);
+                  }}
                 />
               )}
 
@@ -1210,7 +1229,10 @@ export function Home() {
                   <HtmlEditor
                     id="composer-page-html"
                     value={pageHtml}
-                    onChange={setPageHtml}
+                    onChange={(value) => {
+                      markDraftEdited();
+                      setPageHtml(value);
+                    }}
                     label={texts.feed.composer.pageLabel}
                     description={texts.feed.composer.pageDescription}
                     placeholder={texts.feed.composer.pagePlaceholder}
@@ -1236,7 +1258,10 @@ export function Home() {
                   <MentionTextarea
                     value={articleBody}
                     maxLength={ARTICLE_BODY_MAX_LENGTH}
-                    onChange={(value) => setArticleBody(value)}
+                    onChange={(value) => {
+                      markDraftEdited();
+                      setArticleBody(value);
+                    }}
                     placeholder={texts.feed.composer.article.bodyPlaceholder}
                     className="min-h-[220px] rounded-lg border border-border-soft bg-transparent px-3 py-2 text-sm text-text-strong"
                     rows={8}
@@ -1400,6 +1425,7 @@ export function Home() {
                             key={option}
                             type="button"
                             onClick={() => {
+                              markDraftEdited();
                               setTopic(option);
                               rememberTopic(option);
                               setMenuTopic(false);
@@ -1424,7 +1450,10 @@ export function Home() {
                     <PostTypePicker
                       options={availableTypes}
                       value={resolvedPostType}
-                      onChange={(id) => setPostType(id as PostView["type"])}
+                      onChange={(id) => {
+                        markDraftEdited();
+                        setPostType(id as PostView["type"]);
+                      }}
                     />
 
                     {currentType.id === "MOMENT" && (
@@ -1483,7 +1512,10 @@ export function Home() {
                   </div>
                 )}
 
-                <ComposerDraftStatus salvoEm={rascunhoSalvoEm} onDescartar={descartarRascunho} />
+                <ComposerDraftStatus
+                  salvoEm={draftStatus.savedAt}
+                  onDescartar={descartarRascunho}
+                />
 
                 {/* `ml-auto`: quando não cabe na mesma linha das opções, o Publicar desce e continua
                   alinhado à direita, onde a pessoa procura — antes caía à esquerda, solto. */}
