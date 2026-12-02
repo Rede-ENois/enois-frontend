@@ -3997,7 +3997,6 @@ export const texts = {
   },
   /** Aviso da plataforma publicado por um admin (faixa e/ou popup). */
   notices: {
-    bannerLabel: "Aviso",
     close: "Fechar aviso",
     closeButton: "Entendi",
     dialogDescription: "Aviso publicado pela equipe do Énóis.",
