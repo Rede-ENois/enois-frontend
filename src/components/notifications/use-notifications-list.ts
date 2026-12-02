@@ -68,10 +68,6 @@ export function useNotificationsList(context: InterfaceContext, enabled = true) 
     ...shared,
     queryKey: ["notifications", context, "unread-first"],
     queryFn: ({ pageParam }) => notificationsApi.list(pageParam, pageSize, context, true),
-    // O backend pagina esta lista por posição: ler um aviso já carregado faz os seguintes subirem
-    // uma posição, e o cursor guardado pularia um não lido. Até o backend paginar por chave, a
-    // renovação (`inbox-sync`) refaz todas as páginas desta lista.
-    meta: { refreshAllPages: true },
   });
 
   const lists = [recent, unreadFirst];
