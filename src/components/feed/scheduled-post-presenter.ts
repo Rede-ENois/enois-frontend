@@ -108,7 +108,7 @@ export function scheduledPreviewText(
     return agendado.content;
   }
   if (agendado.pageHtml) {
-    return pageLabel(texts.feed.composer.scheduledPage);
+    return texts.feed.composer.scheduledPage;
   }
   return agendado.articleBody?.trim() ?? "";
 }
