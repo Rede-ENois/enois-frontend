@@ -401,6 +401,13 @@ Response: { "items": [{ "id": "...", "kind": "...", "actorId": "...", "title": "
                         "body": "...", "createdAt": "...", "read": false, "href": "...", "ctaLabel": "..." }] }
 ```
 
+Com `unreadFirst=true` (`GET /api/notifications?unreadFirst=true&limit=10`), os não lidos vêm
+primeiro, do mais novo ao mais velho, e depois os lidos. O `nextCursor` é opaco e, com
+`unreadFirst=true`, guarda o último aviso entregue: a página seguinte continua dele, então ler um
+aviso já carregado não desloca os outros, e a renovação pede só a primeira página, como nas outras
+listas. A aba "Novas" do painel usa essa lista; a aba "Histórico" usa a lista sem o
+parâmetro, em ordem de chegada.
+
 ### Marcar como lida / Ler todas
 
 ```
