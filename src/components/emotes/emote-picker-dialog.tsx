@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 
 import { texts } from "@/texts";
 import type { FigurinhaComunidade } from "@/types/application/figurinhas/figurinha-comunidade";
@@ -86,6 +86,14 @@ export function EmotePickerDialog({
         : undefined,
     [ultima],
   );
+
+  // Só a mais recente sobrevive à lista fechada; trocada a rota com ela ainda na mão, o endereço
+  // vai junto no desmonte (e ao substituí-la, se outro caminho não soltou antes).
+  useEffect(() => {
+    if (!ultima) return;
+    const { preparo } = ultima;
+    return () => soltarEnderecoDoEnvio(preparo);
+  }, [ultima]);
 
   // Lista fechada, o que fica é o catálogo do servidor: as publicadas saem da frente dele, e os
   // bytes dos endereços que ninguém mais desenha vão junto — reabrir pega a figurinha no catálogo.
