@@ -133,16 +133,20 @@ export const feedApi = {
   discardDraft: () => api.delete<{ status: string }>("/feed/draft"),
 
   /** A lista de rascunhos da pessoa (blog: mais de um texto sem perder nenhum). */
-  drafts: () => api.get<{ drafts: DraftPostView[] }>("/feed/drafts"),
+  drafts: (signal?: AbortSignal) =>
+    api.get<{ drafts: DraftPostView[] }>("/feed/drafts", { signal }),
 
   /** Cria um rascunho novo na lista. */
-  createDraft: (data: DraftPostInput) => api.put<{ draft: DraftPostView }>("/feed/drafts", data),
+  createDraft: (data: DraftPostInput, signal?: AbortSignal) =>
+    api.put<{ draft: DraftPostView }>("/feed/drafts", data, { signal, idempotent: false }),
 
   /** Salva por cima de um rascunho específico da lista. */
-  saveDraftById: (draftId: string, data: DraftPostInput) =>
-    api.put<{ draft: DraftPostView }>(`/feed/drafts/${encodeURIComponent(draftId)}`, data),
+  saveDraftById: (draftId: string, data: DraftPostInput, signal?: AbortSignal) =>
+    api.put<{ draft: DraftPostView }>(`/feed/drafts/${encodeURIComponent(draftId)}`, data, {
+      signal,
+    }),
 
   /** Descarta um rascunho específico da lista. */
-  discardDraftById: (draftId: string) =>
-    api.delete<{ status: string }>(`/feed/drafts/${encodeURIComponent(draftId)}`),
+  discardDraftById: (draftId: string, signal?: AbortSignal) =>
+    api.delete<{ status: string }>(`/feed/drafts/${encodeURIComponent(draftId)}`, { signal }),
 };

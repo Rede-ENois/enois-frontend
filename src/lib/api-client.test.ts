@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { notifyBirthDateRequired } from "./age-required";
 import { ApiError, api, renewSession } from "./api-client";
+import { feedApi } from "./api/feed";
 
 vi.mock("./auth-hint", () => ({ clearAuthHint: vi.fn(), setAuthHint: vi.fn() }));
 vi.mock("./query-client", () => ({ resetSessionScopedData: vi.fn() }));
@@ -65,6 +66,21 @@ describe("resposta da operação após renovar a sessão", () => {
       expect(fetchMock.mock.calls[2][1].headers).not.toHaveProperty("X-Session-Token");
     },
   );
+
+  it("não repete a criação de rascunho quando perde a resposta", async () => {
+    fetchMock.mockReset();
+    fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    fetchMock.mockResolvedValueOnce(Response.json({ draft: { id: "duplicado" } }));
+
+    await expect(
+      feedApi.createDraft({ type: "INSIGHT", content: "uma ideia" }),
+    ).rejects.toMatchObject({
+      code: "NETWORK_ERROR",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/feed/drafts");
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "PUT" });
+  });
 
   it("encerra a sessão quando a nova tentativa retorna 401", async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 401 }));

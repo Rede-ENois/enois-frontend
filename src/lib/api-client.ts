@@ -637,9 +637,11 @@ export const api = {
   get: <T>(path: string, opts?: RequestOptions) => request<T>("GET", path, undefined, opts),
   post: <T>(path: string, body?: unknown, opts?: RequestOptions) =>
     request<T>("POST", path, body, { idempotent: true, ...opts }),
-  put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body, { idempotent: true }),
+  put: <T>(path: string, body?: unknown, opts?: RequestOptions) =>
+    request<T>("PUT", path, body, { idempotent: true, ...opts }),
   patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, body, { idempotent: true }),
-  delete: <T>(path: string) => request<T>("DELETE", path, null, { idempotent: true }),
+  delete: <T>(path: string, opts?: RequestOptions) =>
+    request<T>("DELETE", path, null, { idempotent: true, ...opts }),
 };
 
 export function buildQuery(
