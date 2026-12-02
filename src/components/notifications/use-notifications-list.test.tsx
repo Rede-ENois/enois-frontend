@@ -10,12 +10,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { notificationsApi } from "@/lib/api";
 import { refreshNotifications } from "@/lib/inbox-sync";
+import { litePageSize } from "@/lib/lite-mode";
 import { markReadInCache } from "@/lib/notification-read-cache";
 
-import { useNotificationsList } from "./use-notifications-list";
+import { PAGE_SIZE, useNotificationsList } from "./use-notifications-list";
 
 const lite = vi.hoisted(() => ({ on: false }));
-vi.mock("@/lib/use-lite-mode", () => ({ useLiteMode: () => lite.on }));
+
+// Como o hook real: `false` no primeiro render (igual ao HTML do servidor) e o valor do aparelho
+// logo depois da montagem. Um mock que já começasse `true` esconderia a busca dobrada da carga.
+vi.mock("@/lib/use-lite-mode", async () => {
+  const { useEffect, useState } = await import("react");
+  function useLiteMode() {
+    const [on, setOn] = useState(false);
+    useEffect(() => setOn(lite.on), []);
+    return on;
+  }
+  return { useLiteMode };
+});
 
 const mocks = vi.hoisted(() => ({ list: vi.fn(), live: vi.fn() }));
 
@@ -152,18 +164,48 @@ describe("lista de avisos compartilhada", () => {
     expect(page.items[0].id).toBe("n1");
   });
 
-  it("no modo econômico a página é maior, também com os não lidos primeiro", async () => {
+  it("no modo econômico cada lista busca uma vez na carga e as páginas seguintes vêm maiores", async () => {
     lite.on = true;
     mocks.live.mockReturnValue(true);
+    serveLists({
+      unreadFirst: [
+        { items: [notice("u1", false, "2026-11-02T09:00:00Z")], nextCursor: "proxima-de-novas" },
+      ],
+      recent: [
+        { items: [notice("r1", true, "2026-11-02T10:00:00Z")], nextCursor: "proxima-do-historico" },
+      ],
+    });
     try {
       await render();
+
+      expect(mocks.list).toHaveBeenCalledTimes(2);
+      expect(mocks.list).toHaveBeenCalledWith(null, 10, "SOCIAL");
+      expect(mocks.list).toHaveBeenCalledWith(null, 10, "SOCIAL", true);
+
+      mocks.list.mockClear();
+      await act(async () => {
+        await page.fetchNextPageOf("novas");
+      });
+      await act(async () => {
+        await page.fetchNextPageOf("historico");
+      });
+      await flush();
+
+      expect(mocks.list).toHaveBeenCalledTimes(2);
+      expect(mocks.list).toHaveBeenCalledWith(
+        "proxima-de-novas",
+        litePageSize(PAGE_SIZE, true),
+        "SOCIAL",
+        true,
+      );
+      expect(mocks.list).toHaveBeenCalledWith(
+        "proxima-do-historico",
+        litePageSize(PAGE_SIZE, true),
+        "SOCIAL",
+      );
     } finally {
       lite.on = false;
     }
-
-    expect(mocks.list).toHaveBeenCalledTimes(2);
-    expect(mocks.list).toHaveBeenCalledWith(null, 30, "SOCIAL");
-    expect(mocks.list).toHaveBeenCalledWith(null, 30, "SOCIAL", true);
   });
 
   it("não repete a mesma notificação quando ela aparece em duas páginas", async () => {

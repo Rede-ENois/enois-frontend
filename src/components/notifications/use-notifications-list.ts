@@ -7,6 +7,7 @@ import type { Notification } from "@/types/application/notification/notification
 import type { InterfaceContext, NotificationTab } from "@rede-enois/design-system/domain";
 
 import { notificationsApi } from "@/lib/api";
+import { litePageSize } from "@/lib/lite-mode";
 import { useInboxPollInterval } from "@/lib/message-stream";
 import { useLiteMode } from "@/lib/use-lite-mode";
 
@@ -22,13 +23,6 @@ import { useLiteMode } from "@/lib/use-lite-mode";
  * reading a row and the summary behind the menu signals invalidate together.
  */
 export const PAGE_SIZE = 10;
-
-/**
- * No modo econômico a página é maior: a lista é lida com os NÃO LIDOS primeiro (issue #1147), e
- * um aviso não lido fora da primeira página é justamente o que deixava a aba "Novas" vazia com o
- * sino contando.
- */
-export const LITE_PAGE_SIZE = 30;
 
 /**
  * How many rows of each list the bell previews, sliced from the page it already has so the bell
@@ -49,7 +43,9 @@ export function useNotificationsList(context: InterfaceContext, enabled = true) 
   // segurança para o sino não ficar parado até a pessoa recarregar a página.
   const pollMs = useInboxPollInterval(NOTIFICATIONS_POLL_MS, lite);
 
-  const pageSize = lite ? LITE_PAGE_SIZE : PAGE_SIZE;
+  // `lite` fica fora das chaves: o `useLiteMode` começa `false` e vira o valor do aparelho logo
+  // depois da montagem, e com ele na chave a primeira carga buscaria cada lista duas vezes.
+  const pageSize = litePageSize(PAGE_SIZE, lite);
 
   const shared = {
     initialPageParam: null as string | null,
@@ -64,13 +60,13 @@ export function useNotificationsList(context: InterfaceContext, enabled = true) 
 
   const recent = useInfiniteQuery({
     ...shared,
-    queryKey: ["notifications", context, "recent", lite],
+    queryKey: ["notifications", context, "recent"],
     queryFn: ({ pageParam }) => notificationsApi.list(pageParam, pageSize, context),
   });
 
   const unreadFirst = useInfiniteQuery({
     ...shared,
-    queryKey: ["notifications", context, "unread-first", lite],
+    queryKey: ["notifications", context, "unread-first"],
     queryFn: ({ pageParam }) => notificationsApi.list(pageParam, pageSize, context, true),
     // O backend pagina esta lista por posição: ler um aviso já carregado faz os seguintes subirem
     // uma posição, e o cursor guardado pularia um não lido. Até o backend paginar por chave, a
