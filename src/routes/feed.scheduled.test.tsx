@@ -189,16 +189,23 @@ describe("detalhe do agendado (#1194)", () => {
   };
 
   // Abre o detalhe do agendado e espera o re-render: a lista pode chegar num tique depois do
-  // mount, então o clique é repetido até o detalhe aparecer.
+  // mount, então o clique é repetido até o detalhe aparecer. A espera é relógio de verdade (o
+  // runner do CI é mais lento que o tique falso), com um teto curto por tentativa.
   const aberto = async () => {
+    const conferido = () => Boolean(host.querySelector('[data-testid="scheduled-recheck"]'));
+    const detalhes = () => botao(host, texts.feed.composer.scheduledDetails);
     for (let tentativa = 0; tentativa < 20; tentativa += 1) {
-      if (host.querySelector('[data-testid="scheduled-recheck"]')) return;
-      if (botao(host, texts.feed.composer.scheduledDetails)) {
+      if (conferido()) return;
+      if (detalhes()) {
         await act(async () => {
-          botao(host, texts.feed.composer.scheduledDetails)!.click();
+          detalhes()!.click();
         });
       }
-      await act(async () => {});
+      for (let espera = 0; espera < 25 && !conferido(); espera += 1) {
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        });
+      }
     }
   };
 
