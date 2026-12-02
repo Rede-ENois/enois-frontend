@@ -535,7 +535,7 @@
   },
   "src/routes/feed.tsx": {
     "local/no-front-markup": {
-      "count": 204
+      "count": 181
     },
     "no-restricted-globals": {
       "count": 4

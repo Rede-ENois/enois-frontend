@@ -1,5 +1,7 @@
 import { TOPIC_LABELS } from "@/constants/community-topics";
+import { texts } from "@/texts";
 import type { ScheduledPostView } from "@/types/application/feed/scheduled-post-view";
+import type { ScheduledPageLabel } from "@/types/components/feed/scheduled-page-label";
 import type { ScheduledPlan } from "@/types/components/feed/scheduled-plan";
 import { describe, expect, it } from "vitest";
 
@@ -10,6 +12,8 @@ import {
   scheduledIssues,
   scheduledPreviewView,
 } from "./scheduled-post-presenter";
+
+const t: ScheduledPageLabel = () => texts.feed.composer.scheduledPage;
 
 const agendado = (overrides: Partial<ScheduledPostView> = {}): ScheduledPostView => ({
   id: "s1",
@@ -72,7 +76,7 @@ describe("conferência do agendado (#1194)", () => {
 
   it("em comunidade o assunto é dela: não falta assunto", () => {
     expect(scheduledIssues(agendado({ topic: null, communityId: "c1" }))).toEqual([]);
-    expect(scheduledDetailsView(agendado({ topic: null, communityId: "c1" })).topic).toBe(
+    expect(scheduledDetailsView(agendado({ topic: null, communityId: "c1" }), t).topic).toBe(
       "Em comunidade",
     );
   });
@@ -82,7 +86,7 @@ describe("prévia de quem vai agendar", () => {
   it("plano completo sem erros, com o assunto pelo nome", () => {
     expect(planIssues(plano())).toEqual([]);
     // O assunto aparece pelo nome que a pessoa escolheu, não pela chave.
-    expect(planView(plano(), "Vai ao ar em 01/12").topic).toBe(TOPIC_LABELS.TECNOLOGIA);
+    expect(planView(plano(), "Vai ao ar em 01/12", t).topic).toBe(TOPIC_LABELS.TECNOLOGIA);
   });
 
   it("sem assunto, sem texto e enquete curta barram o agendamento", () => {
@@ -109,7 +113,11 @@ describe("prévia de quem vai agendar", () => {
   });
 
   it("a prévia do plano mostra a página e a conta de HTML/CSS", () => {
-    const view = planView(plano({ type: "PAGE", pageHtml: "<h1>Oi</h1>" }), "Vai ao ar em 01/12");
+    const view = planView(
+      plano({ type: "PAGE", pageHtml: "<h1>Oi</h1>" }),
+      "Vai ao ar em 01/12",
+      t,
+    );
     expect(view.pageHtml).toBe("<h1>Oi</h1>");
     expect(view.pageHtmlLabel).toBe("11 de 200.000");
     expect(view.preview).toBe("");
@@ -118,7 +126,7 @@ describe("prévia de quem vai agendar", () => {
 
 describe("a prévia do que está na fila", () => {
   it("mostra o texto que vai ao ar e o horário escrito", () => {
-    const view = scheduledPreviewView(agendado());
+    const view = scheduledPreviewView(agendado(), t);
     expect(view.preview).toBe("Texto do agendado");
     expect(view.scheduledFor).toContain("Vai ao ar em");
     expect(view.pageHtml).toBeNull();
@@ -126,10 +134,10 @@ describe("a prévia do que está na fila", () => {
 
   it("artigo sem conteúdo mostra o corpo; página mostra a própria página", () => {
     expect(
-      scheduledPreviewView(agendado({ type: "ARTICLE", content: null, articleBody: "Corpo" }))
+      scheduledPreviewView(agendado({ type: "ARTICLE", content: null, articleBody: "Corpo" }), t)
         .preview,
     ).toBe("Corpo");
-    expect(scheduledPreviewView(agendado({ content: null, pageHtml: "<p>x</p>" })).preview).toBe(
+    expect(scheduledPreviewView(agendado({ content: null, pageHtml: "<p>x</p>" }), t).preview).toBe(
       "Página agendada",
     );
   });

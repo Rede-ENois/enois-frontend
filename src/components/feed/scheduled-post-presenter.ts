@@ -4,6 +4,7 @@ import { texts } from "@/texts";
 import type { ScheduledPostView } from "@/types/application/feed/scheduled-post-view";
 import type { ScheduledDetailsView } from "@/types/components/feed/scheduled-details-view";
 import type { ScheduledIssue } from "@/types/components/feed/scheduled-issue";
+import type { ScheduledPageLabel } from "@/types/components/feed/scheduled-page-label";
 import type { ScheduledPlan } from "@/types/components/feed/scheduled-plan";
 import type { ScheduledPreviewView } from "@/types/components/feed/scheduled-preview-view";
 
@@ -99,7 +100,10 @@ export function assuntoPorNome(topic: string | null | undefined): string {
 }
 
 /** O texto que vai ao ar, para a prévia: conteúdo, corpo do artigo ou a página. */
-export function scheduledPreviewText(agendado: ScheduledPostView): string {
+export function scheduledPreviewText(
+  agendado: ScheduledPostView,
+  pageLabel: ScheduledPageLabel,
+): string {
   if (agendado.content?.trim()) {
     return agendado.content;
   }
@@ -110,11 +114,19 @@ export function scheduledPreviewText(agendado: ScheduledPostView): string {
 }
 
 /** Tudo que a tela desenha de um agendado da fila vem pronto daqui. */
-export function scheduledDetailsView(agendado: ScheduledPostView): ScheduledDetailsView {
+export function scheduledDetailsView(
+  agendado: ScheduledPostView,
+  pageLabel: ScheduledPageLabel,
+): ScheduledDetailsView {
   const html = agendado.pageHtml ?? null;
   const cssLength = html ? htmlCssLength(html) : 0;
   return {
     key: agendado.id,
+    summary:
+      agendado.content ||
+      (agendado.pageHtml
+        ? pageLabel(texts.feed.composer.scheduledPage)
+        : (agendado.articleBody?.trim() ?? "") || agendado.type),
     scheduledAt: dataHora(agendado.scheduledAt),
     // Em comunidade o assunto vem dela, não da pessoa: a tela diz onde o post vai.
     topic: agendado.communityId
@@ -126,30 +138,41 @@ export function scheduledDetailsView(agendado: ScheduledPostView): ScheduledDeta
     pageHtml: html,
     pageHtmlLabel: htmlLabel(html?.length ?? 0, PAGE_HTML_MAX_LENGTH),
     pageCssLabel: htmlLabel(cssLength, HTML_CSS_MAX_LENGTH),
-    preview: scheduledPreviewText(agendado),
+    preview: scheduledPreviewText(agendado, pageLabel),
     pollOptions: agendado.pollOptions ?? [],
   };
 }
 
-export function scheduledListPresenter(agendados: ScheduledPostView[]): ScheduledDetailsView[] {
-  return agendados.map(scheduledDetailsView);
+export function scheduledListPresenter(
+  agendados: ScheduledPostView[],
+  pageLabel: ScheduledPageLabel,
+): ScheduledDetailsView[] {
+  return agendados.map((agendado) => scheduledDetailsView(agendado, pageLabel));
 }
 
 /** A prévia de um agendado que já está na fila, com o horário escrito para a tela. */
-export function scheduledPreviewView(agendado: ScheduledPostView): ScheduledPreviewView {
-  const detalhe = scheduledDetailsView(agendado);
+export function scheduledPreviewView(
+  agendado: ScheduledPostView,
+  pageLabel: ScheduledPageLabel,
+): ScheduledPreviewView {
+  const detalhe = scheduledDetailsView(agendado, pageLabel);
   return { ...detalhe, scheduledFor: texts.feed.composer.scheduledFor(detalhe.scheduledAt) };
 }
 
 /** A prévia do que o compositor vai agendar agora. */
-export function planView(plan: ScheduledPlan, scheduledFor: string): ScheduledPreviewView {
+export function planView(
+  plan: ScheduledPlan,
+  scheduledFor: string,
+  pageLabel: ScheduledPageLabel,
+): ScheduledPreviewView {
   const pagina = plan.type === "PAGE";
   const cssLength = pagina ? htmlCssLength(plan.pageHtml) : 0;
   return {
     key: "plan",
+    summary: "",
     scheduledFor,
     scheduledAt: "",
-    topic: assuntoPorNome(plan.topic) || "Sem assunto",
+    topic: assuntoPorNome(plan.topic),
     mediaCount: plan.mediaCount > 0 ? plan.mediaCount : null,
     attempts: 0,
     issues: planIssues(plan),

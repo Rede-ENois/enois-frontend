@@ -138,8 +138,8 @@ import { cn } from "@/lib/utils";
 
 import { AppContainer } from "@/components/app-container";
 import {
-  ScheduledPlanReview,
-  ScheduledPostDetails,
+  ScheduledPlanDialog,
+  ScheduledPostList,
   ScheduledPreviewDialog,
 } from "@/components/design-system/scheduled-post-detail";
 import { SaciDuelBanner } from "@/components/events/saci-duel-banner";
@@ -613,7 +613,10 @@ export function Home() {
   });
   const scheduledList = scheduledQuery.data ?? [];
   // Tudo o que a lista desenha dos agendados vem pronto do presenter.
-  const scheduledViews = scheduledListPresenter(scheduledList);
+  const scheduledViews = scheduledListPresenter(
+    scheduledList,
+    (scheduledPage: string) => scheduledPage,
+  );
 
   // Rascunho do compositor (V332): um por conta, em qualquer dispositivo. Salva sozinho
   // enquanto a pessoa escreve; publicar, agendar ou descartar apaga.
@@ -1684,30 +1687,27 @@ export function Home() {
             </form>
           )}
 
-          {/* Prévia antes de agendar (#1194): o que está no compositor e a conferência dele. */}
-          <Dialog open={schedulePreviewOpen} onOpenChange={setSchedulePreviewOpen}>
-            <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle>{texts.feed.composer.scheduledPreview}</DialogTitle>
-
-                <DialogDescription>{scheduleForLabel}</DialogDescription>
-              </DialogHeader>
-
-              <ScheduledPlanReview
-                view={planView(scheduledPlan, scheduleForLabel)}
-                errors={scheduleErrors}
-                pending={schedulePost.isPending}
-                onBack={() => {
-                  scheduleConfirmRef.current = false;
-                  setSchedulePreviewOpen(false);
-                }}
-                onConfirm={() => {
-                  scheduleConfirmRef.current = true;
-                  void schedulePublish();
-                }}
-              />
-            </DialogContent>
-          </Dialog>
+          {/* Prévia antes de agendar e a fila (#1194): o que vai ao ar, a conferência e o detalhe. */}
+          <ScheduledPlanDialog
+            open={schedulePreviewOpen}
+            onOpenChange={setSchedulePreviewOpen}
+            view={planView(
+              scheduledPlan,
+              scheduleForLabel,
+              (scheduledPage: string) => scheduledPage,
+            )}
+            scheduledFor={scheduleForLabel}
+            errors={scheduleErrors}
+            pending={schedulePost.isPending}
+            onBack={() => {
+              scheduleConfirmRef.current = false;
+              setSchedulePreviewOpen(false);
+            }}
+            onConfirm={() => {
+              scheduleConfirmRef.current = true;
+              void schedulePublish();
+            }}
+          />
 
           {scheduledPreview && (
             <ScheduledPreviewDialog
@@ -1717,81 +1717,24 @@ export function Home() {
           )}
 
           {scheduledList.length > 0 && (
-            <section className="surface-card p-4">
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-text-strong">
-                <CalendarClock className="h-4 w-4 text-primary" />
-
-                <>{texts.feed.composer.scheduledTitle(scheduledList.length)}</>
-              </h2>
-
-              <ul className="mt-2 space-y-2">
-                {scheduledViews.map((view, index) => {
-                  const agendado = scheduledList[index]!;
-                  const aberto = agendado.id === scheduledDetail;
-                  return (
-                    <li key={view.key} className="rounded-xl bg-surface-1 px-3 py-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="truncate text-sm text-text-strong">
-                            {agendado.content ||
-                              (agendado.pageHtml
-                                ? texts.feed.composer.scheduledPage
-                                : agendado.type)}
-                          </p>
-
-                          <p className="text-xs text-text-subtle">
-                            {texts.feed.composer.scheduledFor(dataHora(agendado.scheduledAt))}
-                            {agendado.lastError ? ` · ${agendado.lastError}` : ""}
-                          </p>
-                        </div>
-
-                        <div className="flex shrink-0 items-center gap-1">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            className="rounded-full"
-                            aria-expanded={aberto}
-                            onClick={() =>
-                              setScheduledDetail((atual) =>
-                                atual === agendado.id ? null : agendado.id,
-                              )
-                            }
-                          >
-                            {aberto
-                              ? texts.feed.composer.scheduledHide
-                              : texts.feed.composer.scheduledDetails}
-                          </Button>
-
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            className="rounded-full"
-                            title={texts.feed.composer.scheduleCancel}
-                            aria-label={texts.feed.composer.scheduleCancel}
-                            disabled={cancelScheduled.isPending}
-                            onClick={() => cancelScheduled.mutate(agendado.id)}
-                          >
-                            <X className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </div>
-
-                      {aberto && (
-                        <ScheduledPostDetails
-                          view={view}
-                          canceling={cancelScheduled.isPending}
-                          onPreview={() => setScheduledPreview(scheduledPreviewView(agendado))}
-                          onCancel={() => cancelScheduled.mutate(agendado.id)}
-                          onEdit={() => trazerAgendado(agendado)}
-                        />
-                      )}
-                    </li>
+            <ScheduledPostList
+              views={scheduledViews}
+              openId={scheduledDetail}
+              canceling={cancelScheduled.isPending}
+              onToggle={(id) => setScheduledDetail((atual) => (atual === id ? null : id))}
+              onCancel={(id) => cancelScheduled.mutate(id)}
+              onEdit={(view) => {
+                const agendado = scheduledList.find((item) => item.id === view.key);
+                if (agendado) trazerAgendado(agendado);
+              }}
+              onPreview={(view) => {
+                const agendado = scheduledList.find((item) => item.id === view.key);
+                if (agendado)
+                  setScheduledPreview(
+                    scheduledPreviewView(agendado, (scheduledPage: string) => scheduledPage),
                   );
-                })}
-              </ul>
-            </section>
+              }}
+            />
           )}
 
           {professional && (
