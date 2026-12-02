@@ -1,7 +1,9 @@
-import { Fragment, createElement, useEffect, useId, useState } from "react";
+import { Fragment, createElement, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { texts } from "@/texts";
+import type { FigurinhaComunidade } from "@/types/application/figurinhas/figurinha-comunidade";
+import type { PreparoDoArquivo } from "@/types/application/figurinhas/preparo-do-arquivo";
 import type { EmotePickerItem } from "@/types/components/emotes/emote-picker-item";
 import type { EmotePickerTab } from "@/types/components/emotes/emote-picker-tab";
 import type { ListaDoSeletorProps } from "@/types/components/emotes/lista-do-seletor-props";
@@ -166,7 +168,11 @@ export function ListaDoSeletor({
   aoPublicar,
   linhaPublicada,
   onFormularioFechou,
-  onEsquecer,
+  aoEscolherPublicada,
+  aoFechar,
+  aoFecharGaveta,
+  aoPublicarNaGaveta,
+  aoFecharAGaveta,
   protegido = false,
 }: ListaDoSeletorProps) {
   const [busca, setBusca] = useState("");
@@ -204,8 +210,14 @@ export function ListaDoSeletor({
     return () => clearTimeout(timer);
   }, [busca, termo]);
 
+  // Fechada pelo Radix, a lista avisa com a aba que estava à vista (a da próxima abertura) e diz
+  // que fechou — a escolha com a lista aberta fecha por aqui também. A linha da publicada fica: ela
+  // some com a escolha no texto, ou com a gaveta aberta sobre ela e fechada sem publicar.
+  const montadaNaComunidade = abaInicial === "community";
   const mostrarSeletor = (open: boolean) => {
     if (open) return;
+    // A aba à vista, não a do envio: a lista foi montada antes de a gaveta publicar.
+    aoFecharGaveta(aba === "community" ? "community" : "third");
     onAbertoMudou(false);
   };
 
@@ -229,28 +241,39 @@ export function ListaDoSeletor({
   // O formulário de envio é outro diálogo por cima deste. Ele fecha ao publicar: a lista segue
   // aberta, na comunidade, já com a nova figurinha.
   const [envio, setEnvio] = useState(false);
+  // A linha que a gaveta abre mostrando: é ela que sai se a gaveta fechar por fora sem publicar.
+  const linhaAoAbrirGaveta = useRef<string | undefined>(undefined);
   const abrirEnvio = () => {
+    linhaAoAbrirGaveta.current = linhaPublicada?.codigo;
     setEnvio(true);
   };
 
   const escolher = (code: string, thumb?: string) => {
-    // Escolhida, a publicada já vai para o texto: o endereço local dela não fica reservado.
+    // Escolhida, a lista fecha (o diálogo, por fora desta): o aviso chega já com a publicada fora.
+    aoFechar();
+    // Escolhida, a publicada já vai para o texto: a célula dela sai da lista, com o endereço.
     const publicada = publicadas.find((item) => codigoDoSeletor(item.figurinha.codigo) === code);
-    if (publicada) onEsquecer(publicada.figurinha);
+    if (publicada) aoEscolherPublicada(publicada);
     setRecentes(rememberRecentEmote({ code, thumb: thumb ?? null }));
     onSelect(code);
   };
 
-  // Fechado o formulário aberto por cima desta lista, a linha dele sai de cena.
-  const [envioFechado, setEnvioFechado] = useState(false);
-  useEffect(() => {
-    if (envio) {
-      setEnvioFechado(false);
-      return;
-    }
-    if (!envioFechado && linhaPublicada) onFormularioFechou(linhaPublicada.codigo);
-    setEnvioFechado(true);
-  }, [envio, envioFechado, linhaPublicada, onFormularioFechou]);
+  const formularioAoPublicar = (figurinha: FigurinhaComunidade, preparo: PreparoDoArquivo) => {
+    aoPublicarNaGaveta();
+    aoPublicar(figurinha, preparo);
+  };
+  // O formulário fecha sozinho ao publicar (o `aoFechar` logo depois do `aoPublicar`, no mesmo
+  // clique): o que chega aqui é a publicação. Quem fecha a gaveta sem publicar é o Radix, e esse
+  // aviso chega ao antepassado por fora, como o de fechar a lista.
+  const formularioAoFechar = () => setEnvio(false);
+
+  // O Escape, o clique fora e o "Fechar" do Radix derrubam a gaveta por fora: é o antepassado que
+  // sabe se ela publicou, e ele decide o que faz com a linha que ela mostrava.
+  const gavetaFechou = (open: boolean) => {
+    if (open) return;
+    setEnvio(false);
+    aoFecharAGaveta(linhaAoAbrirGaveta.current);
+  };
 
   // As duas grades de catálogo são a mesma view; o que muda é de onde vem a página. As funções são
   // estáveis (module scope), então cada catálogo guarda a própria página e a própria busca.
@@ -425,7 +448,7 @@ export function ListaDoSeletor({
             </Fragment>
           )}
 
-          <Dialog open={envio} onOpenChange={setEnvio}>
+          <Dialog open={envio} onOpenChange={gavetaFechou}>
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>{texts.figurinhas.envio.titulo}</DialogTitle>
@@ -435,7 +458,7 @@ export function ListaDoSeletor({
                 logado={Boolean(getCurrentUserId())}
                 aoPublicar={aoPublicar}
                 linhaPublicada={linhaPublicada}
-                aoFechar={() => setEnvio(false)}
+                aoFechar={formularioAoFechar}
               />
             </DialogContent>
           </Dialog>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { texts } from "@/texts";
 import type { FigurinhaComunidade } from "@/types/application/figurinhas/figurinha-comunidade";
@@ -41,29 +41,42 @@ export function EmotePickerDialog({
   // a próxima abertura começa na comunidade com a nova figurinha na frente da página.
   // Junto vai o arquivo que o navegador acabou de enviar: a lista desenha com ela, sem baixar do
   // servidor uma figurinha que o próprio navegador acabou de mandar.
-  const [publicadas, setPublicadas] = useState<PublicadaNoSeletor[]>([]);
-  // A publicada mais recente, para a linha do formulário desenhar o mesmo endereço da lista.
-  const [ultima, setUltima] = useState<PublicadaNoSeletor | null>(null);
-  const [abaAoAbrir, setAbaAoAbrir] = useState<"third" | "community">("third");
-  const botaoId = useId();
+  // A cabeça do seletor: o que fica guardado entre aberturas e as funções estáveis que a gaveta do
+  // envio (montada fora daqui) e a lista guardam. O state lido dentro da função é o da última
+  // renderização: o efeito escreve o mesmo valor no ref quando pinta, e a lista e a gaveta leem dele
+  // — assim o que chega por uma função guardada antes não volta uma publicação no tempo.
+  const {
+    publicadas,
+    setPublicadas,
+    ultima,
+    setUltima,
+    publicadasRef,
+    abaAoAbrir,
+    setAbaAoAbrir,
+    botaoId,
+  } = useSeletorGuardado();
 
   // Os dois ganchos do seletor são estáveis: quem os chama é a gaveta, montada fora daqui, e ela
   // guarda a versão de onde foram tirados.
-  const aoPublicar = useCallback((figurinha: FigurinhaComunidade, preparo: PreparoDoArquivo) => {
-    setPublicadas((atuais) => [{ figurinha, preparo }, ...atuais]);
-    setUltima({ figurinha, preparo });
-  }, []);
+  const aoPublicar = useCallback(
+    (figurinha: FigurinhaComunidade, preparo: PreparoDoArquivo) => {
+      // O mesmo objeto nos dois lugares: é por identidade que a lista e a linha se reconhecem.
+      const publicada = { figurinha, preparo };
+      setPublicadas((atuais) => [publicada, ...atuais]);
+      setUltima(publicada);
+    },
+    [setPublicadas, setUltima],
+  );
   const onEnviar = useCallback(() => {
     setAbaAoAbrir("community");
     // O envio é a gaveta do `EnviosFlutuantes`, não um diálogo dentro deste: a lista sai de cena
     // e só volta na próxima abertura, já na comunidade.
     setAberto(false);
     onOpenChange?.(false);
-  }, [onOpenChange]);
+  }, [onOpenChange, setAbaAoAbrir]);
 
-  // Fechar o seletor tira da frente dele o que foi publicado nesta sessão — dali em diante quem
-  // mostra a figurinha é o catálogo do servidor. O endereço dos bytes segue com a publicada até ela
-  // sair da lista: criado uma vez, reabrir não cria outro, e fechar sem ver não segura imagem.
+  // Fechar o seletor só o tira de cena: a publicada segue no state (e no endereço dos bytes dela)
+  // até a lista tirá-la — criado uma vez, reabrir não cria outro.
   const fechar = useCallback(() => {
     setAberto(false);
     onOpenChange?.(false);
@@ -87,52 +100,74 @@ export function EmotePickerDialog({
     [ultima],
   );
 
-  // Só a mais recente sobrevive à lista fechada; trocada a rota com ela ainda na mão, o endereço
-  // vai junto no desmonte (e ao substituí-la, se outro caminho não soltou antes).
+  // Trocada a rota com o seletor aberto, o endereço da mais recente iria embora com o diálogo. O
+  // desmonte solta o que ficou; o ref diz o que ainda está vivo, escrito a cada mudança.
+  const vivas = useRef<PublicadaNoSeletor[]>([]);
   useEffect(() => {
-    if (!ultima) return;
-    const { preparo } = ultima;
-    return () => soltarEnderecoDoEnvio(preparo);
-  }, [ultima]);
-
-  // Lista fechada, o que fica é o catálogo do servidor: as publicadas saem da frente dele, e os
-  // bytes dos endereços que ninguém mais desenha vão junto — reabrir pega a figurinha no catálogo.
-  // A mais recente é a exceção: ela ainda tem a linha do formulário, e fica.
-  const esquecer = useCallback(
-    (figurinha: FigurinhaComunidade) => {
-      setPublicadas((atuais) => {
-        const alvo = atuais.find((item) => item.figurinha.id === figurinha.id);
-        if (!alvo) return atuais;
-        // Enquanto a linha do formulário desenha os bytes, o endereço é dela; aqui só sai da lista.
-        if (alvo !== ultima && alvo.figurinha.codigo !== linha?.codigo) {
-          soltarEnderecoDoEnvio(alvo.preparo);
-        }
-        return atuais.filter((item) => item !== alvo);
-      });
+    vivas.current = publicadas;
+  }, [publicadas]);
+  useEffect(
+    () => () => {
+      for (const { preparo } of vivas.current) soltarEnderecoDoEnvio(preparo);
     },
-    [linha, ultima],
+    [],
   );
 
-  const fecharDaLista = useCallback(() => {
-    fechar();
-    setPublicadas((atuais) => {
-      const antigas = atuais.filter((item) => item !== ultima);
-      for (const item of antigas) soltarEnderecoDoEnvio(item.preparo);
-      return ultima ? [ultima] : [];
-    });
-  }, [fechar, ultima]);
-
-  // Fechado o formulário, a mais recente perde a linha; com ela fora da lista também, o endereço
-  // dos bytes dela vai junto.
-  const descartarLinha = useCallback(
-    (codigoPublicado?: string) => {
-      const publicada =
-        ultima ?? publicadas.find((item) => item.figurinha.codigo === codigoPublicado);
-      if (!publicada) return;
-      if (publicada === ultima) setUltima(null);
+  // A publicada fica na lista entre aberturas: fechar o seletor só troca a aba de baixo, e a
+  // próxima abertura começa na comunidade, com ela na frente. O endereço dos bytes só é solto
+  // quando a publicada sai de cena: escolhida no texto, ou a lista fechada com a linha à vista.
+  const aoEscolherPublicada = useCallback(
+    (publicada: PublicadaNoSeletor) => {
       setPublicadas((atuais) => atuais.filter((item) => item !== publicada));
+      soltarEnderecoDoEnvio(publicada.preparo);
     },
-    [publicadas, ultima],
+    [setPublicadas],
+  );
+
+  // Quem fecha é a lista (o "Fechar" dela): fechar não tira a publicada da lista.
+  const aoFechar = useCallback(() => fechar(), [fechar]);
+  // A lista avisa que fechou (o Radix tirou ela da tela, ou a escolha fechou o seletor): o diálogo
+  // some com ela — o Radix não o desmonta sozinho, e a próxima abertura mostraria a lista de antes.
+  const aoAbertoMudou = useCallback((aberto: boolean) => {
+    if (!aberto) setAberto(false);
+  }, []);
+  const lembrarAbertura = useCallback(
+    (aba: "third" | "community") => {
+      setAbaAoAbrir(aba);
+      setAberto(false);
+      onOpenChange?.(false);
+    },
+    [onOpenChange, setAbaAoAbrir],
+  );
+
+  // A lista fechou com a linha de uma publicada à vista (o Radix a tirou, com a gaveta ou sem): é a
+  // publicada que a linha mostrava que sai, e a listagem não espera a próxima abertura para não
+  // desenhá-la.
+  const descartarLinha = useCallback(
+    (codigoDaLinha?: string) => {
+      const alvo = publicadasRef.current.find((item) => item.figurinha.codigo === codigoDaLinha);
+      if (!alvo) return;
+      setPublicadas((atuais) => atuais.filter((item) => item !== alvo));
+      setUltima((atual) => (atual === alvo ? null : atual));
+      soltarEnderecoDoEnvio(alvo.preparo);
+    },
+    [publicadasRef, setPublicadas, setUltima],
+  );
+  // Se a gaveta publicou: a linha que ela abriu com (que a lista guardou ao abrir) sai só quando
+  // ela fecha sem publicar. A gaveta guarda as funções do antepassado de renderizações antigas,
+  // então o estado mora no ref.
+  const daGaveta = useRef({ publicou: false });
+  const publicouNaGaveta = useCallback(() => {
+    daGaveta.current.publicou = true;
+  }, []);
+  // Publicou algo, a publicação fica na lista; fechou com a linha vazia, o que sai é a linha da
+  // publicada anterior que ela estava mostrando.
+  const gavetaFechou = useCallback(
+    (linhaAoAbrir?: string) => {
+      if (linhaAoAbrir && !daGaveta.current.publicou) descartarLinha(linhaAoAbrir);
+      daGaveta.current.publicou = false;
+    },
+    [descartarLinha],
   );
 
   return (
@@ -140,15 +175,19 @@ export function EmotePickerDialog({
       {/* Montada a cada abertura: a próxima começa do começo, na aba que a abertura pedir. */}
       {aberto && (
         <ListaDoSeletor
-          onAbertoMudou={fecharDaLista}
+          onAbertoMudou={aoAbertoMudou}
+          aoFecharGaveta={lembrarAbertura}
+          aoPublicarNaGaveta={publicouNaGaveta}
+          aoFecharAGaveta={gavetaFechou}
           onSelect={onSelect}
           onEnviar={onEnviar}
           abaInicial={abaAoAbrir}
           publicadas={publicadas}
+          aoEscolherPublicada={aoEscolherPublicada}
           aoPublicar={aoPublicar}
           linhaPublicada={linha}
           onFormularioFechou={descartarLinha}
-          onEsquecer={esquecer}
+          aoFechar={aoFechar}
           protegido={protegido}
         />
       )}
@@ -166,3 +205,32 @@ export function EmotePickerDialog({
 }
 
 export { EmotePickerIcon };
+
+/** O que o seletor guarda entre aberturas, com a cópia viva da lista de publicadas. */
+function useSeletorGuardado() {
+  const [publicadas, setPublicadas] = useState<PublicadaNoSeletor[]>([]);
+  // A publicada mais recente, para a linha do formulário desenhar o mesmo endereço da lista.
+  const [ultima, setUltima] = useState<PublicadaNoSeletor | null>(null);
+  // A mesma lista em ref, escrita na pintura: a gaveta e a lista guardam funções daqui de
+  // renderizações anteriores, e o que chega por elas é lido no ref, não no state capturado.
+  const publicadasRef = useRef<PublicadaNoSeletor[]>(publicadas);
+  useEffect(() => {
+    publicadasRef.current = publicadas;
+  }, [publicadas]);
+  const [abaAoAbrir, setAbaAoAbrir] = useState<"third" | "community">("third");
+  const botaoId = useId();
+  // Os setters e o ref são estáveis: entram para o lint, não mudam a função.
+  return useMemo(
+    () => ({
+      publicadas,
+      setPublicadas,
+      ultima,
+      setUltima,
+      publicadasRef,
+      abaAoAbrir,
+      setAbaAoAbrir,
+      botaoId,
+    }),
+    [publicadas, ultima, abaAoAbrir, botaoId],
+  );
+}
