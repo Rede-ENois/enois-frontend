@@ -1691,11 +1691,7 @@ export function Home() {
           <ScheduledPlanDialog
             open={schedulePreviewOpen}
             onOpenChange={setSchedulePreviewOpen}
-            view={planView(
-              scheduledPlan,
-              scheduleForLabel,
-              (scheduledPage: string) => scheduledPage,
-            )}
+            view={planView(scheduledPlan, scheduleForLabel)}
             scheduledFor={scheduleForLabel}
             errors={scheduleErrors}
             pending={schedulePost.isPending}

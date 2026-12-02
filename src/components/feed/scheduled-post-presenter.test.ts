@@ -86,7 +86,7 @@ describe("prévia de quem vai agendar", () => {
   it("plano completo sem erros, com o assunto pelo nome", () => {
     expect(planIssues(plano())).toEqual([]);
     // O assunto aparece pelo nome que a pessoa escolheu, não pela chave.
-    expect(planView(plano(), "Vai ao ar em 01/12", t).topic).toBe(TOPIC_LABELS.TECNOLOGIA);
+    expect(planView(plano(), "Vai ao ar em 01/12").topic).toBe(TOPIC_LABELS.TECNOLOGIA);
   });
 
   it("sem assunto, sem texto e enquete curta barram o agendamento", () => {
@@ -113,11 +113,7 @@ describe("prévia de quem vai agendar", () => {
   });
 
   it("a prévia do plano mostra a página e a conta de HTML/CSS", () => {
-    const view = planView(
-      plano({ type: "PAGE", pageHtml: "<h1>Oi</h1>" }),
-      "Vai ao ar em 01/12",
-      t,
-    );
+    const view = planView(plano({ type: "PAGE", pageHtml: "<h1>Oi</h1>" }), "Vai ao ar em 01/12");
     expect(view.pageHtml).toBe("<h1>Oi</h1>");
     expect(view.pageHtmlLabel).toBe("11 de 200.000");
     expect(view.preview).toBe("");

@@ -108,7 +108,7 @@ export function scheduledPreviewText(
     return agendado.content;
   }
   if (agendado.pageHtml) {
-    return texts.feed.composer.scheduledPage;
+    return pageLabel(texts.feed.composer.scheduledPage);
   }
   return agendado.articleBody?.trim() ?? "";
 }
@@ -160,11 +160,7 @@ export function scheduledPreviewView(
 }
 
 /** A prévia do que o compositor vai agendar agora. */
-export function planView(
-  plan: ScheduledPlan,
-  scheduledFor: string,
-  pageLabel: ScheduledPageLabel,
-): ScheduledPreviewView {
+export function planView(plan: ScheduledPlan, scheduledFor: string): ScheduledPreviewView {
   const pagina = plan.type === "PAGE";
   const cssLength = pagina ? htmlCssLength(plan.pageHtml) : 0;
   return {
