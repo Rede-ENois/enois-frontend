@@ -495,75 +495,56 @@ describe("lista de avisos compartilhada", () => {
     expect(page.hasMoreByTab.novas).toBe(true);
   });
 
-  it("ler um aviso não faz o não lido seguinte sumir de Novas", async () => {
-    // Servidor da lista de não lidos primeiro como o backend (#1215): não lidos antes dos lidos,
-    // cada grupo do mais novo ao mais velho, e o cursor guarda a CHAVE do último aviso entregue
-    // (grupo, instante e id) no momento da entrega. A página seguinte é o que vem depois dessa
-    // chave na ordem de agora, então ler um aviso já entregue não desloca os outros. Duas linhas
-    // por página bastam, porque quem decide o tamanho é o servidor. O Histórico vem vazio para a
-    // união das duas listas não trazer um aviso pulado por outro caminho.
+  it("ler um aviso renova só a primeira página de Novas, e Carregar mais continua do cursor da última página carregada", async () => {
+    // Não pular aviso é garantia do backend (#1215), provada lá; aqui se prova o que o front faz com
+    // o cursor opaco: renovar pede só o topo e não mexe nas páginas de baixo, então a pessoa
+    // continua de onde parou. O servidor é um roteiro: cada cursor devolve a página que o backend
+    // mandaria pelo contrato dele, em que um aviso entregue não lido e lido depois volta uma vez
+    // entre os lidos. A união das listas e a regra do botão têm testes próprios.
     mocks.live.mockReturnValue(true);
-    const rows = ["A", "B", "C", "D", "E"].map((id, index) =>
+    const [a, b, c, d, e] = ["A", "B", "C", "D", "E"].map((id, index) =>
       notice(id, false, `2026-11-0${9 - index}T10:00:00Z`),
     );
-    const keyOf = (row: Notification) => `${row.read ? 1 : 0}|${row.createdAt}|${row.id}`;
-    const comesBefore = (a: string, b: string) => {
-      const [groupA, createdA, idA] = a.split("|");
-      const [groupB, createdB, idB] = b.split("|");
-      if (groupA !== groupB) return groupA < groupB;
-      if (createdA !== createdB) return createdA > createdB;
-      return idA > idB;
+    const readA = { ...a, read: true };
+    const firstPages: PageResponse<Notification>[] = [
+      { items: [a, b], nextCursor: "c1" },
+      { items: [b, c], nextCursor: "c1-depois-da-leitura" },
+    ];
+    const pagesByCursor: Record<string, PageResponse<Notification>> = {
+      c1: { items: [c, d], nextCursor: "c2" },
+      c2: { items: [e, readA], nextCursor: null },
     };
-    let lastNovasCursor: string | null = null;
     vi.mocked(notificationsApi.list).mockImplementation(
       async (cursor, _limit, _context, unreadFirst) => {
         if (!unreadFirst) return { items: [], nextCursor: null };
-        const ordered = rows
-          .map((row) => ({ row, key: keyOf(row) }))
-          .sort((x, y) => (comesBefore(x.key, y.key) ? -1 : 1));
-        const after = cursor
-          ? ordered.filter(({ key }) => comesBefore(cursor.slice(2), key))
-          : ordered;
-        const delivered = after.slice(0, 2);
-        lastNovasCursor =
-          after.length > delivered.length ? `s:${delivered[delivered.length - 1].key}` : null;
-        return { items: delivered.map(({ row }) => row), nextCursor: lastNovasCursor };
+        const scripted = cursor ? pagesByCursor[cursor] : firstPages.shift();
+        if (!scripted) throw new Error(`roteiro sem resposta para o cursor ${String(cursor)}`);
+        return scripted;
       },
     );
+    const novasCursors = () =>
+      mocks.list.mock.calls.filter((call) => call[3] === true).map((call) => call[0]);
+
     await render();
     await act(async () => {
       await page.fetchNextPageOf("novas");
     });
     await flush();
-    mocks.list.mockClear();
 
-    // A pessoa lê A pelo painel: o servidor e o cache marcam A como lido e as listas são renovadas.
-    rows[0] = { ...rows[0], read: true };
+    mocks.list.mockClear();
     await act(async () => {
       markReadInCache(client, "A");
       await refreshNotifications(client);
     });
     await flush();
+    expect(novasCursors()).toEqual([null]);
 
-    const novasCursors = mocks.list.mock.calls
-      .filter((call) => call[3] === true)
-      .map((call) => call[0]);
-    expect(novasCursors).toEqual([null]);
-
-    for (let guard = 0; lastNovasCursor !== null && guard < 5; guard++) {
-      await act(async () => {
-        await page.fetchNextPageOf("novas");
-      });
-      await flush();
-    }
-    expect(lastNovasCursor).toBeNull();
-    expect(page.items.filter((item) => !item.read).map((item) => item.id)).toEqual([
-      "B",
-      "C",
-      "D",
-      "E",
-    ]);
-    expect(page.items.filter((item) => item.id === "A")).toEqual([{ ...rows[0], read: true }]);
+    mocks.list.mockClear();
+    await act(async () => {
+      await page.fetchNextPageOf("novas");
+    });
+    await flush();
+    expect(novasCursors()).toEqual(["c2"]);
   });
 
   it("não consulta enquanto o stream entrega os avisos", async () => {
