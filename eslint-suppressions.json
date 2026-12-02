@@ -231,7 +231,7 @@
   },
   "src/components/notices/admin-notice.tsx": {
     "local/no-front-markup": {
-      "count": 18
+      "count": 17
     }
   },
   "src/components/notifications/notification-preferences-panel.tsx": {
