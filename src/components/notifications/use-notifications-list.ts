@@ -15,6 +15,13 @@ import { useLiteMode } from "@/lib/use-lite-mode";
  */
 export const PAGE_SIZE = 10;
 
+/**
+ * No modo econômico a página é maior: a lista é lida com os NÃO LIDOS primeiro (issue #1147), e
+ * um aviso não lido fora da primeira página é justamente o que deixava a aba "Novas" vazia com o
+ * sino contando.
+ */
+export const LITE_PAGE_SIZE = 30;
+
 /** How many rows the bell previews — sliced from the page it already has, no extra request. */
 export const PREVIEW_SIZE = 10;
 
@@ -32,8 +39,10 @@ export function useNotificationsList(context: InterfaceContext, enabled = true) 
   const pollMs = useInboxPollInterval(NOTIFICATIONS_POLL_MS, lite);
 
   const list = useInfiniteQuery({
-    queryKey: ["notifications", context],
-    queryFn: ({ pageParam }) => notificationsApi.list(pageParam, PAGE_SIZE, context),
+    // O modo econômico muda o tamanho da página; a chave guarda o que já veio, como as outras listas.
+    queryKey: ["notifications", context, lite],
+    queryFn: ({ pageParam }) =>
+      notificationsApi.list(pageParam, lite ? LITE_PAGE_SIZE : PAGE_SIZE, context, true),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     enabled,

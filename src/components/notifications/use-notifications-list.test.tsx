@@ -8,6 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useNotificationsList } from "./use-notifications-list";
 
+const lite = vi.hoisted(() => ({ on: false }));
+vi.mock("@/lib/use-lite-mode", () => ({ useLiteMode: () => lite.on }));
+
 const mocks = vi.hoisted(() => ({ list: vi.fn(), live: vi.fn() }));
 
 /** Intervalo curto de verdade: o teste espera a recarga acontecer, sem relógio falso. */
@@ -95,10 +98,24 @@ describe("lista de avisos compartilhada", () => {
     await render();
 
     expect(mocks.list).toHaveBeenCalledTimes(1);
-    // Dez por página: a lista carrega aos poucos, como o feed e as mensagens.
-    expect(mocks.list).toHaveBeenCalledWith(null, 10, "SOCIAL");
+    // Dez por página: a lista carrega aos poucos, como o feed e as mensagens. `unreadFirst` é o
+    // que faz a aba "Novas" encontrar o aviso não lido que o sino conta (#1147).
+    expect(mocks.list).toHaveBeenCalledWith(null, 10, "SOCIAL", true);
     expect(page.items).toHaveLength(1);
     expect(page.items[0].id).toBe("n1");
+  });
+
+  it("no modo econômico a página é maior, também com os não lidos primeiro", async () => {
+    lite.on = true;
+    mocks.live.mockReturnValue(true);
+    try {
+      await render();
+    } finally {
+      lite.on = false;
+    }
+
+    expect(mocks.list).toHaveBeenCalledTimes(1);
+    expect(mocks.list).toHaveBeenCalledWith(null, 30, "SOCIAL", true);
   });
 
   it("não repete a mesma notificação quando ela aparece em duas páginas", async () => {

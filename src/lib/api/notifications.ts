@@ -7,9 +7,15 @@ import type { InterfaceContext } from "@rede-enois/design-system/domain";
 import { api, buildQuery } from "../api-client";
 
 export const notificationsApi = {
-  /** `context`: notifications of that interface plus the account-wide ones (omitted = all). */
-  list: (cursor?: string | null, limit = 20, context?: InterfaceContext) =>
-    api.get<PageResponse<Notification>>(`/notifications${buildQuery({ cursor, limit, context })}`),
+  /**
+   * `context`: notifications of that interface plus the account-wide ones (omitted = all).
+   * `unreadFirst`: os não lidos vêm antes dos lidos — é o que garante que a aba "Novas" consiga
+   * mostrar tudo o que o sino conta antes de a lista chegar ao fim (#1147).
+   */
+  list: (cursor?: string | null, limit = 20, context?: InterfaceContext, unreadFirst = false) =>
+    api.get<PageResponse<Notification>>(
+      `/notifications${buildQuery({ cursor, limit, context, unreadFirst: unreadFirst || undefined })}`,
+    ),
 
   /** Unread count per area, for the menu and dock signals (same `context` filter as `list`). */
   unreadSummary: (context?: InterfaceContext) =>

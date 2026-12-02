@@ -772,9 +772,11 @@ export function Home() {
   /**
    * Depois de publicar de fato: se a publicação foi ao feed profissional, a lista corporativa na
    * tela também confere a primeira página (o refresh da publicação cobre o feed em que ela está).
+   * A oferta do LinkedIn é da identidade profissional — replicada, o post social conta com ela
+   * desde que o servidor espelhe (#1248: o espelho depende do conteúdo, que aqui já existe).
    */
-  const handlePublished = async (postId: string | null, corporate: boolean) => {
-    if (!corporate) return;
+  const handlePublished = async (postId: string | null, corporate: boolean, replicated = false) => {
+    if (!corporate && !replicated) return;
     try {
       const linked = await authApi.oauthProviders();
       if (postId && linked.some((l) => l.provider === "LINKEDIN")) {
@@ -783,6 +785,7 @@ export function Home() {
     } catch {
       // sem a checagem, simplesmente não oferta — a publicação no énois já aconteceu
     }
+    if (!corporate) return;
     const key = feedQueryKey("CORPORATE", undefined, undefined);
     void queryClient.invalidateQueries({ queryKey: key });
   };
@@ -806,8 +809,9 @@ export function Home() {
     publishingRef.current = true;
     const formData = new FormData(event.currentTarget);
     setPublishError(null);
-    // Publicação replicada sai como BUSINESS: é o tipo que o perfil profissional assina e o que
-    // o feed corporativo lista (#723).
+    // Publicação replicada sai no tipo escolhido, no feed social, e o servidor cria o espelho
+    // BUSINESS no feed profissional (#723, #1248): mandar BUSINESS daqui publicava só no
+    // profissional e nada aparecia no perfil social.
     const replicada = crossPosting;
     try {
       let mediaIds: string[] = [];
@@ -816,7 +820,7 @@ export function Home() {
       }
       const result = await createPost.mutateAsync({
         content: pageMode ? "" : content,
-        type: replicada ? "BUSINESS" : resolvedPostType,
+        type: resolvedPostType,
         mediaIds,
         mediaSpoiler,
         ...(pageMode ? { pageHtml } : {}),
@@ -825,6 +829,7 @@ export function Home() {
         mentionedUserIds: pageMode ? [] : mentionedUserIds,
         topic,
         website: String(formData.get("website") ?? ""),
+        ...(replicada ? { alsoCorporate: true } : {}),
       });
       if (result.failure !== null) {
         throw result.failure;
@@ -843,7 +848,7 @@ export function Home() {
       // Publicou: o rascunho não tem mais o que guardar.
       setRascunhoSalvoEm(null);
       void feedApi.discardDraft().catch(() => {});
-      void handlePublished(created?.id ?? null, postType === "BUSINESS" || replicada);
+      void handlePublished(created?.id ?? null, postType === "BUSINESS", replicada);
     } catch (err) {
       // Replicar sem perfil profissional ativo: a oferta desmarcou (o post segue no feed social
       // ao enviar de novo); qualquer outro erro fica na mensagem da publicação.
