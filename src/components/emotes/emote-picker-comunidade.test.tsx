@@ -438,6 +438,28 @@ describe("Seletor de figurinhas: comunidade e envio", () => {
     expect(celulas()).not.toContain("nova");
   });
 
+  it("o diálogo desmontado solta o endereço das publicadas que a lista ainda desenhava", async () => {
+    criarEnderecoLocal.mockClear();
+    fecharEnderecoLocal.mockClear();
+    await renderizar();
+    await esperarAte(() => celulas().includes("rei"));
+    await publicarDeMentira();
+
+    const daNova = () =>
+      [...document.querySelectorAll<HTMLImageElement>("img")].map((img) => img.src);
+    expect(daNova().some((src) => src.startsWith("blob:"))).toBe(true);
+    const soltos = () => fecharEnderecoLocal.mock.calls.map(([url]) => url);
+
+    // Com o seletor fechado — trocar a linha do tempo derruba o diálogo — a publicada continua na
+    // lista guardada, e o endereço dela só vai embora com o diálogo.
+    await fecharClicando();
+    await act(async () => root?.unmount());
+    root = null;
+
+    expect(soltos()).toHaveLength(1);
+    expect(soltos()[0]).toContain("blob:");
+  });
+
   it("quem não entrou vê o envio do mesmo jeito: o formulário é que pede o login", async () => {
     vi.mocked(getCurrentUserId).mockReturnValue(null);
     await renderizar();
