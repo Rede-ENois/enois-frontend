@@ -8,6 +8,10 @@ export type ScheduledPostView = {
   type: string;
   content?: string | null;
   pageHtml?: string | null;
+  articleBody?: string | null;
+  topic?: string | null;
+  pollOptions?: string[] | null;
+  mediaCount?: number;
   communityId?: string | null;
   scheduledAt: string;
   createdAt: string;

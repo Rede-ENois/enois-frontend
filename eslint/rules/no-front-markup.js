@@ -3,11 +3,19 @@
 // props are how layout and styling leak back into the app, so they are refused here. Legacy code
 // that predates this rule lives in eslint-suppressions.json and may only shrink.
 
+// The design system's own views cannot import the design system (circular package): files here
+// draw components of the design system, and only the public API exports them.
+const DESIGN_SYSTEM_DIR = "/src/components/design-system/";
+
 // The document shell in src/routes/__root.tsx has to render these; nothing else may.
 const DOCUMENT_ELEMENTS = new Set(["html", "head", "body", "meta", "link", "script", "title"]);
 
 function normalizeFilename(filename) {
   return filename.replaceAll("\\", "/");
+}
+
+function isDesignSystemView(filename) {
+  return normalizeFilename(filename).includes(DESIGN_SYSTEM_DIR);
 }
 
 function isRootRoute(filename) {
@@ -39,6 +47,7 @@ export default {
   },
 
   create(context) {
+    if (isDesignSystemView(context.filename)) return {};
     const rootRoute = isRootRoute(normalizeFilename(context.filename));
 
     return {

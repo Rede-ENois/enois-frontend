@@ -21,6 +21,9 @@ import type { CreatePostInput } from "@/types/application/feed/create-post-input
 import type { FeedPage } from "@/types/application/feed/feed-page";
 import type { FeedTab } from "@/types/application/feed/feed-tab";
 import type { PostView } from "@/types/application/feed/post-view";
+import type { ScheduledPostView } from "@/types/application/feed/scheduled-post-view";
+import type { ScheduledPlan } from "@/types/components/feed/scheduled-plan";
+import type { ScheduledPreviewView } from "@/types/components/feed/scheduled-preview-view";
 import type { ComposerActionProps } from "@/types/routes/feed/composer-action-props";
 import type { HomeTab } from "@/types/routes/feed/home-tab";
 import type { MediaItem } from "@/types/routes/feed/media-item";
@@ -134,11 +137,22 @@ import { useMediaUpload } from "@/lib/use-media-upload";
 import { cn } from "@/lib/utils";
 
 import { AppContainer } from "@/components/app-container";
+import {
+  ScheduledPlanDialog,
+  ScheduledPostList,
+  ScheduledPreviewDialog,
+} from "@/components/design-system/scheduled-post-detail";
 import { SaciDuelBanner } from "@/components/events/saci-duel-banner";
 import { SaciSpot } from "@/components/events/saci-spot";
 import { CompanyPromptCard } from "@/components/feed/company-prompt-card";
 import { PostTypePicker } from "@/components/feed/post-type-picker";
 import { ProfessionalComposerNotice } from "@/components/feed/professional-composer-notice";
+import {
+  planIssues,
+  planView,
+  scheduledListPresenter,
+  scheduledPreviewView,
+} from "@/components/feed/scheduled-post-presenter";
 import { TodayGamesCard } from "@/components/games/today-games-card";
 import { HtmlEditor } from "@/components/html-editor";
 import { LinkedInSyncPrompt } from "@/components/linkedin-sync-prompt";
@@ -498,6 +512,12 @@ export function Home() {
   // Agendamento: o post fica na fila do backend e só entra no feed na hora marcada.
   const [schedulingOpen, setSchedulingOpen] = useState(false);
   const [scheduleAt, setScheduleAt] = useState("");
+  // Agendado aberto no detalhe (#1194) e a prévia em tela cheia.
+  const [scheduledDetail, setScheduledDetail] = useState<string | null>(null);
+  const [scheduledPreview, setScheduledPreview] = useState<ScheduledPreviewView | null>(null);
+  // A prévia do que vai ser agendado: o "Agendar" do diálogo chega com `scheduleConfirmRef`.
+  const [schedulePreviewOpen, setSchedulePreviewOpen] = useState(false);
+  const scheduleConfirmRef = useRef(false);
   const [showScrollTop, setShowScrollTop] = useState(false);
   // Publicar também no feed profissional (#723): a mesma publicação sai como BUSINESS assinada
   // pelo perfil profissional. A oferta só existe fora da interface profissional (lá tudo já vai
@@ -550,6 +570,16 @@ export function Home() {
   const [pollMultipleChoice, setPollMultipleChoice] = useState(false);
   const [pollEndsAt, setPollEndsAt] = useState<string | undefined>(undefined);
   const pollMode = resolvedPostType === "POLL";
+  // O plano que vai sair do compositor agora: é ele que a prévia confere antes do envio.
+  const scheduledPlan: ScheduledPlan = {
+    type: resolvedPostType,
+    draft,
+    pageHtml,
+    articleBody,
+    topic,
+    pollOptions: pollMode ? normalizePollOptions(pollOptions) : [],
+    mediaCount: media.length,
+  };
   const currentType =
     availableTypes.find((option) => option.id === resolvedPostType) ?? availableTypes[0];
   const fileRef = useRef<HTMLInputElement>(null);
@@ -582,6 +612,11 @@ export function Home() {
     staleTime: 60_000,
   });
   const scheduledList = scheduledQuery.data ?? [];
+  // Tudo o que a lista desenha dos agendados vem pronto do presenter.
+  const scheduledViews = scheduledListPresenter(
+    scheduledList,
+    (scheduledPage: string) => scheduledPage,
+  );
 
   // Rascunho do compositor (V332): um por conta, em qualquer dispositivo. Salva sozinho
   // enquanto a pessoa escreve; publicar, agendar ou descartar apaga.
@@ -709,6 +744,39 @@ export function Home() {
     onError: (error) => toast(error.message, "error"),
   });
 
+  const scheduleErrors = planIssues(scheduledPlan).filter(
+    (issue) => issue.level === "error",
+  ).length;
+  const scheduleForLabel = scheduleAt
+    ? texts.feed.composer.scheduledFor(dataHora(new Date(scheduleAt).toISOString()))
+    : "";
+
+  /**
+   * Trazer o agendado para o compositor (#1194): o texto, o tipo, a página/artigo e a enquete
+   * voltam aos campos como foram guardados; a fila solta o original e a pessoa agenda de novo.
+   */
+  const trazerAgendado = (agendado: ScheduledPostView) => {
+    const tipo = agendado.type as PostView["type"];
+    const disponivel = availableTypes.some((option) => option.id === tipo) ? tipo : "INSIGHT";
+    postTypeSelecionado.current = disponivel;
+    setPostType(disponivel);
+    setDraft(agendado.content ?? "");
+    setArticleBody(agendado.articleBody ?? "");
+    setPageHtml(agendado.pageHtml ?? "");
+    setPollOptions(
+      agendado.pollOptions && agendado.pollOptions.length > 0 ? agendado.pollOptions : ["", ""],
+    );
+    if (agendado.topic) setTopic(agendado.topic);
+    setCrossPost(false);
+    setScheduledDetail(null);
+    setComposerOpen(true);
+    if (tipo !== disponivel) toast(texts.feed.composer.tipoIndisponivel, "error");
+    if (!agendado.topic && !agendado.communityId)
+      toast(texts.feed.composer.agendadoSemAssunto, "error");
+    if ((agendado.mediaCount ?? 0) > 0) toast(texts.feed.composer.agendadoComAnexos, "error");
+    cancelScheduled.mutate(agendado.id);
+  };
+
   const schedulePublish = async () => {
     if (!mediaReady) return;
     const content = draft.trim();
@@ -718,6 +786,12 @@ export function Home() {
     const scheduledOptions = normalizePollOptions(pollOptions);
     if (pollMode && scheduledOptions.length < POLL_MIN_OPTIONS) return;
     if (!scheduleAt) return;
+    // Primeiro clique: a prévia. O segundo, já com ela à vista, agenda de verdade.
+    if (!scheduleConfirmRef.current) {
+      setSchedulePreviewOpen(true);
+      return;
+    }
+    setSchedulePreviewOpen(false);
 
     setPublishError(null);
     try {
@@ -758,6 +832,8 @@ export function Home() {
       setPollOptions(["", ""]);
       setScheduleAt("");
       setSchedulingOpen(false);
+      scheduleConfirmRef.current = false;
+      setSchedulePreviewOpen(false);
       // Agendou: o rascunho não tem mais o que guardar.
       setRascunhoSalvoEm(null);
       void feedApi.discardDraft().catch(() => {});
@@ -1616,48 +1692,50 @@ export function Home() {
             </form>
           )}
 
+          {/* Prévia antes de agendar e a fila (#1194): o que vai ao ar, a conferência e o detalhe. */}
+          <ScheduledPlanDialog
+            open={schedulePreviewOpen}
+            onOpenChange={setSchedulePreviewOpen}
+            view={planView(scheduledPlan, scheduleForLabel)}
+            scheduledFor={scheduleForLabel}
+            errors={scheduleErrors}
+            pending={schedulePost.isPending}
+            onBack={() => {
+              scheduleConfirmRef.current = false;
+              setSchedulePreviewOpen(false);
+            }}
+            onConfirm={() => {
+              scheduleConfirmRef.current = true;
+              void schedulePublish();
+            }}
+          />
+
+          {scheduledPreview && (
+            <ScheduledPreviewDialog
+              view={scheduledPreview}
+              onClose={() => setScheduledPreview(null)}
+            />
+          )}
+
           {scheduledList.length > 0 && (
-            <section className="surface-card p-4">
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-text-strong">
-                <CalendarClock className="h-4 w-4 text-primary" />
-
-                <>{texts.feed.composer.scheduledTitle(scheduledList.length)}</>
-              </h2>
-
-              <ul className="mt-2 space-y-2">
-                {scheduledList.map((agendado) => (
-                  <li
-                    key={agendado.id}
-                    className="flex items-start justify-between gap-2 rounded-xl bg-surface-1 px-3 py-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm text-text-strong">
-                        {agendado.content ||
-                          (agendado.pageHtml ? texts.feed.composer.scheduledPage : agendado.type)}
-                      </p>
-
-                      <p className="text-xs text-text-subtle">
-                        {texts.feed.composer.scheduledFor(dataHora(agendado.scheduledAt))}
-                        {agendado.lastError ? ` · ${agendado.lastError}` : ""}
-                      </p>
-                    </div>
-
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      className="rounded-full"
-                      title={texts.feed.composer.scheduleCancel}
-                      aria-label={texts.feed.composer.scheduleCancel}
-                      disabled={cancelScheduled.isPending}
-                      onClick={() => cancelScheduled.mutate(agendado.id)}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <ScheduledPostList
+              views={scheduledViews}
+              openId={scheduledDetail}
+              canceling={cancelScheduled.isPending}
+              onToggle={(id) => setScheduledDetail((atual) => (atual === id ? null : id))}
+              onCancel={(id) => cancelScheduled.mutate(id)}
+              onEdit={(view) => {
+                const agendado = scheduledList.find((item) => item.id === view.key);
+                if (agendado) trazerAgendado(agendado);
+              }}
+              onPreview={(view) => {
+                const agendado = scheduledList.find((item) => item.id === view.key);
+                if (agendado)
+                  setScheduledPreview(
+                    scheduledPreviewView(agendado, (scheduledPage: string) => scheduledPage),
+                  );
+              }}
+            />
           )}
 
           {professional && (
