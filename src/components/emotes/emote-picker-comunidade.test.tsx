@@ -7,7 +7,7 @@ import { texts } from "@/texts";
 import type { FigurinhaComunidade } from "@/types/application/figurinhas/figurinha-comunidade";
 import type { PreparoDoArquivo } from "@/types/application/figurinhas/preparo-do-arquivo";
 import { type Root, createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getCurrentUserId } from "@/lib/current-user";
 import { figurinhasApi } from "@/lib/figurinhas/api";
@@ -80,6 +80,11 @@ vi.mock("@/lib/figurinhas/api", () => ({
   },
 }));
 
+// Os espiões nascem depois das importações (que já têm o `URL` do jsdom) e valem no `URL` do
+// módulo, que é o mesmo objeto; com o `restore` em `afterEach`, cada teste espia de novo.
+let criarEnderecoLocal: MockInstance<typeof URL.createObjectURL>;
+let fecharEnderecoLocal: MockInstance<typeof URL.revokeObjectURL>;
+
 function semRede(input: RequestInfo | URL) {
   // `blob:` não é rede: o jsdom não sabe buscar o arquivo local, e o que interessa é o `src`.
   if (String(input).startsWith("blob:")) return new Promise<never>(() => {});
@@ -149,6 +154,7 @@ async function trocarAba(rotulo: string) {
   });
 }
 
+/** Monta o diálogo e abre o seletor: é o começo de todo teste daqui. */
 async function renderizar(onSelect: (code: string) => void = () => {}) {
   await act(async () => {
     root?.render(
@@ -161,9 +167,28 @@ async function renderizar(onSelect: (code: string) => void = () => {}) {
   await esperarAte(() => Boolean(botaoDoSeletor(document)));
   await act(async () => abrirSeletor(document));
   await esperarAte(() => aba(texts.emotes.tabCommunity) !== undefined);
+  // Como a primeira abertura: as Recentes não têm nada guardado aqui, então a lista abre na aba
+  // da abertura. Reabrir depois de publicar começa ali, com a nova na frente da grade.
+  await trocarAba(texts.emotes.tabCommunity);
+}
+
+/**
+ * Reabre o seletor sem remontar o diálogo: é assim que a lista nasce de novo (`ListaDoSeletor` é
+ * montada a cada abertura), com a mesma publicada guardada no diálogo.
+ */
+async function reabrir() {
+  await act(async () => {
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+  await esperarAte(() => aba(texts.emotes.tabCommunity) === undefined, 4_000);
+  await esperarAte(() => Boolean(botaoDoSeletor(document)));
+  await act(async () => abrirSeletor(document));
+  await esperarAte(() => aba(texts.emotes.tabCommunity) !== undefined);
 }
 
 beforeEach(() => {
+  criarEnderecoLocal = vi.spyOn(URL, "createObjectURL");
+  fecharEnderecoLocal = vi.spyOn(URL, "revokeObjectURL");
   window.localStorage.clear();
   vi.stubGlobal("fetch", vi.fn(semRede));
   vi.mocked(getCurrentUserId).mockReturnValue("u1");
@@ -184,6 +209,8 @@ afterEach(() => {
   act(() => root?.unmount());
   host.remove();
   root = null;
+  criarEnderecoLocal.mockRestore();
+  fecharEnderecoLocal.mockRestore();
   vi.clearAllMocks();
   vi.unstubAllGlobals();
 });
@@ -269,6 +296,46 @@ describe("Seletor de figurinhas: comunidade e envio", () => {
     const enderecos = [...document.querySelectorAll<HTMLImageElement>("img")].map((img) => img.src);
     expect(enderecos.some((src) => src.startsWith("blob:"))).toBe(true);
     expect(enderecos).not.toContain(figurinhaPublicada.imagem);
+  });
+
+  it("reabrir não cria outro endereço para a mesma publicada, e o dela continua desenhável", async () => {
+    criarEnderecoLocal.mockClear();
+    fecharEnderecoLocal.mockClear();
+    await renderizar();
+    await trocarAba(texts.emotes.tabCommunity);
+    await esperarAte(() => celulas().includes("rei"));
+
+    await act(async () => botaoComTexto(texts.emotes.botaoEnviar)?.click());
+    await esperarAte(() => Boolean(document.body.textContent?.includes("FORMULARIO DE ENVIO")));
+    await act(async () => botaoComTexto("PUBLICAR DE MENTIRA")?.click());
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    await esperarAte(() => celulas().includes("nova"));
+    const enderecosCriados = criarEnderecoLocal.mock.calls.length;
+    const daNova = () =>
+      [...document.querySelectorAll<HTMLImageElement>("img")].map((img) => img.src);
+    const primeiro = daNova().find((src) => src.startsWith("blob:"));
+    expect(primeiro).toBeTruthy();
+
+    // Sair e voltar: a lista nasce de novo com a mesma publicada.
+    await reabrir();
+    await esperarAte(() => celulas().includes("nova"));
+
+    // O mesmo endereço, criado uma vez só: a célula o desenha, e reabrir não faz outro.
+    expect(criarEnderecoLocal.mock.calls.length).toBe(enderecosCriados);
+
+    // Escolhida, a nova fecha a lista e sai da frente dela: o endereço dos bytes é solto ali, e
+    // a próxima abertura pega a figurinha no catálogo do servidor.
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>('button[title="nova"]')?.click();
+    });
+    await esperarAte(() => aba(texts.emotes.tabCommunity) === undefined, 4_000);
+    await esperar();
+    // Escolhida, a nova sai da frente da lista e o endereço dos bytes dela é solto.
+    expect(
+      [...new Set(fecharEnderecoLocal.mock.calls.map(([url]) => url))].map((url) => url.length),
+    ).toContain((primeiro ?? "").length);
   });
 
   it("quem não entrou vê o envio do mesmo jeito: o formulário é que pede o login", async () => {

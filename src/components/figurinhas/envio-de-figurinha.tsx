@@ -14,11 +14,7 @@ import { Button, EmptyState, useToast } from "@rede-enois/design-system/ui";
 
 import { figurinhasApi } from "@/lib/figurinhas/api";
 import { CODIGO_COMUNIDADE, decidirEnvio, publicarFigurinha } from "@/lib/figurinhas/load";
-import {
-  desenhavel,
-  prepararArquivo,
-  recorteComoFigurinha,
-} from "@/lib/figurinhas/preparo-do-arquivo";
+import { prepararArquivo, recorteComoFigurinha } from "@/lib/figurinhas/preparo-do-arquivo";
 
 /**
  * O que dizer para cada recusa: a local (`sintomaDoArquivo`) e a do servidor, pelo código. O
@@ -88,7 +84,12 @@ function motivoDoEnvio(permissao: EnvioPermitido): string {
  * sozinho (GIF e SVG entram como vêm, sem recorte). `aoPublicar` deixa o seletor mostrar a nova na
  * hora, sem esperar o cache expirar, e `aoFechar` fecha o formulário aberto por cima dele.
  */
-export function EnvioDeFigurinha({ logado, aoPublicar, aoFechar }: EnvioDeFigurinhaProps) {
+export function EnvioDeFigurinha({
+  logado,
+  aoPublicar,
+  linhaPublicada,
+  aoFechar,
+}: EnvioDeFigurinhaProps) {
   const [imagem, setImagem] = useState<PreparoDoArquivo | null>(null);
   // A imagem escolhida enquanto o recorte está aberto: o recorte é que vira a figurinha.
   const [recorte, setRecorte] = useState<{ blob: Blob; src: string } | null>(null);
@@ -96,10 +97,6 @@ export function EnvioDeFigurinha({ logado, aoPublicar, aoFechar }: EnvioDeFiguri
   const [nome, setNome] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  // O que já é a figurinha, no navegador: o código e a imagem vinda dos bytes enviados.
-  const [publicada, setPublicada] = useState<{ codigo: string; nome: string; src: string } | null>(
-    null,
-  );
   const [seletor, setSeletor] = useState(0);
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -112,13 +109,6 @@ export function EnvioDeFigurinha({ logado, aoPublicar, aoFechar }: EnvioDeFiguri
     staleTime: 60_000,
   });
   const permissao = decidirEnvio(consultaDaPermissao.data);
-
-  // A figurinha recém-publicada é desenhada do arquivo enviado, não do endereço do servidor:
-  // baixá-la do bucket é o que demorava, e os bytes são exatamente a mesma imagem.
-  useEffect(() => {
-    if (!publicada) return;
-    return () => URL.revokeObjectURL(publicada.src);
-  }, [publicada]);
 
   // A URL do recorte vive enquanto ele está aberto; trocar ou fechar solta o objeto.
   useEffect(() => {
@@ -162,11 +152,6 @@ export function EnvioDeFigurinha({ logado, aoPublicar, aoFechar }: EnvioDeFiguri
       setErro(MENSAGENS[resultado.erro] ?? texts.figurinhas.envio.falhou);
       return;
     }
-    setPublicada({
-      codigo: resultado.figurinha.codigo,
-      nome: resultado.figurinha.nome,
-      src: URL.createObjectURL(desenhavel(resultado.preparo)),
-    });
     toast(texts.figurinhas.envio.publicado, "success");
     setImagem(null);
     setCodigo("");
@@ -257,11 +242,11 @@ export function EnvioDeFigurinha({ logado, aoPublicar, aoFechar }: EnvioDeFiguri
         onAbrirDiretrizes={() => void navigate({ to: "/diretrizes" })}
         onEntrar={() => void navigate({ to: "/entrar", search: { tab: "login" } })}
       >
-        {publicada && (
+        {linhaPublicada && (
           <FigurinhaComunidadeRow
-            codigo={publicada.codigo}
-            nome={publicada.nome}
-            imagem={publicada.src}
+            codigo={linhaPublicada.codigo}
+            nome={linhaPublicada.nome}
+            imagem={linhaPublicada.imagem}
           />
         )}
       </FigurinhaComunidadeEnvio>

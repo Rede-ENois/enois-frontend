@@ -2,8 +2,6 @@ import { Fragment, createElement, useEffect, useId, useState } from "react";
 import type { ReactNode } from "react";
 
 import { texts } from "@/texts";
-import type { FigurinhaComunidade } from "@/types/application/figurinhas/figurinha-comunidade";
-import type { PreparoDoArquivo } from "@/types/application/figurinhas/preparo-do-arquivo";
 import type { EmotePickerItem } from "@/types/components/emotes/emote-picker-item";
 import type { EmotePickerTab } from "@/types/components/emotes/emote-picker-tab";
 import type { ListaDoSeletorProps } from "@/types/components/emotes/lista-do-seletor-props";
@@ -24,17 +22,17 @@ import {
   TabsTrigger,
 } from "@rede-enois/design-system/ui";
 
-import { resolveCdnUrl } from "@/lib/api/media";
 import { getCurrentUserId } from "@/lib/current-user";
-import { emoteImageUrl, emotesApi } from "@/lib/emotes/api";
+import { emotesApi } from "@/lib/emotes/api";
 import { filterEnoisEmojis, getEnoisEmojiSrc } from "@/lib/emotes/enois-pack";
 import { loadRecentEmotes, rememberRecentEmote } from "@/lib/emotes/recent-emotes";
 import { EMOTES_POR_PAGINA, useCatalogoDoSeletor, useEmoteIndex } from "@/lib/emotes/use-emotes";
 import { paginaDaComunidade } from "@/lib/figurinhas/pagina-da-comunidade";
-import { desenhavel } from "@/lib/figurinhas/preparo-do-arquivo";
 import { FIGURINHAS_POR_PAGINA } from "@/lib/figurinhas/use-figurinhas";
 
 import { EnvioDeFigurinha } from "@/components/figurinhas/envio-de-figurinha";
+
+import { codigoDoSeletor, comDesenho, figurinhaDoSeletor } from "./enderecos-do-envio";
 
 /** Pausa da busca: sem ela, cada tecla vira uma página nova no backend. */
 const ESPERA_DA_BUSCA = 250;
@@ -149,65 +147,6 @@ const paginaDeTerceiros = (page: number, termo: string) =>
 const paginaDaComunidadeSeletor = (page: number, termo: string) =>
   paginaDaComunidade(page, termo, FIGURINHAS_POR_PAGINA);
 
-/** O código do seletor sem os dois-pontos é o que o campo de escrita insere. */
-const codigoDoSeletor = (codigo: string) => codigo.replace(/^:|:$/g, "");
-
-/**
- * A figurinha recém-publicada já no formato da grade (o código cru, sem dois-pontos). O `src` é o
- * endereço local dos bytes que subiram; a célula sabe desenhá-lo sem passar pelo CDN. O endereço
- * é guardado pelo código, e não criado a cada desenho: um `blob:` novo por render é vazamento.
- */
-const figurinhaDoSeletor = ({
-  figurinha,
-  preparo,
-}: {
-  figurinha: FigurinhaComunidade;
-  preparo: PreparoDoArquivo;
-}) => {
-  let url = enderecosPorCodigo.get(figurinha.codigo);
-  if (!url) {
-    url = URL.createObjectURL(desenhavel(preparo));
-    enderecosLocais.set(url, preparo.mimeType);
-    enderecosPorCodigo.set(figurinha.codigo, url);
-  }
-  return { code: codigoDoSeletor(figurinha.codigo), src: url };
-};
-
-/**
- * Endereços que o navegador montou para um arquivo que ele já tem, com o tipo do arquivo: só eles
- * podem ir para `<img src>` sem passar por `resolveCdnUrl` (que manda caminho relativo ao CDN e
- * transformaria a figurinha recém-enviada num 404). A célula continua os conferindo antes de usar.
- */
-const enderecosLocais = new Map<string, string>();
-const enderecosPorCodigo = new Map<string, string>();
-
-// Listas abertas agora: os endereços das publicadas só são soltos quando a última fecha (a gaveta
-// de envio fecha a dela, e a próxima abertura faz os seus).
-let listasAbertas = 0;
-
-/**
- * A imagem da célula, ou `undefined` quando ela não pode ir para o `src` como está. O `blob:` só
- * passa quando é deste seletor e do tipo de imagem que o envio aceita — um `blob:` de origem
- * desconhecida nos dados do catálogo não vira `src`.
- */
-const desenhoDaCelula = (src?: string): string | undefined => {
-  if (!src) return undefined;
-  if (!src.startsWith("blob:")) return resolveCdnUrl(emoteImageUrl(src));
-  const tipo = enderecosLocais.get(src);
-  return tipo?.startsWith("image/") ? src : undefined;
-};
-
-/**
- * A imagem que a grade desenha. O catálogo de terceiros já vem com o caminho do proxy; a figurinha
- * da comunidade é uma mídia do site, que passa por `resolveCdnUrl` como em qualquer outro lugar
- * (com o CDN configurado, o arquivo é pedido no próprio CDN).
- */
-const comDesenho = (itens: { code: string; src?: string }[]): EmotePickerItem[] =>
-  itens.map((item) => ({
-    code: item.code,
-    src: desenhoDaCelula(item.src),
-  }));
-
 /**
  * A caixa aberta do seletor: busca, abas, a grade e o rodapé. Monta a cada abertura — fechar e
  * abrir de novo começa do começo, não no meio de uma busca antiga.
@@ -225,6 +164,9 @@ export function ListaDoSeletor({
   abaInicial,
   publicadas,
   aoPublicar,
+  linhaPublicada,
+  onFormularioFechou,
+  onEsquecer,
   protegido = false,
 }: ListaDoSeletorProps) {
   const [busca, setBusca] = useState("");
@@ -262,18 +204,6 @@ export function ListaDoSeletor({
     return () => clearTimeout(timer);
   }, [busca, termo]);
 
-  // Os endereços das publicadas vivem enquanto houver uma lista aberta.
-  useEffect(() => {
-    listasAbertas += 1;
-    return () => {
-      listasAbertas -= 1;
-      if (listasAbertas > 0) return;
-      for (const url of enderecosLocais.keys()) URL.revokeObjectURL(url);
-      enderecosLocais.clear();
-      enderecosPorCodigo.clear();
-    };
-  }, []);
-
   const mostrarSeletor = (open: boolean) => {
     if (open) return;
     onAbertoMudou(false);
@@ -304,9 +234,23 @@ export function ListaDoSeletor({
   };
 
   const escolher = (code: string, thumb?: string) => {
+    // Escolhida, a publicada já vai para o texto: o endereço local dela não fica reservado.
+    const publicada = publicadas.find((item) => codigoDoSeletor(item.figurinha.codigo) === code);
+    if (publicada) onEsquecer(publicada.figurinha);
     setRecentes(rememberRecentEmote({ code, thumb: thumb ?? null }));
     onSelect(code);
   };
+
+  // Fechado o formulário aberto por cima desta lista, a linha dele sai de cena.
+  const [envioFechado, setEnvioFechado] = useState(false);
+  useEffect(() => {
+    if (envio) {
+      setEnvioFechado(false);
+      return;
+    }
+    if (!envioFechado && linhaPublicada) onFormularioFechou(linhaPublicada.codigo);
+    setEnvioFechado(true);
+  }, [envio, envioFechado, linhaPublicada, onFormularioFechou]);
 
   // As duas grades de catálogo são a mesma view; o que muda é de onde vem a página. As funções são
   // estáveis (module scope), então cada catálogo guarda a própria página e a própria busca.
@@ -490,6 +434,7 @@ export function ListaDoSeletor({
               <EnvioDeFigurinha
                 logado={Boolean(getCurrentUserId())}
                 aoPublicar={aoPublicar}
+                linhaPublicada={linhaPublicada}
                 aoFechar={() => setEnvio(false)}
               />
             </DialogContent>

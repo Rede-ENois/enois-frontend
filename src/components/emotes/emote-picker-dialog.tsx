@@ -1,11 +1,13 @@
-import { useCallback, useId, useState } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
 
 import { texts } from "@/texts";
 import type { FigurinhaComunidade } from "@/types/application/figurinhas/figurinha-comunidade";
 import type { PreparoDoArquivo } from "@/types/application/figurinhas/preparo-do-arquivo";
 import type { EmotePickerDialogProps } from "@/types/components/emotes/emote-picker-dialog-props";
+import type { PublicadaNoSeletor } from "@/types/components/emotes/publicada-no-seletor";
 import { EmotePickerIcon, EmotePickerTriggerButton } from "@rede-enois/design-system/domain";
 
+import { enderecoDoEnvio, soltarEnderecoDoEnvio } from "./enderecos-do-envio";
 import { ListaDoSeletor } from "./lista-do-seletor";
 
 /**
@@ -39,19 +41,18 @@ export function EmotePickerDialog({
   // a próxima abertura começa na comunidade com a nova figurinha na frente da página.
   // Junto vai o arquivo que o navegador acabou de enviar: a lista desenha com ela, sem baixar do
   // servidor uma figurinha que o próprio navegador acabou de mandar.
-  const [publicadas, setPublicadas] = useState<
-    { figurinha: FigurinhaComunidade; preparo: PreparoDoArquivo }[]
-  >([]);
+  const [publicadas, setPublicadas] = useState<PublicadaNoSeletor[]>([]);
+  // A publicada mais recente, para a linha do formulário desenhar o mesmo endereço da lista.
+  const [ultima, setUltima] = useState<PublicadaNoSeletor | null>(null);
   const [abaAoAbrir, setAbaAoAbrir] = useState<"third" | "community">("third");
   const botaoId = useId();
 
   // Os dois ganchos do seletor são estáveis: quem os chama é a gaveta, montada fora daqui, e ela
   // guarda a versão de onde foram tirados.
-  const aoPublicar = useCallback(
-    (figurinha: FigurinhaComunidade, preparo: PreparoDoArquivo) =>
-      setPublicadas((atuais) => [{ figurinha, preparo }, ...atuais]),
-    [],
-  );
+  const aoPublicar = useCallback((figurinha: FigurinhaComunidade, preparo: PreparoDoArquivo) => {
+    setPublicadas((atuais) => [{ figurinha, preparo }, ...atuais]);
+    setUltima({ figurinha, preparo });
+  }, []);
   const onEnviar = useCallback(() => {
     setAbaAoAbrir("community");
     // O envio é a gaveta do `EnviosFlutuantes`, não um diálogo dentro deste: a lista sai de cena
@@ -60,26 +61,86 @@ export function EmotePickerDialog({
     onOpenChange?.(false);
   }, [onOpenChange]);
 
+  // Fechar o seletor tira da frente dele o que foi publicado nesta sessão — dali em diante quem
+  // mostra a figurinha é o catálogo do servidor. O endereço dos bytes segue com a publicada até ela
+  // sair da lista: criado uma vez, reabrir não cria outro, e fechar sem ver não segura imagem.
+  const fechar = useCallback(() => {
+    setAberto(false);
+    onOpenChange?.(false);
+  }, [onOpenChange]);
+
   const abrir = () => {
     setAberto(true);
     onOpenChange?.(true);
   };
-  const fechar = () => {
-    setAberto(false);
-    onOpenChange?.(false);
-  };
+
+  // A linha "publicada" desenha os bytes que subiram, não o endereço do servidor.
+  const linha = useMemo(
+    () =>
+      ultima
+        ? {
+            codigo: ultima.figurinha.codigo,
+            nome: ultima.figurinha.nome,
+            imagem: enderecoDoEnvio(ultima.preparo),
+          }
+        : undefined,
+    [ultima],
+  );
+
+  // Lista fechada, o que fica é o catálogo do servidor: as publicadas saem da frente dele, e os
+  // bytes dos endereços que ninguém mais desenha vão junto — reabrir pega a figurinha no catálogo.
+  // A mais recente é a exceção: ela ainda tem a linha do formulário, e fica.
+  const esquecer = useCallback(
+    (figurinha: FigurinhaComunidade) => {
+      setPublicadas((atuais) => {
+        const alvo = atuais.find((item) => item.figurinha.id === figurinha.id);
+        if (!alvo) return atuais;
+        // Enquanto a linha do formulário desenha os bytes, o endereço é dela; aqui só sai da lista.
+        if (alvo !== ultima && alvo.figurinha.codigo !== linha?.codigo) {
+          soltarEnderecoDoEnvio(alvo.preparo);
+        }
+        return atuais.filter((item) => item !== alvo);
+      });
+    },
+    [linha, ultima],
+  );
+
+  const fecharDaLista = useCallback(() => {
+    fechar();
+    setPublicadas((atuais) => {
+      const antigas = atuais.filter((item) => item !== ultima);
+      for (const item of antigas) soltarEnderecoDoEnvio(item.preparo);
+      return ultima ? [ultima] : [];
+    });
+  }, [fechar, ultima]);
+
+  // Fechado o formulário, a mais recente perde a linha; com ela fora da lista também, o endereço
+  // dos bytes dela vai junto.
+  const descartarLinha = useCallback(
+    (codigoPublicado?: string) => {
+      const publicada =
+        ultima ?? publicadas.find((item) => item.figurinha.codigo === codigoPublicado);
+      if (!publicada) return;
+      if (publicada === ultima) setUltima(null);
+      setPublicadas((atuais) => atuais.filter((item) => item !== publicada));
+    },
+    [publicadas, ultima],
+  );
 
   return (
     <>
       {/* Montada a cada abertura: a próxima começa do começo, na aba que a abertura pedir. */}
       {aberto && (
         <ListaDoSeletor
-          onAbertoMudou={fechar}
+          onAbertoMudou={fecharDaLista}
           onSelect={onSelect}
           onEnviar={onEnviar}
           abaInicial={abaAoAbrir}
           publicadas={publicadas}
           aoPublicar={aoPublicar}
+          linhaPublicada={linha}
+          onFormularioFechou={descartarLinha}
+          onEsquecer={esquecer}
           protegido={protegido}
         />
       )}
