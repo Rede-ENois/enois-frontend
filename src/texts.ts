@@ -4012,7 +4012,6 @@ export const texts = {
   },
   /** Aviso da plataforma publicado por um admin (faixa e/ou popup). */
   notices: {
-    bannerLabel: "Aviso",
     close: "Fechar aviso",
     closeButton: "Entendi",
     dialogDescription: "Aviso publicado pela equipe do Énóis.",
@@ -5013,6 +5012,16 @@ export const texts = {
    */
   wrapped: {
     seoTitle: "Seu Énóis Wrapped · Énóis",
+    // A casca "sem dados" também recebe a conta fora do público da retrospectiva (administradora
+    // ou sem e-mail verificado). A tela não pode dizer que a pessoa não publicou nada — só que a
+    // retrospectiva não foi montada para ela.
+    semDadosTitulo: "O seu Énóis Wrapped não foi montado para esta conta",
+    semDadosTexto:
+      "A retrospectiva é montada para as contas da rede com e-mail verificado. Nesta conta ela não é gerada.",
+    // A leitura põe a conta na frente da fila; o resultado sai na madrugada seguinte, dentro da
+    // janela (00:00 às 05:00), de 1º de dezembro a 1º de janeiro.
+    naoProntaTexto:
+      "A sua retrospectiva ainda não foi gerada. Quem abre é posto na frente da fila: ela aparece por aqui depois da próxima madrugada (00:00 às 05:00). Não precisa ficar recarregando.",
     title: "Seu Énóis Wrapped",
     subtitle: "A sua retrospectiva do ano no Énóis.",
     shareTitle: "Meu Énóis Wrapped",

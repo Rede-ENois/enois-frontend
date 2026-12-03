@@ -924,7 +924,7 @@ export function Home() {
       // Publicou: o rascunho não tem mais o que guardar.
       setRascunhoSalvoEm(null);
       void feedApi.discardDraft().catch(() => {});
-      void handlePublished(created?.id ?? null, postType === "BUSINESS", replicada);
+      void handlePublished(created?.id ?? null, postType === "BUSINESS", crossPost);
     } catch (err) {
       // Replicar sem perfil profissional ativo: a oferta desmarcou (o post segue no feed social
       // ao enviar de novo); qualquer outro erro fica na mensagem da publicação.

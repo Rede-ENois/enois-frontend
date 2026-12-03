@@ -11,6 +11,8 @@ export const notificationsApi = {
    * `context`: notifications of that interface plus the account-wide ones (omitted = all).
    * `unreadFirst`: os não lidos vêm antes dos lidos — é o que garante que a aba "Novas" consiga
    * mostrar tudo o que o sino conta antes de a lista chegar ao fim (#1147).
+   * `cursor` é opaco: repasse o `nextCursor` recebido. Com `unreadFirst` é um cursor por chave,
+   * que guarda o último aviso entregue, então ler um aviso já carregado não desloca os seguintes.
    */
   list: (cursor?: string | null, limit = 20, context?: InterfaceContext, unreadFirst = false) =>
     api.get<PageResponse<Notification>>(

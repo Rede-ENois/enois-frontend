@@ -189,16 +189,18 @@ describe("detalhe do agendado (#1194)", () => {
   };
 
   // Abre o detalhe do agendado e espera o re-render: a lista pode chegar num tique depois do
-  // mount, então o clique é repetido até o detalhe aparecer.
+  // mount, então o clique é repetido até o detalhe aparecer. A espera é relógio de verdade (o
+  // runner do CI é mais lento que o tique falso), com um teto curto por tentativa.
   const aberto = async () => {
-    for (let tentativa = 0; tentativa < 20; tentativa += 1) {
-      if (host.querySelector('[data-testid="scheduled-recheck"]')) return;
-      if (botao(host, texts.feed.composer.scheduledDetails)) {
+    const conferido = () => Boolean(host.querySelector('[data-testid="scheduled-recheck"]'));
+    const detalhes = () => botao(host, texts.feed.composer.scheduledDetails);
+    for (let tentativa = 0; tentativa < 20 && !conferido(); tentativa += 1) {
+      detalhes()?.click();
+      for (let espera = 0; espera < 25 && !conferido(); espera += 1) {
         await act(async () => {
-          botao(host, texts.feed.composer.scheduledDetails)!.click();
+          await new Promise((resolve) => setTimeout(resolve, 20));
         });
       }
-      await act(async () => {});
     }
   };
 
@@ -287,6 +289,16 @@ describe("prévia antes de agendar (#1194)", () => {
   };
 
   const escrever = async (testId: string, valor: string) => {
+    // O compositor monta no efeito do mount: sob carga no runner ele chega depois do primeiro tique.
+    for (
+      let espera = 0;
+      espera < 50 && !host.querySelector(`[data-testid="${testId}"]`);
+      espera += 1
+    ) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+    }
     const campo = host.querySelector<HTMLTextAreaElement>(`[data-testid="${testId}"]`);
     expect(campo).not.toBeNull();
     const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
