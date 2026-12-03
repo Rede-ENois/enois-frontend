@@ -57,16 +57,24 @@ async function renderizar() {
 }
 
 describe("faixa do aviso", () => {
-  it("não põe o rótulo 'Aviso' ao lado do HTML que o admin publicou", async () => {
+  it("é só o HTML que o admin publicou: sem rótulo, sem botão de fechar e sem moldura", async () => {
     await renderizar();
 
     const quadro = host.querySelector("iframe");
     expect(quadro).toBeTruthy();
     // O conteúdo do aviso é o HTML do autor, dentro do quadro isolado (o jsdom não desenha o
-    // `srcdoc`); a faixa não tem texto do app, só o botão de fechar.
+    // `srcdoc`); a faixa não tem texto do app nem botão.
     expect(quadro?.getAttribute("srcdoc")).toContain("RETROSPECTIVA É NÓIS 2026");
-    const fechar = host.querySelector("button");
-    expect(fechar?.getAttribute("aria-label")).toBe(texts.notices.close);
-    expect(host.textContent?.trim()).toBe("");
+    expect(host.querySelector("button")).toBeNull();
+    // Sem borda, fundo ou cantos do app: só o quadro transparente em cima da página.
+    expect(host.querySelector("iframe")?.className).toContain("border-0 bg-transparent");
+  });
+
+  it("o quadro é a faixa inteira", async () => {
+    await renderizar();
+
+    // O quadro já nasce `w-full`: a faixa não tem coluna lateral nem largura máxima própria.
+    expect(host.querySelector("iframe")?.className).toContain("w-full");
+    expect(host.querySelector("iframe")?.className).not.toContain("h-12");
   });
 });

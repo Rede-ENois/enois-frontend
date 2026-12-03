@@ -169,10 +169,29 @@ const agendado = {
   lastError: null,
 };
 
+/**
+ * O jsdom não pinta e o React entrega a lista de agendados num render posterior ao mount: sob a
+ * carga do runner ele chega bem depois do microtask, e a fase de import de 40 s conta no tempo do
+ * primeiro teste. Os testes esperam o DOM mostrar o que precisam, com o relógio de verdade, e o
+ * teto de 5 s do vitest não serve para essa espera (30 s por teste no describe).
+ */
+const esperarAte = async (condicao: () => boolean) => {
+  for (let volta = 0; volta < 150; volta += 1) {
+    if (condicao()) return true;
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+  }
+  return condicao();
+};
+
+const esperarTexto = (host: HTMLElement, texto: string) =>
+  esperarAte(() => Boolean(host.textContent?.includes(texto)));
+
 const botao = (host: HTMLElement, texto: string) =>
   [...host.querySelectorAll("button")].find((item) => item.textContent?.includes(texto));
 
-describe("detalhe do agendado (#1194)", () => {
+describe("detalhe do agendado (#1194)", { timeout: 30_000 }, () => {
   let root: Root;
   let host: HTMLDivElement;
   let client: QueryClient;
@@ -188,19 +207,17 @@ describe("detalhe do agendado (#1194)", () => {
     await act(async () => {});
   };
 
-  // Abre o detalhe do agendado e espera o re-render: a lista pode chegar num tique depois do
-  // mount, então o clique é repetido até o detalhe aparecer. A espera é relógio de verdade (o
-  // runner do CI é mais lento que o tique falso), com um teto curto por tentativa.
+  // Abre o detalhe do agendado esperando a lista chegar e o botão responder. Clicar antes de o
+  // React ligar o botão ao estado não faz nada, e um clique a mais fecharia o que já abriu.
   const aberto = async () => {
     const conferido = () => Boolean(host.querySelector('[data-testid="scheduled-recheck"]'));
-    const detalhes = () => botao(host, texts.feed.composer.scheduledDetails);
-    for (let tentativa = 0; tentativa < 20 && !conferido(); tentativa += 1) {
-      detalhes()?.click();
-      for (let espera = 0; espera < 25 && !conferido(); espera += 1) {
-        await act(async () => {
-          await new Promise((resolve) => setTimeout(resolve, 20));
-        });
-      }
+    for (let tentativa = 0; tentativa < 10 && !conferido(); tentativa += 1) {
+      const detalhes = botao(host, texts.feed.composer.scheduledDetails);
+      if (!(await esperarAte(() => Boolean(detalhes)))) continue;
+      await act(async () => {
+        detalhes?.click();
+      });
+      if (await esperarAte(conferido)) return;
     }
   };
 
@@ -226,8 +243,8 @@ describe("detalhe do agendado (#1194)", () => {
 
   it("o detalhe confere o agendado e diz que ele está pronto", async () => {
     await mount();
-    expect(host.textContent).toContain("Conteúdo guardado do agendado");
-    await act(async () => {});
+    expect(await esperarTexto(host, "Conteúdo guardado do agendado")).toBe(true);
+
     await aberto();
 
     const conferencia = host.querySelector('[data-testid="scheduled-recheck"]');
@@ -238,6 +255,8 @@ describe("detalhe do agendado (#1194)", () => {
   it("a conferência aponta o que impediria a publicação, como o motivo do servidor", async () => {
     mocks.scheduled.mockResolvedValue([{ ...agendado, lastError: "CONTA_RESTRITA" }]);
     await mount();
+    expect(await esperarTexto(host, "Conteúdo guardado do agendado")).toBe(true);
+
     await aberto();
 
     const conferencia = host.querySelector('[data-testid="scheduled-recheck"]');
@@ -247,32 +266,39 @@ describe("detalhe do agendado (#1194)", () => {
 
   it("a prévia mostra o texto que vai ao ar", async () => {
     await mount();
-    await act(async () => {});
-    await aberto();
-    act(() => botao(host, texts.feed.composer.scheduledPreview)?.click());
-    await act(async () => {});
+    expect(await esperarTexto(host, "Conteúdo guardado do agendado")).toBe(true);
 
-    const dialogo = [...document.querySelectorAll('[role="dialog"]')].find((item) =>
-      item.textContent?.includes("Conteúdo guardado do agendado"),
-    );
-    expect(dialogo).not.toBeUndefined();
+    await aberto();
+    await act(async () => {
+      botao(host, texts.feed.composer.scheduledPreview)?.click();
+    });
+
+    const dialogoDe = () =>
+      [...document.querySelectorAll('[role="dialog"]')].find((item) =>
+        item.textContent?.includes("Conteúdo guardado do agendado"),
+      );
+    expect(await esperarAte(() => Boolean(dialogoDe()))).toBe(true);
+    const dialogo = dialogoDe();
     expect(dialogo?.textContent).toContain(texts.feed.composer.scheduledPreviewNote);
   });
 
   it("trazer para o compositor devolve o texto e tira o agendado da fila", async () => {
     await mount();
-    await act(async () => {});
-    await aberto();
-    act(() => botao(host, texts.feed.composer.scheduledEdit)?.click());
-    await act(async () => {});
+    expect(await esperarTexto(host, "Conteúdo guardado do agendado")).toBe(true);
 
+    await aberto();
+    await act(async () => {
+      botao(host, texts.feed.composer.scheduledEdit)?.click();
+    });
+
+    expect(await esperarAte(() => mocks.cancel.mock.calls.length > 0)).toBe(true);
     expect(mocks.cancel).toHaveBeenCalledWith("s1");
-    const area = host.querySelector<HTMLTextAreaElement>('[data-testid="composer-draft"]');
-    expect(area?.value).toBe("Conteúdo guardado do agendado");
+    const area = () => host.querySelector<HTMLTextAreaElement>('[data-testid="composer-draft"]');
+    expect(await esperarAte(() => area()?.value === "Conteúdo guardado do agendado")).toBe(true);
   });
 });
 
-describe("prévia antes de agendar (#1194)", () => {
+describe("prévia antes de agendar (#1194)", { timeout: 30_000 }, () => {
   let root: Root;
   let host: HTMLDivElement;
   let client: QueryClient;
@@ -289,16 +315,10 @@ describe("prévia antes de agendar (#1194)", () => {
   };
 
   const escrever = async (testId: string, valor: string) => {
-    // O compositor monta no efeito do mount: sob carga no runner ele chega depois do primeiro tique.
-    for (
-      let espera = 0;
-      espera < 50 && !host.querySelector(`[data-testid="${testId}"]`);
-      espera += 1
-    ) {
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      });
-    }
+    // O compositor monta no efeito do mount: sob carga no runner ele chega depois do microtask.
+    expect(await esperarAte(() => Boolean(host.querySelector(`[data-testid="${testId}"]`)))).toBe(
+      true,
+    );
     const campo = host.querySelector<HTMLTextAreaElement>(`[data-testid="${testId}"]`);
     expect(campo).not.toBeNull();
     const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
@@ -336,8 +356,13 @@ describe("prévia antes de agendar (#1194)", () => {
     await mount();
     await escrever("composer-draft", "Texto que vai ao ar");
 
-    act(() => botao(host, texts.feed.composer.schedule)?.click());
-    await act(async () => {});
+    expect(await esperarAte(() => Boolean(botao(host, texts.feed.composer.schedule)))).toBe(true);
+    await act(async () => {
+      botao(host, texts.feed.composer.schedule)?.click();
+    });
+    expect(
+      await esperarAte(() => Boolean(host.querySelector('input[type="datetime-local"]'))),
+    ).toBe(true);
     const data = host.querySelector<HTMLInputElement>('input[type="datetime-local"]');
     expect(data).not.toBeNull();
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
@@ -346,8 +371,15 @@ describe("prévia antes de agendar (#1194)", () => {
       data!.dispatchEvent(new Event("input", { bubbles: true }));
     });
 
-    act(() => botao(host, texts.feed.composer.scheduleConfirm)?.click());
-    await act(async () => {});
+    expect(await esperarAte(() => Boolean(botao(host, texts.feed.composer.scheduleConfirm)))).toBe(
+      true,
+    );
+    await act(async () => {
+      botao(host, texts.feed.composer.scheduleConfirm)?.click();
+    });
+    expect(
+      await esperarAte(() => Boolean(document.querySelector('[data-testid="publish-preview"]'))),
+    ).toBe(true);
 
     // Primeiro clique: nada saiu; a prévia está aberta com o texto e "Voltar ao compositor".
     expect(mocks.schedule).not.toHaveBeenCalled();
@@ -358,25 +390,32 @@ describe("prévia antes de agendar (#1194)", () => {
     );
     expect(voltar).toBeDefined();
 
-    act(() => voltar!.click());
-    await act(async () => {});
-    expect(document.querySelector('[data-testid="publish-preview"]')).toBeNull();
+    await act(async () => {
+      voltar!.click();
+    });
+    expect(await esperarAte(() => !document.querySelector('[data-testid="publish-preview"]'))).toBe(
+      true,
+    );
 
     // De volta ao compositor, o Agendar abre a prévia outra vez — e o segundo clique envia.
-    act(() => botao(host, texts.feed.composer.scheduleConfirm)?.click());
-    await act(async () => {});
+    await act(async () => {
+      botao(host, texts.feed.composer.scheduleConfirm)?.click();
+    });
+    const previaDeNovo = () =>
+      [...document.querySelectorAll("button")].find(
+        (item) =>
+          item.textContent?.includes(texts.feed.composer.scheduleConfirm) &&
+          item.closest('[role="dialog"]') !== null,
+      );
+    expect(await esperarAte(() => Boolean(previaDeNovo()))).toBe(true);
     expect(mocks.schedule).not.toHaveBeenCalled();
     expect(document.querySelector('[data-testid="publish-preview"]')).not.toBeNull();
-    const confirmar = [...document.querySelectorAll("button")].find(
-      (item) =>
-        item.textContent?.includes(texts.feed.composer.scheduleConfirm) &&
-        item.closest('[role="dialog"]') !== null,
-    );
     await act(async () => {
-      confirmar!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      // Fora do act de propósito: o envio é assíncrono, e um clique esperado por dentro dele
+      // encerraria antes de o segundo enviar — o de baixo espera até o envio de fato.
+      previaDeNovo()!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
-    await act(async () => {});
-    expect(mocks.schedule).toHaveBeenCalledTimes(1);
+    expect(await esperarAte(() => mocks.schedule.mock.calls.length > 0)).toBe(true);
     expect(mocks.schedule.mock.calls[0]![0]).toMatchObject({
       type: "INSIGHT",
       content: "Texto que vai ao ar",

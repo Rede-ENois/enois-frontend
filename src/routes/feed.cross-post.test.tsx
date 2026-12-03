@@ -89,14 +89,26 @@ vi.mock("@/components/feed/post-type-picker", () => ({
   PostTypePicker: (props: { value?: string; onChange: (type: string) => void }) => {
     const { onChange } = props;
     return (
-      <button
-        type="button"
-        data-testid="pick-type"
-        onClick={() => {
-          mocks.postType.value = "PROJECT";
-          onChange("PROJECT");
-        }}
-      />
+      <>
+        <button
+          type="button"
+          data-testid="pick-type"
+          onClick={() => {
+            mocks.postType.value = "PROJECT";
+            onChange("PROJECT");
+          }}
+        />
+
+        {/* Tipo fora dos dois feeds: a oferta continua marcada, mas não há o que replicar. */}
+        <button
+          type="button"
+          data-testid="pick-type-sem-espelho"
+          onClick={() => {
+            mocks.postType.value = "PERGUNTA";
+            onChange("PERGUNTA");
+          }}
+        />
+      </>
     );
   },
 }));
@@ -275,5 +287,23 @@ describe("publicar também no feed profissional", () => {
     expect(mocks.create).toHaveBeenCalledTimes(2);
     expect(mocks.create.mock.calls[1]![0]).toMatchObject({ type: "INSIGHT" });
     expect(mocks.create.mock.calls[1]![0]).not.toHaveProperty("alsoCorporate");
+  });
+
+  it("marcada e o tipo sai dos dois feeds: sem espelho, nem alsoCorporate nem oferta de LinkedIn", async () => {
+    mocks.oauthProviders.mockResolvedValue([{ provider: "LINKEDIN" }]);
+    await mount();
+    await write("insight do dia");
+    // Marca primeiro, para a mudança de tipo acontecer com o checkbox já ligado.
+    await act(async () => checkbox()!.click());
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>('[data-testid="pick-type-sem-espelho"]')!.click(),
+    );
+
+    await submit();
+
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(mocks.create.mock.calls[0]![0]).toHaveProperty("type");
+    expect(mocks.create.mock.calls[0]![0]).not.toHaveProperty("alsoCorporate");
+    expect(mocks.oauthProviders).not.toHaveBeenCalled();
   });
 });
