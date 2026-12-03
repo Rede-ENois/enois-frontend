@@ -53,11 +53,20 @@ diz o que será feito e como será provado; sem ela, a PR volta sem revisão.
 git fetch upstream && git checkout -b feat/minha-mudanca upstream/qa
 ```
 
-5. Siga o [`docs/desenvolvimento.md`](docs/desenvolvimento.md) (como rodar, lint, testes, design
-   system) e certifique-se de que lint, typecheck, testes e build estão verdes.
-6. Commite em português, no imperativo e com escopo — `fix(blog): o post do blog abre, com conteúdo
-e ações` — e suba a branch.
-7. Abra a PR contra **`qa`** (o fluxo é `feature` → `qa` → `main`), com o template do tipo da
+5. Instale e rode o projeto. O `node_modules` vem do GitHub Packages e pede um token com
+   `read:packages`; o dev precisa do backend no ar.
+
+   ```bash
+   export NODE_AUTH_TOKEN=ghp_seu_token   # token com read:packages
+   npm install
+   npm run dev
+   ```
+
+6. Antes de abrir a PR, leia a seção [Antes de abrir a PR](docs/desenvolvimento.md#antes-de-abrir-a-pr) de `docs/desenvolvimento.md`
+   e deixe lint, typecheck, testes e build verdes.
+7. Commite em português, no imperativo e com escopo — `fix(blog): o post do blog abre, com conteúdo e ações`
+   — e suba a branch.
+8. Abra a PR contra **`qa`** (o fluxo é `feature` → `qa` → `main`), com o template do tipo da
    mudança (`feature.md`, `fix.md` ou `chore.md`). Descreva **como você verificou**: "roda" não é
    verificação. Se a mudança aparece na tela, diga no navegador o que você viu.
 
