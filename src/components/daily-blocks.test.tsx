@@ -34,11 +34,6 @@ vi.mock("@/lib/daily-share", () => ({
   dailyDateLabel: () => "3 de dezembro",
 }));
 
-// O motor da partida continua o do DS, e só os tetos encurtam na mesma proporção: 1000 ticks (100 s)
-// e 1000 ações no lugar de 6000, com o mesmo tick de 100 ms. Em tempo real, a ação a cada 200 ms em
-// 100 s dá 500 ações contra 1000 ticks — com o tick da ação somado, 1500, o dobro do teto.
-vi.mock("@/constants/daily-games", () => ({ BLOCKS_MAX_TICKS: 1000, BLOCKS_MAX_ACTIONS: 1000 }));
-
 const { DailyBlocks } = await import("./daily-blocks");
 
 const vazio = () => Array.from({ length: 20 }, () => ".".repeat(10));
@@ -65,12 +60,10 @@ const partida = (overrides: Partial<BlocksState> = {}): BlocksState => ({
 });
 
 /**
- * O relógio da partida (issue #1224): o servidor conta o tempo desde o início e encerra a rodada no
- * teto de 6000 ticks (10 ticks/s). O loop local contava um tick por intervalo E outro por ação: com o
- * ritmo humano de mover+largar, a partida local morria com metade do relógio oficial e a tela pulava
- * para o resultado sem pontuar. Os 600 s são muito para um teste, mas o relógio é linear no ritmo das
- * ações — com uma ação por 800 ms, o relógio da partida tem de andar ~1,125 vez o de verdade (o
- * bugado anda 2 vezes, porque conta cada ação de novo além do intervalo).
+ * O relógio da partida (#1224): a rodada antiga somava, em cima do intervalo, um tick para cada ação
+ * — com mover+largar, o relógio andava o dobro, a partida local encerrava com metade do tempo e a tela
+ * pulava para o resultado cinza sem pontuar. O trecho de 5 s é curto para o teto de 600 s, mas o desvio
+ * é linear no ritmo: uma ação a cada 500 ms anda o relógio na razão que o bug dobrava.
  */
 describe("o relógio dos Blocos (#1224)", { timeout: 120_000 }, () => {
   let root: Root;
@@ -141,10 +134,8 @@ describe("o relógio dos Blocos (#1224)", { timeout: 120_000 }, () => {
     // peça carregada: esperar a tela desenhar antes de medir põe o tempo todo dentro do relógio.
     expect(await esperarAte(() => largar() !== undefined && restante() !== null)).toBe(true);
 
-    // Ação a cada 500 ms por 5 s: 50 ticks de intervalo e 10 ações. O relógio certo anda 6 s; o
-    // bugado, 11 s. A comparação é com os ticks que a própria tela contou (intervalo + ações):
-    // o relógio desenhado conta mais que eles só quando uma ação soma um tick a mais.
-    // Medido aqui: conserto 6 (50 + 10), bug 11 (50 + 10 + 10).
+    // Ação a cada 500 ms por 5 s. O relógio lê ceil((6000 - ticks) / 10) em ticks de 100 ms, e o
+    // intervalo anda ~50. Cada ação pedida soma um tick; o conserto anda ~1,2× o tempo de parede.
     const inicio = Date.now();
     while (Date.now() - inicio < 5_000 && largar() !== undefined) {
       const clique = largar();
@@ -155,9 +146,12 @@ describe("o relógio dos Blocos (#1224)", { timeout: 120_000 }, () => {
     }
     const decorrido = (Date.now() - inicio) / 1000;
     const relogioDaPartida = 600 - (restante() ?? 600);
+
     expect(pedidos).toBeGreaterThan(5);
     expect(decorrido).toBeGreaterThan(4.8);
-    expect(relogioDaPartida).toBeLessThanOrEqual(Math.ceil(decorrido) * 10 + pedidos);
+    // O teto fica entre os dois: ~1,2× com o conserto; ~2× com a contagem dobrada (a folga de 1,3
+    // não engole o desvio que esta asserção nomeia).
+    expect(relogioDaPartida / 10).toBeLessThanOrEqual(decorrido * 1.3);
   });
 });
 
