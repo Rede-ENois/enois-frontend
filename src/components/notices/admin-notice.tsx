@@ -8,7 +8,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@rede-enois/design-system/ui";
-import { X } from "lucide-react";
 
 import {
   dismissNotice,
@@ -21,46 +20,22 @@ import { SandboxedHtmlFrame } from "@/components/post/sandboxed-html-frame";
 
 import { useAdminNotice } from "./use-admin-notice";
 
-/** Faixa: aparece em toda tela ate a pessoa fechar, porque quem nao rola a pagina nao ve o popup. */
+/**
+ * Faixa: ocupa a largura livre da casca, logo abaixo do cabeçalho, e cresce até o HTML que o admin
+ * publicou. Ela não cobra um clique para fechar — o aviso ao lado do conteúdo já é dispensável com
+ * um X — e não tem moldura: o fundo e a forma são do HTML do autor. Quem quer um aviso que some é
+ * o MODAL.
+ */
 export function AdminNoticeBanner() {
   const notice = useAdminNotice();
-  const [closed, setClosed] = useState(false);
 
-  if (
-    !notice ||
-    !noticeShowsBanner(notice.surface) ||
-    closed ||
-    isNoticeDismissed("banner", notice)
-  ) {
-    return null;
-  }
-
-  const fechar = () => {
-    dismissNotice("banner", notice);
-    setClosed(true);
-  };
+  if (!notice || !noticeShowsBanner(notice.surface)) return null;
 
   return (
-    <div className="border-b border-border-soft bg-primary-soft">
-      <div className="mx-auto flex max-w-7xl items-center gap-2 pl-1.5 sm:pl-3">
-        {/* O HTML do aviso ocupa a faixa inteira: o rotulo "Aviso" ao lado espremia o conteudo e o
-            cortava na altura do recorte, com o titulo e o subtitulo do autor quebrados. Sem
-            recorte, a faixa cresce ate o HTML que o admin publicou — um aviso longo demais e o
-            admin quem reduz, ou publica como MODAL. O quadro não estica o primeiro filho: o fundo
-            do autor, esticado, é medido de volta e a faixa cresce sem parar. */}
-        <div className="min-w-0 flex-1 py-1.5">
-          <SandboxedHtmlFrame html={notice.bodyHtml} title={notice.title} innerPadding={false} />
-        </div>
-
-        <button
-          type="button"
-          onClick={fechar}
-          aria-label={texts.notices.close}
-          className="mr-1.5 shrink-0 rounded-full p-1.5 text-primary-text transition hover:bg-primary/10 sm:mr-3"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
+    <div>
+      {/* O quadro não estica o primeiro filho: o fundo do autor, esticado, é medido de volta e a
+          faixa cresceria sem parar. */}
+      <SandboxedHtmlFrame html={notice.bodyHtml} title={notice.title} innerPadding={false} />
     </div>
   );
 }
