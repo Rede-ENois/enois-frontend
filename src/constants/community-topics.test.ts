@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { topicLabel } from "./community-topics";
+import { POST_TOPICS, TOPICS, TOPIC_LABELS, topicLabel } from "./community-topics";
 
 /**
  * A API devolve o assunto como **código** ("TECNOLOGIA", "CARREIRA") e a tela mostra a **palavra**
@@ -58,5 +58,33 @@ describe("telas de comunidade", () => {
     const fonte = readFileSync(join(process.cwd(), arquivo), "utf8");
     expect(fonte).not.toMatch(/\{(c|live|community)\.topic\}/);
     expect(fonte).toContain("topicLabel(");
+  });
+});
+
+describe("ordem dos assuntos no compositor (#1304)", () => {
+  const rotulos = POST_TOPICS.map((topic) => TOPIC_LABELS[topic]);
+
+  it("vem em ordem alfabética, ignorando acento e caixa", () => {
+    const esperado = [...rotulos.slice(0, -1)].sort((a, b) =>
+      a.localeCompare(b, "pt-BR", { sensitivity: "base" }),
+    );
+    expect(rotulos.slice(0, -1)).toEqual(esperado);
+    expect(rotulos).toContain("Educação");
+  });
+
+  it("deixa 'Outros' no fim: é a saída, não um tema", () => {
+    expect(POST_TOPICS.at(-1)).toBe("OUTROS");
+    expect(POST_TOPICS.filter((topic) => topic === "OUTROS")).toHaveLength(1);
+  });
+
+  it("não oferece filtro nem assunto aposentado na publicação", () => {
+    expect(POST_TOPICS).not.toContain("Todas");
+    expect(POST_TOPICS).not.toContain("RELACIONAMENTOS");
+  });
+
+  it("oferece todos os assuntos válidos, inclusive cibersegurança", () => {
+    const validos = TOPICS.filter((topic) => topic !== "Todas" && topic !== "RELACIONAMENTOS");
+    expect([...POST_TOPICS].sort()).toEqual([...validos].sort());
+    expect(rotulos).toContain("Cibersegurança");
   });
 });
