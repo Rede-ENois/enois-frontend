@@ -887,8 +887,9 @@ export function Home() {
     setPublishError(null);
     // Publicação replicada sai no tipo escolhido, no feed social, e o servidor cria o espelho
     // BUSINESS no feed profissional (#723, #1248): mandar BUSINESS daqui publicava só no
-    // profissional e nada aparecia no perfil social.
-    const replicada = crossPosting;
+    // profissional e nada aparecia no perfil social. É "vai replicar", não "pediu replicar": o
+    // tipo muda sem zerar a oferta, e o LinkedIn só se oferece para o que de fato foi espelhado.
+    const replicada = crossPostAvailable && crossPostByType && crossPost;
     try {
       let mediaIds: string[] = [];
       if (!pageMode && media.length > 0) {
@@ -924,7 +925,7 @@ export function Home() {
       // Publicou: o rascunho não tem mais o que guardar.
       setRascunhoSalvoEm(null);
       void feedApi.discardDraft().catch(() => {});
-      void handlePublished(created?.id ?? null, postType === "BUSINESS", crossPost);
+      void handlePublished(created?.id ?? null, postType === "BUSINESS", replicada);
     } catch (err) {
       // Replicar sem perfil profissional ativo: a oferta desmarcou (o post segue no feed social
       // ao enviar de novo); qualquer outro erro fica na mensagem da publicação.
