@@ -4034,11 +4034,6 @@ export const texts = {
     error: "Não foi possível criar o canal. Tente de novo.",
   },
   /** Página de um canal privado. */
-  /** A página do grupo: o caminho de volta para a lista, no topo (#1229). */
-  groupPage: {
-    back: "Voltar para os grupos",
-  },
-
   channelPage: {
     back: "Voltar para a comunidade",
     composerPlaceholder: "Escreva para este canal...",
@@ -4049,6 +4044,10 @@ export const texts = {
     notMember: "Entre na comunidade para acessar este canal.",
     enter: "Entrar na comunidade",
     error: "Não foi possível carregar o canal.",
+  },
+  /** A página do grupo: o caminho de volta para a lista, no topo (#1229). */
+  groupPage: {
+    back: "Voltar para os grupos",
   },
   /** Área do responsável legal (ECA Digital). */
   guardian: {
