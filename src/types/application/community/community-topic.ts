@@ -49,4 +49,5 @@ export type CommunityTopic =
   | "ARTESANATO"
   | "HISTORIA"
   | "FILOSOFIA"
-  | "IDIOMAS";
+  | "IDIOMAS"
+  | "CIBERSEGURANCA";

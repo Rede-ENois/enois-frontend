@@ -2517,6 +2517,7 @@ export const texts = {
       HISTORIA: "História",
       FILOSOFIA: "Filosofia",
       IDIOMAS: "Idiomas",
+      CIBERSEGURANCA: "Cibersegurança",
     },
     memberCount: (count: number) => `${count} membro${count === 1 ? "" : "s"}`,
     participating: "Participando",
