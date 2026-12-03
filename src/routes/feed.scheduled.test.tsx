@@ -194,13 +194,8 @@ describe("detalhe do agendado (#1194)", () => {
   const aberto = async () => {
     const conferido = () => Boolean(host.querySelector('[data-testid="scheduled-recheck"]'));
     const detalhes = () => botao(host, texts.feed.composer.scheduledDetails);
-    for (let tentativa = 0; tentativa < 20; tentativa += 1) {
-      if (conferido()) return;
-      if (detalhes()) {
-        await act(async () => {
-          detalhes()!.click();
-        });
-      }
+    for (let tentativa = 0; tentativa < 20 && !conferido(); tentativa += 1) {
+      detalhes()?.click();
       for (let espera = 0; espera < 25 && !conferido(); espera += 1) {
         await act(async () => {
           await new Promise((resolve) => setTimeout(resolve, 20));
@@ -294,6 +289,16 @@ describe("prévia antes de agendar (#1194)", () => {
   };
 
   const escrever = async (testId: string, valor: string) => {
+    // O compositor monta no efeito do mount: sob carga no runner ele chega depois do primeiro tique.
+    for (
+      let espera = 0;
+      espera < 50 && !host.querySelector(`[data-testid="${testId}"]`);
+      espera += 1
+    ) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+    }
     const campo = host.querySelector<HTMLTextAreaElement>(`[data-testid="${testId}"]`);
     expect(campo).not.toBeNull();
     const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
