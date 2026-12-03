@@ -249,7 +249,7 @@ O DS é **contrato**, não sugestão. A view nasce lá; aqui só mora o containe
 
 ## Contribuindo com IA
 
-O contrato completo está em [`CONTRIBUTING.md`](CONTRIBUTING.md#contribuições-com-ia). Resumo:
+O contrato completo está em [`docs/desenvolvimento.md`](docs/desenvolvimento.md#contribuições-com-ia). Resumo:
 
 1. **Declare o uso** pelo checkbox do template. Sem nome de ferramenta, sem `Co-Authored-By`, sem
    "Generated with".
