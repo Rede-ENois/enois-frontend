@@ -4,6 +4,7 @@ import { act } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import type { BlocksState } from "@/types/application/daily-games/blocks-state";
+import { blocksFromServerState, stepBlocksGame } from "@rede-enois/design-system/domain";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Root, createRoot } from "react-dom/client";
@@ -150,8 +151,27 @@ describe("o relógio dos Blocos (#1224)", { timeout: 120_000 }, () => {
     expect(pedidos).toBeGreaterThan(5);
     expect(decorrido).toBeGreaterThan(4.8);
     // O teto fica entre os dois: ~1,2× com o conserto; ~2× com a contagem dobrada (a folga de 1,3
-    // não engole o desvio que esta asserção nomeia).
-    expect(relogioDaPartida / 10).toBeLessThanOrEqual(decorrido * 1.3);
+    // não engole o desvio que esta asserção nomeia). O relógio já está em segundos: dividir de novo
+    // tiraria a escala e a folga voltaria a ser de dez vezes.
+    expect(relogioDaPartida).toBeLessThanOrEqual(decorrido * 1.3);
+
+    // A mesma razão do bug, sem a tela: o conserto na frente (50 ticks de relógio + 10 de ação) e a
+    // contagem dobrada atrás (50 + 10 + 10). É o defeito que a sonda acima pega no componente.
+    const relogio = (dobrado: boolean) => {
+      const game = blocksFromServerState(partida());
+      for (let i = 0; i < 50; i += 1) game.ticks += 1;
+      for (let i = 0; i < 10; i += 1) {
+        game.ticks += 1;
+        if (dobrado) game.ticks += 1;
+        stepBlocksGame(game, "HARD_DROP");
+      }
+      return game.ticks;
+    };
+    expect(relogio(false)).toBe(60);
+    expect(relogio(true)).toBe(70);
+    // O teto de 1,3× separa os dois: 6 s <= 6,5 s < 7 s.
+    const segundos = (ticks: number) => (ticks / 10 <= decorrido * 1.3 ? "passa" : "falha");
+    expect([segundos(relogio(false)), segundos(relogio(true))]).toEqual(["passa", "falha"]);
   });
 });
 
