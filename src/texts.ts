@@ -4046,6 +4046,10 @@ export const texts = {
     enter: "Entrar na comunidade",
     error: "Não foi possível carregar o canal.",
   },
+  /** A página do grupo: o caminho de volta para a lista, no topo (#1229). */
+  groupPage: {
+    back: "Voltar para os grupos",
+  },
   /** Área do responsável legal (ECA Digital). */
   guardian: {
     title: "Supervisão parental",

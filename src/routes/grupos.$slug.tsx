@@ -64,6 +64,7 @@ import { AdminEntityPanel } from "@/components/admin/admin-entity-panel";
 import { AppContainer } from "@/components/app-container";
 import { BannerHtmlFrame } from "@/components/banner-html-frame";
 import { TamoJuntoBar } from "@/components/calls/tamo-junto-bar";
+import { GroupBackLink } from "@/components/design-system/group-back-link";
 import { HtmlEditor } from "@/components/html-editor";
 import { MentionTextarea } from "@/components/mention-textarea";
 import { formatTime } from "@/components/post/format-time";
@@ -175,6 +176,8 @@ function GrupoPage() {
   return (
     <AppContainer>
       <div className="mx-auto w-full max-w-3xl space-y-6">
+        <GroupBackLink />
+
         <div className="overflow-hidden rounded-2xl border border-border-soft bg-surface-card">
           {group.bannerHtml ? (
             <BannerHtmlFrame
