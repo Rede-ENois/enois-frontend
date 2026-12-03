@@ -61,6 +61,8 @@ export const TOPICS = [
   "HISTORIA",
   "FILOSOFIA",
   "IDIOMAS",
+  // Pedido da comunidade (#1304): assunto para quem também publica sobre segurança.
+  "CIBERSEGURANCA",
 ] as const;
 
 export const TOPIC_LABELS: Record<(typeof TOPICS)[number], string> = {
@@ -108,6 +110,7 @@ export const TOPIC_LABELS: Record<(typeof TOPICS)[number], string> = {
   HISTORIA: texts.communities.topics.HISTORIA,
   FILOSOFIA: texts.communities.topics.FILOSOFIA,
   IDIOMAS: texts.communities.topics.IDIOMAS,
+  CIBERSEGURANCA: texts.communities.topics.CIBERSEGURANCA,
 };
 
 /**
@@ -124,12 +127,28 @@ export function topicLabel(topic: CommunityTopic | null | undefined): string | n
 }
 
 /**
+ * Ordem de exibição: a da lista acima, que é histórica e não alfabética. O filtro de vitrine e a
+ * busca continuam nela — só a escolha do assunto no compositor é alfabética (#1304), porque é ali
+ * que a pessoa procura um assunto pelo nome, e `OUTROS` fica no fim por ser a saída, não um tema.
+ * A comparação ignora acento e caixa: "Educação" vem depois de "Dados", não no fim do alfabeto.
+ */
+const ordenarAssuntos = (lista: readonly (typeof TOPICS)[number][]) =>
+  [...lista].sort((a, b) =>
+    TOPIC_LABELS[a].localeCompare(TOPIC_LABELS[b], "pt-BR", { sensitivity: "base" }),
+  );
+
+/**
  * Assuntos oferecidos ao **publicar** no feed. "Todas" é filtro de vitrine, não assunto, e
  * `RELACIONAMENTOS` saiu da publicação por decisão de produto.
  *
  * O assunto continua válido na taxonomia (comunidades, interesses e posts antigos), então quem já
  * publicou com ele não perde o rótulo — só deixa de ser oferecido no compositor.
  */
-export const POST_TOPICS = TOPICS.filter(
-  (topic) => topic !== "Todas" && topic !== "RELACIONAMENTOS",
-);
+export const POST_TOPICS: readonly (typeof TOPICS)[number][] = [
+  ...ordenarAssuntos(
+    TOPICS.filter(
+      (topic) => topic !== "Todas" && topic !== "RELACIONAMENTOS" && topic !== "OUTROS",
+    ),
+  ),
+  "OUTROS",
+];
