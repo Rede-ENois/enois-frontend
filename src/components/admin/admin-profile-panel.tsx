@@ -11,6 +11,7 @@ import type { AdminHistoryRowData, AdminProfileAction } from "@rede-enois/design
 import {
   AdminProfileActionsSection,
   type AdminProfileActionsSectionProps,
+  AdminSupporterSealAction,
 } from "@rede-enois/design-system/domain";
 import { useToast } from "@rede-enois/design-system/ui";
 
@@ -42,8 +43,12 @@ export function AdminProfilePanel({ username }: { username: string }) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const { toast } = useToast();
+  const usuario = `@${username}`;
   const copy = texts.platformAdmin.profile;
+  const sealCopy = copy.seal;
   const [error, setError] = useState<string | null>(null);
+  const [seloRegistrado, setSeloRegistrado] = useState(false);
+  const [erroSelo, setErroSelo] = useState<string | null>(null);
 
   const history = useQuery({
     queryKey: ["admin-user-history", username],
@@ -119,6 +124,31 @@ export function AdminProfilePanel({ username }: { username: string }) {
       setError(failure instanceof ApiError ? failure.message : copy.actionError),
   });
 
+  // O selo registrado à mão (#459 do DS): para quando o Pix chegou e o comprovante não foi
+  // reconhecido. Um por conta — depois do primeiro registro o botão só confirma que já existe.
+  const selo = useMutation({
+    mutationFn: (reason: string) => moderationApi.adminGrantSupporterSeal(username, reason),
+    onSuccess: () => {
+      setErroSelo(null);
+      setSeloRegistrado(true);
+      toast(sealCopy.done, "success");
+    },
+    onError: (failure: Error) => {
+      // O segundo selo é recusa esperada: a conta já tem um (manual, ou por doação confirmada), e a
+      // tela passa a dizer isso em vez de repetir o erro da API.
+      const jaTem =
+        failure instanceof ApiError &&
+        (failure.code === "SUPPORTER_SEAL_ALREADY_GRANTED" ||
+          failure.code === "SUPPORTER_ALREADY_CONFIRMED");
+      if (jaTem) {
+        setSeloRegistrado(true);
+        setErroSelo(null);
+        return;
+      }
+      setErroSelo(failure instanceof ApiError ? failure.message : sealCopy.error);
+    },
+  });
+
   // Tipado pelo contrato do app, não pelo contrato do DS instalado (ver `AdminProfilePanelProps`).
   const Section = AdminProfileActionsSection as unknown as (
     props: AdminProfilePanelProps,
@@ -163,6 +193,29 @@ export function AdminProfilePanel({ username }: { username: string }) {
           return false;
         }
       }}
+      extraAction={
+        <AdminSupporterSealAction
+          onGrant={async (reason) => {
+            try {
+              await selo.mutateAsync(reason);
+              return true;
+            } catch {
+              return false;
+            }
+          }}
+          pending={selo.isPending}
+          alreadyGranted={seloRegistrado}
+          label={sealCopy.button}
+          title={sealCopy.title}
+          description={sealCopy.description(usuario)}
+          confirmLabel={sealCopy.confirm}
+          cancelLabel={sealCopy.cancel}
+          reasonPlaceholder={sealCopy.placeholder}
+          reasonTooShort={sealCopy.tooShort}
+          alreadyGrantedLabel={sealCopy.already}
+          error={erroSelo}
+        />
+      }
     />
   );
 }
