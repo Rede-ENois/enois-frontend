@@ -6,7 +6,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { texts } from "@/texts";
 import type { AvisoDeEnvio } from "@/types/application/figurinhas/aviso-de-envio";
 import type { EnvioPermitido } from "@/types/application/figurinhas/envio-permitido";
-import type { FigurinhaComunidade } from "@/types/application/figurinhas/figurinha-comunidade";
 import type { PreparoDoArquivo } from "@/types/application/figurinhas/preparo-do-arquivo";
 import type { EnvioDeFigurinhaProps } from "@/types/components/figurinhas/envio-de-figurinha-props";
 import { FigurinhaComunidadeEnvio, FigurinhaComunidadeRow } from "@rede-enois/design-system/domain";
@@ -85,7 +84,12 @@ function motivoDoEnvio(permissao: EnvioPermitido): string {
  * sozinho (GIF e SVG entram como vêm, sem recorte). `aoPublicar` deixa o seletor mostrar a nova na
  * hora, sem esperar o cache expirar, e `aoFechar` fecha o formulário aberto por cima dele.
  */
-export function EnvioDeFigurinha({ logado, aoPublicar, aoFechar }: EnvioDeFigurinhaProps) {
+export function EnvioDeFigurinha({
+  logado,
+  aoPublicar,
+  linhaPublicada,
+  aoFechar,
+}: EnvioDeFigurinhaProps) {
   const [imagem, setImagem] = useState<PreparoDoArquivo | null>(null);
   // A imagem escolhida enquanto o recorte está aberto: o recorte é que vira a figurinha.
   const [recorte, setRecorte] = useState<{ blob: Blob; src: string } | null>(null);
@@ -93,7 +97,6 @@ export function EnvioDeFigurinha({ logado, aoPublicar, aoFechar }: EnvioDeFiguri
   const [nome, setNome] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [publicada, setPublicada] = useState<FigurinhaComunidade | null>(null);
   const [seletor, setSeletor] = useState(0);
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -143,20 +146,19 @@ export function EnvioDeFigurinha({ logado, aoPublicar, aoFechar }: EnvioDeFiguri
     if (!imagem) return;
     setEnviando(true);
     setErro(null);
-    const resultado = await publicarFigurinha(imagem.arquivo, codigo, nome);
+    const resultado = await publicarFigurinha(imagem, codigo, nome);
     setEnviando(false);
     if (!resultado.ok) {
       setErro(MENSAGENS[resultado.erro] ?? texts.figurinhas.envio.falhou);
       return;
     }
-    setPublicada(resultado.figurinha);
     toast(texts.figurinhas.envio.publicado, "success");
     setImagem(null);
     setCodigo("");
     setNome("");
     setSeletor((atual) => atual + 1);
     void queryClient.invalidateQueries({ queryKey: ["figurinhas"] });
-    aoPublicar?.(resultado.figurinha);
+    aoPublicar?.(resultado.figurinha, resultado.preparo);
     aoFechar?.();
   };
 
@@ -240,11 +242,11 @@ export function EnvioDeFigurinha({ logado, aoPublicar, aoFechar }: EnvioDeFiguri
         onAbrirDiretrizes={() => void navigate({ to: "/diretrizes" })}
         onEntrar={() => void navigate({ to: "/entrar", search: { tab: "login" } })}
       >
-        {publicada && (
+        {linhaPublicada && (
           <FigurinhaComunidadeRow
-            codigo={publicada.codigo}
-            nome={publicada.nome}
-            imagem={publicada.imagem}
+            codigo={linhaPublicada.codigo}
+            nome={linhaPublicada.nome}
+            imagem={linhaPublicada.imagem}
           />
         )}
       </FigurinhaComunidadeEnvio>

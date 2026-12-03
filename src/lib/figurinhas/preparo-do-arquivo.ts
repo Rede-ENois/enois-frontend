@@ -1,13 +1,28 @@
 import type { PreparoDoArquivo } from "@/types/application/figurinhas/preparo-do-arquivo";
 
+import { tipoPorBytes } from "./arquivo";
 import { FIGURINHA_MAX_BYTES, FIGURINHA_MAX_LADO } from "./limites";
 
-function ehSvg(arquivo: Blob): boolean {
-  return arquivo.type === "image/svg+xml" || (arquivo as File).name?.toLowerCase().endsWith(".svg");
+/**
+ * GIF e SVG entram como vêm — o GIF para não perder a animação, o SVG por ser vetor — e passam
+ * sem recorte. `ehGerado` olha só o tipo: o PNG/JPEG que sai do recorte tem nome novo e outro
+ * tipo (`figurinha.png` vira `figurinha.jpg` quando não cabe), e não pode ser lido como SVG.
+ */
+function ehGerado(arquivo: Blob): boolean {
+  return arquivo.type === "image/svg+xml" || arquivo.type === "image/gif";
 }
 
-function ehGif(arquivo: Blob): boolean {
-  return arquivo.type === "image/gif" || (arquivo as File).name?.toLowerCase().endsWith(".gif");
+/** O arquivo escolhido pela pessoa, antes de medido: a extensão vale junto com o tipo. */
+function ehGeradoPeloNome(arquivo: Blob): boolean {
+  return ehGerado(arquivo) || /\.(gif|svg)$/i.test((arquivo as File).name ?? "");
+}
+
+/**
+ * Os bytes com o tipo que o envio declarou — o tipo que foi conferido pelos bytes, e não o que a
+ * extensão diz. É assim que a figurinha recém-enviada é desenhada: o navegador já tem o arquivo.
+ */
+export function desenhavel({ arquivo, mimeType }: PreparoDoArquivo): File {
+  return new File([arquivo], arquivo.name, { type: mimeType });
 }
 
 /** O desenho do blob, carregado — GIF animado: o primeiro quadro. */
@@ -76,7 +91,8 @@ async function reduzir(imagem: HTMLImageElement): Promise<Blob | null> {
  * tela avisar antes de enviar — do contrário a pessoa só descobre na hora de subir.
  */
 export async function prepararArquivo(blob: Blob, nome: string): Promise<PreparoDoArquivo> {
-  if (ehSvg(blob) || ehGif(blob)) {
+  const tipo = tipoPorBytes(new Uint8Array(await blob.slice(0, 8).arrayBuffer()));
+  if (ehGeradoPeloNome(blob)) {
     return {
       arquivo: blob as File,
       largura: 0,
@@ -84,13 +100,22 @@ export async function prepararArquivo(blob: Blob, nome: string): Promise<Preparo
       reduzida: false,
       ilegivel: false,
       grande: blob.size > FIGURINHA_MAX_BYTES,
+      mimeType: tipo ?? blob.type,
     };
   }
   const arquivo = new File([blob], nome, { type: blob.type });
   const desenho = await desenhar(arquivo);
   if (!desenho) {
     const grande = arquivo.size > FIGURINHA_MAX_BYTES;
-    return { arquivo, largura: 0, altura: 0, reduzida: false, ilegivel: !grande, grande };
+    return {
+      arquivo,
+      largura: 0,
+      altura: 0,
+      reduzida: false,
+      ilegivel: !grande,
+      grande,
+      mimeType: tipo ?? arquivo.type,
+    };
   }
   // Até 400×400 passa intacto. Acima disso a figurinha é o quadrado central — o mesmo recorte
   // que a pessoa ajusta na foto de perfil — reduzido na hora.
@@ -105,13 +130,22 @@ export async function prepararArquivo(blob: Blob, nome: string): Promise<Preparo
       reduzida: false,
       ilegivel: false,
       grande: false,
+      mimeType: tipo ?? arquivo.type,
     };
   }
   try {
     const reduzido = await reduzir(desenho.imagem);
     if (reduzido === null) {
       const grande = arquivo.size > FIGURINHA_MAX_BYTES;
-      return { arquivo, largura: 0, altura: 0, reduzida: false, ilegivel: !grande, grande };
+      return {
+        arquivo,
+        largura: 0,
+        altura: 0,
+        reduzida: false,
+        ilegivel: !grande,
+        grande,
+        mimeType: tipo ?? arquivo.type,
+      };
     }
     const base = nome.replace(/\.[^.]+$/, "");
     const extensao = reduzido.type === "image/png" ? "png" : "jpg";
@@ -122,6 +156,7 @@ export async function prepararArquivo(blob: Blob, nome: string): Promise<Preparo
       reduzida: true,
       ilegivel: false,
       grande: reduzido.size > FIGURINHA_MAX_BYTES,
+      mimeType: reduzido.type,
     };
   } finally {
     URL.revokeObjectURL(desenho.url);
