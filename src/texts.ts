@@ -4034,6 +4034,11 @@ export const texts = {
     error: "Não foi possível criar o canal. Tente de novo.",
   },
   /** Página de um canal privado. */
+  /** A página do grupo: o caminho de volta para a lista, no topo (#1229). */
+  groupPage: {
+    back: "Voltar para os grupos",
+  },
+
   channelPage: {
     back: "Voltar para a comunidade",
     composerPlaceholder: "Escreva para este canal...",
