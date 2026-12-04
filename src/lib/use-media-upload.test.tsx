@@ -32,6 +32,7 @@ vi.mock("@/lib/video-limit", () => ({
   isVideoFile: () => false,
 }));
 
+const { ApiError } = await import("@/lib/api-client");
 const { useMediaUpload } = await import("./use-media-upload");
 
 function file(name: string): File {
@@ -44,14 +45,25 @@ function HookProbe(): React.JSX.Element {
   const u = useMediaUpload();
   bridge.current = u;
   return (
-    <div data-status={u.status} data-progress={String(u.progress)} data-error={u.error ?? ""} />
+    <div
+      data-status={u.status}
+      data-progress={String(u.progress)}
+      data-error={u.error ?? ""}
+      data-transports={JSON.stringify(
+        Object.fromEntries(
+          Object.entries(u.transports).map(([id, item]) => [
+            id,
+            { phase: item.phase, retry: "onRetry" in item && item.onRetry !== undefined },
+          ]),
+        ),
+      )}
+    />
   );
 }
 
 async function mountState(): Promise<{
   root: Root;
   host: HTMLElement;
-  snapshot: () => { status: string; progress: string; error: string };
 }> {
   const host = document.createElement("div");
   document.body.appendChild(host);
@@ -65,6 +77,10 @@ async function mountState(): Promise<{
       status: el().dataset.status ?? "",
       progress: el().dataset.progress ?? "",
       error: el().dataset.error ?? "",
+      transports: JSON.parse(el().dataset.transports ?? "{}") as Record<
+        string,
+        { phase: string; retry: boolean }
+      >,
     }),
   };
 }
@@ -204,5 +220,106 @@ describe("useMediaUpload com envios simultâneos", () => {
     expect(snapshot().error).toBe("rede caiu");
     root.unmount();
     host!.remove();
+  });
+});
+
+describe("useMediaUpload por anexo (#1144)", () => {
+  const pronto = () =>
+    mocks.requestUpload.mockResolvedValue({
+      id: "m",
+      cdnUrl: "https://cdn/m",
+      uploadUrl: "https://s3/put",
+      provider: "S3",
+      uploadHeaders: {},
+    });
+
+  it("cada anexo mostra o próprio envio, do `sending` ao `awaiting-response`", async () => {
+    pronto();
+    let liberar!: () => void;
+    mocks.uploadToSignedUrl.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (liberar = resolve)),
+    );
+
+    const { root, host, snapshot } = await mountState();
+    const u = bridge.current!;
+    let envio!: Promise<unknown>;
+    await act(async () => {
+      envio = u.upload(file("a.png"), "POST_IMAGE", "anexo-a");
+    });
+
+    expect(snapshot().transports["anexo-a"]).toEqual({ phase: "sending", retry: false });
+
+    await act(async () => liberar());
+    await act(async () => envio);
+    expect(snapshot().transports["anexo-a"]).toEqual({ phase: "awaiting-response", retry: false });
+    root.unmount();
+    host.remove();
+  });
+
+  it("falha técnica deixa repetir, e a falha é só daquele anexo", async () => {
+    pronto();
+    let falhar!: () => void;
+    mocks.uploadToSignedUrl
+      .mockImplementationOnce(
+        () => new Promise<void>((_, reject) => (falhar = () => reject(new Error("rede caiu")))),
+      )
+      .mockResolvedValueOnce(undefined);
+
+    const { root, host, snapshot } = await mountState();
+    const u = bridge.current!;
+    let envio!: Promise<unknown>;
+    await act(async () => {
+      envio = u.upload(file("a.png"), "POST_IMAGE", "anexo-a").catch(() => undefined);
+    });
+    await act(async () => falhar());
+    await act(async () => envio);
+
+    expect(snapshot().transports["anexo-a"]).toEqual({ phase: "failed", retry: true });
+
+    // O tentar de novo roda o envio daquele anexo outra vez, com pedido novo ao servidor.
+    await act(async () => {
+      const falho = bridge.current!.transports["anexo-a"] as { onRetry?: () => void };
+      expect(falho).toHaveProperty("onRetry");
+      falho.onRetry?.();
+    });
+    expect(mocks.requestUpload).toHaveBeenCalledTimes(2);
+    await act(async () => {});
+    expect(snapshot().transports["anexo-a"]).toEqual({ phase: "awaiting-response", retry: false });
+    root.unmount();
+    host.remove();
+  });
+
+  it("recusa de conteúdo e cancelamento não oferecem tentar de novo", async () => {
+    pronto();
+    mocks.uploadToSignedUrl
+      .mockRejectedValueOnce(new ApiError(422, "IMAGE_CONTENT_NOT_ALLOWED", "não aceita"))
+      .mockImplementationOnce(
+        (_url: string, _f: File, _h: unknown, _p: unknown, sinal: AbortSignal) =>
+          new Promise<void>((_, reject) =>
+            sinal.addEventListener("abort", () => reject(new DOMException("x", "AbortError"))),
+          ),
+      );
+
+    const { root, host, snapshot } = await mountState();
+    const u = bridge.current!;
+    let recusa!: Promise<unknown>;
+    await act(async () => {
+      recusa = u.upload(file("a.png"), "POST_IMAGE", "negado").catch(() => undefined);
+    });
+    await act(async () => recusa);
+    expect(snapshot().transports.negado).toBeUndefined();
+
+    let cancelado!: Promise<unknown>;
+    await act(async () => {
+      cancelado = u.upload(file("b.png"), "POST_IMAGE", "cancelado").catch(() => undefined);
+    });
+    expect(snapshot().transports.cancelado).toEqual({ phase: "sending", retry: false });
+    await act(async () =>
+      (bridge.current!.transports.cancelado as { onCancel?: () => void }).onCancel?.(),
+    );
+    await act(async () => cancelado);
+    expect(snapshot().transports.cancelado).toBeUndefined();
+    root.unmount();
+    host.remove();
   });
 });

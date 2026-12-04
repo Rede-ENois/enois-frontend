@@ -2,8 +2,10 @@ import { useCallback, useRef, useState } from "react";
 
 import { texts } from "@/texts";
 import type { UploadInput } from "@/types/media-upload/upload-input";
+import type { UploadOccurrence } from "@/types/media-upload/upload-occurrence";
 import type { UploadResult } from "@/types/media-upload/upload-result";
 import type { UploadState } from "@/types/media-upload/upload-state";
+import type { ComposerMediaTransport } from "@rede-enois/design-system/domain";
 
 import { ApiError, randomUUID } from "@/lib/api-client";
 import { mediaApi } from "@/lib/api/media";
@@ -128,16 +130,14 @@ export function useMediaUpload() {
   // envios em curso terminam, e uma falha não é apagada pelo sucesso de um irmão — terminado
   // o conjunto, qualquer falha vence (issue #880).
   const pending = useRef(0);
+  // Estado por anexo (#1144): cada ocorrência tem o próprio sinal, o próprio cancelamento e a própria
+  // tentativa, e o que a pílula do compositor lê sai daqui. O estado global continua o do conjunto.
+  const ocorrencias = useRef(new Map<string, UploadOccurrence>());
+  const [transports, setTransports] = useState<Record<string, ComposerMediaTransport>>({});
+
   const firstError = useRef<string | null>(null);
-  // Cancelamento: abortar o XHR encerra o PUT na metade; o erro sobe como os outros e o
-  // compositor volta ao estado editável sem publicar nada pela metade.
-  const controllerRef = useRef<AbortController | null>(null);
-  // Progresso por bytes do PUT em curso: o mesmo controller serve para abortar a partir de
-  // qualquer instância do hook (o store compartilha o flag entre barra e pílulas).
-  controllerRef.current = controllerRef.current ?? new AbortController();
-  const settle = useCallback((error?: string) => {
+  const settle = useCallback((error: string | null | undefined = undefined) => {
     pending.current = Math.max(0, pending.current - 1);
-    if (pending.current === 0) controllerRef.current = null;
     if (error && firstError.current === null) {
       firstError.current = error;
     }
@@ -154,63 +154,131 @@ export function useMediaUpload() {
     setState({ status: "uploading", progress: 0 });
   }, []);
 
+  // Cancelar na barra do conjunto aborta todo envio em curso; a pílula de um anexo cancela só ele.
   const cancel = useCallback(() => {
-    controllerRef.current?.abort();
+    for (const ocorrencia of ocorrencias.current.values()) ocorrencia.abort();
   }, []);
 
-  // Progresso de um conjunto de arquivos: bytes do arquivo i + arquivos já completos.
-  const progressFor = (i: number, total: number, fracao: number) =>
-    Math.round(((i + Math.min(1, Math.max(0, fracao))) / total) * 100);
+  const publicar = useCallback((id: string, transporte: ComposerMediaTransport | null) => {
+    setTransports((atual) => {
+      if (atual[id] === transporte) return atual;
+      const proximo = { ...atual };
+      if (transporte) proximo[id] = transporte;
+      else delete proximo[id];
+      return proximo;
+    });
+  }, []);
+
+  /**
+   * Um anexo do começo ao fim: `sending` com o cancelar, `awaiting-response` enquanto o servidor não
+   * responde, `failed` com o tentar quando a falha é técnica. A tentativa chama o próprio `enviar`
+   * de novo: cada uma tem o seu `AbortController`, e o cancelar da pílula age na atual.
+   */
+  const enviar = useCallback(
+    (input: UploadInput, id: string, onProgress?: (fracao: number) => void) => {
+      const { file: rawInput, purpose = "POST_IMAGE" } = input;
+      // O controlador nasce antes da preparação: o cancelar da barra do conjunto chega enquanto o
+      // arquivo ainda é comprimido, e o envio que começa depois tem de sair já abortado.
+      let controller = new AbortController();
+      ocorrencias.current.set(id, controller);
+      const executar = async (): Promise<UploadResult> => {
+        // Tentar de novo começa com o anexo inteiro de novo: o sinal anterior ficou abortado.
+        controller = new AbortController();
+        ocorrencias.current.set(id, controller);
+        try {
+          const prepared = await prepare(rawInput);
+          const recusadoLocalmente = isVideoFile(prepared) && prepared.size > MAX_VIDEO_BYTES;
+          if (recusadoLocalmente || (!isVideoFile(prepared) && prepared.size > MAX_MEDIA_BYTES)) {
+            throw new VideoLimitError("size");
+          }
+          publicar(id, { phase: "sending", onCancel: () => controller.abort() });
+          const fileName = genFileName(prepared);
+          const {
+            id: mediaId,
+            cdnUrl,
+            uploadUrl,
+            provider,
+            uploadHeaders,
+          } = await mediaApi.requestUpload({
+            fileName,
+            mimeType: prepared.type,
+            size: prepared.size,
+            purpose,
+          });
+          // Quem manda no caminho é o provedor que o servidor respondeu, não o formato da URL.
+          if (provider !== "S3") {
+            throw new Error(
+              "O envio de mídia está temporariamente desativado enquanto o armazenamento é migrado.",
+            );
+          }
+          await mediaApi.uploadToSignedUrl(
+            uploadUrl,
+            prepared,
+            uploadHeaders ?? {},
+            (fracao) => onProgress?.(fracao),
+            controller.signal,
+          );
+          ocorrencias.current.delete(id);
+          publicar(id, { phase: "awaiting-response" });
+          return { mediaId, cdnUrl };
+        } catch (caught) {
+          const cancelado =
+            (caught instanceof DOMException && caught.name === "AbortError") ||
+            controller.signal.aborted;
+          if (cancelado) {
+            ocorrencias.current.delete(id);
+            publicar(id, null);
+            throw caught instanceof DOMException
+              ? caught
+              : new DOMException("Envio cancelado.", "AbortError");
+          }
+          // Recusa de conteúdo e limite local não têm o que tentar de novo; falha técnica tem.
+          const tecnica =
+            !(caught instanceof ApiError && isContentRefusal(caught.code)) &&
+            !(caught instanceof VideoLimitError);
+          publicar(id, tecnica ? { phase: "failed", onRetry: () => void executar() } : null);
+          throw caught;
+        }
+      };
+      return controller.signal.aborted
+        ? Promise.reject(new DOMException("Envio cancelado.", "AbortError"))
+        : executar();
+    },
+    [publicar],
+  );
 
   const upload = useCallback(
-    async (rawFile: File, purpose = "POST_IMAGE"): Promise<UploadResult> => {
-      const file = await prepare(rawFile);
-      if (!isVideoFile(file) && file.size > MAX_MEDIA_BYTES) {
-        const error = new Error(
-          `O arquivo tem mais de ${MAX_MEDIA_BYTES / (1024 * 1024)}MB. O limite por arquivo é ${
-            MAX_MEDIA_BYTES / (1024 * 1024)
-          }MB.`,
-        );
-        settle(error.message);
-        throw error;
-      }
-
+    /**
+     * O anexo cancelado termina em erro na barra do conjunto (#925), e quem chamou recebe um
+     * `AbortError`.
+     */
+    async (
+      rawFile: File,
+      purpose = "POST_IMAGE",
+      attachment = randomUUID(),
+    ): Promise<UploadResult> => {
       begin();
-
+      let resultado: UploadResult;
       try {
-        const fileName = genFileName(file);
-        const { id, cdnUrl, uploadUrl, provider, uploadHeaders } = await mediaApi.requestUpload({
-          fileName,
-          mimeType: file.type,
-          size: file.size,
-          purpose,
+        resultado = await enviar({ file: rawFile, purpose }, attachment, (fracao) => {
+          // Os bytes saíram e o servidor ainda não respondeu: a barra do conjunto conta o arquivo
+          // inteiro, e é depois dessa resposta que o conjunto termina.
+          if (fracao >= 1) setState((atual) => ({ ...atual, progress: 100 }));
+          else
+            setState({
+              status: "uploading",
+              progress: Math.round(Math.min(1, Math.max(0, fracao)) * 100),
+            });
         });
-
-        // O servidor diz para onde subir: com S3 é uma URL assinada (PUT direto); sem isso, o fluxo
-        // multipart do ImageKit de sempre. O front não adivinha pelo formato da URL.
-        if (provider !== "S3") {
-          throw new Error(
-            "O envio de mídia está temporariamente desativado enquanto o armazenamento é migrado.",
-          );
-        }
-        await mediaApi.uploadToSignedUrl(
-          uploadUrl,
-          file,
-          uploadHeaders ?? {},
-          (fracao) => setState({ status: "uploading", progress: progressFor(0, 1, fracao) }),
-          controllerRef.current?.signal,
-        );
-
-        settle();
-        return { mediaId: id, cdnUrl };
       } catch (caught) {
         const err = uploadError(caught);
-        const msg = err instanceof Error ? err.message : "Upload falhou";
-        settle(msg);
+        settle(err instanceof Error ? err.message : "Upload falhou");
         throw err;
       }
+      settle();
+      return resultado;
     },
-    [begin, settle],
+    [begin, enviar, settle],
   );
 
   const uploadAll = useCallback(
@@ -220,54 +288,38 @@ export function useMediaUpload() {
 
       const results: UploadResult[] = [];
       try {
-        for (let i = 0; i < files.length; i++) {
-          const { file: rawInput, purpose = "POST_IMAGE" } = files[i];
-          const file = await prepare(rawInput);
-          if (!isVideoFile(file) && file.size > MAX_MEDIA_BYTES) {
-            const error = new Error(
-              `O arquivo "${file.name}" tem mais de ${MAX_MEDIA_BYTES / (1024 * 1024)}MB. O limite por arquivo é ${
-                MAX_MEDIA_BYTES / (1024 * 1024)
-              }MB.`,
-            );
-            throw error;
-          }
-          const fileName = genFileName(file);
-          const { id, cdnUrl, uploadUrl, provider, uploadHeaders } = await mediaApi.requestUpload({
-            fileName,
-            mimeType: file.type,
-            size: file.size,
-            purpose,
-          });
-          // Mesma bifurcação do upload avulso: quem manda no caminho é o provedor que o servidor
-          // respondeu, não o formato da URL. Aqui subia sempre pelo ImageKit — com o storage em S3,
-          // o compositor (que usa este caminho para TODOS os anexos) falhava.
-          if (provider !== "S3") {
-            throw new Error(
-              "O envio de mídia está temporariamente desativado enquanto o armazenamento é migrado.",
-            );
-          }
-          await mediaApi.uploadToSignedUrl(
-            uploadUrl,
-            file,
-            uploadHeaders ?? {},
-            (fracao) =>
-              setState({ status: "uploading", progress: progressFor(i, files.length, fracao) }),
-            controllerRef.current?.signal,
+        for (const input of files) {
+          const indice = results.length;
+          results.push(
+            await enviar(input, input.attachment ?? randomUUID(), (fracao) =>
+              // Progresso do conjunto: bytes do arquivo i + arquivos já completos.
+              setState({
+                status: "uploading",
+                progress: Math.round(
+                  ((indice + Math.min(1, Math.max(0, fracao))) / files.length) * 100,
+                ),
+              }),
+            ),
           );
-          results.push({ mediaId: id, cdnUrl });
-          setState((s) => ({ ...s, progress: Math.round(((i + 1) / files.length) * 100) }));
         }
       } catch (caught) {
         const err = uploadError(caught);
-        const msg = err instanceof Error ? err.message : "Upload falhou";
-        settle(msg);
+        settle(err instanceof Error ? err.message : "Upload falhou");
         throw err;
       }
       settle();
       return results;
     },
-    [begin, settle],
+    [begin, enviar, settle],
   );
 
-  return { ...state, upload, uploadAll, cancel };
+  return { ...state, upload, uploadAll, cancel, transports };
+}
+
+/**
+ * Recusa de conteúdo: o arquivo não é aceito por conteúdo, e tentar de novo não resolve. Falha
+ * técnica (rede, servidor, armazenamento) é o outro lado, e é ela que a pílula deixa repetir.
+ */
+function isContentRefusal(code: string | undefined): boolean {
+  return code?.startsWith("IMAGE_") ?? false;
 }
