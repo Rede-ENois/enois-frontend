@@ -16,16 +16,16 @@ import { useDisabledModules } from "@/lib/use-personalization";
 /** Areas whose news lights the Explore entry (their rooms live there, not in the menu). */
 export const EXPLORE_MODULES: NotificationModule[] = ["COMMUNITY_GAMES", "DAILY_GAMES"];
 
-/** What lights each signal, already counted. Pure, so the mapping is tested without React. */
-/** The signal of one destination: messages balloon, requests pill, a news dot, or nothing. */
 /**
  * Chave do resumo de não lidos. O menu (por aqui) e a lista de grupos (#1232) leem a mesma
- * consulta, então a marcação de numeração dos avisos vale para os dois de uma vez.
+ * consulta, então a lista dos avisos vale para os dois de uma vez.
  */
 export function summaryQueryKey(context: InterfaceContext) {
   return ["notifications", "summary", context] as const;
 }
 
+/** What lights each signal, already counted. Pure, so the mapping is tested without React. */
+/** The signal of one destination: messages balloon, requests pill, a news dot, or nothing. */
 export function signalFor(
   target: { href: string; notifies?: NotificationModule | NotificationModule[] },
   counts: NavigationCounts,
