@@ -122,6 +122,17 @@ export function mediaTooLargeMessage(file: File): string {
   }MB.`;
 }
 
+/**
+ * Recusa local por tamanho, depois da preparação: o arquivo já comprimido não cabe no teto. É
+ * tipada porque a comparação seria entre arquivos diferentes — o preparado renomeia (compressão).
+ */
+export class MediaTooLargeError extends Error {
+  constructor(file: File) {
+    super(mediaTooLargeMessage(file));
+    this.name = "MediaTooLargeError";
+  }
+}
+
 /** Recusa local de vídeo: a mensagem é o texto do app, não o erro técnico do servidor. */
 export class VideoLimitError extends Error {
   constructor(public reason: "size" | "duration") {
@@ -200,7 +211,7 @@ export function useMediaUpload() {
           const prepared = await prepare(rawInput);
           const recusadoLocalmente = isVideoFile(prepared) && prepared.size > MAX_VIDEO_BYTES;
           if (recusadoLocalmente || (!isVideoFile(prepared) && prepared.size > MAX_MEDIA_BYTES)) {
-            throw new Error(mediaTooLargeMessage(prepared));
+            throw new MediaTooLargeError(prepared);
           }
           publicar(id, { phase: "sending", onCancel: () => controller.abort() });
           const fileName = genFileName(prepared);
@@ -247,7 +258,7 @@ export function useMediaUpload() {
           const tecnica =
             !(caught instanceof ApiError && isContentRefusal(caught.code)) &&
             !(caught instanceof VideoLimitError) &&
-            !isLocalLimit(caught, rawInput);
+            !(caught instanceof MediaTooLargeError);
           publicar(id, tecnica ? { phase: "failed", onRetry: () => void executar() } : null);
           throw caught;
         }
@@ -328,11 +339,6 @@ export function useMediaUpload() {
  * Recusa de conteúdo: o arquivo não é aceito por conteúdo, e tentar de novo não resolve. Falha
  * técnica (rede, servidor, armazenamento) é o outro lado, e é ela que a pílula deixa repetir.
  */
-function isContentRefusal(code: string | undefined): boolean {
-  return code?.startsWith("IMAGE_") ?? false;
-}
-
-/** A recusa por tamanho sai daqui com o texto de `mediaTooLargeMessage`; ela não se repete. */
-function isLocalLimit(caught: unknown, rawInput: File): boolean {
-  return caught instanceof Error && caught.message === mediaTooLargeMessage(rawInput);
+function isContentRefusal(code: unknown): boolean {
+  return typeof code === "string" && code.startsWith("IMAGE_");
 }

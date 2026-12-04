@@ -13,7 +13,11 @@ import { describe, expect, it, vi } from "vitest";
  * não a última chamada.
  */
 
-const mocks = vi.hoisted(() => ({ requestUpload: vi.fn(), uploadToSignedUrl: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  requestUpload: vi.fn(),
+  uploadToSignedUrl: vi.fn(),
+  compressImage: vi.fn(async (f: File) => f),
+}));
 
 vi.mock("@/lib/api/media", () => ({
   mediaApi: {
@@ -25,7 +29,7 @@ vi.mock("@/lib/api/media", () => ({
 // O prepare reencoda imagem/vídeo com APIs que o jsdom não tem; aqui o arquivo preparado é o
 // próprio arquivo — o que está sob prova é o estado concorrente, não a compressão.
 vi.mock("@/lib/media-file-type", () => ({ normalizeImageType: async (f: File) => f }));
-vi.mock("@/lib/compress-image", () => ({ compressImage: async (f: File) => f }));
+vi.mock("@/lib/compress-image", () => ({ compressImage: mocks.compressImage }));
 vi.mock("@/lib/video-limit", () => ({
   MAX_VIDEO_BYTES: 10 * 1024 * 1024,
   checkVideoLimit: async () => ({ ok: true }),
@@ -33,7 +37,7 @@ vi.mock("@/lib/video-limit", () => ({
 }));
 
 const { ApiError } = await import("@/lib/api-client");
-const { useMediaUpload } = await import("./use-media-upload");
+const { MediaTooLargeError, useMediaUpload } = await import("./use-media-upload");
 
 function file(name: string): File {
   return new File(["x"], name, { type: "image/png" });
@@ -343,6 +347,33 @@ describe("recusa por tamanho antes do envio", () => {
       'O arquivo "enorme.png" tem mais de 500MB. O limite por arquivo é 500MB.',
     );
     // Nada de "tentar" numa recusa que se repetiria igual.
+    expect(snapshot().transports.enorme).toBeUndefined();
+    root.unmount();
+    host.remove();
+  });
+
+  it("a recusa continua sem tentar de novo quando a compressão troca o arquivo por outro nome", async () => {
+    const { root, host, snapshot } = await mountState();
+    const u = bridge.current!;
+    // A compressão encolhe (senão o prepare fica com o bruto) e troca o nome: o case é o casamento
+    // da mensagem do bruto com a do preparado, que a recusa tipada dispensa.
+    const blob = new File([new Uint8Array(1)], "blob", { type: "image/png" });
+    Object.defineProperty(blob, "size", { value: 600 * 1024 * 1024 });
+    mocks.compressImage.mockImplementationOnce(async () => blob);
+    const enorme = new File([new Uint8Array(1)], "enorme.png", { type: "image/png" });
+    Object.defineProperty(enorme, "size", { value: 700 * 1024 * 1024 });
+    mocks.requestUpload.mockClear();
+
+    let caught: unknown;
+    await act(async () => {
+      caught = await u.upload(enorme, "POST_IMAGE", "enorme").catch((e: unknown) => e);
+    });
+
+    expect(caught).toBeInstanceOf(MediaTooLargeError);
+    expect(caught instanceof Error && caught.message).toBe(
+      'O arquivo "blob" tem mais de 500MB. O limite por arquivo é 500MB.',
+    );
+    expect(mocks.requestUpload).not.toHaveBeenCalled();
     expect(snapshot().transports.enorme).toBeUndefined();
     root.unmount();
     host.remove();
