@@ -84,6 +84,7 @@ import {
   recommendationsApi,
 } from "@/lib/api";
 import { authApi } from "@/lib/api";
+import { randomUUID } from "@/lib/api-client";
 import { resolveCdnUrl } from "@/lib/api/media";
 import { conversationErrorMessage } from "@/lib/conversation-error";
 import { profileCardData } from "@/lib/cosmetics";
@@ -435,7 +436,7 @@ function Profile() {
   const handleGifUpload = async (file: File, purpose: "AVATAR" | "BANNER") => {
     try {
       const upload = purpose === "AVATAR" ? avatarUpload : bannerUpload;
-      const result = await upload.upload(file, purpose);
+      const result = await upload.upload(file, purpose, randomUUID());
       const field = purpose === "AVATAR" ? "avatar" : "banner";
       await updateProfile.mutateAsync({ [field]: result.cdnUrl });
     } catch {
@@ -469,7 +470,7 @@ function Profile() {
   const handleCropComplete = useCallback(
     async (blob: Blob) => {
       const upload = cropPurpose === "AVATAR" ? avatarUpload : bannerUpload;
-      const result = await upload.upload(croppedFile(blob), cropPurpose!);
+      const result = await upload.upload(croppedFile(blob), cropPurpose!, randomUUID());
       const field = cropPurpose === "AVATAR" ? "avatar" : "banner";
       await updateProfile.mutateAsync({ [field]: result.cdnUrl });
       if (cropImageSrc) URL.revokeObjectURL(cropImageSrc);

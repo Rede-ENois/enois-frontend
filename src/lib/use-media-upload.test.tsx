@@ -117,7 +117,7 @@ describe("useMediaUpload com envios simultâneos", () => {
     const u = bridge.current!;
     let envio!: Promise<unknown>;
     await act(async () => {
-      envio = u.upload(file("grande.png")).catch(() => undefined);
+      envio = u.upload(file("grande.png"), "POST_IMAGE", "grande").catch(() => undefined);
     });
 
     // Bytes reais do PUT chegam ao estado (antes a barra só movia por arquivo concluído).
@@ -154,10 +154,10 @@ describe("useMediaUpload com envios simultâneos", () => {
     const u = bridge.current!;
     let first!: Promise<unknown>;
     await act(async () => {
-      first = u.upload(file("a.png"));
+      first = u.upload(file("a.png"), "POST_IMAGE", "a");
     });
     await act(async () => {
-      u.upload(file("b.png"));
+      u.upload(file("b.png"), "POST_IMAGE", "b");
     });
 
     expect(snapshot().status).toBe("uploading");
@@ -198,10 +198,10 @@ describe("useMediaUpload com envios simultâneos", () => {
     const u = bridge.current!;
     let failing!: Promise<unknown>;
     await act(async () => {
-      failing = u.upload(file("ruim.png")).catch(() => undefined);
+      failing = u.upload(file("ruim.png"), "POST_IMAGE", "ruim").catch(() => undefined);
     });
     await act(async () => {
-      u.upload(file("bom.png"));
+      u.upload(file("bom.png"), "POST_IMAGE", "bom");
     });
 
     await act(async () => {
@@ -319,6 +319,31 @@ describe("useMediaUpload por anexo (#1144)", () => {
     );
     await act(async () => cancelado);
     expect(snapshot().transports.cancelado).toBeUndefined();
+    root.unmount();
+    host.remove();
+  });
+});
+
+describe("recusa por tamanho antes do envio", () => {
+  it("diz o teto e o nome do arquivo, sem pedir ao servidor e sem oferecer tentar de novo", async () => {
+    const { root, host, snapshot } = await mountState();
+    const u = bridge.current!;
+    const enorme = new File([new Uint8Array(1)], "enorme.png", { type: "image/png" });
+    Object.defineProperty(enorme, "size", { value: 600 * 1024 * 1024 });
+    mocks.requestUpload.mockClear();
+
+    let envio!: Promise<unknown>;
+    await act(async () => {
+      envio = u.upload(enorme, "POST_IMAGE", "enorme").catch(() => undefined);
+    });
+    await act(async () => envio);
+
+    expect(mocks.requestUpload).not.toHaveBeenCalled();
+    expect(snapshot().error).toBe(
+      'O arquivo "enorme.png" tem mais de 500MB. O limite por arquivo é 500MB.',
+    );
+    // Nada de "tentar" numa recusa que se repetiria igual.
+    expect(snapshot().transports.enorme).toBeUndefined();
     root.unmount();
     host.remove();
   });

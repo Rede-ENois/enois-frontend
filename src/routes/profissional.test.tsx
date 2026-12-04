@@ -103,7 +103,7 @@ describe("/profissional picture", () => {
 
     await act(() => mocks.crop!.onCropComplete(new Blob(["y"], { type: "image/jpeg" })));
 
-    expect(mocks.upload).toHaveBeenCalledWith(expect.any(File), "AVATAR");
+    expect(mocks.upload).toHaveBeenCalledWith(expect.any(File), "AVATAR", expect.any(String));
     expect(mocks.updateDetails).toHaveBeenCalledWith(
       expect.objectContaining({ avatar: "cdn/avatar.jpg" }),
     );
@@ -124,7 +124,7 @@ describe("/profissional picture", () => {
     await pick(new File(["x"], "me.gif", { type: "image/gif" }));
 
     expect(mocks.crop).toBeNull();
-    expect(mocks.upload).toHaveBeenCalledWith(expect.any(File), "AVATAR");
+    expect(mocks.upload).toHaveBeenCalledWith(expect.any(File), "AVATAR", expect.any(String));
   });
 });
 

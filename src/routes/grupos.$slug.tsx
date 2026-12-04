@@ -51,6 +51,7 @@ import {
 } from "lucide-react";
 
 import { groupsApi, moderationApi } from "@/lib/api";
+import { randomUUID } from "@/lib/api-client";
 import { resolveCdnUrl } from "@/lib/api/media";
 import { useCurrentUser } from "@/lib/current-user";
 import { dataHora, hora } from "@/lib/date/format";
@@ -1150,6 +1151,7 @@ function EditGroupDialog({
       const result = await (kind === "avatar" ? avatarUpload : bannerUpload).upload(
         file,
         kind === "avatar" ? "AVATAR" : "COVER",
+        randomUUID(),
       );
       if (kind === "avatar") {
         setAvatar(result.cdnUrl);

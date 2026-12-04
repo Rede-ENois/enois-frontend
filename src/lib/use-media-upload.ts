@@ -111,6 +111,17 @@ export async function prepare(rawFile: File): Promise<File> {
   return compressed.size < file.size ? compressed : file;
 }
 
+/**
+ * Recusa local por tamanho, antes de qualquer requisição: a mensagem é do app e diz o teto e o
+ * arquivo. Foto/PDF e vídeo têm tetos diferentes, e a pílula de cada anexo mostra o nome dele.
+ */
+export function mediaTooLargeMessage(file: File): string {
+  const teto = isVideoFile(file) ? MAX_VIDEO_BYTES : MAX_MEDIA_BYTES;
+  return `O arquivo "${file.name}" tem mais de ${teto / (1024 * 1024)}MB. O limite por arquivo é ${
+    teto / (1024 * 1024)
+  }MB.`;
+}
+
 /** Recusa local de vídeo: a mensagem é o texto do app, não o erro técnico do servidor. */
 export class VideoLimitError extends Error {
   constructor(public reason: "size" | "duration") {
@@ -189,7 +200,7 @@ export function useMediaUpload() {
           const prepared = await prepare(rawInput);
           const recusadoLocalmente = isVideoFile(prepared) && prepared.size > MAX_VIDEO_BYTES;
           if (recusadoLocalmente || (!isVideoFile(prepared) && prepared.size > MAX_MEDIA_BYTES)) {
-            throw new VideoLimitError("size");
+            throw new Error(mediaTooLargeMessage(prepared));
           }
           publicar(id, { phase: "sending", onCancel: () => controller.abort() });
           const fileName = genFileName(prepared);
@@ -235,7 +246,8 @@ export function useMediaUpload() {
           // Recusa de conteúdo e limite local não têm o que tentar de novo; falha técnica tem.
           const tecnica =
             !(caught instanceof ApiError && isContentRefusal(caught.code)) &&
-            !(caught instanceof VideoLimitError);
+            !(caught instanceof VideoLimitError) &&
+            !isLocalLimit(caught, rawInput);
           publicar(id, tecnica ? { phase: "failed", onRetry: () => void executar() } : null);
           throw caught;
         }
@@ -252,11 +264,7 @@ export function useMediaUpload() {
      * O anexo cancelado termina em erro na barra do conjunto (#925), e quem chamou recebe um
      * `AbortError`.
      */
-    async (
-      rawFile: File,
-      purpose = "POST_IMAGE",
-      attachment = randomUUID(),
-    ): Promise<UploadResult> => {
+    async (rawFile: File, purpose = "POST_IMAGE", attachment: string): Promise<UploadResult> => {
       begin();
       let resultado: UploadResult;
       try {
@@ -322,4 +330,9 @@ export function useMediaUpload() {
  */
 function isContentRefusal(code: string | undefined): boolean {
   return code?.startsWith("IMAGE_") ?? false;
+}
+
+/** A recusa por tamanho sai daqui com o texto de `mediaTooLargeMessage`; ela não se repete. */
+function isLocalLimit(caught: unknown, rawInput: File): boolean {
+  return caught instanceof Error && caught.message === mediaTooLargeMessage(rawInput);
 }
