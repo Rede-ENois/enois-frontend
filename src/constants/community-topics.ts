@@ -61,6 +61,8 @@ export const TOPICS = [
   "HISTORIA",
   "FILOSOFIA",
   "IDIOMAS",
+  // Pedido da comunidade (#1304): assunto para quem também publica sobre segurança.
+  "CIBERSEGURANCA",
 ] as const;
 
 export const TOPIC_LABELS: Record<(typeof TOPICS)[number], string> = {
@@ -108,6 +110,7 @@ export const TOPIC_LABELS: Record<(typeof TOPICS)[number], string> = {
   HISTORIA: texts.communities.topics.HISTORIA,
   FILOSOFIA: texts.communities.topics.FILOSOFIA,
   IDIOMAS: texts.communities.topics.IDIOMAS,
+  CIBERSEGURANCA: texts.communities.topics.CIBERSEGURANCA,
 };
 
 /**
