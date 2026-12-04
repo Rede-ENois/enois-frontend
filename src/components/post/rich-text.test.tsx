@@ -11,6 +11,7 @@ import { apiUrl } from "@/lib/api-client";
 import { isOwnMediaUrl, resolveCdnUrl, withImageKitOriginal } from "@/lib/api/media";
 
 import { RichText } from "./rich-text";
+import { CLASSE_DA_FIGURINHA } from "./stickers-inline";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -41,8 +42,14 @@ vi.mock("@rede-enois/design-system/domain", async (importOriginal) => {
  * O texto só conhece o índice do NOSSO backend; aqui um `fetch` falso devolve a mesma forma, então
  * o caminho testado é o de verdade (busca, índice, troca do código e desenho do RichText).
  */
+/** O índice da comunidade, 1:1 código → endereço, como `GET /figurinhas/index` responde. */
+const FIGURINHA_DA_COMUNIDADE = "/storage/qa/media_figurinha/dancando.gif";
+
 function fakeFetch(input: RequestInfo | URL) {
   const url = new URL(String(input), "http://localhost");
+  if (!indiceFora && url.pathname.endsWith("/figurinhas/index")) {
+    return resposta({ dancando: FIGURINHA_DA_COMUNIDADE });
+  }
   if (indiceFora || !url.pathname.endsWith("/emotes/index")) {
     return resposta({ code: undefined, message: undefined }, false);
   }
@@ -205,6 +212,19 @@ describe("RichText com figurinhas", () => {
 
     expect(html).not.toContain("<img");
     expect(html).toContain("KEKW");
+  });
+
+  it("a figurinha da comunidade no texto é quadrada, e a foto no mesmo /storage/ não (#1318)", async () => {
+    const html = await render("oi :dancando: ![foto](/storage/qa/media_foto/praia.png)");
+
+    const imagens = [...html.matchAll(/<img[^>]*>/g)].map((encontrada) => encontrada[0]);
+    const figurinha = imagens.find((imagem) => imagem.includes("dancando.gif"));
+    const foto = imagens.find((imagem) => imagem.includes("praia.png"));
+    // O mesmo caminho `/storage/` para as duas: quem separa é o mapa do texto, não o `src`.
+    expect(figurinha).toBeDefined();
+    expect(foto).toBeDefined();
+    expect(figurinha).toContain(`class="${CLASSE_DA_FIGURINHA}"`);
+    expect(foto).not.toContain(CLASSE_DA_FIGURINHA);
   });
 
   it("texto sem figurinha sai como sempre", async () => {
