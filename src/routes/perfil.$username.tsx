@@ -180,6 +180,20 @@ export const Route = createFileRoute("/perfil/$username")({
   component: Profile,
 });
 
+/**
+ * O fixado abre a lista, fora da ordem cronológica (#1139), sem cópia: ele sai do lugar em que a
+ * ordem o pôs e volta em primeiro. Sem fixado, a lista fica exatamente como veio.
+ */
+export function movePinnedFirst<T extends { id: string }>(
+  lista: T[],
+  pinnedId: string | null,
+): T[] {
+  if (!pinnedId) return lista;
+  const fixado = lista.find((item) => item.id === pinnedId);
+  if (!fixado) return lista;
+  return [fixado, ...lista.filter((item) => item.id !== pinnedId)];
+}
+
 /** "chegou hoje" / "há 3 dias" a partir da data de entrada (nulo quando não há data). */
 function joinedLabel(joinedAt: string | null): string | null {
   if (!joinedAt) return null;
@@ -351,6 +365,34 @@ function Profile() {
 
   const userPosts = feedData?.pages.flatMap((page) => page.items) ?? [];
   const userReplies = repliesData?.pages.flatMap((page) => page.items) ?? [];
+
+  // O fixado abre o perfil fora da ordem cronológica (#1139), na aba "Toda a atividade" — a única
+  // em que tudo aparece. O backend já o manda em primeiro na primeira página; o GET /pin é a
+  // reserva para quando ele ficou fora da página carregada, e o 404 de um backend sem a rota lê
+  // como "ainda não há fixado".
+  const { data: pinnedPost } = useQuery({
+    queryKey: ["profile", user.username, "pinned"],
+    queryFn: () => feedApi.pinnedOnProfile(user.username),
+    enabled: profileTab === "ALL" && !isRepliesTab && !isDiarioTab,
+    retry: false,
+    staleTime: 60_000,
+  });
+  const mostrarFixado = profileTab === "ALL" && !isRepliesTab && !isDiarioTab;
+  const pinnedId = mostrarFixado
+    ? (pinnedPost?.id ?? userPosts.find((p) => p.pinned)?.id ?? null)
+    : null;
+  const orderedUserPosts = movePinnedFirst(userPosts, pinnedId);
+  const toggleProfilePin = useMutation({
+    mutationFn: (post: PostView) =>
+      post.id === pinnedId
+        ? feedApi.unpinOnProfile(user.username)
+        : feedApi.pinOnProfile(user.username, post.id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["profile", user.username, "pinned"] });
+      void queryClient.invalidateQueries({ queryKey: ["feed", "user", user.id] });
+    },
+    onError: () => toast(texts.profile.pin.error, "error"),
+  });
 
   // O card mostrava o tamanho da pagina carregada, entao congelava em 10 para quem tem mais posts
   // que isso. postsCount e o inteiro do backend; o fallback so vale numa leitura sem contagem.
@@ -1026,7 +1068,17 @@ function Profile() {
                         ? userReplies.map((reply) => (
                             <ProfileReplyItem key={reply.comment.id} reply={reply} />
                           ))
-                        : userPosts.map((p) => <PostCard key={p.id} post={p} />)}
+                        : orderedUserPosts.map((p) => (
+                            <PostCard
+                              key={p.id}
+                              post={p}
+                              pinned={p.id === pinnedId}
+                              onTogglePin={
+                                isOwnProfile ? () => toggleProfilePin.mutate(p) : undefined
+                              }
+                              pinPending={toggleProfilePin.isPending}
+                            />
+                          ))}
 
                       <InfiniteScroll
                         hasMore={Boolean(isRepliesTab ? hasMoreReplies : hasMoreUserPosts)}

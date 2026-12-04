@@ -22,6 +22,8 @@ export type PostView = {
   authorHumanityVerified?: boolean;
   /** Tag "Aniversariante" quando o autor faz aniversário hoje; ausente = não faz. */
   authorBirthdayToday?: boolean;
+  /** Fixado no topo do próprio perfil (#1139); só a listagem do perfil marca. */
+  pinned?: boolean;
   /** Notas de rodapé aprovadas (verificação da comunidade); vazio = nenhuma. */
   communityNotes?: PostNote[] | null;
   /** Nota do próprio leitor neste post (em análise/negada/aprovada). */
