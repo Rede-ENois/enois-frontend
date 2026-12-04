@@ -61,7 +61,9 @@ export const TOPICS = [
   "HISTORIA",
   "FILOSOFIA",
   "IDIOMAS",
-  // Pedido da comunidade (#1304): assunto para quem também publica sobre segurança.
+  // Pedido da comunidade (#1304): assunto para quem também publica sobre segurança. Veio depois do
+  // backend (#1226, já na qa): antes dele o servidor recusava com INVALID_TOPIC e quem escolhesse
+  // perdia o texto do post.
   "CIBERSEGURANCA",
 ] as const;
 

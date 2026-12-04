@@ -82,8 +82,9 @@ describe("ordem dos assuntos no compositor (#1304)", () => {
     expect(POST_TOPICS).not.toContain("RELACIONAMENTOS");
   });
 
-  it("oferece todos os assuntos válidos", () => {
+  it("oferece todos os assuntos válidos, inclusive cibersegurança", () => {
     const validos = TOPICS.filter((topic) => topic !== "Todas" && topic !== "RELACIONAMENTOS");
     expect([...POST_TOPICS].sort()).toEqual([...validos].sort());
+    expect(rotulos).toContain("Cibersegurança");
   });
 });
