@@ -34,6 +34,12 @@ vi.mock("@/lib/api", () => ({
 }));
 
 vi.mock("@/lib/use-auth", () => ({ useIsAuthenticated: () => true }));
+vi.mock("@/lib/interface-context", () => ({ useInterfaceContext: () => "SOCIAL" }));
+vi.mock("@/lib/message-stream", () => ({ useInboxPollInterval: () => false }));
+// Os sinais do menu também leem o resumo; aqui a lista é o único leitor, como no app.
+vi.mock("@/lib/navigation-signals", () => ({
+  summaryQueryKey: () => ["notifications", "summary", "SOCIAL"],
+}));
 vi.mock("@/components/app-container", () => ({
   AppContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));

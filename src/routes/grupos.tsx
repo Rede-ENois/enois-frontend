@@ -5,6 +5,7 @@ import { Link, Outlet, createFileRoute, useMatchRoute, useNavigate } from "@tans
 
 import { texts } from "@/texts";
 import type { GroupView } from "@/types/application/group/group-view";
+import type { UnreadSummary } from "@/types/application/notification/unread-summary";
 import {
   Button,
   Dialog,
@@ -20,9 +21,12 @@ import {
 } from "@rede-enois/design-system/ui";
 import { Camera, ChevronRight, Compass, Loader2, Plus, Search, Users } from "lucide-react";
 
-import { groupsApi } from "@/lib/api";
+import { groupsApi, notificationsApi } from "@/lib/api";
 import { randomUUID } from "@/lib/api-client";
 import { resolveCdnUrl } from "@/lib/api/media";
+import { useInterfaceContext } from "@/lib/interface-context";
+import { useInboxPollInterval } from "@/lib/message-stream";
+import { summaryQueryKey } from "@/lib/navigation-signals";
 import { useIsAuthenticated } from "@/lib/use-auth";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useMediaUpload } from "@/lib/use-media-upload";
@@ -61,6 +65,21 @@ function Grupos() {
     queryFn: () => groupsApi.mine(),
     enabled: !isDetail && authenticated,
   });
+
+  // A bolinha do menu em "Grupos" já diz que há novidade; sem este resumo a lista não dizia
+  // QUAL grupo tem (#1232). Mesma chave de cache e mesmo intervalo do menu (navigation-signals):
+  // uma consulta só para os dois, atualizada junto.
+  const context = useInterfaceContext();
+  const summaryPollMs = useInboxPollInterval(120_000, false);
+  const { data: unread } = useQuery<UnreadSummary>({
+    queryKey: summaryQueryKey(context),
+    queryFn: () => notificationsApi.unreadSummary(context),
+    enabled: !isDetail && authenticated,
+    staleTime: 30_000,
+    refetchInterval: summaryPollMs,
+  });
+  const newsTitle = (group: GroupView): string | undefined =>
+    (unread?.byGroup?.[group.id] ?? 0) > 0 ? texts.groups.hasNews : undefined;
 
   const {
     data: listData,
@@ -169,7 +188,7 @@ function Grupos() {
 
                 <ul className="space-y-3">
                   {filteredMine.map((group) => (
-                    <GroupCard key={group.id} group={group} isMember />
+                    <GroupCard key={group.id} group={group} isMember newsTitle={newsTitle(group)} />
                   ))}
                 </ul>
               </>
@@ -195,7 +214,7 @@ function Grupos() {
 
                 <ul className="space-y-3">
                   {(listData?.items ?? []).map((group) => (
-                    <GroupCard key={group.id} group={group} />
+                    <GroupCard key={group.id} group={group} newsTitle={newsTitle(group)} />
                   ))}
                 </ul>
               </>
@@ -254,7 +273,15 @@ function Grupos() {
   );
 }
 
-function GroupCard({ group, isMember }: { group: GroupView; isMember?: boolean }) {
+function GroupCard({
+  group,
+  isMember,
+  newsTitle,
+}: {
+  group: GroupView;
+  isMember?: boolean;
+  newsTitle?: string;
+}) {
   const roleLabel =
     group.viewerRole === "OWNER"
       ? texts.groups.roleOwner
@@ -267,10 +294,13 @@ function GroupCard({ group, isMember }: { group: GroupView; isMember?: boolean }
             : null;
 
   return (
+    // O cartão com novidade avisa pelo `title` do link: atributo de marcação que já existe, que o
+    // leitor de tela anuncia sem acrescentar desenho à lista.
     <li>
       <Link
         to="/grupos/$slug"
         params={{ slug: group.slug }}
+        title={newsTitle}
         className="flex items-center gap-3 rounded-2xl border border-border-soft bg-surface-card p-4 transition hover:border-primary/40"
       >
         {group.avatar ? (

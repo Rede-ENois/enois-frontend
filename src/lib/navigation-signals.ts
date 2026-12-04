@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { NotificationModule } from "@/types/application/notification/notification-module";
 import type { UnreadSummary } from "@/types/application/notification/unread-summary";
 import type { NavigationCounts } from "@/types/navigation/navigation-counts";
+import type { InterfaceContext } from "@rede-enois/design-system/domain";
 import type { SignalData } from "@rede-enois/design-system/ui";
 
 import { messagesApi, notificationsApi } from "@/lib/api";
@@ -17,6 +18,14 @@ export const EXPLORE_MODULES: NotificationModule[] = ["COMMUNITY_GAMES", "DAILY_
 
 /** What lights each signal, already counted. Pure, so the mapping is tested without React. */
 /** The signal of one destination: messages balloon, requests pill, a news dot, or nothing. */
+/**
+ * Chave do resumo de não lidos. O menu (por aqui) e a lista de grupos (#1232) leem a mesma
+ * consulta, então a marcação de numeração dos avisos vale para os dois de uma vez.
+ */
+export function summaryQueryKey(context: InterfaceContext) {
+  return ["notifications", "summary", context] as const;
+}
+
 export function signalFor(
   target: { href: string; notifies?: NotificationModule | NotificationModule[] },
   counts: NavigationCounts,
@@ -48,6 +57,13 @@ export function signalFor(
   ) {
     return { kind: "new" };
   }
+  // Grupos: a bolinha acende com qualquer grupo com aviso, e a lista diz qual (#1232).
+  if (
+    target.href === "/grupos" &&
+    Object.values(counts.summary?.byGroup ?? {}).some((count) => count > 0)
+  ) {
+    return { kind: "new" };
+  }
   const modules =
     target.href === "/explorar"
       ? EXPLORE_MODULES
@@ -76,7 +92,7 @@ export function useNavigationCounts(): NavigationCounts {
   const summaryPollMs = useInboxPollInterval(120_000, false);
   const { data: summary } = useQuery({
     // Under ["notifications"]: reading one (or all) invalidates the summary with the list.
-    queryKey: ["notifications", "summary", context],
+    queryKey: summaryQueryKey(context),
     queryFn: () => notificationsApi.unreadSummary(context),
     enabled: authenticated,
     staleTime: 30_000,
