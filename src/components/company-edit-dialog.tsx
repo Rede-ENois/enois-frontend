@@ -15,6 +15,7 @@ import {
 import { useToast } from "@rede-enois/design-system/ui";
 
 import { companiesApi, searchApi } from "@/lib/api";
+import { randomUUID } from "@/lib/api-client";
 import { resolveCdnUrl } from "@/lib/api/media";
 import { companyQueries } from "@/lib/query-options/companies";
 import { useMediaUpload } from "@/lib/use-media-upload";
@@ -68,6 +69,7 @@ export function CompanyEditDialog({
       const result = await (campo === "logo" ? logoUpload : coverUpload).upload(
         file,
         campo === "logo" ? "AVATAR" : "BANNER",
+        randomUUID(),
       );
       return result.cdnUrl;
     } catch {

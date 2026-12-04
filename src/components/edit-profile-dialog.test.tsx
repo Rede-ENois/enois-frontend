@@ -30,7 +30,10 @@ vi.mock("@/lib/api", () => {
     },
   };
 });
-vi.mock("@/lib/session", () => ({ hasSessionFlag: () => true }));
+vi.mock("@/lib/session", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/session")>()),
+  hasSessionFlag: () => true,
+}));
 vi.mock("@/lib/use-media-upload", () => ({ useMediaUpload: () => ({ upload: vi.fn() }) }));
 vi.mock("@tanstack/react-router", () => ({ useRouter: () => ({ navigate: vi.fn() }) }));
 vi.mock("./badge-media-provider", () => ({

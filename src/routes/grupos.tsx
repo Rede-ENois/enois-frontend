@@ -21,6 +21,7 @@ import {
 import { Camera, ChevronRight, Compass, Loader2, Plus, Search, Users } from "lucide-react";
 
 import { groupsApi } from "@/lib/api";
+import { randomUUID } from "@/lib/api-client";
 import { resolveCdnUrl } from "@/lib/api/media";
 import { useIsAuthenticated } from "@/lib/use-auth";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
@@ -420,6 +421,7 @@ function CreateGroupDialog({
       const result = await (kind === "avatar" ? avatarUpload : bannerUpload).upload(
         file,
         kind === "avatar" ? "AVATAR" : "COVER",
+        randomUUID(),
       );
       if (kind === "avatar") setAvatar(result.cdnUrl);
       else setBanner(result.cdnUrl);

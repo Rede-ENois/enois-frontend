@@ -19,6 +19,7 @@ import {
 } from "@rede-enois/design-system/domain";
 
 import { ApiError, preferencesApi, profileApi } from "@/lib/api";
+import { randomUUID } from "@/lib/api-client";
 import { useCurrentUser } from "@/lib/current-user";
 import { dataCurta } from "@/lib/date/format";
 import { ISO_DATE, hasMinAge } from "@/lib/min-age";
@@ -130,7 +131,8 @@ export function EditProfileDialog({ profile: publicProfile, open, onOpenChange }
 
   // Mesmo caminho do avatar na página de perfil: sobe pelo provedor que a API indicar (S3 ou
   // ImageKit) e guarda a URL — ela vai junto no salvar do diálogo, não em um PATCH próprio.
-  const uploadBadge = async (file: File) => (await badgeUpload.upload(file, "BADGE")).cdnUrl;
+  const uploadBadge = async (file: File) =>
+    (await badgeUpload.upload(file, "BADGE", randomUUID())).cdnUrl;
 
   const handleSave = async (values: EditProfileValues): Promise<EditProfileSaveError | null> => {
     const { birthDate, badges, showRanking } = values;
