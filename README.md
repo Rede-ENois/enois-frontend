@@ -9,7 +9,7 @@ Este repositório é o **frontend**. A API, as regras de negócio e a moderaçã
 [`enois-backend`](https://github.com/Rede-ENois/enois-backend) — nada aqui decide permissão, limite
 ou propriedade: a tela pede, o backend decide.
 
-**Começando agora?** Leia o [`CONTRIBUTING.md`](CONTRIBUTING.md) (convenções e como rodar) e o
+**Começando agora?** Leia o [`CONTRIBUTING.md`](CONTRIBUTING.md) (como entrar no projeto) e o
 [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md). Falha de segurança tem canal próprio no
 [`SECURITY.md`](SECURITY.md) — não vira issue pública.
 
@@ -285,7 +285,7 @@ eslint/          # regras próprias do projeto (type-boundaries, jsx-content-spa
 
 ## Convenções
 
-Estão no [`CONTRIBUTING.md`](CONTRIBUTING.md), com o porquê de cada uma: comentário explica o motivo,
+Estão no [`docs/desenvolvimento.md`](docs/desenvolvimento.md), com o porquê de cada uma e como rodar: comentário explica o motivo,
 texto de tela mora em `texts.ts`, um tipo por arquivo, sem dependência nova sem justificativa, e o
 cuidado com rota que é página e mãe ao mesmo tempo (a que "não abre" quando falta o `<Outlet/>`).
 

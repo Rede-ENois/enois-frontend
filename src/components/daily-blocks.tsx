@@ -194,8 +194,10 @@ export function DailyBlocks() {
   function perform(action: BlocksAction) {
     const game = gameRef.current;
     if (!game || game.status !== "PLAYING" || official || syncError) return;
-    if (game.lastInputTick === game.ticks || game.actions >= BLOCKS_MAX_ACTIONS) return;
-    game.lastInputTick = game.ticks;
+    if (game.actions >= BLOCKS_MAX_ACTIONS) return;
+    // O servidor conta um tick por ação e o tempo desde o início: a partida local tem de contar o
+    // mesmo, senão morre no teto com metade do relógio oficial e pula para o resultado (#1224).
+    game.ticks++;
     stepBlocksGame(game, action);
     queueRef.current.push({ action, requestId: randomUUID(), attempts: 0 });
     setFrame((value) => value + 1);
