@@ -57,9 +57,15 @@ describe("signalFor", () => {
     expect(signalFor({ href: "/comunidades" }, counts())).toBeNull();
   });
 
+  it("lights Grupos when one of the person's groups has unread news (#1232)", () => {
+    const news = counts({ summary: { total: 2, byModule: {}, byGroup: { g1: 2 } } });
+    expect(signalFor({ href: "/grupos" }, news)).toEqual({ kind: "new" });
+    expect(signalFor({ href: "/grupos" }, counts())).toBeNull();
+  });
+
   it("stays quiet before the counts arrive", () => {
     const empty = counts({ summary: undefined, unreadMessages: 0, pendingRequests: 0 });
-    for (const href of ["/mensagens", "/rede", "/notificacoes", "/explorar"]) {
+    for (const href of ["/mensagens", "/rede", "/notificacoes", "/explorar", "/grupos"]) {
       expect(signalFor({ href }, empty)).toBeNull();
     }
   });
