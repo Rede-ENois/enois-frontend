@@ -51,6 +51,7 @@ import {
 } from "lucide-react";
 
 import { groupsApi, moderationApi } from "@/lib/api";
+import { randomUUID } from "@/lib/api-client";
 import { resolveCdnUrl } from "@/lib/api/media";
 import { useCurrentUser } from "@/lib/current-user";
 import { dataHora, hora } from "@/lib/date/format";
@@ -368,15 +369,27 @@ function GroupFeed({ group }: { group: GroupView }) {
       if (media.length >= 4) break;
 
       const preview = URL.createObjectURL(file);
-      const item: MediaItem = { type: "image", file, preview, moderationStatus: "checking" };
+      const attachment = crypto.randomUUID();
+      const item: MediaItem = {
+        type: "image",
+        file,
+        preview,
+        attachment,
+        moderationStatus: "checking",
+      };
       setMedia((prev) => [...prev, item]);
       void upload
-        .upload(file, "POST_IMAGE")
+        .upload(file, "POST_IMAGE", attachment)
         .then((result) =>
           setMedia((current) =>
             current.map((entry) =>
               entry.preview === preview
-                ? { ...entry, mediaId: result.mediaId, moderationStatus: "allowed" }
+                ? {
+                    ...entry,
+                    mediaId: result.mediaId,
+                    // O envio terminou: o que resta é o servidor conferindo a imagem.
+                    moderationStatus: "allowed",
+                  }
                 : entry,
             ),
           ),
@@ -552,18 +565,21 @@ function GroupFeed({ group }: { group: GroupView }) {
 
               {/* Mesmo seletor do feed: até 4 imagens, só imagem (vídeo fica no feed). */}
               <ComposerMediaPicker
-                items={media.flatMap((item) => {
+                items={media.map((item) => {
                   // A prévia só vira `src` depois de conferida como `blob:`; o que não passa
-                  // simplesmente não é desenhado.
-                  const preview = mediaPreviewUrl(item.preview);
-                  return preview
-                    ? [
-                        {
-                          preview,
-                          status: item.moderationStatus === "checking" ? "checking" : "allowed",
-                        } as const,
-                      ]
-                    : [];
+                  // simplesmente não é desenhado, e a pílula mantém o lugar e o remover (#1144).
+                  const preview = mediaPreviewUrl(item.preview) ?? null;
+                  return {
+                    id: item.attachment,
+                    preview,
+                    status:
+                      item.moderationStatus === "checking"
+                        ? "checking"
+                        : item.moderationStatus === "prohibited"
+                          ? "prohibited"
+                          : "allowed",
+                    transport: item.attachment ? upload.transports[item.attachment] : undefined,
+                  };
                 })}
                 onFiles={addMediaFiles}
                 onRemove={removeMedia}
@@ -1135,6 +1151,7 @@ function EditGroupDialog({
       const result = await (kind === "avatar" ? avatarUpload : bannerUpload).upload(
         file,
         kind === "avatar" ? "AVATAR" : "COVER",
+        randomUUID(),
       );
       if (kind === "avatar") {
         setAvatar(result.cdnUrl);

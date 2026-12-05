@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 
 import { ApiError, mentorsApi, walletApi } from "@/lib/api";
+import { randomUUID } from "@/lib/api-client";
 import { useCurrentUser } from "@/lib/current-user";
 import { formatarData } from "@/lib/date/format";
 import { FAIS_SCALE, formatFaisca, parseFaiscaInput } from "@/lib/faisca";
@@ -316,7 +317,7 @@ function RegisterMentorForm({
   const uploadBanner = async (file: File) => {
     setBannerError(null);
     try {
-      const result = await upload.upload(file, "MENTOR_BANNER");
+      const result = await upload.upload(file, "MENTOR_BANNER", randomUUID());
       setBanner(result.cdnUrl);
     } catch (error) {
       setBannerError(error instanceof Error ? error.message : texts.mentoring.bannerError);

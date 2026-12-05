@@ -6,6 +6,7 @@ import { ProfileResumeDialog as ProfileResumeDialogView } from "@rede-enois/desi
 import { useToast } from "@rede-enois/design-system/ui";
 
 import { profileApi } from "@/lib/api";
+import { randomUUID } from "@/lib/api-client";
 import { useMediaUpload } from "@/lib/use-media-upload";
 
 /**
@@ -35,7 +36,7 @@ export function ProfileResumeDialog({
 
   const handleUpload = async (file: File) => {
     try {
-      const result = await upload.upload(file, "RESUME");
+      const result = await upload.upload(file, "RESUME", randomUUID());
       await save.mutateAsync({ resumeUrl: result.cdnUrl, resumeName: file.name });
     } catch {
       toast(texts.profile.resume.error, "error");

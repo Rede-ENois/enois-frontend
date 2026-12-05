@@ -39,6 +39,7 @@ import { Calendar, ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
 
 import { calendarApi, eventsApi } from "@/lib/api";
 import { ApiError } from "@/lib/api-client";
+import { randomUUID } from "@/lib/api-client";
 import { resolveCdnUrl } from "@/lib/api/media";
 import { dataHora } from "@/lib/date/format";
 import { requireAuth } from "@/lib/require-auth";
@@ -511,7 +512,7 @@ function EventForm({ initial, onSave, isPending, error }: EventFormProps) {
     if (!file) return;
 
     try {
-      const result = await coverUpload.upload(file, "COVER");
+      const result = await coverUpload.upload(file, "COVER", randomUUID());
       setCover(result.cdnUrl);
     } catch {
       // o proprio hook guarda o erro de upload

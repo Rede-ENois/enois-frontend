@@ -12,6 +12,7 @@ import { useEmoteIndex, useEmoteText } from "@/lib/emotes/use-emotes";
 import { useFigurinhasDoTexto } from "@/lib/figurinhas/use-figurinhas";
 
 import { InlineMedia } from "./inline-media";
+import { desenhoDaFigurinha } from "./stickers-inline";
 
 /**
  * O mapa que o leitor consulta por código (issue #1100). O índice do backend já chega com o host
@@ -64,6 +65,7 @@ export function RichText({ writtenAt, ...props }: PostRichTextProps & { writtenA
     }
     return mapa;
   }, [index, daComunidade]);
+  const figurinha = useMemo(() => desenhoDaFigurinha(inlineStickers), [inlineStickers]);
   const content = useEmoteText(props.content, writtenAt);
 
   return (
@@ -71,6 +73,7 @@ export function RichText({ writtenAt, ...props }: PostRichTextProps & { writtenA
       {...props}
       content={content}
       inlineStickers={inlineStickers}
+      figurinha={figurinha}
       mentionHref={(username) => `/perfil/${username}`}
       renderMedia={(mediaId, mediaSpoiler) => (
         <InlineMedia mediaId={mediaId} mediaSpoiler={mediaSpoiler} />

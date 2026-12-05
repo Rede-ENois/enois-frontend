@@ -102,6 +102,7 @@ import {
 } from "lucide-react";
 
 import { authApi, corporateApi, eventsApi, feedApi, networkApi, profileApi } from "@/lib/api";
+import { randomUUID } from "@/lib/api-client";
 import { takeComposerFiles } from "@/lib/composer-handoff";
 import { dataHora, ingressoDeEvento, valorDeDataLocal } from "@/lib/date/format";
 import { canReachScroll, clearFeedScroll, readFeedScroll } from "@/lib/feed-scroll-restoration";
@@ -968,7 +969,7 @@ export function Home() {
       setMedia((prev) => [...prev, item]);
       if (isImage) {
         void upload
-          .upload(file, "POST_IMAGE")
+          .upload(file, "POST_IMAGE", randomUUID())
           .then((result) =>
             setMedia((current) =>
               current.map((entry) =>

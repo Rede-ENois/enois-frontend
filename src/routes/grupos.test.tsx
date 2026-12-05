@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   mine: vi.fn(),
   join: vi.fn(),
+  unreadSummary: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -19,21 +20,34 @@ vi.mock("@tanstack/react-router", () => ({
     options,
     component: options.component,
   }),
-  Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
+  Link: ({ children, ...rest }: { children: React.ReactNode } & Record<string, unknown>) => (
+    <a {...(rest as React.AnchorHTMLAttributes<HTMLAnchorElement>)}>{children}</a>
+  ),
   Outlet: () => null,
   useMatchRoute: () => () => false,
   useNavigate: () => vi.fn(),
 }));
 
+// Só o pedaço de @/lib/api que esta rota usa: carregar o módulo real traz o cliente da API e o
+// estado do React para dentro do mock.
 vi.mock("@/lib/api", () => ({
   groupsApi: {
     list: mocks.list,
     mine: mocks.mine,
     join: mocks.join,
   },
+  notificationsApi: {
+    unreadSummary: mocks.unreadSummary,
+  },
 }));
 
 vi.mock("@/lib/use-auth", () => ({ useIsAuthenticated: () => true }));
+vi.mock("@/lib/interface-context", () => ({ useInterfaceContext: () => "SOCIAL" }));
+vi.mock("@/lib/message-stream", () => ({ useInboxPollInterval: () => false }));
+// Os sinais do menu também leem o resumo; aqui a lista é o único leitor, como no app.
+vi.mock("@/lib/navigation-signals", () => ({
+  summaryQueryKey: () => ["notifications", "summary", "SOCIAL"],
+}));
 vi.mock("@/components/app-container", () => ({
   AppContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
@@ -78,6 +92,13 @@ const suggestedGroup: GroupView = {
   createdAt: "2026-10-15T12:00:00Z",
 };
 
+const quietGroup: GroupView = {
+  ...myGroup,
+  id: "group-mine-3",
+  slug: "pilates",
+  name: "Pilates",
+};
+
 describe("painel de grupos: meus grupos e descobrir", () => {
   let root: Root;
   let host: HTMLDivElement;
@@ -87,6 +108,7 @@ describe("painel de grupos: meus grupos e descobrir", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.unreadSummary.mockResolvedValue({ total: 0, byModule: {} });
     host = document.createElement("div");
     document.body.appendChild(host);
     root = createRoot(host);
@@ -129,6 +151,36 @@ describe("painel de grupos: meus grupos e descobrir", () => {
       btn.textContent?.includes(texts.groups.requestJoin),
     );
     expect(requestBtn).toBeDefined();
+  });
+
+  it("marca só o grupo com novidade e deixa o outro sem o aviso", async () => {
+    mocks.mine.mockResolvedValueOnce({ items: [myGroup, quietGroup], nextCursor: null });
+    mocks.list.mockResolvedValueOnce({
+      items: [myGroup, quietGroup, suggestedGroup],
+      nextCursor: null,
+    });
+    mocks.unreadSummary.mockResolvedValue({
+      total: 1,
+      byModule: {},
+      byGroup: { [myGroup.id]: 1 },
+    });
+
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <Grupos />
+        </QueryClientProvider>,
+      );
+    });
+    await settle();
+
+    const titles = () => [...host.querySelectorAll("a"), ...host.querySelectorAll("li a")];
+    const linkOf = (name: string) =>
+      titles().find((link) => link.closest("li")?.textContent?.includes(name))!;
+    expect(linkOf(myGroup.name).getAttribute("title")).toBe(texts.groups.hasNews);
+    expect(linkOf(quietGroup.name).hasAttribute("title")).toBe(false);
+    // A sugestão do painel "Descobrir" não é nossa: nunca leva o aviso.
+    expect(linkOf(suggestedGroup.name).hasAttribute("title")).toBe(false);
   });
 
   it("mostra estado vazio amigável quando não participa de nenhum grupo", async () => {
