@@ -21,6 +21,8 @@ import {
 import { companiesApi } from "@/lib/api";
 import { companyQueries } from "@/lib/query-options/companies";
 
+import { armHoneypot } from "@/components/honeypot-field";
+
 const copy = texts.empresa.projectManagement;
 
 export function MicroProjectManagement({ company }: { company: CompanyDetail }) {
@@ -131,6 +133,8 @@ function EditProjectDialog({
   const edit = useMutation({
     mutationFn: (data: FormData) =>
       companiesApi.editProject(project.id, {
+        // O campo só existe quando o link do honeypot o preencheu: é o valor que a armadilha quer.
+        ...(String(data.get("website") ?? "") ? { website: String(data.get("website")) } : {}),
         title: String(data.get("title") ?? "").trim(),
         problem: String(data.get("problem") ?? "").trim(),
         scope: String(data.get("scope") ?? "").trim(),
@@ -155,6 +159,7 @@ function EditProjectDialog({
           className="min-w-0 space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
+            armHoneypot(event.currentTarget);
             edit.mutate(new FormData(event.currentTarget));
           }}
         >

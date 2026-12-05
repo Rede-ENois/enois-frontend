@@ -25,6 +25,8 @@ import { MAX_STATUS_CHARS, cosmeticErrorMessage, statusIconChoices } from "@/lib
 import { profileQueries } from "@/lib/query-options/profiles";
 import { cn } from "@/lib/utils";
 
+import { armHoneypot } from "@/components/honeypot-field";
+
 const ICON_BUTTON =
   "grid h-10 w-10 place-items-center rounded-full border border-border-soft bg-surface-1 transition hover:border-primary/50 aria-pressed:border-primary aria-pressed:ring-2 aria-pressed:ring-primary/40";
 
@@ -85,8 +87,10 @@ export function ProfileStatusDialog({
           className="space-y-4 pt-2"
           onSubmit={(event) => {
             event.preventDefault();
+            armHoneypot(event.currentTarget);
             save.mutate();
           }}
+          data-honeypot-form
         >
           <div className="space-y-1.5">
             <Label htmlFor={textId}>{texts.cosmetics.status.textLabel}</Label>

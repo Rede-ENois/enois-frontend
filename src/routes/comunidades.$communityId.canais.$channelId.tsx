@@ -22,6 +22,7 @@ import { useLiteMode } from "@/lib/use-lite-mode";
 import { useMediaUpload } from "@/lib/use-media-upload";
 
 import { AppContainer } from "@/components/app-container";
+import { armHoneypot } from "@/components/honeypot-field";
 import { PostCard } from "@/components/post-card";
 
 export const Route = createFileRoute("/comunidades/$communityId/canais/$channelId")({
@@ -144,6 +145,7 @@ function ChannelPage() {
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    armHoneypot(event.currentTarget);
     setError(null);
     if (!draft.trim() && media.length === 0) return;
     publish.mutate();

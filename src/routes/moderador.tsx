@@ -65,6 +65,7 @@ import { requireAuth } from "@/lib/require-auth";
 import { cn } from "@/lib/utils";
 
 import { AppContainer } from "@/components/app-container";
+import { armHoneypot } from "@/components/honeypot-field";
 import { AppealsSection } from "@/components/moderation/appeals-section";
 import { ContributionsSection } from "@/components/moderation/contributions-section";
 import { ContributorsSection } from "@/components/moderation/contributors-section";
@@ -1146,6 +1147,7 @@ function AddModeratorForm({ onChanged }: { onChanged: () => void }) {
         onSubmit={(event) => {
           event.preventDefault();
           if (username.trim().length === 0) return;
+          armHoneypot(event.currentTarget);
           appoint.mutate();
         }}
       >
