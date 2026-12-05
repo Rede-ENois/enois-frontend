@@ -1935,12 +1935,6 @@ export const texts = {
 
   profile: {
     seoFallbackTitle: "Perfil",
-    /** Fixar uma publicação no topo do próprio perfil (#1139). */
-    pin: {
-      pin: "Fixar no perfil",
-      unpin: "Desafixar do perfil",
-      error: "Não foi possível atualizar a fixação no perfil.",
-    },
     seoFallbackDescription: "Perfil profissional",
     seoTitle: (name: string) => `${name} · Énóis`,
     notFound: "Pessoa não encontrada",

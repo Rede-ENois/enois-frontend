@@ -15,7 +15,7 @@ import type { PostView } from "@/types/application/feed/post-view";
 import type { ProfileReplyView } from "@/types/application/feed/profile-reply-view";
 import type { ScheduledPostView } from "@/types/application/feed/scheduled-post-view";
 
-import { api, buildQuery } from "../api-client";
+import { ApiError, api, buildQuery } from "../api-client";
 
 export const feedApi = {
   /** Feed corporativo: só o que as identidades profissionais assinam. */
@@ -55,8 +55,12 @@ export const feedApi = {
   listByUserId: (userId: string, cursor?: string | null, limit = 20, tab?: string) =>
     api.get<PageResponse<PostView>>(`/users/${userId}/posts${buildQuery({ cursor, limit, tab })}`),
 
-  /** O post fixado no topo do perfil; `404 NO_PINNED_POST` quando não há. */
-  pinnedOnProfile: (username: string) => api.get<PostView>(`/users/${username}/pin`),
+  /** O post fixado no topo do perfil; `404 NO_PINNED_POST` vira `null` — não há fixado. */
+  pinnedOnProfile: (username: string) =>
+    api.get<PostView>(`/users/${username}/pin`).catch((err: unknown) => {
+      if (err instanceof ApiError && err.code === "NO_PINNED_POST") return null;
+      throw err;
+    }),
 
   pinOnProfile: (username: string, postId: string) =>
     api.post<PostView>(`/users/${username}/pin`, { postId }),
