@@ -11,6 +11,7 @@ import type { ProfileReplyView } from "@/types/application/feed/profile-reply-vi
 import type { ProfileAppearance } from "@/types/application/profile/profile-appearance";
 import type { UpdateProfileRequest } from "@/types/application/profile/update-profile-request";
 import type { ProfileCropPurpose } from "@/types/routes/profile/profile-crop-purpose";
+import type { ProfilePostsListProps } from "@/types/routes/profile/profile-posts-list-props";
 import type { RecommendationItemProps } from "@/types/routes/profile/recommendation-item-props";
 import type { SectionProps } from "@/types/routes/profile/section-props";
 import {
@@ -179,6 +180,43 @@ export const Route = createFileRoute("/perfil/$username")({
   ),
   component: Profile,
 });
+
+/** A lista do perfil: o selo vai no card cujo id é o do fixado, e só o dono vê o botão. */
+export function ListaDePublicacoesDoPerfil({
+  posts,
+  pinnedId,
+  isOwnProfile,
+  togglePin,
+}: ProfilePostsListProps) {
+  return posts.map((p) => (
+    <PostCard
+      key={p.id}
+      post={p}
+      pinned={p.id === pinnedId}
+      onTogglePin={isOwnProfile ? () => togglePin.mutate(p) : undefined}
+      pinPending={togglePin.isPending}
+    />
+  ));
+}
+
+/**
+ * A lista do perfil com o fixado no topo, fora da ordem cronológica (#1139). Na aba "Toda a
+ * atividade" ele sai do lugar em que a ordem o pôs e volta em primeiro, sem cópia; se não estiver
+ * nas páginas carregadas, a leitura de `GET /pin` entra na frente. Nas abas filtradas a ordem não
+ * muda — elas são o recorte escolhido —, mas o fixado que está nelas continua reconhecido.
+ */
+export function perfilComFixado<T extends { id: string }>(
+  lista: T[],
+  fixado: T | null | undefined,
+  aba: ProfileContentTab,
+): { posts: T[]; pinnedId: string | null } {
+  const pinnedId = fixado?.id ?? lista.find((item) => "pinned" in item && item.pinned)?.id ?? null;
+  if (aba !== "ALL" || !pinnedId) return { posts: lista, pinnedId };
+  const naLista = lista.find((item) => item.id === pinnedId);
+  if (naLista)
+    return { posts: [naLista, ...lista.filter((item) => item.id !== pinnedId)], pinnedId };
+  return { posts: fixado ? [fixado as T, ...lista] : lista, pinnedId };
+}
 
 /** "chegou hoje" / "há 3 dias" a partir da data de entrada (nulo quando não há data). */
 function joinedLabel(joinedAt: string | null): string | null {
@@ -351,6 +389,31 @@ function Profile() {
 
   const userPosts = feedData?.pages.flatMap((page) => page.items) ?? [];
   const userReplies = repliesData?.pages.flatMap((page) => page.items) ?? [];
+
+  // O fixado abre o perfil fora da ordem cronológica (#1139). O backend já o manda em primeiro na
+  // primeira página da aba "Toda a atividade"; o GET /pin é a reserva para quando ele ficou fora
+  // das páginas carregadas — e o 404 lê como "ainda não há fixado" (null).
+  const { data: pinnedPost } = useQuery({
+    queryKey: ["profile", user.username, "pinned"],
+    queryFn: () => feedApi.pinnedOnProfile(user.username),
+    enabled: !isRepliesTab && !isDiarioTab,
+    retry: false,
+    staleTime: 60_000,
+  });
+  const { posts: orderedUserPosts, pinnedId } = perfilComFixado(userPosts, pinnedPost, profileTab);
+  const toggleProfilePin = useMutation({
+    mutationFn: (post: PostView) =>
+      post.id === pinnedId
+        ? feedApi.unpinOnProfile(user.username)
+        : feedApi.pinOnProfile(user.username, post.id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["profile", user.username, "pinned"] });
+      void queryClient.invalidateQueries({ queryKey: ["feed", "user", user.id] });
+    },
+    // O selo só muda quando o servidor confirma: a recusa (sem sessão, conexão, perfil errado) só
+    // avisa — o toast de erro é o suficiente para saber que nada mudou.
+    onError: () => toast(texts.errors.unexpected, "error"),
+  });
 
   // O card mostrava o tamanho da pagina carregada, entao congelava em 10 para quem tem mais posts
   // que isso. postsCount e o inteiro do backend; o fallback so vale numa leitura sem contagem.
@@ -1022,11 +1085,18 @@ function Profile() {
 
                   return (
                     <div className="space-y-4">
-                      {isRepliesTab
-                        ? userReplies.map((reply) => (
-                            <ProfileReplyItem key={reply.comment.id} reply={reply} />
-                          ))
-                        : userPosts.map((p) => <PostCard key={p.id} post={p} />)}
+                      {isRepliesTab ? (
+                        userReplies.map((reply) => (
+                          <ProfileReplyItem key={reply.comment.id} reply={reply} />
+                        ))
+                      ) : (
+                        <ListaDePublicacoesDoPerfil
+                          posts={orderedUserPosts}
+                          pinnedId={pinnedId}
+                          isOwnProfile={isOwnProfile}
+                          togglePin={toggleProfilePin}
+                        />
+                      )}
 
                       <InfiniteScroll
                         hasMore={Boolean(isRepliesTab ? hasMoreReplies : hasMoreUserPosts)}
