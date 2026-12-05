@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
@@ -65,6 +65,7 @@ import { requireAuth } from "@/lib/require-auth";
 import { cn } from "@/lib/utils";
 
 import { AppContainer } from "@/components/app-container";
+import { HoneypotField } from "@/components/honeypot-field";
 import { AppealsSection } from "@/components/moderation/appeals-section";
 import { ContributionsSection } from "@/components/moderation/contributions-section";
 import { ContributorsSection } from "@/components/moderation/contributors-section";
@@ -313,6 +314,7 @@ function ApplicationSection({ me }: { me: ModeratorMeView }) {
   const [motivation, setMotivation] = useState("");
   const [experience, setExperience] = useState("");
   const [availability, setAvailability] = useState("");
+  const [website, setWebsite] = useState("");
 
   const apply = useMutation({
     mutationFn: () =>
@@ -320,6 +322,7 @@ function ApplicationSection({ me }: { me: ModeratorMeView }) {
         motivation: motivation.trim(),
         experience: experience.trim() || undefined,
         availability: availability.trim() || undefined,
+        website,
       }),
     onSuccess: () => {
       toast(texts.moderator.eligibility.sent, "success");
@@ -384,66 +387,68 @@ function ApplicationSection({ me }: { me: ModeratorMeView }) {
       )}
 
       {showForm && (
-        <form
-          className="space-y-3 pt-1"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (motivation.trim().length < 20) return;
-            apply.mutate();
-          }}
-        >
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-text-strong">
-              {texts.moderator.eligibility.motivation}
-            </span>
-
-            <Textarea
-              aria-label={texts.moderator.eligibility.motivationPlaceholder}
-              value={motivation}
-              onChange={(event) => setMotivation(event.target.value)}
-              maxLength={2000}
-              rows={4}
-              placeholder={texts.moderator.eligibility.motivationPlaceholder}
-            />
-          </label>
-
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-text-strong">
-              {texts.moderator.eligibility.experience}
-            </span>
-
-            <Textarea
-              aria-label={texts.moderator.eligibility.experiencePlaceholder}
-              value={experience}
-              onChange={(event) => setExperience(event.target.value)}
-              maxLength={2000}
-              rows={3}
-              placeholder={texts.moderator.eligibility.experiencePlaceholder}
-            />
-          </label>
-
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-text-strong">
-              {texts.moderator.eligibility.availability}
-            </span>
-
-            <Input
-              aria-label={texts.moderator.eligibility.availabilityPlaceholder}
-              value={availability}
-              onChange={(event) => setAvailability(event.target.value)}
-              maxLength={500}
-              placeholder={texts.moderator.eligibility.availabilityPlaceholder}
-            />
-          </label>
-
-          <Button
-            type="submit"
-            className="rounded-full"
-            disabled={apply.isPending || motivation.trim().length < 20}
+        <HoneypotField onSubmit={(_event, value) => setWebsite(value)}>
+          <form
+            className="space-y-3 pt-1"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (motivation.trim().length < 20) return;
+              apply.mutate();
+            }}
           >
-            {apply.isPending ? texts.common.sending : texts.moderator.eligibility.apply}
-          </Button>
-        </form>
+            <label className="block space-y-1">
+              <span className="text-sm font-medium text-text-strong">
+                {texts.moderator.eligibility.motivation}
+              </span>
+
+              <Textarea
+                aria-label={texts.moderator.eligibility.motivationPlaceholder}
+                value={motivation}
+                onChange={(event) => setMotivation(event.target.value)}
+                maxLength={2000}
+                rows={4}
+                placeholder={texts.moderator.eligibility.motivationPlaceholder}
+              />
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-sm font-medium text-text-strong">
+                {texts.moderator.eligibility.experience}
+              </span>
+
+              <Textarea
+                aria-label={texts.moderator.eligibility.experiencePlaceholder}
+                value={experience}
+                onChange={(event) => setExperience(event.target.value)}
+                maxLength={2000}
+                rows={3}
+                placeholder={texts.moderator.eligibility.experiencePlaceholder}
+              />
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-sm font-medium text-text-strong">
+                {texts.moderator.eligibility.availability}
+              </span>
+
+              <Input
+                aria-label={texts.moderator.eligibility.availabilityPlaceholder}
+                value={availability}
+                onChange={(event) => setAvailability(event.target.value)}
+                maxLength={500}
+                placeholder={texts.moderator.eligibility.availabilityPlaceholder}
+              />
+            </label>
+
+            <Button
+              type="submit"
+              className="rounded-full"
+              disabled={apply.isPending || motivation.trim().length < 20}
+            >
+              {apply.isPending ? texts.common.sending : texts.moderator.eligibility.apply}
+            </Button>
+          </form>
+        </HoneypotField>
       )}
     </section>
   );
@@ -1121,9 +1126,15 @@ function AddModeratorForm({ onChanged }: { onChanged: () => void }) {
   const { toast } = useToast();
   const [username, setUsername] = useState("");
   const [note, setNote] = useState("");
+  const [website, setWebsite] = useState("");
+
+  // O link preenche o campo depois de montar; o valor chega no envio.
+  useEffect(() => {
+    setWebsite("");
+  }, [username, note]);
 
   const appoint = useMutation({
-    mutationFn: () => moderationApi.appoint(username.trim(), note.trim() || undefined),
+    mutationFn: () => moderationApi.appoint(username.trim(), note.trim() || undefined, website),
     onSuccess: (result) => {
       toast(texts.moderator.admin.moderatorAdded(result.username ?? username.trim()), "success");
       setUsername("");
@@ -1141,48 +1152,56 @@ function AddModeratorForm({ onChanged }: { onChanged: () => void }) {
         {texts.moderator.admin.addModeratorDescription}
       </p>
 
-      <form
-        className="space-y-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (username.trim().length === 0) return;
-          appoint.mutate();
+      <HoneypotField
+        onSubmit={(_event, value) => {
+          setWebsite(value);
         }}
       >
-        <div className="space-y-1">
-          <span className="text-sm font-medium text-text-strong">
-            {texts.moderator.admin.username}
-          </span>
-
-          {/* Busca por NOME ou @username (mesmo picker do Pagar da carteira): a escolha
-              resolve para o username — o identificador que a nomeação usa. */}
-          <UserPicker
-            value={username}
-            onChange={setUsername}
-            placeholder={texts.moderator.admin.usernamePlaceholder}
-          />
-        </div>
-
-        <label className="block space-y-1">
-          <span className="text-sm font-medium text-text-strong">{texts.moderator.admin.note}</span>
-
-          <Input
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            maxLength={1000}
-            placeholder={texts.moderator.admin.notePlaceholder}
-          />
-        </label>
-
-        <Button
-          type="submit"
-          size="sm"
-          className="rounded-full"
-          disabled={appoint.isPending || username.trim().length === 0}
+        <form
+          className="space-y-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (username.trim().length === 0) return;
+            appoint.mutate();
+          }}
         >
-          {texts.moderator.admin.addModerator}
-        </Button>
-      </form>
+          <div className="space-y-1">
+            <span className="text-sm font-medium text-text-strong">
+              {texts.moderator.admin.username}
+            </span>
+
+            {/* Busca por NOME ou @username (mesmo picker do Pagar da carteira): a escolha
+              resolve para o username — o identificador que a nomeação usa. */}
+            <UserPicker
+              value={username}
+              onChange={setUsername}
+              placeholder={texts.moderator.admin.usernamePlaceholder}
+            />
+          </div>
+
+          <label className="block space-y-1">
+            <span className="text-sm font-medium text-text-strong">
+              {texts.moderator.admin.note}
+            </span>
+
+            <Input
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              maxLength={1000}
+              placeholder={texts.moderator.admin.notePlaceholder}
+            />
+          </label>
+
+          <Button
+            type="submit"
+            size="sm"
+            className="rounded-full"
+            disabled={appoint.isPending || username.trim().length === 0}
+          >
+            {texts.moderator.admin.addModerator}
+          </Button>
+        </form>
+      </HoneypotField>
     </section>
   );
 }

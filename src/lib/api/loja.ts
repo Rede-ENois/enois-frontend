@@ -115,7 +115,11 @@ export const lojaApi = {
     equippedSchema.parse(
       await api.post<unknown>(`/loja/looks/${encodeURIComponent(lookId)}/desequipar`, {}),
     ),
-  /** Empty text clears the status; `icon` is a free icon or the icon of an owned official badge. */
+  /**
+   * Empty text clears the status; `icon` is a free icon or the icon of an owned official badge.
+   * `website` não viaja aqui: o PUT do status pode ser reenviado depois de um erro de rede, e o
+   * ban da armadilha vale para o formulário que a pessoa submeteu (não é escrito no corpo).
+   */
   setStatus: async (text: string, icon: string | null): Promise<ProfileStatus> =>
     statusSchema.parse(await api.put<unknown>("/me/status", { text, icon })),
 };

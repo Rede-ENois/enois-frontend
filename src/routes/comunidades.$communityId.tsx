@@ -74,6 +74,7 @@ import { AppContainer } from "@/components/app-container";
 import { CommunityChannels } from "@/components/communities/community-channels";
 import { CommunityFavoriteButton } from "@/components/community-favorite-button";
 import { PostTypePicker } from "@/components/feed/post-type-picker";
+import { HoneypotField } from "@/components/honeypot-field";
 import { HtmlEditor } from "@/components/html-editor";
 import { MentionTextarea } from "@/components/mention-textarea";
 import { ConductLessonDialog } from "@/components/moderation/conduct-lesson-dialog";
@@ -276,7 +277,7 @@ function CommunityDetail() {
       setPublishError(error instanceof Error ? error.message : texts.feed.composer.publishError),
   });
 
-  const publish = async (event: FormEvent<HTMLFormElement>) => {
+  const publish = async (event: FormEvent<HTMLFormElement>, website?: string) => {
     event.preventDefault();
     if (!mediaReady) return;
     const content = draft.trim();
@@ -295,6 +296,7 @@ function CommunityDetail() {
         mediaIds = await uploadComposerMedia(media, upload.uploadAll);
       }
       await createPost.mutateAsync({
+        website,
         type: postType,
         content: pageMode ? "" : content,
         communityId: community.id,
@@ -626,250 +628,252 @@ function CommunityDetail() {
         <CommunityChannels communityId={community.id} joined={isMember} />
 
         {isMember && (
-          <form onSubmit={publish} className="surface-card p-5">
-            {!pageMode && (
-              <MentionTextarea
-                value={draft}
-                onChange={(value, ids) => {
-                  setDraft(value);
-                  setMentionedUserIds(ids);
-                }}
-                placeholder={texts.communities.detail.composerPlaceholder}
-                className="min-h-20 rounded-2xl border border-border bg-muted/40 px-3 py-2 text-sm font-normal"
-                maxLength={postContentLimit(postType)}
-                toolbar
-              />
-            )}
-
-            {pageMode && (
-              <div className="mt-3 overflow-hidden rounded-2xl border border-border-soft bg-surface-1 p-3">
-                <HtmlEditor
-                  id="community-page-html"
-                  value={pageHtml}
-                  onChange={setPageHtml}
-                  label={texts.feed.composer.pageLabel}
-                  description={texts.feed.composer.pageDescription}
-                  placeholder={texts.feed.composer.pagePlaceholder}
-                  emptyPreview={texts.feed.composer.pageEmpty}
-                  frameTitle={texts.posts.page.frameTitle}
-                  maxLength={PAGE_HTML_MAX_LENGTH}
-                  innerPadding={false}
-                  previewClassName="-mx-3 -mb-3 mt-3 h-[360px] w-full"
-                />
-              </div>
-            )}
-
-            {articleMode && (
-              <div className="mt-3 rounded-2xl border border-border-soft bg-surface-1 p-3">
-                <span className="mb-1 block text-sm font-normal text-text-subtle">
-                  {texts.feed.composer.article.bodyLabel}
-                </span>
-
-                <p className="mb-2 text-sm font-normal text-text-subtle">
-                  {texts.feed.composer.article.bodyHint}
-                </p>
-
+          <HoneypotField onSubmit={publish}>
+            <form className="surface-card p-5">
+              {!pageMode && (
                 <MentionTextarea
-                  value={articleBody}
-                  maxLength={ARTICLE_BODY_MAX_LENGTH}
-                  onChange={(value) => setArticleBody(value)}
-                  placeholder={texts.feed.composer.article.bodyPlaceholder}
-                  className="min-h-[220px] rounded-lg border border-border-soft bg-transparent px-3 py-2 text-sm text-text-strong"
-                  rows={8}
+                  value={draft}
+                  onChange={(value, ids) => {
+                    setDraft(value);
+                    setMentionedUserIds(ids);
+                  }}
+                  placeholder={texts.communities.detail.composerPlaceholder}
+                  className="min-h-20 rounded-2xl border border-border bg-muted/40 px-3 py-2 text-sm font-normal"
+                  maxLength={postContentLimit(postType)}
                   toolbar
                 />
-              </div>
-            )}
+              )}
 
-            {pollMode && (
-              <PollComposer
-                options={pollOptions}
-                onChange={setPollOptions}
-                multipleChoice={pollMultipleChoice}
-                onMultipleChoiceChange={setPollMultipleChoice}
-                endsAt={pollEndsAt}
-                onEndsAtChange={setPollEndsAt}
-              />
-            )}
+              {pageMode && (
+                <div className="mt-3 overflow-hidden rounded-2xl border border-border-soft bg-surface-1 p-3">
+                  <HtmlEditor
+                    id="community-page-html"
+                    value={pageHtml}
+                    onChange={setPageHtml}
+                    label={texts.feed.composer.pageLabel}
+                    description={texts.feed.composer.pageDescription}
+                    placeholder={texts.feed.composer.pagePlaceholder}
+                    emptyPreview={texts.feed.composer.pageEmpty}
+                    frameTitle={texts.posts.page.frameTitle}
+                    maxLength={PAGE_HTML_MAX_LENGTH}
+                    innerPadding={false}
+                    previewClassName="-mx-3 -mb-3 mt-3 h-[360px] w-full"
+                  />
+                </div>
+              )}
 
-            <div
-              data-composer-toolbar=""
-              className="mt-3 flex flex-wrap items-center justify-between gap-2"
-            >
-              <div className="flex flex-wrap items-center gap-1.5">
-                <PostTypePicker
-                  options={POST_TYPES.filter((option) => option.id !== "BUSINESS")}
-                  value={postType}
-                  onChange={(id) => setPostType(id as PostView["type"])}
+              {articleMode && (
+                <div className="mt-3 rounded-2xl border border-border-soft bg-surface-1 p-3">
+                  <span className="mb-1 block text-sm font-normal text-text-subtle">
+                    {texts.feed.composer.article.bodyLabel}
+                  </span>
+
+                  <p className="mb-2 text-sm font-normal text-text-subtle">
+                    {texts.feed.composer.article.bodyHint}
+                  </p>
+
+                  <MentionTextarea
+                    value={articleBody}
+                    maxLength={ARTICLE_BODY_MAX_LENGTH}
+                    onChange={(value) => setArticleBody(value)}
+                    placeholder={texts.feed.composer.article.bodyPlaceholder}
+                    className="min-h-[220px] rounded-lg border border-border-soft bg-transparent px-3 py-2 text-sm text-text-strong"
+                    rows={8}
+                    toolbar
+                  />
+                </div>
+              )}
+
+              {pollMode && (
+                <PollComposer
+                  options={pollOptions}
+                  onChange={setPollOptions}
+                  multipleChoice={pollMultipleChoice}
+                  onMultipleChoiceChange={setPollMultipleChoice}
+                  endsAt={pollEndsAt}
+                  onEndsAtChange={setPollEndsAt}
                 />
+              )}
 
-                {/* Anexo: mesmo clipe do resto do composer, com a contagem quando já tem arquivo. */}
-                {!pageMode && (
-                  <button
-                    type="button"
-                    onClick={() => fileRef.current?.click()}
-                    title={texts.feed.composer.media}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-normal transition ${
-                      media.length > 0
-                        ? "bg-primary text-primary-foreground"
-                        : "border border-border-soft text-text-subtle hover:border-primary hover:text-primary"
-                    }`}
-                  >
-                    <Paperclip className="h-3.5 w-3.5" />
-
-                    <>
-                      {media.length > 0
-                        ? texts.feed.composer.mediaCount(media.length)
-                        : texts.feed.composer.media}
-                    </>
-                  </button>
-                )}
-
-                {!pageMode && media.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setMediaSpoiler((active) => !active)}
-                    title={
-                      mediaSpoiler
-                        ? texts.feed.composer.mediaSpoilerActive
-                        : texts.feed.composer.mediaSpoiler
-                    }
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-normal transition ${
-                      mediaSpoiler
-                        ? "bg-primary text-primary-foreground"
-                        : "border border-border-soft text-text-subtle hover:border-primary hover:text-primary"
-                    }`}
-                  >
-                    <EyeOff className="h-3.5 w-3.5" />
-                    {mediaSpoiler
-                      ? texts.feed.composer.mediaSpoilerActive
-                      : texts.feed.composer.mediaSpoiler}
-                  </button>
-                )}
-
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/*,video/*"
-                  multiple
-                  className="hidden"
-                  onChange={handleMediaSelect}
-                />
-              </div>
-
-              <Button
-                size="sm"
-                className="rounded-full gap-1.5"
-                disabled={
-                  (pageMode ? !pageHtml.trim() : !draft.trim()) ||
-                  (articleMode && !articleBody.trim()) ||
-                  (pollMode && normalizePollOptions(pollOptions).length < POLL_MIN_OPTIONS) ||
-                  createPost.isPending ||
-                  upload.status === "uploading" ||
-                  !mediaReady
-                }
+              <div
+                data-composer-toolbar=""
+                className="mt-3 flex flex-wrap items-center justify-between gap-2"
               >
-                <Send className="h-4 w-4" />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <PostTypePicker
+                    options={POST_TYPES.filter((option) => option.id !== "BUSINESS")}
+                    value={postType}
+                    onChange={(id) => setPostType(id as PostView["type"])}
+                  />
 
-                <>
-                  {createPost.isPending || upload.status === "uploading"
-                    ? upload.status === "uploading"
-                      ? texts.common.sending
-                      : texts.common.publishing
-                    : texts.common.publish}
-                </>
-              </Button>
-            </div>
-
-            {media.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {media.map((item, index) => {
-                  // A prévia é `blob:` do arquivo escolhido; o `src` só recebe esse esquema.
-                  const previewUrl = mediaPreviewUrl(item.preview);
-                  return (
-                    <div
-                      key={index}
-                      className="relative h-20 w-20 overflow-hidden rounded-xl border border-border-soft"
+                  {/* Anexo: mesmo clipe do resto do composer, com a contagem quando já tem arquivo. */}
+                  {!pageMode && (
+                    <button
+                      type="button"
+                      onClick={() => fileRef.current?.click()}
+                      title={texts.feed.composer.media}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-normal transition ${
+                        media.length > 0
+                          ? "bg-primary text-primary-foreground"
+                          : "border border-border-soft text-text-subtle hover:border-primary hover:text-primary"
+                      }`}
                     >
-                      <SpoilerPreview
-                        active={mediaSpoiler}
-                        label={texts.posts.mediaSpoiler.badge}
-                        className="h-full w-full"
-                      >
-                        <img
-                          src={previewUrl}
-                          alt=""
-                          className={`h-full w-full object-cover ${item.moderationStatus === "prohibited" ? "scale-110 blur-md" : ""}`}
-                        />
-                      </SpoilerPreview>
-                      {item.moderationStatus === "prohibited" && (
-                        <div
-                          className="absolute inset-0 grid place-items-center bg-surface-card/85 p-2 text-center backdrop-blur-md"
-                          title={`${texts.feed.composer.imageProhibitedTitle}: ${texts.feed.composer.imageProhibitedMessage}`}
-                        >
-                          <div className="flex flex-col items-center">
-                            <AlertTriangle
-                              aria-label={texts.feed.composer.imageProhibitedTitle}
-                              className={cn(
-                                "h-6 w-6 text-amber-500 animate-pulse dark:text-amber-400",
-                              )}
-                            />
+                      <Paperclip className="h-3.5 w-3.5" />
 
-                            <button
-                              type="button"
-                              onClick={() => setConductLessonOpen(true)}
-                              className="mt-1 text-[10px] font-medium text-amber-700 dark:text-amber-300 underline hover:no-underline"
-                            >
-                              <>{texts.conductLesson.openShort}</>
-                            </button>
-                          </div>
+                      <>
+                        {media.length > 0
+                          ? texts.feed.composer.mediaCount(media.length)
+                          : texts.feed.composer.media}
+                      </>
+                    </button>
+                  )}
 
-                          <span className="sr-only">
-                            {texts.feed.composer.imageProhibitedMessage}
-                          </span>
-                        </div>
-                      )}
-                      {item.moderationStatus === "checking" && (
-                        <div className="absolute inset-0 grid place-items-center bg-surface-card/70 backdrop-blur-sm">
-                          <span className="rounded-full bg-surface-card px-2 py-1 text-[10px] text-text-strong">
-                            {texts.feed.composer.imageChecking}
-                          </span>
-                        </div>
-                      )}
-                      {item.moderationStatus === "blocked" && (
-                        <div className="absolute inset-x-1 bottom-1 rounded bg-destructive/90 px-1 py-0.5 text-[9px] leading-tight text-white">
-                          {item.moderationError ?? texts.feed.composer.imageCheckError}
-                        </div>
-                      )}
+                  {!pageMode && media.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setMediaSpoiler((active) => !active)}
+                      title={
+                        mediaSpoiler
+                          ? texts.feed.composer.mediaSpoilerActive
+                          : texts.feed.composer.mediaSpoiler
+                      }
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-normal transition ${
+                        mediaSpoiler
+                          ? "bg-primary text-primary-foreground"
+                          : "border border-border-soft text-text-subtle hover:border-primary hover:text-primary"
+                      }`}
+                    >
+                      <EyeOff className="h-3.5 w-3.5" />
+                      {mediaSpoiler
+                        ? texts.feed.composer.mediaSpoilerActive
+                        : texts.feed.composer.mediaSpoiler}
+                    </button>
+                  )}
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setMedia((current) => {
-                            URL.revokeObjectURL(current[index].preview);
-                            const next = current.filter((_, i) => i !== index);
-                            if (next.length === 0) setMediaSpoiler(false);
-                            return next;
-                          })
-                        }
-                        aria-label={texts.common.remove}
-                        title={texts.common.remove}
-                        className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-surface-card/80 text-text-strong"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </div>
-                  );
-                })}
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept="image/*,video/*"
+                    multiple
+                    className="hidden"
+                    onChange={handleMediaSelect}
+                  />
+                </div>
+
+                <Button
+                  size="sm"
+                  className="rounded-full gap-1.5"
+                  disabled={
+                    (pageMode ? !pageHtml.trim() : !draft.trim()) ||
+                    (articleMode && !articleBody.trim()) ||
+                    (pollMode && normalizePollOptions(pollOptions).length < POLL_MIN_OPTIONS) ||
+                    createPost.isPending ||
+                    upload.status === "uploading" ||
+                    !mediaReady
+                  }
+                >
+                  <Send className="h-4 w-4" />
+
+                  <>
+                    {createPost.isPending || upload.status === "uploading"
+                      ? upload.status === "uploading"
+                        ? texts.common.sending
+                        : texts.common.publishing
+                      : texts.common.publish}
+                  </>
+                </Button>
               </div>
-            )}
 
-            {publishError && (
-              <p className="mt-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm font-normal text-destructive">
-                {publishError}
-              </p>
-            )}
-          </form>
+              {media.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {media.map((item, index) => {
+                    // A prévia é `blob:` do arquivo escolhido; o `src` só recebe esse esquema.
+                    const previewUrl = mediaPreviewUrl(item.preview);
+                    return (
+                      <div
+                        key={index}
+                        className="relative h-20 w-20 overflow-hidden rounded-xl border border-border-soft"
+                      >
+                        <SpoilerPreview
+                          active={mediaSpoiler}
+                          label={texts.posts.mediaSpoiler.badge}
+                          className="h-full w-full"
+                        >
+                          <img
+                            src={previewUrl}
+                            alt=""
+                            className={`h-full w-full object-cover ${item.moderationStatus === "prohibited" ? "scale-110 blur-md" : ""}`}
+                          />
+                        </SpoilerPreview>
+                        {item.moderationStatus === "prohibited" && (
+                          <div
+                            className="absolute inset-0 grid place-items-center bg-surface-card/85 p-2 text-center backdrop-blur-md"
+                            title={`${texts.feed.composer.imageProhibitedTitle}: ${texts.feed.composer.imageProhibitedMessage}`}
+                          >
+                            <div className="flex flex-col items-center">
+                              <AlertTriangle
+                                aria-label={texts.feed.composer.imageProhibitedTitle}
+                                className={cn(
+                                  "h-6 w-6 text-amber-500 animate-pulse dark:text-amber-400",
+                                )}
+                              />
+
+                              <button
+                                type="button"
+                                onClick={() => setConductLessonOpen(true)}
+                                className="mt-1 text-[10px] font-medium text-amber-700 dark:text-amber-300 underline hover:no-underline"
+                              >
+                                <>{texts.conductLesson.openShort}</>
+                              </button>
+                            </div>
+
+                            <span className="sr-only">
+                              {texts.feed.composer.imageProhibitedMessage}
+                            </span>
+                          </div>
+                        )}
+                        {item.moderationStatus === "checking" && (
+                          <div className="absolute inset-0 grid place-items-center bg-surface-card/70 backdrop-blur-sm">
+                            <span className="rounded-full bg-surface-card px-2 py-1 text-[10px] text-text-strong">
+                              {texts.feed.composer.imageChecking}
+                            </span>
+                          </div>
+                        )}
+                        {item.moderationStatus === "blocked" && (
+                          <div className="absolute inset-x-1 bottom-1 rounded bg-destructive/90 px-1 py-0.5 text-[9px] leading-tight text-white">
+                            {item.moderationError ?? texts.feed.composer.imageCheckError}
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setMedia((current) => {
+                              URL.revokeObjectURL(current[index].preview);
+                              const next = current.filter((_, i) => i !== index);
+                              if (next.length === 0) setMediaSpoiler(false);
+                              return next;
+                            })
+                          }
+                          aria-label={texts.common.remove}
+                          title={texts.common.remove}
+                          className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-surface-card/80 text-text-strong"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {publishError && (
+                <p className="mt-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm font-normal text-destructive">
+                  {publishError}
+                </p>
+              )}
+            </form>
+          </HoneypotField>
         )}
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">

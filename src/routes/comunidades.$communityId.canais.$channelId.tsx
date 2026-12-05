@@ -22,6 +22,7 @@ import { useLiteMode } from "@/lib/use-lite-mode";
 import { useMediaUpload } from "@/lib/use-media-upload";
 
 import { AppContainer } from "@/components/app-container";
+import { HoneypotField } from "@/components/honeypot-field";
 import { PostCard } from "@/components/post-card";
 
 export const Route = createFileRoute("/comunidades/$communityId/canais/$channelId")({
@@ -120,7 +121,7 @@ function ChannelPage() {
   };
 
   const publish = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (website?: string) => {
       // As imagens sobem primeiro; a publicação leva só os ids.
       const mediaIds = media.length > 0 ? await uploadComposerMedia(media, upload.uploadAll) : [];
       return feedApi.create({
@@ -129,6 +130,7 @@ function ChannelPage() {
         mediaIds,
         communityId,
         channelId,
+        ...(website === undefined ? {} : { website }),
       });
     },
     onSuccess: () => {
@@ -142,11 +144,11 @@ function ChannelPage() {
     onError: (err) => setError(err instanceof Error ? err.message : texts.channelPage.error),
   });
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = (event: FormEvent<HTMLFormElement>, website?: string) => {
     event.preventDefault();
     setError(null);
     if (!draft.trim() && media.length === 0) return;
-    publish.mutate();
+    publish.mutate(website);
   };
 
   const items: PostView[] = posts.data?.pages.flatMap((page) => page.items) ?? [];
@@ -219,52 +221,54 @@ function ChannelPage() {
         )}
 
         {authenticated && joined && (
-          <form onSubmit={submit} className="surface-card p-5">
-            <Textarea
-              aria-label={texts.channelPage.composerPlaceholder}
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              placeholder={texts.channelPage.composerPlaceholder}
-              maxLength={1200}
-              rows={3}
-              className="resize-y rounded-2xl border-border bg-muted/40"
-            />
-            <ComposerMediaPicker
-              items={media.flatMap((item) => {
-                // A prévia só vira `src` depois de conferida como `blob:`; o que não passa
-                // simplesmente não é desenhado.
-                const preview = mediaPreviewUrl(item.preview);
-                return preview
-                  ? [
-                      {
-                        preview,
-                        status:
-                          item.moderationStatus === "checking"
-                            ? "checking"
-                            : item.moderationStatus === "prohibited"
-                              ? "prohibited"
-                              : "allowed",
-                      } as const,
-                    ]
-                  : [];
-              })}
-              onFiles={addMediaFiles}
-              onRemove={removeMedia}
-              canAddMore={media.length < 4}
-            />
+          <HoneypotField onSubmit={submit}>
+            <form className="surface-card p-5">
+              <Textarea
+                aria-label={texts.channelPage.composerPlaceholder}
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                placeholder={texts.channelPage.composerPlaceholder}
+                maxLength={1200}
+                rows={3}
+                className="resize-y rounded-2xl border-border bg-muted/40"
+              />
+              <ComposerMediaPicker
+                items={media.flatMap((item) => {
+                  // A prévia só vira `src` depois de conferida como `blob:`; o que não passa
+                  // simplesmente não é desenhado.
+                  const preview = mediaPreviewUrl(item.preview);
+                  return preview
+                    ? [
+                        {
+                          preview,
+                          status:
+                            item.moderationStatus === "checking"
+                              ? "checking"
+                              : item.moderationStatus === "prohibited"
+                                ? "prohibited"
+                                : "allowed",
+                        } as const,
+                      ]
+                    : [];
+                })}
+                onFiles={addMediaFiles}
+                onRemove={removeMedia}
+                canAddMore={media.length < 4}
+              />
 
-            {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
+              {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
 
-            <div className="mt-3 flex items-center justify-end gap-2">
-              <Button
-                type="submit"
-                className="w-auto rounded-full"
-                disabled={publish.isPending || (!draft.trim() && media.length === 0)}
-              >
-                {publish.isPending ? texts.channelPage.publishing : texts.channelPage.publish}
-              </Button>
-            </div>
-          </form>
+              <div className="mt-3 flex items-center justify-end gap-2">
+                <Button
+                  type="submit"
+                  className="w-auto rounded-full"
+                  disabled={publish.isPending || (!draft.trim() && media.length === 0)}
+                >
+                  {publish.isPending ? texts.channelPage.publishing : texts.channelPage.publish}
+                </Button>
+              </div>
+            </form>
+          </HoneypotField>
         )}
 
         {authenticated && joined && (

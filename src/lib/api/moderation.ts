@@ -35,8 +35,13 @@ export const moderationApi = {
   revokeAdmin: (username: string) =>
     api.post<AdminAccountView>(`/admin/admins/${encodeURIComponent(username)}/revoke`, {}),
 
-  apply: (data: { motivation: string; experience?: string; availability?: string }) =>
-    api.post<ModeratorApplicationView>("/moderation/applications", data),
+  apply: (data: {
+    motivation: string;
+    experience?: string;
+    availability?: string;
+    /** Campo-armadilha: "" para gente; o bot que preenche é banido no backend. */
+    website?: string;
+  }) => api.post<ModeratorApplicationView>("/moderation/applications", data),
 
   reports: (limit = 20) =>
     api.get<ModeratorPanelReportView[]>(`/moderation/reports?limit=${limit}`),
@@ -63,8 +68,8 @@ export const moderationApi = {
   moderators: (limit = 200) =>
     api.get<ModeratorApplicationView[]>(`/admin/moderators?limit=${limit}`),
 
-  appoint: (username: string, note?: string) =>
-    api.post<ModeratorApplicationView>("/admin/moderators", { username, note }),
+  appoint: (username: string, note?: string, website?: string) =>
+    api.post<ModeratorApplicationView>("/admin/moderators", { username, note, website }),
 
   revoke: (userId: string, note?: string) =>
     api.post<ModeratorApplicationView>(`/admin/moderators/${userId}/revoke`, { note }),
