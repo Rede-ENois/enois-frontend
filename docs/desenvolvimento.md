@@ -61,8 +61,9 @@ com a contagem por arquivo. Ele **só diminui**:
 - Consertou violação antiga? Rode `npx eslint . --prune-suppressions` e commite o arquivo (o lint
   falha enquanto sobrar supressão sem uso).
 - Violação nova não se suprime: o CI compara o arquivo com o da base e recusa a PR se alguma
-  contagem subir (`scripts/check-lint-suppressions.mjs`). Renomear ou apagar arquivo antigo libera
-  a contagem dele.
+  contagem subir (`scripts/check-lint-suppressions.mjs`). Apagar um arquivo de verdade libera a
+  contagem dele; renomear só migra a supressão quando o git reconhece a renomeação e a contagem por
+  regra não cresce.
 
 ## Convenções da casa
 

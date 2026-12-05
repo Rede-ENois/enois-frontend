@@ -91,3 +91,8 @@ jobs:
 
       - name: Testes das regras do ESLint
         run: npm run test:eslint-rules
+
+      # O comparador do baseline também é código do gate: os casos de arquivo novo, regra nova,
+      # remoção de verdade e renomeação precisam de prova própria para não regredirem.
+      - name: Testes dos scripts de lint
+        run: npm run test:scripts
