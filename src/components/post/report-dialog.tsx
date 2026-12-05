@@ -27,7 +27,14 @@ export function ReportDialog({ targetId, targetType, open, onOpenChange }: Repor
       onSubmit={async ({ reason, description }) => {
         setSending(true);
         try {
-          await reportsApi.create({ targetId, targetType, reason, description });
+          // Campo-armadilha do backend: o formulário da denúncia é público, e o filtro de escrita
+          // devolve sucesso falso e bane quem preencher o campo invisível.
+          await reportsApi.create({
+            targetId,
+            targetType,
+            reason,
+            description,
+          });
           onOpenChange(false);
           toast(texts.posts.report.success, "success");
           return true;

@@ -8,4 +8,6 @@ export type ReportInput = {
   description?: string;
   /** Chave da conversa E2E (plain, em base64). O moderador usa pra decifrar as mensagens denunciadas. */
   e2eConversationKey?: string;
+  /** Campo-armadilha do backend (`HoneypotGuard`): humano não preenche. */
+  website?: string;
 };

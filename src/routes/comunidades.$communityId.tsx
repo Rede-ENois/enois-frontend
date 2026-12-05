@@ -74,6 +74,7 @@ import { AppContainer } from "@/components/app-container";
 import { CommunityChannels } from "@/components/communities/community-channels";
 import { CommunityFavoriteButton } from "@/components/community-favorite-button";
 import { PostTypePicker } from "@/components/feed/post-type-picker";
+import { armHoneypot } from "@/components/honeypot-field";
 import { HtmlEditor } from "@/components/html-editor";
 import { MentionTextarea } from "@/components/mention-textarea";
 import { ConductLessonDialog } from "@/components/moderation/conduct-lesson-dialog";
@@ -279,6 +280,7 @@ function CommunityDetail() {
   const publish = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!mediaReady) return;
+    armHoneypot(event.currentTarget);
     const content = draft.trim();
     // Pagina e uma coisa OU outra (o HTML e o conteudo); artigo precisa do texto de cima E do corpo
     // — as mesmas regras do composer do feed.
