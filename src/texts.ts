@@ -605,6 +605,7 @@ export const texts = {
     empty: "Nenhum grupo encontrado.",
     members: (count: number) => `${count} ${count === 1 ? "membro" : "membros"}`,
     joinModeOpen: "Entrada aberta",
+    hasNews: "Novidade no grupo",
     joinModeApproval: "Entrada por aprovação",
     join: "Entrar no grupo",
     requestJoin: "Pedir para entrar",

@@ -22,7 +22,7 @@ describe("uploadComposerMedia", () => {
       uploadAll,
     );
 
-    expect(uploadAll).toHaveBeenCalledWith([{ file: pending }]);
+    expect(uploadAll).toHaveBeenCalledWith([{ file: pending, attachment: undefined }]);
     expect(result).toEqual(["media_checked", "media_video"]);
   });
 
@@ -44,5 +44,24 @@ describe("uploadComposerMedia", () => {
 
     expect(uploadAll).not.toHaveBeenCalled();
     expect(result).toEqual(["media_checked"]);
+  });
+
+  it("keeps the attachment identity of each file, so the pill knows which upload failed (#1144)", async () => {
+    const primeira = new File(["a"], "a.png", { type: "image/png" });
+    const segunda = new File(["b"], "b.png", { type: "image/png" });
+    const uploadAll = vi.fn().mockResolvedValue([{ mediaId: "m1" }, { mediaId: "m2" }]);
+
+    await uploadComposerMedia(
+      [
+        { type: "image", file: primeira, preview: "blob:a", attachment: "anexo-a" },
+        { type: "image", file: segunda, preview: "blob:b", attachment: "anexo-b" },
+      ],
+      uploadAll,
+    );
+
+    expect(uploadAll).toHaveBeenCalledWith([
+      { file: primeira, attachment: "anexo-a" },
+      { file: segunda, attachment: "anexo-b" },
+    ]);
   });
 });

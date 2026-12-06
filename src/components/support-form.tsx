@@ -6,6 +6,7 @@ import {
 } from "@rede-enois/design-system/domain";
 
 import { ApiError, supportApi } from "@/lib/api";
+import { randomUUID } from "@/lib/api-client";
 import { getCurrentUser } from "@/lib/current-user";
 import { useMediaUpload } from "@/lib/use-media-upload";
 
@@ -19,7 +20,7 @@ export function SupportForm({ onSent }: { onSent?: () => void } = {}) {
 
   const uploadImage = async (file: File): Promise<string | null> => {
     try {
-      const result = await imageUpload.upload(file, "POST_IMAGE");
+      const result = await imageUpload.upload(file, "POST_IMAGE", randomUUID());
       return result.cdnUrl;
     } catch {
       return null;

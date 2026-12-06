@@ -23,6 +23,7 @@ import { PageHeader, useToast } from "@rede-enois/design-system/ui";
 import { z } from "zod";
 
 import { colagemApi } from "@/lib/api";
+import { randomUUID } from "@/lib/api-client";
 import { useCurrentUser } from "@/lib/current-user";
 import { requireAuth } from "@/lib/require-auth";
 import { useMediaUpload } from "@/lib/use-media-upload";
@@ -140,7 +141,7 @@ function ColagemPublicacao() {
     if (!arquivo) return;
     setRascunho({ preview: URL.createObjectURL(arquivo), status: "checking" });
     try {
-      const resultado = await upload.upload(arquivo);
+      const resultado = await upload.upload(arquivo, "POST_IMAGE", randomUUID());
       setRascunho({ preview: resultado.cdnUrl, status: "allowed", mediaId: resultado.mediaId });
     } catch {
       // A falha do upload já chega com o aviso do hook; o rascunho sai da fila.
@@ -253,7 +254,7 @@ function ColagemDetalhe({
     if (!arquivo) return;
     setRascunhoComentario({ preview: URL.createObjectURL(arquivo), status: "checking" });
     try {
-      const resultado = await upload.upload(arquivo);
+      const resultado = await upload.upload(arquivo, "POST_IMAGE", randomUUID());
       setRascunhoComentario({
         preview: resultado.cdnUrl,
         status: "allowed",

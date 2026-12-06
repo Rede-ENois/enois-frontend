@@ -6,6 +6,8 @@ export type UnreadSummary = {
   byModule: Partial<Record<NotificationModule, number>>;
   /** Unread notifications per community id (only communities with some). */
   byCommunity?: Record<string, number>;
+  /** Unread notifications per group id (only groups with some) (#1232). */
+  byGroup?: Record<string, number>;
   /** Events happening today that the person confirmed. */
   eventsToday?: number;
 };

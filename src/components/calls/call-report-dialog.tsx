@@ -23,6 +23,7 @@ import { Loader2 } from "lucide-react";
 
 import { REPORT_REASONS, callsApi } from "@/lib/api";
 import { ApiError } from "@/lib/api-client";
+import { randomUUID } from "@/lib/api-client";
 import { captureToFile, requestCallCapture } from "@/lib/calls/call-capture";
 import { useMediaUpload } from "@/lib/use-media-upload";
 
@@ -84,7 +85,7 @@ export function CallReportDialog({ callId, frameRef, open, onOpenChange }: CallR
         const file = captureToFile(capture.dataUrl);
         if (file) {
           // A captura é prova para a moderação: sobe com propósito próprio e não é publicada.
-          const uploaded = await upload.upload(file, "REPORT_CAPTURE");
+          const uploaded = await upload.upload(file, "REPORT_CAPTURE", randomUUID());
           mediaId = uploaded.mediaId;
         }
       }

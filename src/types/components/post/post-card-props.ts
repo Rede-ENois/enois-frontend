@@ -18,10 +18,10 @@ export type PostCardProps = {
    */
   highlightCommentId?: string | null;
 
-  /** É o post fixado no topo da comunidade (mostra o selo "Fixado"). */
+  /** É o post fixado no topo (comunidade, ou do próprio perfil — #1139): mostra o selo "Fixado". */
   pinned?: boolean;
 
-  /** Presente para quem administra a comunidade: mostra o botão de fixar/desafixar. */
+  /** Presente para quem administra a comunidade, ou no próprio perfil: mostra o botão de fixar/desafixar. */
   onTogglePin?: () => void;
 
   pinPending?: boolean;
