@@ -3677,6 +3677,21 @@ export const texts = {
       releaseNotes: "Novidades",
       identityRelease: "Verificação de identidade",
       network: "Rede Énóis",
+      economy: "Economia da carteira",
+    },
+    economy: {
+      reserveRbu: "Reserva do RBU",
+      eligibleToday: "Elegíveis hoje",
+      paidMonth: "Pago no mês",
+      projectedYear: "Projeção anual",
+      failures: "Ciclos com falha",
+      settle: (ciclo: string) => `Calcular o ciclo ${ciclo}`,
+      close: (ciclo: string) => `Fechar o ciclo ${ciclo}`,
+      closed: "Ciclo fechado: a sobra voltou para a tesouraria.",
+      errors: {
+        settle: "Não foi possível calcular o ciclo agora.",
+        close: "Não foi possível fechar o ciclo agora.",
+      },
     },
     network: {
       keyIssued: "Chave de API gerada. Copie antes de fechar.",
@@ -4218,6 +4233,7 @@ export const texts = {
     seoTitle: "Carteira · Énóis",
     back: "Voltar",
     title: "Faíscas",
+    economyTab: "Como recebo",
     chaveLabel: "Sua chave",
     pay: "Pagar",
     payTitle: "Pagar com faíscas",
@@ -4227,7 +4243,7 @@ export const texts = {
     messageLabel: "Mensagem (opcional)",
     messagePlaceholder: "Por que você está enviando?",
     irreversible:
-      "A transferência é instantânea, isenta de taxa e não tem reversão — confira o nome e o valor com calma.",
+      "A transferência é instantânea e não tem reversão — confira o nome e o valor com calma. A taxa aparece antes de confirmar.",
     confirm: "Confirmar transferência",
     sent: "Faíscas enviadas!",
     transferError: "Não foi possível transferir. Confira a chave e o saldo.",
@@ -4245,6 +4261,25 @@ export const texts = {
     fagulhasExplained:
       "Uma faísca se divide em 1.000 fagulhas, como o real se divide em centavos. Por isso o saldo aparece em duas partes: as faíscas inteiras e as fagulhas que sobram.",
     fagulhasExample: "Exemplo: 101 faíscas 830 fagulhas é o mesmo que 101,83 faíscas.",
+    economy: {
+      rbuToday: "Você já recebeu a renda básica de hoje.",
+      rbuPending: "A renda básica de hoje ainda vai cair.",
+      rbuErrors: {
+        INSUFFICIENT:
+          "O orçamento do dia não cobriu todos. Falta fica registrada e o valor será pago assim que houver orçamento.",
+        RUNNING: "O pagamento do dia está em andamento. Tente de novo em instantes.",
+      },
+      rbuNotice:
+        "Direito de toda pessoa verificada, todos os dias, mesmo quem não entrou. A data é a de São Paulo.",
+      rpaContribution: (domain: string) => `Contribuição · ${domain}`,
+      rpaPaid: "Recebido",
+      rpaRejected: "Não pago",
+      rpaCycles: "Histórico por ciclo",
+      rpaLoadError: "Não foi possível carregar suas contribuições agora.",
+      rpaRetry: "Tentar de novo",
+      rpaValues:
+        "Valores fixos em faíscas, decididos antes do ciclo: a cotação não muda o que foi pago.",
+    },
     kind: {
       AIRDROP: "Distribuição inicial",
       GENESIS_TREASURY: "Gênese",
