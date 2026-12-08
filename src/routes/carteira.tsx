@@ -4,8 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 
 import { texts } from "@/texts";
+import type { EconomiaTituloView } from "@/types/components/wallet/economia-titulo-view";
 import type { WalletTab } from "@/types/routes/wallet/wallet-tab";
-import { StreakCard } from "@rede-enois/design-system/domain";
+import { StreakCard, TransferFeePreview } from "@rede-enois/design-system/domain";
 import {
   Button,
   Input,
@@ -19,6 +20,7 @@ import {
 } from "@rede-enois/design-system/ui";
 import {
   ArrowLeft,
+  HandCoins,
   Send,
   ShieldAlert,
   ShoppingBag,
@@ -29,19 +31,30 @@ import {
 } from "lucide-react";
 
 import { walletApi } from "@/lib/api";
-import { dataHora, hojeNoApp } from "@/lib/date/format";
+import { coinEconomyApi } from "@/lib/api/coin-economy";
+import { dataCurta, dataHora, hojeNoApp } from "@/lib/date/format";
 import { faiscaToBrlMicros, formatBrlMicros, formatFaisca, parseFaiscaInput } from "@/lib/faisca";
 import { walletQueries } from "@/lib/query-options/wallet";
 import { requireAuth } from "@/lib/require-auth";
 
 import { AppContainer } from "@/components/app-container";
+import { EconomiaSection } from "@/components/design-system/economia-section";
 import { SaciSpot } from "@/components/events/saci-spot";
 import { MarketplaceSection } from "@/components/marketplace/marketplace-section";
 import { UserPicker } from "@/components/user-picker";
 import { CosmeticShop } from "@/components/wallet/cosmetic-shop";
 import { OwnedItems } from "@/components/wallet/owned-items";
+import {
+  economyRewards,
+  rejectedTitleReward,
+  rpaTituloView,
+  transferFeeView,
+} from "@/components/wallet/wallet-economy";
 
-const WALLET_TABS: WalletTab[] = ["carteira", "loja", "minhas"];
+const WALLET_TABS: WalletTab[] = ["carteira", "economia", "loja", "minhas"];
+
+/** Enquanto a cotação não chegou, o pedido se baseia na gorjeta padrão (10 faíscas); depois, no servidor. */
+const DEFAULT_TIP_EXEMPT_MF = 10_000;
 
 export const Route = createFileRoute("/carteira")({
   beforeLoad: requireAuth,
@@ -87,12 +100,30 @@ function Carteira() {
     queryFn: () => walletApi.cotacao(90),
   });
 
+  // A taxa vem do servidor ANTES de confirmar: a pessoa vê o total que sai e o que quem recebe
+  // ganha. O envio usa o mesmo cálculo, então a prévia nunca diverge do débito.
+  const amountMf = parseFaiscaInput(form.amount);
+  const tip = Boolean(amountMf && amountMf > 0 && amountMf <= DEFAULT_TIP_EXEMPT_MF);
+  const rbu = useQuery({ queryKey: ["carteira", "rbu"], queryFn: () => coinEconomyApi.rbu() });
+  const rpa = useQuery({ queryKey: ["carteira", "rpa"], queryFn: () => coinEconomyApi.rpa() });
+  const fee = useQuery({
+    queryKey: ["carteira", "taxa", amountMf, tip],
+    queryFn: () => coinEconomyApi.quoteTransfer(amountMf ?? 0, tip),
+    enabled: payOpen && amountMf !== null && amountMf > 0,
+    staleTime: 15_000,
+  });
+  // O limite da gorjeta é da política do servidor: com a cotação em mãos, o envio segue o mesmo
+  // número que a prévia mostrou, mesmo que o padrão da tela esteja desatualizado.
+  const tipExemptMaxMf = fee.data?.gorjetaMax ?? DEFAULT_TIP_EXEMPT_MF;
+  const tipOnConfirm = Boolean(amountMf && amountMf > 0 && amountMf <= tipExemptMaxMf);
+
   const transfer = useMutation({
     mutationFn: () =>
       walletApi.transfer(
         form.toUsername.trim(),
         parseFaiscaInput(form.amount) ?? 0,
         form.message.trim() || undefined,
+        tipOnConfirm,
       ),
     onSuccess: () => {
       setPayOpen(false);
@@ -154,6 +185,49 @@ function Carteira() {
     });
   };
 
+  // A aba da economia: tudo vem do backend (renda básica, títulos e extrato); aqui só vira view.
+  const economyRewardList = economyRewards(
+    entries,
+    {
+      rbu: texts.wallet.economy.rbuToday,
+      contribution: (domain) => texts.wallet.economy.rpaContribution(domain),
+      fallback: (kind) => texts.wallet.kind[kind] ?? kind,
+    },
+    (iso) => dataHora(iso),
+  );
+  const rejectedRewards = (rpa.data?.titulos ?? [])
+    .map((title) => rejectedTitleReward(title, (iso) => dataCurta(iso)))
+    .filter((reward) => reward !== null);
+  const economyTitles: EconomiaTituloView[] = [
+    ...(rpa.data?.titulos ?? []).map((title) =>
+      rpaTituloView(title, { rejected: texts.wallet.economy.rpaRejected }),
+    ),
+    ...rejectedRewards.map((reward) => ({
+      key: `${reward.dateLabel}:${reward.title}`,
+      label: reward.title,
+      detail: reward.reason,
+      valueLabel: reward.amountLabel,
+      paid: false,
+    })),
+  ];
+  const rbuToday = rbu.data
+    ? rbu.data.recibos.some((receipt) => receipt.dia === rbu.data.hoje)
+    : false;
+  const economySummary =
+    rbu.data && rpa.data
+      ? {
+          balanceLabel: formatFaisca(wallet?.balance ?? 0),
+          rbuDailyLabel: formatFaisca(rbu.data.valorDiarioMf),
+          rbuTodayReceived: rbuToday,
+          rbuNotice: texts.wallet.economy.rbuNotice,
+          rpaTotalLabel: formatFaisca(rpa.data.totalPagoMf),
+          rpaNotice:
+            rpa.data.titulos.length > 0
+              ? texts.wallet.economy.rpaCycles
+              : texts.wallet.economy.rpaPaid,
+        }
+      : null;
+
   return (
     <AppContainer>
       <div className="mx-auto w-full max-w-5xl space-y-6">
@@ -183,6 +257,11 @@ function Carteira() {
             <TabsTrigger value="carteira">
               <Zap className="h-4 w-4" aria-hidden="true" />
               {texts.frameShop.walletTab}
+            </TabsTrigger>
+
+            <TabsTrigger value="economia">
+              <HandCoins className="h-4 w-4" aria-hidden="true" />
+              {texts.wallet.economyTab}
             </TabsTrigger>
 
             <TabsTrigger value="loja">
@@ -302,6 +381,24 @@ function Carteira() {
             </section>
           </TabsContent>
 
+          <TabsContent value="economia" className="mx-auto max-w-2xl space-y-6 pt-5">
+            <EconomiaSection
+              summary={economySummary}
+              summaryLoading={rbu.isLoading || rpa.isLoading}
+              summaryError={rbu.isError || rpa.isError}
+              onRetrySummary={() => {
+                void rbu.refetch();
+                void rpa.refetch();
+              }}
+              titlesValues={texts.wallet.economy.rpaValues}
+              titles={economyTitles}
+              rewards={economyRewardList}
+              entriesLoading={isLoading}
+              entriesError={isError}
+              onRetryEntries={() => void refetch()}
+            />
+          </TabsContent>
+
           {/* Uma loja só: os cosméticos da plataforma e o que a comunidade vende em faíscas. */}
           <TabsContent value="loja" className="space-y-10 pt-5">
             <CosmeticShop />
@@ -369,6 +466,10 @@ function Carteira() {
                 <p className="text-xs leading-relaxed text-text-subtle">
                   {texts.wallet.irreversible}
                 </p>
+
+                {fee.data && amountMf !== null && amountMf > 0 && (
+                  <TransferFeePreview fee={transferFeeView(fee.data)} />
+                )}
               </div>
 
               <div className="mt-4 flex justify-end gap-2">

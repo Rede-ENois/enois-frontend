@@ -32,6 +32,7 @@ import {
   ArrowLeft,
   Bug,
   Check,
+  Coins,
   FileText,
   Flag,
   FolderKanban,
@@ -69,6 +70,7 @@ import { AppealsSection } from "@/components/moderation/appeals-section";
 import { ContributionsSection } from "@/components/moderation/contributions-section";
 import { ContributorsSection } from "@/components/moderation/contributors-section";
 import { DisputesSection } from "@/components/moderation/disputes-section";
+import { EconomySection } from "@/components/moderation/economy-section";
 import { EmailLogSection } from "@/components/moderation/email-log-section";
 import { GamesReviewSection } from "@/components/moderation/games-review-section";
 import { IdentityReleaseSection } from "@/components/moderation/identity-release-section";
@@ -140,6 +142,7 @@ const TAB_ICON: Record<ModeratorTabId, typeof Flag> = {
   githubContributions: GitPullRequest,
   identityRelease: ShieldCheck,
   network: Server,
+  economy: Coins,
 };
 
 /**
@@ -284,6 +287,8 @@ function Moderador() {
             {canModerate && activeTab === "history" && <SupportTicketsSection mode="history" />}
             {canModerate && activeTab === "appeals" && <AppealsSection />}
             {canModerate && activeTab === "disputes" && <DisputesSection />}
+
+            {me.admin && activeTab === "economy" && <EconomySection />}
             {me.admin && activeTab === "applications" && <ApplicationsSection />}
             {activeTab === "users" && <SanctionSection me={me} />}
             {canModerate && activeTab === "suspicious" && <SuspiciousUsersSection />}
