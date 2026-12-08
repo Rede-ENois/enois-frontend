@@ -2,21 +2,32 @@
 // recebimentos e os comandos do ciclo). Vivem aqui, e não em src/components/wallet, porque o design
 // system não pode ser importado para dentro dele mesmo: este arquivo desenha as telas e as rotas só
 // ligam as buscas e os eventos.
-import type { EconomiaTituloView } from "@/types/components/wallet/economia-titulo-view";
+import type { EconomiaCardView } from "@/types/components/wallet/economia-card-view";
 import type {
   AdminEconomyRow,
   AdminRpaCycle,
   AdminRpaDomainBudget,
   EconomyReward,
   EconomySummary,
+  WalletTransferFee,
 } from "@rede-enois/design-system/domain";
 import {
   AdminEconomyPanel,
   EconomyRewardsList,
   EconomySummaryCard,
   EconomyTitlesList,
+  TransferFeePreview,
 } from "@rede-enois/design-system/domain";
 import { Button } from "@rede-enois/design-system/ui";
+
+/** Prévia da taxa antes de confirmar: a pessoa vê o total que sai e o que quem recebe ganha. */
+export function EconomiaTaxaPreview(props: {
+  fee: WalletTransferFee | null;
+  loading: boolean;
+  error: boolean;
+}) {
+  return <TransferFeePreview fee={props.fee} loading={props.loading} error={props.error} />;
+}
 
 /** Teto de linhas renderizadas no extrato por tipo de recebimento (a pessoa não precisa rolar um ano). */
 const ECONOMY_REWARD_LIMIT = 40;
@@ -27,8 +38,7 @@ export function EconomiaSection(props: {
   summaryLoading: boolean;
   summaryError: boolean;
   onRetrySummary: () => void;
-  titlesValues: string;
-  titles: EconomiaTituloView[];
+  cards: EconomiaCardView[];
   rewards: EconomyReward[];
   entriesLoading: boolean;
   entriesError: boolean;
@@ -42,16 +52,10 @@ export function EconomiaSection(props: {
         onRetry={props.onRetrySummary}
         summary={props.summary}
       />
-      <EconomyTitlesList
-        titles={props.titles.map((title) => ({
-          key: title.key,
-          title: title.label,
-          reason: title.detail,
-          amountLabel: title.valueLabel,
-          tone: title.paid ? "growth" : "subtle",
-        }))}
-        footnote={props.titlesValues}
-      />
+      {props.cards.map((card) => (
+        <EconomyTitlesList key={card.key} titles={card.titles} footnote={card.values} />
+      ))}
+
       <EconomyRewardsList
         rewards={props.rewards}
         limit={ECONOMY_REWARD_LIMIT}

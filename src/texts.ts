@@ -4233,7 +4233,6 @@ export const texts = {
     seoTitle: "Carteira · Énóis",
     back: "Voltar",
     title: "Faíscas",
-    economyTab: "Como recebo",
     chaveLabel: "Sua chave",
     pay: "Pagar",
     payTitle: "Pagar com faíscas",
@@ -4271,6 +4270,9 @@ export const texts = {
       },
       rbuNotice:
         "Direito de toda pessoa verificada, todos os dias, mesmo quem não entrou. A data é a de São Paulo.",
+      rbuReceivedOn: (dia: string) => `Crédito de ${dia}, só uma vez por dia.`,
+      rbuValues: (valorMf: number) =>
+        `Valor fixo de ${formatFaisca(valorMf)} por dia, igual para todo mundo e sem desconto quando entram mais pessoas. Pago mesmo a quem não entrou no dia.`,
       rpaContribution: (domain: string) => `Contribuição · ${domain}`,
       rpaPaid: "Recebido",
       rpaRejected: "Não pago",

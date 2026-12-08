@@ -4,9 +4,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 
 import { texts } from "@/texts";
+import type { EconomiaCardView } from "@/types/components/wallet/economia-card-view";
 import type { EconomiaTituloView } from "@/types/components/wallet/economia-titulo-view";
 import type { WalletTab } from "@/types/routes/wallet/wallet-tab";
-import { StreakCard, TransferFeePreview } from "@rede-enois/design-system/domain";
+import { StreakCard } from "@rede-enois/design-system/domain";
 import {
   Button,
   Input,
@@ -20,7 +21,6 @@ import {
 } from "@rede-enois/design-system/ui";
 import {
   ArrowLeft,
-  HandCoins,
   Send,
   ShieldAlert,
   ShoppingBag,
@@ -38,7 +38,7 @@ import { walletQueries } from "@/lib/query-options/wallet";
 import { requireAuth } from "@/lib/require-auth";
 
 import { AppContainer } from "@/components/app-container";
-import { EconomiaSection } from "@/components/design-system/economia-section";
+import { EconomiaSection, EconomiaTaxaPreview } from "@/components/design-system/economia-section";
 import { SaciSpot } from "@/components/events/saci-spot";
 import { MarketplaceSection } from "@/components/marketplace/marketplace-section";
 import { UserPicker } from "@/components/user-picker";
@@ -51,7 +51,7 @@ import {
   transferFeeView,
 } from "@/components/wallet/wallet-economy";
 
-const WALLET_TABS: WalletTab[] = ["carteira", "economia", "loja", "minhas"];
+const WALLET_TABS: WalletTab[] = ["carteira", "loja", "minhas"];
 
 /** Enquanto a cotação não chegou, o pedido se baseia na gorjeta padrão (10 faíscas); depois, no servidor. */
 const DEFAULT_TIP_EXEMPT_MF = 10_000;
@@ -210,9 +210,8 @@ function Carteira() {
       paid: false,
     })),
   ];
-  const rbuToday = rbu.data
-    ? rbu.data.recibos.some((receipt) => receipt.dia === rbu.data.hoje)
-    : false;
+  const rbuReceipt = rbu.data?.recibos.find((receipt) => receipt.dia === rbu.data.hoje);
+  const rbuToday = Boolean(rbuReceipt);
   const economySummary =
     rbu.data && rpa.data
       ? {
@@ -227,6 +226,41 @@ function Carteira() {
               : texts.wallet.economy.rpaPaid,
         }
       : null;
+  // Renda básica e títulos: a rota decide o conteúdo, o design system desenha a lista.
+  const economyCards: EconomiaCardView[] = rbu.data
+    ? [
+        {
+          key: "rbu",
+          titles: [
+            {
+              key: `rbu:${rbu.data.hoje}`,
+              title: texts.wallet.economy.rbuToday,
+              reason: rbuReceipt
+                ? texts.wallet.economy.rbuReceivedOn(rbuReceipt.dia)
+                : texts.wallet.economy.rbuNotice,
+              amountLabel: rbuReceipt
+                ? formatFaisca(rbuReceipt.valorMf)
+                : formatFaisca(rbu.data.valorDiarioMf),
+              tone: rbuReceipt ? "growth" : "subtle",
+            },
+          ],
+          values: texts.wallet.economy.rbuValues(rbu.data.valorDiarioMf),
+        },
+      ]
+    : [];
+  if (economyTitles.length > 0) {
+    economyCards.push({
+      key: "rpa",
+      titles: economyTitles.map((title) => ({
+        key: title.key,
+        title: title.label,
+        reason: title.detail,
+        amountLabel: title.valueLabel,
+        tone: title.paid ? "growth" : "subtle",
+      })),
+      values: texts.wallet.economy.rpaValues,
+    });
+  }
 
   return (
     <AppContainer>
@@ -242,9 +276,9 @@ function Carteira() {
 
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-2">
-            <h1 className="text-3xl font-semibold tracking-tight text-text-strong">
+            <div className="text-3xl font-semibold tracking-tight text-text-strong">
               {texts.frameShop.title}
-            </h1>
+            </div>
 
             <p className="text-sm text-text-subtle">{texts.frameShop.subtitle}</p>
           </div>
@@ -257,11 +291,6 @@ function Carteira() {
             <TabsTrigger value="carteira">
               <Zap className="h-4 w-4" aria-hidden="true" />
               {texts.frameShop.walletTab}
-            </TabsTrigger>
-
-            <TabsTrigger value="economia">
-              <HandCoins className="h-4 w-4" aria-hidden="true" />
-              {texts.wallet.economyTab}
             </TabsTrigger>
 
             <TabsTrigger value="loja">
@@ -390,8 +419,7 @@ function Carteira() {
                 void rbu.refetch();
                 void rpa.refetch();
               }}
-              titlesValues={texts.wallet.economy.rpaValues}
-              titles={economyTitles}
+              cards={economyCards}
               rewards={economyRewardList}
               entriesLoading={isLoading}
               entriesError={isError}
@@ -467,9 +495,13 @@ function Carteira() {
                   {texts.wallet.irreversible}
                 </p>
 
-                {fee.data && amountMf !== null && amountMf > 0 && (
-                  <TransferFeePreview fee={transferFeeView(fee.data)} />
-                )}
+                <EconomiaTaxaPreview
+                  fee={
+                    fee.data && amountMf !== null && amountMf > 0 ? transferFeeView(fee.data) : null
+                  }
+                  loading={fee.isLoading}
+                  error={fee.isError}
+                />
               </div>
 
               <div className="mt-4 flex justify-end gap-2">
