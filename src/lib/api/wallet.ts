@@ -26,10 +26,23 @@ export const walletApi = {
     api.post<{ id: string; state: string }>(`/admin/carteira/disputas/${id}/rejeitar`, {
       note: note ?? null,
     }),
-  transfer: (toUsername: string, amount: number, message?: string) =>
-    api.post<{ status: string; amount: number; toUsername: string }>("/carteira/transferencias", {
+  /**
+   * Envia faísca. Resposta com a taxa aplicada, o total debitado e o que quem recebe ganhou;
+   * backend antigo devolve só status/valor — a tela trata os campos ausentes como zero.
+   */
+  transfer: (toUsername: string, amount: number, message?: string, tip?: boolean) =>
+    api.post<{
+      status: string;
+      amount: number;
+      toUsername: string;
+      taxa?: number;
+      totalDebitado?: number;
+      valorRecebido?: number;
+      isenta?: boolean;
+    }>("/carteira/transferencias", {
       toUsername,
       amount,
       message: message ?? null,
+      tip: tip ?? null,
     }),
 };

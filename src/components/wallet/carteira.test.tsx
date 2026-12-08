@@ -153,16 +153,17 @@ describe("Carteira, loja e meus itens", () => {
     await act(async () => button.click());
   }
 
-  it("abre em Carteira e exibe ícones nas três abas", () => {
+  it("abre em Carteira e exibe ícones nas quatro abas", () => {
     const tabs = [...host.querySelectorAll("[role=tab]")];
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       texts.frameShop.walletTab,
+      texts.wallet.economyTab,
       texts.frameShop.storeTab,
       texts.frameShop.ownedTab,
     ]);
     expect(tabs[0].textContent).toBe(texts.frameShop.walletTab);
     expect(tabs[0].getAttribute("aria-selected")).toBe("true");
-    expect(tabs[1].getAttribute("aria-selected")).toBe("false");
+    for (const tab of tabs.slice(1)) expect(tab.getAttribute("aria-selected")).toBe("false");
     expect(tabs[0].querySelector("svg.lucide-zap")).not.toBeNull();
     for (const tab of tabs) expect(tab.querySelector("svg[aria-hidden=true]")).not.toBeNull();
     expect(host.textContent).toContain(texts.wallet.history);

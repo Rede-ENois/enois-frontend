@@ -115,6 +115,11 @@ export const PANEL_TABS: PanelTab[] = [
     label: texts.moderator.tabs.network,
     adminOnly: true,
   },
+  {
+    id: "economy",
+    label: texts.moderator.tabs.economy,
+    adminOnly: true,
+  },
 ];
 
 /** Em que grupo cada aba vive. */
@@ -145,6 +150,7 @@ export const TAB_GROUP_OF: Record<ModeratorTabId, ModeratorGroupId> = {
   githubContributions: "admin",
   identityRelease: "admin",
   network: "admin",
+  economy: "admin",
 };
 
 /**
