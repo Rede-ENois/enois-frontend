@@ -1,7 +1,7 @@
 // Views da economia na carteira e no painel (renda básica, títulos do RPA, extrato dos
 // recebimentos e os comandos do ciclo). Vivem aqui, e não em src/components/wallet, porque o design
 // system não pode ser importado para dentro dele mesmo: este arquivo desenha as telas e as rotas só
-// ligam as buscas e os eventos.
+// ligam as buscas e os eventos (e a única exceção de lint do arquivo).
 import type { EconomiaTituloView } from "@/types/components/wallet/economia-titulo-view";
 import type {
   AdminEconomyRow,
@@ -10,10 +10,12 @@ import type {
   EconomyReward,
   EconomySummary,
 } from "@rede-enois/design-system/domain";
+import type { WalletTransferFee } from "@rede-enois/design-system/domain";
 import {
   AdminEconomyPanel,
   EconomyRewardsList,
   EconomySummaryCard,
+  TransferFeePreview,
 } from "@rede-enois/design-system/domain";
 import { Button } from "@rede-enois/design-system/ui";
 
@@ -26,7 +28,6 @@ export function EconomiaSection(props: {
   summaryLoading: boolean;
   summaryError: boolean;
   onRetrySummary: () => void;
-  titlesHeading: string;
   titlesValues: string;
   titles: EconomiaTituloView[];
   rewards: EconomyReward[];
@@ -45,10 +46,6 @@ export function EconomiaSection(props: {
 
       {props.titles.length > 0 && (
         <section className="surface-card space-y-3 p-5">
-          <h2 className="text-sm font-semibold uppercase tracking-widest text-text-subtle">
-            {props.titlesHeading}
-          </h2>
-
           <div className="space-y-3">
             <ul className="divide-y divide-border-soft">
               {props.titles.map((title) => (
@@ -84,6 +81,16 @@ export function EconomiaSection(props: {
       />
     </div>
   );
+}
+
+/** A prévia da taxa antes de enviar: some enquanto o valor não é um pedido válido. */
+export function EconomiaTaxaPreview(props: {
+  fee: WalletTransferFee | null;
+  loading: boolean;
+  error: boolean;
+}) {
+  if (!props.fee) return null;
+  return <TransferFeePreview fee={props.fee} loading={props.loading} error={props.error} />;
 }
 
 /** O painel da economia no administrador e, quando há ciclo do RPA, os comandos de calcular e fechar. */

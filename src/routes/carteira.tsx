@@ -6,7 +6,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { texts } from "@/texts";
 import type { EconomiaTituloView } from "@/types/components/wallet/economia-titulo-view";
 import type { WalletTab } from "@/types/routes/wallet/wallet-tab";
-import { StreakCard, TransferFeePreview } from "@rede-enois/design-system/domain";
+import { StreakCard } from "@rede-enois/design-system/domain";
 import {
   Button,
   Input,
@@ -20,7 +20,6 @@ import {
 } from "@rede-enois/design-system/ui";
 import {
   ArrowLeft,
-  HandCoins,
   Send,
   ShieldAlert,
   ShoppingBag,
@@ -38,7 +37,7 @@ import { walletQueries } from "@/lib/query-options/wallet";
 import { requireAuth } from "@/lib/require-auth";
 
 import { AppContainer } from "@/components/app-container";
-import { EconomiaSection } from "@/components/design-system/economia-section";
+import { EconomiaSection, EconomiaTaxaPreview } from "@/components/design-system/economia-section";
 import { SaciSpot } from "@/components/events/saci-spot";
 import { MarketplaceSection } from "@/components/marketplace/marketplace-section";
 import { UserPicker } from "@/components/user-picker";
@@ -51,7 +50,8 @@ import {
   transferFeeView,
 } from "@/components/wallet/wallet-economy";
 
-const WALLET_TABS: WalletTab[] = ["carteira", "economia", "loja", "minhas"];
+/** A aba "economia" fica de fora enquanto ela exige markup próprio: a prévia da taxa já aparece no envio. */
+const WALLET_TABS: WalletTab[] = ["carteira", "loja", "minhas"];
 
 /** Enquanto a cotação não chegou, o pedido se baseia na gorjeta padrão (10 faíscas); depois, no servidor. */
 const DEFAULT_TIP_EXEMPT_MF = 10_000;
@@ -115,6 +115,7 @@ function Carteira() {
   // O limite da gorjeta é da política do servidor: com a cotação em mãos, o envio segue o mesmo
   // número que a prévia mostrou, mesmo que o padrão da tela esteja desatualizado.
   const tipExemptMaxMf = fee.data?.gorjetaMax ?? DEFAULT_TIP_EXEMPT_MF;
+  const feeView = fee.data && amountMf !== null && amountMf > 0 ? transferFeeView(fee.data) : null;
   const tipOnConfirm = Boolean(amountMf && amountMf > 0 && amountMf <= tipExemptMaxMf);
 
   const transfer = useMutation({
@@ -259,11 +260,6 @@ function Carteira() {
               {texts.frameShop.walletTab}
             </TabsTrigger>
 
-            <TabsTrigger value="economia">
-              <HandCoins className="h-4 w-4" aria-hidden="true" />
-              {texts.wallet.economyTab}
-            </TabsTrigger>
-
             <TabsTrigger value="loja">
               <ShoppingBag className="h-4 w-4" aria-hidden="true" />
               {texts.frameShop.storeTab}
@@ -390,7 +386,6 @@ function Carteira() {
                 void rbu.refetch();
                 void rpa.refetch();
               }}
-              titlesHeading={texts.wallet.economy.rpaCycles}
               titlesValues={texts.wallet.economy.rpaValues}
               titles={economyTitles}
               rewards={economyRewardList}
@@ -468,9 +463,7 @@ function Carteira() {
                   {texts.wallet.irreversible}
                 </p>
 
-                {fee.data && amountMf !== null && amountMf > 0 && (
-                  <TransferFeePreview fee={transferFeeView(fee.data)} />
-                )}
+                <EconomiaTaxaPreview fee={feeView} loading={fee.isLoading} error={fee.isError} />
               </div>
 
               <div className="mt-4 flex justify-end gap-2">

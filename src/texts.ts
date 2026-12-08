@@ -4233,7 +4233,6 @@ export const texts = {
     seoTitle: "Carteira · Énóis",
     back: "Voltar",
     title: "Faíscas",
-    economyTab: "Como recebo",
     chaveLabel: "Sua chave",
     pay: "Pagar",
     payTitle: "Pagar com faíscas",
