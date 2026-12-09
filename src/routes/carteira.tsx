@@ -4,8 +4,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 
 import { texts } from "@/texts";
-import type { EconomiaCardView } from "@/types/components/wallet/economia-card-view";
-import type { EconomiaTituloView } from "@/types/components/wallet/economia-titulo-view";
 import type { WalletTab } from "@/types/routes/wallet/wallet-tab";
 import { StreakCard } from "@rede-enois/design-system/domain";
 import { Tabs, TabsContent, TabsList, TabsTrigger, useToast } from "@rede-enois/design-system/ui";
@@ -13,7 +11,7 @@ import { ArrowLeft, ShoppingBag, User, Zap } from "lucide-react";
 
 import { walletApi } from "@/lib/api";
 import { coinEconomyApi } from "@/lib/api/coin-economy";
-import { dataCurta, dataHora, hojeNoApp } from "@/lib/date/format";
+import { dataHora, hojeNoApp } from "@/lib/date/format";
 import { faiscaToBrlMicros, formatBrlMicros, formatFaisca, parseFaiscaInput } from "@/lib/faisca";
 import { walletQueries } from "@/lib/query-options/wallet";
 import { requireAuth } from "@/lib/require-auth";
@@ -26,19 +24,12 @@ import {
   CarteiraSaldoCard,
 } from "@/components/design-system/carteira-views";
 import { CotacaoCard } from "@/components/design-system/cotacao-card";
-import { EconomiaSection } from "@/components/design-system/economia-section";
 import { SaciSpot } from "@/components/events/saci-spot";
 import { MarketplaceSection } from "@/components/marketplace/marketplace-section";
 import { CosmeticShop } from "@/components/wallet/cosmetic-shop";
 import { OwnedItems } from "@/components/wallet/owned-items";
-import {
-  economyRewards,
-  rejectedTitleReward,
-  rpaTituloView,
-  transferFeeView,
-} from "@/components/wallet/wallet-economy";
+import { transferFeeView } from "@/components/wallet/wallet-economy";
 
-/** A aba "economia" fica de fora enquanto ela exige markup próprio: a prévia da taxa já aparece no envio. */
 const WALLET_TABS: WalletTab[] = ["carteira", "loja", "minhas"];
 
 /** Enquanto a cotação não chegou, o pedido se baseia na gorjeta padrão (10 faíscas); depois, no servidor. */
@@ -92,8 +83,6 @@ function Carteira() {
   // ganha. O envio usa o mesmo cálculo, então a prévia nunca diverge do débito.
   const amountMf = parseFaiscaInput(form.amount);
   const tip = Boolean(amountMf && amountMf > 0 && amountMf <= DEFAULT_TIP_EXEMPT_MF);
-  const rbu = useQuery({ queryKey: ["carteira", "rbu"], queryFn: () => coinEconomyApi.rbu() });
-  const rpa = useQuery({ queryKey: ["carteira", "rpa"], queryFn: () => coinEconomyApi.rpa() });
   const fee = useQuery({
     queryKey: ["carteira", "taxa", amountMf, tip],
     queryFn: () => coinEconomyApi.quoteTransfer(amountMf ?? 0, tip),
@@ -173,83 +162,6 @@ function Carteira() {
     });
   };
 
-  // A aba da economia: tudo vem do backend (renda básica, títulos e extrato); aqui só vira view.
-  const economyRewardList = economyRewards(
-    entries,
-    {
-      rbu: texts.wallet.economy.rbuToday,
-      contribution: (domain) => texts.wallet.economy.rpaContribution(domain),
-      fallback: (kind) => texts.wallet.kind[kind] ?? kind,
-    },
-    (iso) => dataHora(iso),
-  );
-  const rejectedRewards = (rpa.data?.titulos ?? [])
-    .map((title) => rejectedTitleReward(title, (iso) => dataCurta(iso)))
-    .filter((reward) => reward !== null);
-  const economyTitles: EconomiaTituloView[] = [
-    ...(rpa.data?.titulos ?? []).map((title) =>
-      rpaTituloView(title, { rejected: texts.wallet.economy.rpaRejected }),
-    ),
-    ...rejectedRewards.map((reward) => ({
-      key: `${reward.dateLabel}:${reward.title}`,
-      label: reward.title,
-      detail: reward.reason,
-      valueLabel: reward.amountLabel,
-      paid: false,
-    })),
-  ];
-  const rbuReceipt = rbu.data?.recibos.find((receipt) => receipt.dia === rbu.data.hoje);
-  const rbuToday = Boolean(rbuReceipt);
-  const economySummary =
-    rbu.data && rpa.data
-      ? {
-          balanceLabel: formatFaisca(wallet?.balance ?? 0),
-          rbuDailyLabel: formatFaisca(rbu.data.valorDiarioMf),
-          rbuTodayReceived: rbuToday,
-          rbuNotice: texts.wallet.economy.rbuNotice,
-          rpaTotalLabel: formatFaisca(rpa.data.totalPagoMf),
-          rpaNotice:
-            rpa.data.titulos.length > 0
-              ? texts.wallet.economy.rpaCycles
-              : texts.wallet.economy.rpaPaid,
-        }
-      : null;
-  // Renda básica e títulos: a rota decide o conteúdo, o design system desenha a lista.
-  const economyCards: EconomiaCardView[] = rbu.data
-    ? [
-        {
-          key: "rbu",
-          titles: [
-            {
-              key: `rbu:${rbu.data.hoje}`,
-              title: texts.wallet.economy.rbuToday,
-              reason: rbuReceipt
-                ? texts.wallet.economy.rbuReceivedOn(rbuReceipt.dia)
-                : texts.wallet.economy.rbuNotice,
-              amountLabel: rbuReceipt
-                ? formatFaisca(rbuReceipt.valorMf)
-                : formatFaisca(rbu.data.valorDiarioMf),
-              tone: rbuReceipt ? "growth" : "subtle",
-            },
-          ],
-          values: texts.wallet.economy.rbuValues(rbu.data.valorDiarioMf),
-        },
-      ]
-    : [];
-  if (economyTitles.length > 0) {
-    economyCards.push({
-      key: "rpa",
-      titles: economyTitles.map((title) => ({
-        key: title.key,
-        title: title.label,
-        reason: title.detail,
-        amountLabel: title.valueLabel,
-        tone: title.paid ? "growth" : "subtle",
-      })),
-      values: texts.wallet.economy.rpaValues,
-    });
-  }
-
   return (
     <AppContainer>
       <div className="mx-auto w-full max-w-5xl space-y-6">
@@ -309,41 +221,6 @@ function Carteira() {
             <CarteiraExtrato
               entries={entries}
               onContestar={(refId) => setContestar({ refId, motivo: "golpe", descricao: "" })}
-            />
-          </TabsContent>
-
-          <TabsContent value="economia" className="mx-auto max-w-2xl space-y-6 pt-5">
-            <EconomiaSection
-              summary={economySummary}
-              summaryLoading={rbu.isLoading || rpa.isLoading}
-              summaryError={rbu.isError || rpa.isError}
-              onRetrySummary={() => {
-                void rbu.refetch();
-                void rpa.refetch();
-              }}
-              cards={economyCards}
-              rewards={economyRewardList}
-              entriesLoading={isLoading}
-              entriesError={isError}
-              onRetryEntries={() => void refetch()}
-            />
-          </TabsContent>
-
-          <TabsContent value="economia" className="mx-auto max-w-2xl space-y-6 pt-5">
-            <EconomiaSection
-              summary={economySummary}
-              summaryLoading={rbu.isLoading || rpa.isLoading}
-              summaryError={rbu.isError || rpa.isError}
-              onRetrySummary={() => {
-                void rbu.refetch();
-                void rpa.refetch();
-              }}
-              titlesValues={texts.wallet.economy.rpaValues}
-              titles={economyTitles}
-              rewards={economyRewardList}
-              entriesLoading={isLoading}
-              entriesError={isError}
-              onRetryEntries={() => void refetch()}
             />
           </TabsContent>
 
