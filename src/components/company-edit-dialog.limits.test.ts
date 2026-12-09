@@ -39,7 +39,11 @@ describe("limite dos campos de texto", () => {
   });
 
   it("a contestação da carteira usa o teto das colunas", () => {
-    const fonte = readFileSync(join(process.cwd(), "src/routes/carteira.tsx"), "utf8");
+    // O formulário da contestação é view; a rota só liga os eventos (regra no-front-markup).
+    const fonte = readFileSync(
+      join(process.cwd(), "src/components/design-system/carteira-views.tsx"),
+      "utf8",
+    );
     // A descricao e um campo livre (o motivo vem de uma lista fixa, sem maxLength).
     expect(fonte).toContain("maxLength={1000}");
   });
