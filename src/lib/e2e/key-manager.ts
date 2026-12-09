@@ -281,7 +281,10 @@ export async function syncKeysOnLogin(password: string): Promise<void> {
     return;
   }
 
-  // Servidor sem keypair: primeiro setup.
+  // Servidor sem keypair: primeiro setup — a menos que já exista um par neste aparelho. Um par
+  // local (privada + pública) já abre o que chegou cifrado para ela; gerar outro no login faria
+  // as mensagens mais novas irem para a pública nova, que ninguém do outro lado conhece.
+  if (await hasLocalKeys()) return;
   await generateAndUpload(password);
 }
 
