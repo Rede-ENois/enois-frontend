@@ -477,7 +477,7 @@
   },
   "src/routes/carteira.tsx": {
     "local/no-front-markup": {
-      "count": 150
+      "count": 21
     }
   },
   "src/routes/comunidades.$communityId.canais.$channelId.tsx": {

@@ -1,23 +1,33 @@
 // Views da economia na carteira e no painel (renda básica, títulos do RPA, extrato dos
 // recebimentos e os comandos do ciclo). Vivem aqui, e não em src/components/wallet, porque o design
 // system não pode ser importado para dentro dele mesmo: este arquivo desenha as telas e as rotas só
-// ligam as buscas e os eventos (e a única exceção de lint do arquivo).
-import type { EconomiaTituloView } from "@/types/components/wallet/economia-titulo-view";
+// ligam as buscas e os eventos.
+import type { EconomiaCardView } from "@/types/components/wallet/economia-card-view";
 import type {
   AdminEconomyRow,
   AdminRpaCycle,
   AdminRpaDomainBudget,
   EconomyReward,
   EconomySummary,
+  WalletTransferFee,
 } from "@rede-enois/design-system/domain";
-import type { WalletTransferFee } from "@rede-enois/design-system/domain";
 import {
   AdminEconomyPanel,
   EconomyRewardsList,
   EconomySummaryCard,
+  EconomyTitlesList,
   TransferFeePreview,
 } from "@rede-enois/design-system/domain";
 import { Button } from "@rede-enois/design-system/ui";
+
+/** Prévia da taxa antes de confirmar: a pessoa vê o total que sai e o que quem recebe ganha. */
+export function EconomiaTaxaPreview(props: {
+  fee: WalletTransferFee | null;
+  loading: boolean;
+  error: boolean;
+}) {
+  return <TransferFeePreview fee={props.fee} loading={props.loading} error={props.error} />;
+}
 
 /** Teto de linhas renderizadas no extrato por tipo de recebimento (a pessoa não precisa rolar um ano). */
 const ECONOMY_REWARD_LIMIT = 40;
@@ -28,8 +38,7 @@ export function EconomiaSection(props: {
   summaryLoading: boolean;
   summaryError: boolean;
   onRetrySummary: () => void;
-  titlesValues: string;
-  titles: EconomiaTituloView[];
+  cards: EconomiaCardView[];
   rewards: EconomyReward[];
   entriesLoading: boolean;
   entriesError: boolean;
@@ -43,34 +52,9 @@ export function EconomiaSection(props: {
         onRetry={props.onRetrySummary}
         summary={props.summary}
       />
-
-      {props.titles.length > 0 && (
-        <section className="surface-card space-y-3 p-5">
-          <div className="space-y-3">
-            <ul className="divide-y divide-border-soft">
-              {props.titles.map((title) => (
-                <li key={title.key} className="flex items-start gap-3 py-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm text-text-strong">{title.label}</div>
-
-                    <div className="text-xs text-text-subtle">{title.detail}</div>
-                  </div>
-
-                  <div
-                    className={`shrink-0 text-sm font-semibold tabular-nums ${
-                      title.paid ? "text-growth" : "text-text-subtle"
-                    }`}
-                  >
-                    {title.valueLabel}
-                  </div>
-                </li>
-              ))}
-            </ul>
-
-            <div className="text-xs leading-relaxed text-text-subtle">{props.titlesValues}</div>
-          </div>
-        </section>
-      )}
+      {props.cards.map((card) => (
+        <EconomyTitlesList key={card.key} titles={card.titles} footnote={card.values} />
+      ))}
 
       <EconomyRewardsList
         rewards={props.rewards}
@@ -81,16 +65,6 @@ export function EconomiaSection(props: {
       />
     </div>
   );
-}
-
-/** A prévia da taxa antes de enviar: some enquanto o valor não é um pedido válido. */
-export function EconomiaTaxaPreview(props: {
-  fee: WalletTransferFee | null;
-  loading: boolean;
-  error: boolean;
-}) {
-  if (!props.fee) return null;
-  return <TransferFeePreview fee={props.fee} loading={props.loading} error={props.error} />;
 }
 
 /** O painel da economia no administrador e, quando há ciclo do RPA, os comandos de calcular e fechar. */
