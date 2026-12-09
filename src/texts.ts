@@ -1065,7 +1065,9 @@ export const texts = {
       invalidLink: "Link inválido ou expirado. Solicite uma nova redefinição de senha.",
       usedLink: "Este link já foi usado. Solicite uma nova redefinição de senha.",
       successTitle: "Senha redefinida!",
-      successDescription: "Sua senha foi atualizada com sucesso. Já pode entrar na sua conta.",
+      successDescription:
+        "Sua senha foi atualizada com sucesso. Já pode entrar na sua conta. " +
+        "Para ver as conversas antigas, use a senha que você tinha antes da redefinição.",
       enterNow: "Entrar agora ",
       title: "Definir nova senha",
       description: "Escolha uma nova senha para acessar sua conta.",
