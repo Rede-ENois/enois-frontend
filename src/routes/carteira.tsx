@@ -38,6 +38,7 @@ import {
   transferFeeView,
 } from "@/components/wallet/wallet-economy";
 
+/** A aba "economia" fica de fora enquanto ela exige markup próprio: a prévia da taxa já aparece no envio. */
 const WALLET_TABS: WalletTab[] = ["carteira", "loja", "minhas"];
 
 /** Enquanto a cotação não chegou, o pedido se baseia na gorjeta padrão (10 faíscas); depois, no servidor. */
@@ -321,6 +322,24 @@ function Carteira() {
                 void rpa.refetch();
               }}
               cards={economyCards}
+              rewards={economyRewardList}
+              entriesLoading={isLoading}
+              entriesError={isError}
+              onRetryEntries={() => void refetch()}
+            />
+          </TabsContent>
+
+          <TabsContent value="economia" className="mx-auto max-w-2xl space-y-6 pt-5">
+            <EconomiaSection
+              summary={economySummary}
+              summaryLoading={rbu.isLoading || rpa.isLoading}
+              summaryError={rbu.isError || rpa.isError}
+              onRetrySummary={() => {
+                void rbu.refetch();
+                void rpa.refetch();
+              }}
+              titlesValues={texts.wallet.economy.rpaValues}
+              titles={economyTitles}
               rewards={economyRewardList}
               entriesLoading={isLoading}
               entriesError={isError}
