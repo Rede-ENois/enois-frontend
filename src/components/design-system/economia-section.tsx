@@ -2,6 +2,7 @@
 // recebimentos e os comandos do ciclo). Vivem aqui, e não em src/components/wallet, porque o design
 // system não pode ser importado para dentro dele mesmo: este arquivo desenha as telas e as rotas só
 // ligam as buscas e os eventos.
+import type { EconomiaLinha } from "@/types/components/wallet/economia-linha";
 import type { EconomiaTituloView } from "@/types/components/wallet/economia-titulo-view";
 import type {
   AdminEconomyRow,
@@ -16,6 +17,8 @@ import {
   EconomySummaryCard,
 } from "@rede-enois/design-system/domain";
 import { Button } from "@rede-enois/design-system/ui";
+
+import { RbuDetalhe, RpaCriterios } from "@/components/design-system/economia-detalhe";
 
 /** Teto de linhas renderizadas no extrato por tipo de recebimento (a pessoa não precisa rolar um ano). */
 const ECONOMY_REWARD_LIMIT = 40;
@@ -33,6 +36,22 @@ export function EconomiaSection(props: {
   entriesLoading: boolean;
   entriesError: boolean;
   onRetryEntries: () => void;
+  /** O título da lista de critérios. */
+  criteriosTitle: string;
+  /** O valor do dia e a conta que o produziu (cofre, base, cotação). */
+  rbu: {
+    valorLabel: string;
+    proximoPagamentoLabel: string;
+    origem: "dinamico" | "manual";
+    origemLabel: string;
+    avisoManual: string;
+    comoEChamado: string;
+    calculoTitle: string;
+    calculo: EconomiaLinha[];
+    nota: string | null;
+  } | null;
+  /** Como cada domínio do RPA decide o título. */
+  criterios: EconomiaLinha[];
 }) {
   return (
     <div className="space-y-6">
@@ -42,6 +61,8 @@ export function EconomiaSection(props: {
         onRetry={props.onRetrySummary}
         summary={props.summary}
       />
+
+      {props.rbu && <RbuDetalhe {...props.rbu} />}
 
       {props.titles.length > 0 && (
         <section className="surface-card space-y-3 p-5">
@@ -75,6 +96,7 @@ export function EconomiaSection(props: {
         </section>
       )}
 
+      <RpaCriterios title={props.criteriosTitle} linhas={props.criterios} />
       <EconomyRewardsList
         rewards={props.rewards}
         limit={ECONOMY_REWARD_LIMIT}

@@ -38,6 +38,7 @@ import { walletQueries } from "@/lib/query-options/wallet";
 import { requireAuth } from "@/lib/require-auth";
 
 import { AppContainer } from "@/components/app-container";
+import { RbuDetalhe, RpaCriterios } from "@/components/design-system/economia-detalhe";
 import { EconomiaSection } from "@/components/design-system/economia-section";
 import { SaciSpot } from "@/components/events/saci-spot";
 import { MarketplaceSection } from "@/components/marketplace/marketplace-section";
@@ -50,6 +51,12 @@ import {
   rpaTituloView,
   transferFeeView,
 } from "@/components/wallet/wallet-economy";
+import {
+  calculoLinhas,
+  criteriosLinhas,
+  origemDoValor,
+} from "@/components/wallet/wallet-economy-detail";
+import { useEconomiaLabels } from "@/components/wallet/wallet-economy-labels";
 
 const WALLET_TABS: WalletTab[] = ["carteira", "economia", "loja", "minhas"];
 
@@ -213,13 +220,20 @@ function Carteira() {
   const rbuToday = rbu.data
     ? rbu.data.recibos.some((receipt) => receipt.dia === rbu.data.hoje)
     : false;
+  // O rótulo da aba vem de texts; a conta (calculoLinhas) só mostra o que o servidor mandou.
+  const rbuTexts = texts.wallet.economy.rbu;
+  const economiaLabels = useEconomiaLabels();
+  const rbuOrigem = rbu.data ? origemDoValor(rbu.data) : "dinamico";
+  const rbuCalculo = calculoLinhas(rbu.data?.lastro, economiaLabels);
+
   const economySummary =
     rbu.data && rpa.data
       ? {
           balanceLabel: formatFaisca(wallet?.balance ?? 0),
           rbuDailyLabel: formatFaisca(rbu.data.valorDiarioMf),
           rbuTodayReceived: rbuToday,
-          rbuNotice: texts.wallet.economy.rbuNotice,
+          rbuNotice:
+            rbuOrigem === "manual" ? rbuTexts.valorManualAviso : texts.wallet.economy.rbuNotice,
           rpaTotalLabel: formatFaisca(rpa.data.totalPagoMf),
           rpaNotice:
             rpa.data.titulos.length > 0
@@ -397,6 +411,26 @@ function Carteira() {
               entriesLoading={isLoading}
               entriesError={isError}
               onRetryEntries={() => void refetch()}
+              rbu={
+                rbu.data
+                  ? {
+                      valorLabel: formatFaisca(rbu.data.valorDiarioMf),
+                      proximoPagamentoLabel: rbuTexts.proximoPagamento(rbu.data.proximoPagamento),
+                      origem: rbuOrigem,
+                      origemLabel: rbuOrigem === "manual" ? rbuTexts.manual : rbuTexts.dinamico,
+                      avisoManual: rbuTexts.valorManualAviso,
+                      comoEChamado: rbu.data.comoEChamado ?? rbuTexts.receiveRightDynamic,
+                      calculoTitle: rbuTexts.lastro,
+                      calculo: rbuCalculo,
+                      nota:
+                        rbu.data.lastro?.nota ??
+                        rbuTexts.tendencia[rbu.data.lastro?.tendenciaCotacao ?? ""] ??
+                        null,
+                    }
+                  : null
+              }
+              criteriosTitle={rbuTexts.criteriosTitle}
+              criterios={criteriosLinhas(rpa.data?.criterios ?? [])}
             />
           </TabsContent>
 
