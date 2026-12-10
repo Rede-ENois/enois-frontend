@@ -10,6 +10,12 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@rede-enois/design-system/patterns", () => ({
+  ORIGEM_KOF_PADRAO: {
+    origem: "",
+    caminhoQuadro: "/kof/kof-sandbox.html",
+    caminhoRuntime: "/kof/kof-runtime.mjs",
+    caminhoPacote: "/kof/pacote.json",
+  },
   KofHtmlFrame: (props: Record<string, unknown>) => {
     mocks.quadroKof(props);
     return <div data-quadro="kof" />;
@@ -57,6 +63,7 @@ describe("SandboxedHtmlFrame", () => {
       expect.objectContaining({
         html: PAGINA_KOF,
         title: "Página",
+        origem: expect.objectContaining({ origem: window.location.origin }),
       }),
     );
     expect(host.querySelector("[data-quadro=kof]")).not.toBeNull();
