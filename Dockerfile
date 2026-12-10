@@ -43,6 +43,11 @@ ENV VITE_SITE_DOMAINS=$VITE_SITE_DOMAINS
 ARG VITE_IDENTITY_ENABLED=
 ENV VITE_IDENTITY_ENABLED=$VITE_IDENTITY_ENABLED
 
+# O quadro do KofScript busca `/kof/kof-runtime.mjs` e `/kof/pacote.json` na PRÓPRIA origem: os
+# dois vêm do pacote do design-system, onde `npm run build` os monta. Entram no `public/` antes do
+# build, então saem como estáticos do app (`public/kof` no dev tem os mesmos dois).
+RUN mkdir -p public/kof && cp -R node_modules/@rede-enois/design-system/dist/kof/. public/kof/
+
 RUN NITRO_PRESET=node-server npm run build
 
 FROM node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 AS runner
