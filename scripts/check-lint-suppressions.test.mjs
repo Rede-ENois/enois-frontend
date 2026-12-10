@@ -267,3 +267,105 @@ test("arquivo reescrito sem o git reconhecer renomeação falha como arquivo nov
   assert.match(result.stderr, /arquivo novo com supressão: src\/novo\.ts/);
   assert.doesNotMatch(result.stdout, /did not grow/);
 });
+
+test("o pedido para a qa não pode subir dívida em relação à qa", (t) => {
+  const dir = makeRepo(t);
+  write(dir, "src/legado.ts", CONTEUDO_ANTIGO);
+  write(
+    dir,
+    "eslint-suppressions.json",
+    suppressions({ "src/legado.ts": { "regra-x": { count: 5 } } }),
+  );
+  const base = commit(dir, "base");
+  write(
+    dir,
+    "eslint-suppressions.json",
+    suppressions({ "src/legado.ts": { "regra-x": { count: 6 } } }),
+  );
+  const qa = commit(dir, "qa");
+  write(
+    dir,
+    "eslint-suppressions.json",
+    suppressions({ "src/legado.ts": { "regra-x": { count: 7 } } }),
+  );
+  commit(dir, "cabeça");
+  git(dir, ["update-ref", "refs/remotes/origin/main", base]);
+  git(dir, ["update-ref", "refs/remotes/origin/qa", qa]);
+
+  const result = spawnSync(process.execPath, [script], { cwd: dir, encoding: "utf8" });
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /contagem aumentou na regra regra-x/);
+  assert.match(result.stderr, /origin\/qa/);
+});
+
+test("o pedido para a qa não sobe dívida em relação à qa; a dívida dela passa para o pedido de main", (t) => {
+  const dir = makeRepo(t);
+  write(dir, "src/legado.ts", CONTEUDO_ANTIGO);
+  write(dir, "src/antigo.ts", CONTEUDO_NOVO);
+  write(
+    dir,
+    "eslint-suppressions.json",
+    suppressions({
+      "src/legado.ts": { "regra-x": { count: 5 } },
+      "src/antigo.ts": { "regra-x": { count: 2 } },
+    }),
+  );
+  const base = commit(dir, "base");
+  rmSync(join(dir, "src/antigo.ts"));
+  write(
+    dir,
+    "eslint-suppressions.json",
+    suppressions({ "src/legado.ts": { "regra-x": { count: 7 } } }),
+  );
+  const qa = commit(dir, "qa");
+  write(
+    dir,
+    "eslint-suppressions.json",
+    suppressions({ "src/legado.ts": { "regra-x": { count: 8 } } }),
+  );
+  commit(dir, "cabeça");
+  git(dir, ["update-ref", "refs/remotes/origin/main", base]);
+  git(dir, ["update-ref", "refs/remotes/origin/qa", qa]);
+
+  const result = spawnSync(process.execPath, [script], { cwd: dir, encoding: "utf8" });
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /contagem aumentou na regra regra-x[\s\S]*origin\/qa/);
+});
+
+test("a main não recebe a dívida que a qa sobe, só a que a main já tinha", (t) => {
+  const dir = makeRepo(t);
+  write(dir, "src/legado.ts", CONTEUDO_ANTIGO);
+  write(dir, "src/antigo.ts", CONTEUDO_NOVO);
+  write(
+    dir,
+    "eslint-suppressions.json",
+    suppressions({
+      "src/legado.ts": { "regra-x": { count: 5 } },
+      "src/antigo.ts": { "regra-x": { count: 2 } },
+    }),
+  );
+  const base = commit(dir, "base");
+  rmSync(join(dir, "src/antigo.ts"));
+  write(
+    dir,
+    "eslint-suppressions.json",
+    suppressions({ "src/legado.ts": { "regra-x": { count: 7 } } }),
+  );
+  const qa = commit(dir, "qa");
+  write(
+    dir,
+    "eslint-suppressions.json",
+    suppressions({ "src/legado.ts": { "regra-x": { count: 8 } } }),
+  );
+  commit(dir, "cabeça");
+  git(dir, ["update-ref", "refs/remotes/origin/main", base]);
+  git(dir, ["update-ref", "refs/remotes/origin/qa", qa]);
+
+  const result = spawnSync(process.execPath, [script], { cwd: dir, encoding: "utf8" });
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /contagem aumentou na regra regra-x/);
+  assert.match(result.stderr, /origin\/qa/);
+});

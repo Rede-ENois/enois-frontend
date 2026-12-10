@@ -2,23 +2,32 @@
 // recebimentos e os comandos do ciclo). Vivem aqui, e não em src/components/wallet, porque o design
 // system não pode ser importado para dentro dele mesmo: este arquivo desenha as telas e as rotas só
 // ligam as buscas e os eventos.
-import type { EconomiaLinha } from "@/types/components/wallet/economia-linha";
-import type { EconomiaTituloView } from "@/types/components/wallet/economia-titulo-view";
+import type { EconomiaCardView } from "@/types/components/wallet/economia-card-view";
 import type {
   AdminEconomyRow,
   AdminRpaCycle,
   AdminRpaDomainBudget,
   EconomyReward,
   EconomySummary,
+  WalletTransferFee,
 } from "@rede-enois/design-system/domain";
 import {
   AdminEconomyPanel,
   EconomyRewardsList,
   EconomySummaryCard,
+  EconomyTitlesList,
+  TransferFeePreview,
 } from "@rede-enois/design-system/domain";
 import { Button } from "@rede-enois/design-system/ui";
 
-import { RbuDetalhe, RpaCriterios } from "@/components/design-system/economia-detalhe";
+/** Prévia da taxa antes de confirmar: a pessoa vê o total que sai e o que quem recebe ganha. */
+export function EconomiaTaxaPreview(props: {
+  fee: WalletTransferFee | null;
+  loading: boolean;
+  error: boolean;
+}) {
+  return <TransferFeePreview fee={props.fee} loading={props.loading} error={props.error} />;
+}
 
 /** Teto de linhas renderizadas no extrato por tipo de recebimento (a pessoa não precisa rolar um ano). */
 const ECONOMY_REWARD_LIMIT = 40;
@@ -29,29 +38,11 @@ export function EconomiaSection(props: {
   summaryLoading: boolean;
   summaryError: boolean;
   onRetrySummary: () => void;
-  titlesHeading: string;
-  titlesValues: string;
-  titles: EconomiaTituloView[];
+  cards: EconomiaCardView[];
   rewards: EconomyReward[];
   entriesLoading: boolean;
   entriesError: boolean;
   onRetryEntries: () => void;
-  /** O título da lista de critérios. */
-  criteriosTitle: string;
-  /** O valor do dia e a conta que o produziu (cofre, base, cotação). */
-  rbu: {
-    valorLabel: string;
-    proximoPagamentoLabel: string;
-    origem: "dinamico" | "manual";
-    origemLabel: string;
-    avisoManual: string;
-    comoEChamado: string;
-    calculoTitle: string;
-    calculo: EconomiaLinha[];
-    nota: string | null;
-  } | null;
-  /** Como cada domínio do RPA decide o título. */
-  criterios: EconomiaLinha[];
 }) {
   return (
     <div className="space-y-6">
@@ -61,42 +52,10 @@ export function EconomiaSection(props: {
         onRetry={props.onRetrySummary}
         summary={props.summary}
       />
+      {props.cards.map((card) => (
+        <EconomyTitlesList key={card.key} titles={card.titles} footnote={card.values} />
+      ))}
 
-      {props.rbu && <RbuDetalhe {...props.rbu} />}
-
-      {props.titles.length > 0 && (
-        <section className="surface-card space-y-3 p-5">
-          <h2 className="text-sm font-semibold uppercase tracking-widest text-text-subtle">
-            {props.titlesHeading}
-          </h2>
-
-          <div className="space-y-3">
-            <ul className="divide-y divide-border-soft">
-              {props.titles.map((title) => (
-                <li key={title.key} className="flex items-start gap-3 py-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm text-text-strong">{title.label}</div>
-
-                    <div className="text-xs text-text-subtle">{title.detail}</div>
-                  </div>
-
-                  <div
-                    className={`shrink-0 text-sm font-semibold tabular-nums ${
-                      title.paid ? "text-growth" : "text-text-subtle"
-                    }`}
-                  >
-                    {title.valueLabel}
-                  </div>
-                </li>
-              ))}
-            </ul>
-
-            <div className="text-xs leading-relaxed text-text-subtle">{props.titlesValues}</div>
-          </div>
-        </section>
-      )}
-
-      <RpaCriterios title={props.criteriosTitle} linhas={props.criterios} />
       <EconomyRewardsList
         rewards={props.rewards}
         limit={ECONOMY_REWARD_LIMIT}

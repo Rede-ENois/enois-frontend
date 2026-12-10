@@ -153,11 +153,10 @@ describe("Carteira, loja e meus itens", () => {
     await act(async () => button.click());
   }
 
-  it("abre em Carteira e exibe ícones nas quatro abas", () => {
+  it("abre em Carteira e exibe ícones nas três abas", () => {
     const tabs = [...host.querySelectorAll("[role=tab]")];
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       texts.frameShop.walletTab,
-      texts.wallet.economyTab,
       texts.frameShop.storeTab,
       texts.frameShop.ownedTab,
     ]);

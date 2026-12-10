@@ -1065,7 +1065,9 @@ export const texts = {
       invalidLink: "Link inválido ou expirado. Solicite uma nova redefinição de senha.",
       usedLink: "Este link já foi usado. Solicite uma nova redefinição de senha.",
       successTitle: "Senha redefinida!",
-      successDescription: "Sua senha foi atualizada com sucesso. Já pode entrar na sua conta.",
+      successDescription:
+        "Sua senha foi atualizada com sucesso. Já pode entrar na sua conta. " +
+        "Para ver as conversas antigas, use a senha que você tinha antes da redefinição.",
       enterNow: "Entrar agora ",
       title: "Definir nova senha",
       description: "Escolha uma nova senha para acessar sua conta.",
@@ -4241,7 +4243,6 @@ export const texts = {
     seoTitle: "Carteira · Énóis",
     back: "Voltar",
     title: "Faíscas",
-    economyTab: "Como recebo",
     chaveLabel: "Sua chave",
     pay: "Pagar",
     payTitle: "Pagar com faíscas",
@@ -4279,6 +4280,9 @@ export const texts = {
       },
       rbuNotice:
         "Direito de toda pessoa verificada, todos os dias, mesmo quem não entrou. A data é a de São Paulo.",
+      rbuReceivedOn: (dia: string) => `Crédito de ${dia}, só uma vez por dia.`,
+      rbuValues: (valorMf: number) =>
+        `Valor fixo de ${formatFaisca(valorMf)} por dia, igual para todo mundo e sem desconto quando entram mais pessoas. Pago mesmo a quem não entrou no dia.`,
       rpaContribution: (domain: string) => `Contribuição · ${domain}`,
       rpaPaid: "Recebido",
       rpaRejected: "Não pago",

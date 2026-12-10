@@ -37,6 +37,19 @@ export function ChangePasswordDialog({ open, onOpenChange }: ChangePasswordDialo
     setSaving(true);
     try {
       await authApi.changePassword(values);
+      // A chave das mensagens cifradas fica no servidor cifrada com a SENHA. A troca de senha
+      // derruba todas as sessões, então sem este passo o login com a senha nova teria a cópia do
+      // servidor cifrada com a senha antiga e o chat pediria "configurar" de novo. Quem tem a
+      // privada neste aparelho re-cifra e reenvia aqui mesmo, antes de a sessão morrer.
+      if (hasPassword) {
+        await import("@/lib/e2e/key-manager").then(
+          async ({ reEncryptAndUpload, getLocalPrivateKey }) => {
+            // Sem a chave local não há como abrir a privada para trocar de envelope.
+            if (!(await getLocalPrivateKey())) return;
+            await reEncryptAndUpload(values.newPassword).catch(() => {});
+          },
+        );
+      }
       // O backend revoga todas as sessoes ao trocar a senha: e preciso entrar de novo.
       clearSession();
       window.location.href = "/entrar?tab=login";

@@ -300,6 +300,10 @@ function PostCardContainer({
       page={
         <PostPage
           pageUrl={HAS_CONTENT_ORIGIN ? `${CONTENT_ORIGIN}/pages/${post.id}` : null}
+          // Com a origem de conteúdo, é o HTML publicado que decide o quadro: página com
+          // `<script type="text/kof">` roda no `KofHtmlFrame` (interpretador oficial, sandbox de
+          // origem opaca). Sem a origem, o corpo segue só no quadro de reserva, sem scripts.
+          pageHtml={pageHtml || null}
           embedHeight={PAGE_EMBED_HEIGHT}
           frame={
             <SandboxedHtmlFrame

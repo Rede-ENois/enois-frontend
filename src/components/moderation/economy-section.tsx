@@ -13,14 +13,14 @@ import {
 } from "@/components/design-system/economia-detalhe";
 import { EconomiaAdmin } from "@/components/design-system/economia-section";
 import { adminDomainBudgets } from "@/components/wallet/wallet-economy";
+import { useEconomiaAdminLabels } from "@/components/wallet/wallet-economy-labels";
 import {
   calculoLinhas,
   conferenciaLinhas,
   motivosLinhas,
   origemDoValor,
   painelLinhas,
-} from "@/components/wallet/wallet-economy-detail";
-import { useEconomiaLabels } from "@/components/wallet/wallet-economy-labels";
+} from "@/components/wallet/wallet-rbu-detalhe";
 
 /**
  * O status da economia no painel de administração: as reservas e projeções da renda básica (RBU)
@@ -83,8 +83,8 @@ export function EconomySection() {
     onError: () => toast(texts.moderator.economy.errors.close, "error"),
   });
 
-  const rbuTexts = texts.wallet.economy.rbu;
-  const economiaLabels = useEconomiaLabels();
+  const economiaLabels = useEconomiaAdminLabels();
+  const rbuTexts = economiaLabels.rbuTexts;
   const rbuOrigem = rbu.data ? origemDoValor(rbu.data) : "dinamico";
   const mesAtual = rbu.data?.hoje.slice(0, 7) ?? "";
 

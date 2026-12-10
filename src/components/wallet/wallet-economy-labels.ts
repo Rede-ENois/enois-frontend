@@ -1,19 +1,16 @@
 import { useMemo } from "react";
 
 import { texts } from "@/texts";
-import type { EconomiaLabels } from "@/types/components/wallet/economia-labels";
+import type { RbuAdminLabels } from "@/types/components/wallet/rbu-admin-labels";
 
-/**
- * Os rótulos das telas de economia, montados de `texts.wallet.economy.rbu` uma vez por render. A
- * aba da carteira e o painel do admin leem o mesmo objeto: uma string nova entra em `texts` e
- * aparece nos dois lugares.
- */
-export function useEconomiaLabels(): EconomiaLabels {
+/** Os rótulos do painel, montados uma vez por render a partir de `texts`. */
+export function useEconomiaAdminLabels(): RbuAdminLabels {
   return useMemo(() => {
     const t = texts.wallet.economy.rbu;
     return {
-      origemDinamica: t.dinamico,
-      origemManual: t.manual,
+      rbuTexts: t,
+      origemDinamica: texts.moderator.economy.origemDinamica,
+      origemManual: texts.moderator.economy.origemManual,
       valorManualAviso: t.valorManualAviso,
       cotacaoLabel: t.cotacaoLabel,
       tendencia: t.tendencia,
