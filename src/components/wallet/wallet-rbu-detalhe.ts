@@ -4,6 +4,7 @@ import type { RbuCalculo } from "@/types/application/wallet/rbu-calculo";
 import type { RbuDashboard } from "@/types/application/wallet/rbu-dashboard";
 import type { RbuView } from "@/types/application/wallet/rbu-view";
 import type { RpaCriterion } from "@/types/application/wallet/rpa-criterion";
+import type { RpaTitle } from "@/types/application/wallet/rpa-title";
 import type { EconomiaLabels } from "@/types/components/wallet/economia-labels";
 import type { EconomiaLinha } from "@/types/components/wallet/economia-linha";
 
@@ -16,6 +17,31 @@ export function cotacaoLabel(micros: number): string {
 
 function mf(value: number | null | undefined): string {
   return formatFaisca(value ?? 0);
+}
+
+/** Os títulos do RPA da pessoa com o motivo de cada um (o pago mostra o valor; o recusado, zero). */
+export function titulosComMotivo(
+  titulos: RpaTitle[],
+  labels: {
+    paid: string;
+    rejected: string;
+    domain: (domain: string) => string;
+    noReason: string;
+  },
+): { key: string; label: string; detail: string; valueLabel: string; paid: boolean }[] {
+  return titulos.map((title) => {
+    const paid = title.status === "PAID";
+    const status = paid ? labels.paid : labels.rejected;
+    const dominio = labels.domain(title.dominio);
+    const motivo = title.justificativa ?? labels.noReason;
+    return {
+      key: title.ref,
+      label: `${dominio} · ${status}`,
+      detail: motivo,
+      valueLabel: paid ? formatFaisca(title.valorMf) : formatFaisca(0),
+      paid,
+    };
+  });
 }
 
 export function motivosLinhas(
