@@ -8,5 +8,5 @@ import { KofHtmlFrame } from "@rede-enois/design-system/patterns";
  * do autor, não do app.
  */
 export function KofFrame({ html, title }: Pick<SandboxedHtmlFrameViewProps, "html" | "title">) {
-  return <KofHtmlFrame html={html} title={title} variante="campo" />;
+  return <KofHtmlFrame html={html} title={title} />;
 }

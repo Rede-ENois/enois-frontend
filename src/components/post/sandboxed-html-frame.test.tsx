@@ -57,7 +57,6 @@ describe("SandboxedHtmlFrame", () => {
       expect.objectContaining({
         html: PAGINA_KOF,
         title: "Página",
-        variante: "campo",
       }),
     );
     expect(host.querySelector("[data-quadro=kof]")).not.toBeNull();
