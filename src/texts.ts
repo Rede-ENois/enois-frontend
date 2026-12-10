@@ -3683,6 +3683,8 @@ export const texts = {
     },
     economy: {
       reserveRbu: "Reserva do RBU",
+      origemDinamica: "Valor calculado (cofre e cotação)",
+      origemManual: "Valor manual em vigor",
       eligibleToday: "Elegíveis hoje",
       paidMonth: "Pago no mês",
       projectedYear: "Projeção anual",
@@ -3690,9 +3692,15 @@ export const texts = {
       settle: (ciclo: string) => `Calcular o ciclo ${ciclo}`,
       close: (ciclo: string) => `Fechar o ciclo ${ciclo}`,
       closed: "Ciclo fechado: a sobra voltou para a tesouraria.",
+      recalculado: "Valor do RBU recalculado com o cofre e a cotação de agora.",
+      conferido: "Conferência do mês concluída.",
+      recalculate: "Recalcular o valor do RBU",
+      conferir: "Conferir o mês (RBU)",
       errors: {
         settle: "Não foi possível calcular o ciclo agora.",
         close: "Não foi possível fechar o ciclo agora.",
+        recalculate: "Não foi possível recalcular o valor do RBU.",
+        conferir: "Não foi possível conferir o mês.",
       },
     },
     network: {
@@ -4283,6 +4291,85 @@ export const texts = {
       rpaRetry: "Tentar de novo",
       rpaValues:
         "Valores fixos em faíscas, decididos antes do ciclo: a cotação não muda o que foi pago.",
+      /**
+       * A renda básica não é um número fixo: o valor do dia sai do cofre e da cotação. As telas
+       * mostram a conta inteira, para a pessoa não achar que o valor mudou "do nada".
+       */
+      rbu: {
+        comoEChamado: "Como o valor é calculado",
+        dinamico: "Calculado pelo cofre e pela cotação",
+        manual: "Valor definido pela administração",
+        valorManualAviso:
+          "Neste momento a administração fixou um valor por dia. O cálculo do cofre e da cotação volta assim que ela devolver o controle.",
+        lastro: "Cálculo do valor do dia",
+        lastroDisponivel: "Lastro disponível (cofre)",
+        reservaOperacional: "Reserva operacional",
+        horizonteLabel: "Horizonte",
+        baseElegivelLabel: "Base elegível",
+        horizonte: (dias: number) => `${dias} dias`,
+        baseElegivel: (pessoas: number) => `${pessoas.toLocaleString("pt-BR")} pessoa(s)`,
+        tetoPorPessoa: "Teto por pessoa pelo lastro",
+        ajustePorCotacao: "Depois do ajuste pela cotação",
+        cotacaoLabel: "Cotação da faísca",
+        valorAnterior: "Valor anterior",
+        valorCalculado: "Valor calculado",
+        valorDiario: "Valor do dia",
+        limitadoPelaVariacao: "Limitado à variação máxima de um dia para o outro.",
+        limitadoPeloTeto: "No teto da faixa, mesmo que o lastro permita mais.",
+        limitadoPeloPiso: "No piso da faixa: o lastro não cobre mais que isso por pessoa.",
+        semLastro: "Sem lastro no cofre: o dia não tem de onde pagar.",
+        tendencia: {
+          MAIS_VALIOSA:
+            "A faísca está acima da referência: o valor não sobe, só o que paga em faíscas pode descer.",
+          MENOS_VALIOSA:
+            "A faísca está abaixo da referência: o valor sobe para o direito comprar o mesmo.",
+          REFERENCIA: "A faísca está na referência de R$ 0,01.",
+        } as Record<string, string>,
+        proximoPagamento: (dia: string) => `Próximo pagamento: ${dia}`,
+        /**
+         * O piso e o teto vêm do servidor (a faixa é configuração). Sem os números na tela, o
+         * admin não sabe por que o valor parou de mexer.
+         */
+        limitacao: {
+          PISO: "No piso",
+          TETO: "No teto",
+          VARIACAO: "Limitado pela variação",
+          LASTRO: "Sem lastro",
+        } as Record<string, string>,
+        motivosTitle: "Quem recebeu e quem não recebeu hoje",
+        motivos: {
+          ELIGIBLE: "Elegíveis (receberam)",
+          ACCOUNT_TOO_NEW: "Conta mais nova que a idade mínima",
+          IDENTITY_UNVERIFIED: "Identidade ainda não verificada",
+          CREATED_DURING_PERIOD: "Conta criada durante o período",
+          SUSPENDED: "Suspensa (recebe de novo quando volta)",
+          BANNED: "Banida",
+          DELETED: "Excluída",
+        } as Record<string, string>,
+        conferenciaTitle: "Conferência do mês com o ledger",
+        conferenciaOk: (mes: string) => `Fechada em ${mes}: os dois lados batem.`,
+        conferenciaDivergencia: (mes: string) =>
+          `Divergência em ${mes}: vale conferir antes de confiar no total do mês.`,
+        conferenciaVazia: (mes: string) =>
+          `Ainda não conferida em ${mes} (a conferência roda todo domingo).`,
+        coerente: "Bate",
+        divergente: "Não bate",
+        creditos: "Créditos",
+        lancamentos: "Lançamentos no ledger",
+        painelTitle: "Orçamento, cofre e projeções",
+        orcamento: "Orçamento do mês",
+        comprometido: "Comprometido",
+        disponivel: "Disponível",
+        projecaoMensal: "Projeção do mês",
+        projecaoAnual: "Projeção do ano",
+        cofre: "Cofre (tesouraria)",
+        reservaRbu: "Reserva do RBU",
+        criteriosTitle: "Como cada contribuição é avaliada",
+        receiveRight:
+          "Toda pessoa com conta verificada recebe este valor por dia, use ou não a plataforma.",
+        receiveRightDynamic:
+          "O valor do dia sai do cofre da plataforma e da cotação da faísca: quando a faísca vale menos, o direito paga mais faíscas para continuar valendo o mesmo.",
+      },
     },
     kind: {
       AIRDROP: "Distribuição inicial",

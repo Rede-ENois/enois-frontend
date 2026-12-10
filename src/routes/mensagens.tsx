@@ -264,10 +264,13 @@ function Mensagens() {
           className={`relative flex min-h-0 flex-col border-r border-border ${activeConversation ? "hidden md:flex" : "flex"}`}
         >
           <div className="border-b border-border p-4">
-            <div className="flex items-center justify-between mb-3">
-              <h1 className="text-lg font-semibold">{texts.messages.title}</h1>
+            {/* A linha do título encolhe DENTRO do contêiner: sem `min-w-0` e com título e botões
+                que não quebram, quando o conteúdo passa da largura ele estoura a borda em vez de
+                caber (#1324). O título trunca; os botões descem para a linha de baixo. */}
+            <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
+              <h1 className="min-w-0 truncate text-lg font-semibold">{texts.messages.title}</h1>
 
-              <div className="flex gap-2">
+              <div className="flex min-w-0 flex-wrap gap-2">
                 {!selecting && (
                   <Button
                     size="sm"

@@ -134,5 +134,11 @@ export default tseslint.config(
     files: ["scripts/**"],
     rules: { "no-console": "off" },
   },
+  {
+    // `/kof/kof-runtime.mjs` é copiado byte a byte do pacote do design-system (o interpretador
+    // do KofScript que o quadro busca na própria origem). Não se edita aqui: o fonte e o teste
+    // de paridade moram na DS, e o arquivo volta idêntico a cada build.
+    ignores: ["public/kof/**"],
+  },
   eslintPluginPrettier,
 );

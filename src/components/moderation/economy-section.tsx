@@ -7,8 +7,20 @@ import { useToast } from "@rede-enois/design-system/ui";
 import { coinEconomyApi } from "@/lib/api/coin-economy";
 import { formatFaisca } from "@/lib/faisca";
 
+import {
+  EconomiaAdminDetalhado,
+  RbuAdminDetalhe,
+} from "@/components/design-system/economia-detalhe";
 import { EconomiaAdmin } from "@/components/design-system/economia-section";
 import { adminDomainBudgets } from "@/components/wallet/wallet-economy";
+import { useEconomiaAdminLabels } from "@/components/wallet/wallet-economy-labels";
+import {
+  calculoLinhas,
+  conferenciaLinhas,
+  motivosLinhas,
+  origemDoValor,
+  painelLinhas,
+} from "@/components/wallet/wallet-rbu-detalhe";
 
 /**
  * O status da economia no painel de administração: as reservas e projeções da renda básica (RBU)
@@ -44,6 +56,24 @@ export function EconomySection() {
     onError: () => toast(texts.moderator.economy.errors.settle, "error"),
   });
 
+  // Os comandos do valor dinâmico: recalcular agora (revisão nova) e conferir o mês com o ledger.
+  const recalcular = useMutation({
+    mutationFn: () => coinEconomyApi.recalculateRbu(),
+    onSuccess: () => {
+      toast(texts.moderator.economy.recalculado, "success");
+      refresh();
+    },
+    onError: () => toast(texts.moderator.economy.errors.recalculate, "error"),
+  });
+  const conferir = useMutation({
+    mutationFn: () => coinEconomyApi.conferirRbu(),
+    onSuccess: () => {
+      toast(texts.moderator.economy.conferido, "success");
+      refresh();
+    },
+    onError: () => toast(texts.moderator.economy.errors.conferir, "error"),
+  });
+
   const close = useMutation({
     mutationFn: (ciclo: string) => coinEconomyApi.closeRpaCycle(ciclo),
     onSuccess: () => {
@@ -52,6 +82,11 @@ export function EconomySection() {
     },
     onError: () => toast(texts.moderator.economy.errors.close, "error"),
   });
+
+  const economiaLabels = useEconomiaAdminLabels();
+  const rbuTexts = economiaLabels.rbuTexts;
+  const rbuOrigem = rbu.data ? origemDoValor(rbu.data) : "dinamico";
+  const mesAtual = rbu.data?.hoje.slice(0, 7) ?? "";
 
   const status: AdminEconomyRow[] = [];
   if (rbu.data) {
@@ -79,33 +114,66 @@ export function EconomySection() {
   const cycleId = current?.ciclo ?? rpa.data?.cicloAtual ?? "";
 
   return (
-    <EconomiaAdmin
-      status={status}
-      rpaBudgetLabel={rpa.data ? formatFaisca(rpa.data.parametros.orcamentoCicloMf) : "—"}
-      rpaBaseTitleLabel={rpa.data ? formatFaisca(rpa.data.parametros.tituloBaseMf) : "—"}
-      currentCycle={currentCycle}
-      domainBudgets={adminDomainBudgets(rpa.data?.orcamentoPorDominio)}
-      loading={rbu.isLoading || rpa.isLoading}
-      error={rbu.isError || rpa.isError}
-      onRetry={() => {
-        void rbu.refetch();
-        void rpa.refetch();
+    <EconomiaAdminDetalhado
+      recalculate={{
+        label: recalcular.isPending ? texts.common.saving : texts.moderator.economy.recalculate,
+        pending: recalcular.isPending,
+        onClick: () => recalcular.mutate(),
       }}
-      commands={
-        rpa.data
-          ? {
-              cycle: cycleId,
-              state: current?.estado ?? "OPEN",
-              settleLabel: texts.moderator.economy.settle(rpa.data.cicloAtual),
-              closeLabel: texts.moderator.economy.close(cycleId),
-              pendingLabel: texts.common.saving,
-              settling: settle.isPending,
-              closing: close.isPending,
-              onSettle: () => settle.mutate(cycleId),
-              onClose: () => close.mutate(cycleId),
-            }
-          : null
-      }
-    />
+      conferir={{
+        label: conferir.isPending ? texts.common.saving : texts.moderator.economy.conferir,
+        pending: conferir.isPending,
+        onClick: () => conferir.mutate(),
+      }}
+    >
+      {rbu.data && (
+        <RbuAdminDetalhe
+          valorLabel={formatFaisca(rbu.data.valorDiarioMf)}
+          origemLabel={
+            rbuOrigem === "manual"
+              ? texts.moderator.economy.origemManual
+              : texts.moderator.economy.origemDinamica
+          }
+          calculoTitle={rbuTexts.lastro}
+          calculo={calculoLinhas(rbu.data.calculo, economiaLabels)}
+          motivosTitle={rbuTexts.motivosTitle}
+          motivos={motivosLinhas(rbu.data.motivosHoje, economiaLabels)}
+          painelTitle={rbuTexts.painelTitle}
+          painel={painelLinhas(rbu.data, economiaLabels)}
+          conferenciaTitle={rbuTexts.conferenciaTitle}
+          conferencia={conferenciaLinhas(rbu.data, mesAtual, economiaLabels)}
+          nota={rbu.data.calculo?.nota ?? null}
+        />
+      )}
+
+      <EconomiaAdmin
+        status={status}
+        rpaBudgetLabel={rpa.data ? formatFaisca(rpa.data.parametros.orcamentoCicloMf) : "—"}
+        rpaBaseTitleLabel={rpa.data ? formatFaisca(rpa.data.parametros.tituloBaseMf) : "—"}
+        currentCycle={currentCycle}
+        domainBudgets={adminDomainBudgets(rpa.data?.orcamentoPorDominio)}
+        loading={rbu.isLoading || rpa.isLoading}
+        error={rbu.isError || rpa.isError}
+        onRetry={() => {
+          void rbu.refetch();
+          void rpa.refetch();
+        }}
+        commands={
+          rpa.data
+            ? {
+                cycle: cycleId,
+                state: current?.estado ?? "OPEN",
+                settleLabel: texts.moderator.economy.settle(rpa.data.cicloAtual),
+                closeLabel: texts.moderator.economy.close(cycleId),
+                pendingLabel: texts.common.saving,
+                settling: settle.isPending,
+                closing: close.isPending,
+                onSettle: () => settle.mutate(cycleId),
+                onClose: () => close.mutate(cycleId),
+              }
+            : null
+        }
+      />
+    </EconomiaAdminDetalhado>
   );
 }

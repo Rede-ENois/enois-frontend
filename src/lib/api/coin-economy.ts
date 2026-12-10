@@ -36,6 +36,18 @@ export const coinEconomyApi = {
   /* ------------------------------------------------------------------ admin */
 
   rbuDashboard: () => api.get<RbuDashboard>("/admin/carteira/rbu"),
+  /** Recalcula o valor do RBU com o cofre e a cotação de agora (uma revisão nova). */
+  recalculateRbu: () =>
+    api.post<{ valorDiarioMf: number; origem: string; revisao: number }>(
+      "/admin/carteira/rbu/recalcular",
+      {},
+    ),
+  /** Confere o RBU do mês com o ledger agora (o mesmo comando do domingo). */
+  conferirRbu: () =>
+    api.post<{ mes: string; creditos: number; lancamentos: number; coerente: boolean }>(
+      "/admin/carteira/rbu/conferir",
+      {},
+    ),
   rpaDashboard: () => api.get<RpaDashboard>("/admin/carteira/rpa"),
   settleRpaCycle: (ciclo: string) =>
     api.post<{

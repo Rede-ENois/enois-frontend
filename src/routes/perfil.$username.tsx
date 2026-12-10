@@ -1083,8 +1083,10 @@ function Profile() {
                   if (items.length === 0)
                     return <p className="text-sm font-normal text-text-subtle">{emptyText}</p>;
 
+                  // O `space-y-4` só abre espaço ENTRE os cards: sem o `pt-4`, o primeiro encosta
+                  // na faixa das abas (#1330).
                   return (
-                    <div className="space-y-4">
+                    <div className="space-y-4 pt-4">
                       {isRepliesTab ? (
                         userReplies.map((reply) => (
                           <ProfileReplyItem key={reply.comment.id} reply={reply} />
