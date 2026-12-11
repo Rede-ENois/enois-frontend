@@ -67,6 +67,13 @@ jobs:
             console.log("Instalação íntegra: todas as dependências diretas presentes.");
           '
 
+      # O quadro do KofScript busca `/kof/*` na própria origem, da pasta `kof/` do design system.
+      # Quando ela não sai no build, o servidor responde `index.html` nesses caminhos e todo quadro
+      # avisa "Não foi possível carregar o interpretador" — e só se descobre no ambiente servido. Aqui a
+      # conta do pacote (SHA do runtime) é conferida antes de qualquer deploy.
+      - name: Os três estáticos do KofScript vieram no pacote
+        run: node scripts/check-kof-publico.mjs
+
       # A divida que travava estes passos foi paga (o lint e o typecheck passam limpos
       # nas duas linhas), entao eles rodam aqui de verdade: sem o typecheck, um campo que a
       # API devolve nulo passa e quebra no navegador.

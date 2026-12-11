@@ -42,6 +42,13 @@ jobs:
           ref: qa
           token: ${{ secrets.DS_RELEASE_TOKEN }}
 
+      # O checkout da `qa` fica em DETACHED HEAD (o actions/checkout não cria a branch), e o commit de
+      # lock vai para a branch local `main`: o `git push origin HEAD:qa` daí para no "Everything
+      # up-to-date" com exit 0, e o lock nunca chegava à qa (12-11: 0.50.2, 0.50.7 e 0.50.8
+      # "relocadas" assim). Com a branch local criada, o push leva o commit.
+      - name: Ficar na branch qa
+        run: git checkout -B qa HEAD
+
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -137,4 +144,4 @@ jobs:
           git config user.email "design-system@users.noreply.github.com"
           git add package.json package-lock.json
           git commit -m "chore(deps): design system ${DESIGN_SYSTEM_VERSION} [skip relock]"
-          git push origin HEAD:qa
+          git push origin HEAD:refs/heads/qa
