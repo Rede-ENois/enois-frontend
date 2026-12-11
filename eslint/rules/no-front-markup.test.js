@@ -27,6 +27,11 @@ ruleTester.run("no-front-markup", noFrontMarkup, {
       code: "const view = <><FeedView /><Composer /></>;",
     },
     {
+      // Components of the design system are drawn here (they cannot import it) and exported.
+      filename: "/repo/src/components/design-system/scheduled-post-detail.tsx",
+      code: "const panel = <div><p>{text}</p><Button /></div>;",
+    },
+    {
       filename: "/repo/src/routes/__root.tsx",
       code: "const doc = <html lang='pt-BR'><head><meta charSet='utf-8' /></head><body /></html>;",
     },

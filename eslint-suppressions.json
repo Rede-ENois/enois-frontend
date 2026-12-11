@@ -231,7 +231,7 @@
   },
   "src/components/notices/admin-notice.tsx": {
     "local/no-front-markup": {
-      "count": 18
+      "count": 9
     }
   },
   "src/components/notifications/notification-preferences-panel.tsx": {
@@ -477,7 +477,7 @@
   },
   "src/routes/carteira.tsx": {
     "local/no-front-markup": {
-      "count": 149
+      "count": 20
     }
   },
   "src/routes/comunidades.$communityId.canais.$channelId.tsx": {
@@ -535,7 +535,7 @@
   },
   "src/routes/feed.tsx": {
     "local/no-front-markup": {
-      "count": 211
+      "count": 181
     },
     "no-restricted-globals": {
       "count": 4

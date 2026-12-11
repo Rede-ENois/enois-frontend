@@ -100,7 +100,11 @@ describe("denúncia de chamada", () => {
     act(() => button("Enviar denúncia").click());
     await settle();
 
-    expect(mocks.upload).toHaveBeenCalledWith(expect.any(File), "REPORT_CAPTURE");
+    expect(mocks.upload).toHaveBeenCalledWith(
+      expect.any(File),
+      "REPORT_CAPTURE",
+      expect.any(String),
+    );
     expect(mocks.report).toHaveBeenCalledWith("call_1", {
       reportedUserId: "user_b",
       reason: "HARASSMENT",

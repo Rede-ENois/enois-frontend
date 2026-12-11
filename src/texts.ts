@@ -1,4 +1,4 @@
-import { REACTION_EMOJIS } from "@/constants/reaction-emojis";
+import { REACTION_EMOJIS, REACTION_PICKER_EMOJIS } from "@/constants/reaction-emojis";
 
 import { dataCurta, dataDeEvento } from "@/lib/date/format";
 import { formatFaisca } from "@/lib/faisca";
@@ -34,15 +34,122 @@ export const texts = {
     searchPlaceholder: "Buscar figurinha",
     tabRecent: "Recentes",
     tabEnois: "É Nóis",
-    tabAll: "Todas",
+    tabThirdParty: "De terceiros",
+    tabCommunity: "Da comunidade",
     loading: "Carregando figurinhas...",
     empty: "Nenhuma figurinha com esse nome.",
     error: "Não foi possível carregar as figurinhas agora.",
+    botaoEnviar: "Enviar figurinha",
     hint: "As mais usadas primeiro. A figurinha entra no texto como :codigo:, e quem lê vê a imagem.",
     count: (total: number) => `${total} ${total === 1 ? "figurinha" : "figurinhas"}`,
     page: (page: number, totalPages: number) => `Página ${page} de ${totalPages}`,
     previous: "Página anterior",
     next: "Próxima página",
+  },
+
+  /** Autocomplete do `:` no campo de escrita e a página do catálogo da comunidade. */
+  figurinhas: {
+    composer: {
+      loading: "Procurando figurinhas...",
+      suggestions: "Figurinhas com esse nome",
+    },
+    origem: {
+      ENOIS: "É Nóis",
+      BTTV: "BetterTTV",
+      FFZ: "FrankerFaceZ",
+      COMUNIDADE: "Comunidade",
+    },
+    pagina: {
+      seoTitle: "Figurinhas da comunidade · Énóis",
+      seoDescription:
+        "As figurinhas feitas pela comunidade do Énóis: procure pelo nome ou pelo código e use no texto como :codigo:.",
+      title: "Figurinhas da comunidade",
+      intro:
+        "Figurinhas enviadas por quem usa o Énóis. Elas entram no texto como :codigo:, do jeito que quem lê alguém fala delas nos chats.",
+      searchPlaceholder: "Buscar por nome, código ou id",
+      loading: "Carregando figurinhas...",
+      empty: "Nenhuma figurinha com essa busca.",
+      error: "Não foi possível carregar as figurinhas agora.",
+      count: (total: number) => `${total} ${total === 1 ? "figurinha" : "figurinhas"}`,
+      page: (page: number, totalPages: number) => `Página ${page} de ${totalPages}`,
+      previous: "Página anterior",
+      next: "Próxima página",
+      usar: (codigo: string) => `Usar ${codigo}`,
+      denunciar: (codigo: string) => `Denunciar ${codigo}`,
+      remover: (codigo: string) => `Remover ${codigo}`,
+      removida: "Figurinha tirada do catálogo.",
+      removidaErro: "Não foi possível remover a figurinha.",
+      denunciaEnviada: "Denúncia registrada. A moderação vai olhar.",
+      denunciaErro: "Não foi possível registrar a denúncia.",
+      copiado: "Código copiado. É só colar no texto.",
+      copiarErro: "Não foi possível copiar o código.",
+      autorDesconhecido: "Quem enviou saiu do Énóis",
+      loginParaUsar: "Para usar a figurinha no texto, entre na sua conta.",
+      reportTitle: "Denunciar figurinha",
+      reportHint:
+        "A denúncia vai para a moderação. A figurinha só sai do catálogo se uma pessoa do time decidir.",
+      filtrarMinhas: "Só as minhas",
+      minhas: (total: number) => `${total} ${total === 1 ? "sua figurinha" : "suas figurinhas"}`,
+      buscarMeuId: "Carregando suas figurinhas...",
+      buscarMeuIdErro: "Não foi possível separar as suas figurinhas.",
+    },
+    envio: {
+      titulo: "Enviar uma figurinha",
+      intro:
+        "PNG, JPG, GIF ou SVG, até 400×400 pixels e 512 KB. A imagem é conferida pelo servidor antes de entrar no catálogo, e o código fica reservado para ela.",
+      arquivo: "Imagem",
+      arquivoAjuda: (kb: number) =>
+        `PNG, JPG, GIF ou SVG de até ${kb} KB. A imagem abre para o recorte; o que passar de 400×400 é reduzido sozinho.`,
+      recorte: "Recortar figurinha",
+      imagemReduzida:
+        "A figurinha é o quadrado central da imagem, em 400×400. Se quiser outro pedaço, escolha de novo e ajuste o recorte.",
+      imagemPronta: (largura: number, altura: number) => `Figurinha pronta: ${largura}×${altura}.`,
+      envioSemReputacao: "Ainda não dá para enviar",
+      reputacaoTitulo: "Para enviar figurinhas",
+      reputacaoBaixa: (atual: number, minima: number) =>
+        `Para enviar figurinhas a conta precisa de ${minima} de reputação. ` +
+        `A sua tem ${atual} hoje: faltam ${minima - atual}.`,
+      reputacaoVerificando: "Não deu para conferir a sua reputação agora.",
+      reputacaoRecarregar: "Tentar de novo",
+      reputacaoAjuda: "A reputação cresce com a sua participação na rede.",
+      codigo: "Código",
+      codigoAjuda: "É o que a pessoa digita entre dois-pontos. Letras minúsculas, números, _ e -.",
+      codigoExemplo: "Exemplo: :gatinho_triste:",
+      codigoReservado: "Os prefixos enois_, bttv_ e ffz_ são das figurinhas oficiais.",
+      nome: "Nome",
+      nomeAjuda: "Como a figurinha aparece na busca (até 60 caracteres).",
+      enviar: "Enviar figurinha",
+      enviando: "Enviando...",
+      publicado: "Figurinha enviada! Ela já está no catálogo.",
+      falhou: "Não foi possível enviar a figurinha agora. Recarregue a página e tente de novo.",
+      arquivoGrande: "A imagem passa de 512 KB.",
+      arquivoGrandeReducao:
+        "A imagem não coube nem depois de reduzida para 400×400 (o limite é 512 KB). Escolha outra, ou recorte uma parte menor dela.",
+      escolherOutra: "Escolher outra imagem",
+      formato: "A imagem precisa ser PNG, JPG, GIF ou SVG.",
+      dimensoes: "A imagem precisa ter até 400×400 pixels.",
+      imagemInvalida:
+        "O servidor não aceitou a imagem. Escolha outro arquivo, de preferência um PNG ou JPG comum.",
+      codigoInvalido: "Escolha um código com 2 a 32 letras minúsculas, números, _ ou -.",
+      codigoReservadoErro: "Esse prefixo é das figurinhas oficiais. Escolha outro código.",
+      codigoEmUso: "Esse código já é de outra figurinha.",
+      codigoBanido: "Esse código foi bloqueado pela moderação. Escolha outro.",
+      nomeObrigatorio: "Dê um nome para a figurinha.",
+      nomeLongo: "O nome passa de 60 caracteres.",
+      nomeNaoPermitido: "Esse nome não pode ser usado. Escolha outro.",
+      limiteAtingido: "Você já tem 50 figurinhas na comunidade. Tire alguma para enviar outra.",
+      emailNaoVerificado: "Confirme seu e-mail para enviar figurinhas.",
+      envioExpirado: "O envio demorou demais e o servidor expirou. Tente enviar de novo.",
+      envioIndisponivel:
+        "O serviço de imagens está fora do ar agora. Tente de novo em alguns minutos.",
+      imagemNaoEnviada: "O servidor não recebeu a imagem. Tente enviar de novo.",
+      sessaoExpirada: "Sua sessão expirou. Entre de novo para enviar.",
+      rede: "Não deu para falar com o servidor. Confira a conexão e tente de novo.",
+      login: "Entre na sua conta para enviar figurinhas.",
+      entrar: "Entrar",
+      dica: "Imagens do cotidiano do É Nóis funcionam melhor: reações, piadas internas, referências dos murais. Não envie conteúdo sexual, de ódio ou de outra pessoa sem permissão — as figurinhas seguem as Diretrizes.",
+      diretrizes: "Ler as Diretrizes",
+    },
   },
 
   coinEconomy: {
@@ -107,6 +214,7 @@ export const texts = {
       messages: "Mensagens",
       saved: "Salvos",
       blogs: "Blogs",
+      stickers: "Figurinhas",
       jobs: "Vagas",
       companies: "Empresas",
       mentoring: "Mentoria",
@@ -169,6 +277,7 @@ export const texts = {
       marketplace: { label: "Loja", description: "Cosméticos e itens com faíscas" },
       developers: { label: "Developers", description: "API e integrações do Énóis" },
       badges: { label: "Selos", description: "Conquistas e reconhecimentos" },
+      vitrines: { label: "Vitrines", description: "As páginas de apresentação da comunidade" },
       suggestions: { label: "Sugestões", description: "Ideias para o Énóis, votadas por todos" },
       moderation: { label: "Moderação", description: "Ajude a cuidar da comunidade" },
       jobs: { label: "Vagas", description: "Oportunidades de trabalho" },
@@ -176,6 +285,14 @@ export const texts = {
       services: { label: "Serviços", description: "Contrate quem é da comunidade" },
       companies: { label: "Empresas", description: "Quem contrata e o que faz" },
       mentoring: { label: "Mentoria", description: "Aprenda com quem já fez" },
+      talentBanks: {
+        label: "Banco de Talentos",
+        description: "Bancas de recrutadores da comunidade",
+      },
+      myTalentEnrollments: {
+        label: "Minhas inscrições",
+        description: "Onde você se inscreveu e o que autorizou",
+      },
       agenda: { label: "Agenda", description: "Seus compromissos sociais e profissionais" },
       roleplay: { label: "Éroleplay", description: "Campanhas de RPG de mesa e textual" },
       colagem: { label: "Colagem", description: "O feed fotográfico da comunidade" },
@@ -284,6 +401,47 @@ export const texts = {
     cheerError: "Não foi possível torcer. Tente de novo.",
   },
 
+  /** Textos das rotas do Banco de Talentos (vitrine, inscrição e painel do recrutador). */
+  talentBanks: {
+    seoTitle: "Banco de Talentos · Énóis",
+    showcaseTitle: "Banco de Talentos",
+    showcaseSubtitle:
+      "Bancas de recrutadores da comunidade: quem procura, com que finalidade e o que pede em troca. A vitrine nunca mostra quem se inscreveu — a inscrição é uma decisão de cada pessoa.",
+    showcaseError: "Não foi possível abrir o Banco de Talentos. Tente de novo.",
+    showcaseEmpty: "Nenhuma banca publicada ainda.",
+    loadMore: "Carregar mais bancas",
+    retry: "Tentar de novo",
+    bankError: "Não foi possível abrir esta banca. Tente de novo.",
+    enrollSuccess: "Inscrição confirmada: o recrutador vê só o que você autorizou.",
+    enrollError: "Não foi possível confirmar sua inscrição. Tente de novo.",
+    enrollRequestError: "Não foi possível registrar sua inscrição. Tente de novo.",
+    revokeDone: "Inscrição revogada. O recrutador não vê mais os seus dados.",
+    revokeError: "Não foi possível revogar a inscrição. Tente de novo.",
+    eraseDone: "Dados apagados. O registro do consentimento foi mantido.",
+    eraseError: "Não foi possível apagar os dados. Tente de novo.",
+    myEnrollmentsTitle: "Minhas inscrições",
+    myEnrollmentsSubtitle:
+      "Onde você se inscreveu e o que autorizou. Dá para revogar ou pedir a exclusão a qualquer momento.",
+    myEnrollmentsError: "Não foi possível carregar suas inscrições. Tente de novo.",
+    recruiterTitle: "Meu banco de talentos",
+    recruiterSubtitle:
+      "O banco que você publica: a finalidade, as condições de tratamento e as informações que pede. Quem se inscreve vê tudo isso antes de autorizar.",
+    recruiterModeOff: "Ative o modo recrutador para abrir o seu banco de talentos.",
+    recruiterError: "Não foi possível carregar seu banco. Tente de novo.",
+    recruiterNotFound: "Você ainda não criou o seu banco de talentos.",
+    saveDone: "Banco atualizado.",
+    saveError: "Não foi possível salvar o banco. Tente de novo.",
+    createDone: "Banco criado.",
+    visibilityDone: "Visibilidade atualizada.",
+    candidatesError: "Não foi possível carregar os inscritos. Tente de novo.",
+    candidateError: "Não foi possível abrir a ficha. Tente de novo.",
+    closeDone: "Inscrição encerrada.",
+    closeError: "Não foi possível encerrar a inscrição. Tente de novo.",
+    resumeError: "Não foi possível baixar o currículo. Tente de novo.",
+    openShowcase: "Ver o Banco de Talentos",
+    openPanel: "Abrir meu banco de talentos",
+  },
+
   /** Textos que a rota do Termômetro orquestra (cabeçalho e avisos); o desenho vive no DS. */
   termometro: {
     seoTitle: "Termômetro · Énóis",
@@ -329,6 +487,14 @@ export const texts = {
     tirado: "Publicação tirada do mural.",
     naoAutorizado: "Só quem colou ou o dono do mural pode tirar a publicação.",
     naoEncontrado: "Esse mural não existe mais.",
+    erroLeitura: "Não foi possível abrir o mural. Tente de novo.",
+    erroLeituraHint: "O mural não sumiu: a resposta do servidor não chegou.",
+    tentarDeNovo: "Tentar de novo",
+    compartilharLinkCopiado: "Link do mural copiado.",
+    compartilharErroCopiar: "Não foi possível copiar o link. Tente de novo.",
+    compartilharMenuCopiar: "Copiar link",
+    compartilharMenuEnviar: "Enviar via chat",
+    compartilharMenuAparelho: "Compartilhar via...",
   },
 
   /** Seletor "para onde vai este post", no menu do card (murais e coleções). */
@@ -366,6 +532,9 @@ export const texts = {
     erroTirar: "Não foi possível tirar a publicação da coleção. Tente de novo.",
     tirado: "Publicação tirada da coleção.",
     naoEncontrado: "Essa coleção não existe mais.",
+    erroLeitura: "Não foi possível abrir a coleção. Tente de novo.",
+    erroLeituraHint: "A coleção não sumiu: a resposta do servidor não chegou.",
+    tentarDeNovo: "Tentar de novo",
   },
 
   /**
@@ -436,6 +605,7 @@ export const texts = {
     empty: "Nenhum grupo encontrado.",
     members: (count: number) => `${count} ${count === 1 ? "membro" : "membros"}`,
     joinModeOpen: "Entrada aberta",
+    hasNews: "Novidade no grupo",
     joinModeApproval: "Entrada por aprovação",
     join: "Entrar no grupo",
     requestJoin: "Pedir para entrar",
@@ -712,6 +882,12 @@ export const texts = {
     login: {
       title: "Bem-vindo de volta.",
       subtitle: "Continue de onde parou.",
+      /** `sessao=encerrada`: a sessão caiu de propósito (troca de senha ou de e-mail), não por tempo. */
+      sessionEnded: {
+        title: "Sua sessão foi encerrada",
+        description:
+          "Por segurança, a conta sai de todos os aparelhos quando a senha ou o e-mail muda. Entre com os dados de agora.",
+      },
     },
     social: {
       google: "Continuar com Google",
@@ -889,7 +1065,9 @@ export const texts = {
       invalidLink: "Link inválido ou expirado. Solicite uma nova redefinição de senha.",
       usedLink: "Este link já foi usado. Solicite uma nova redefinição de senha.",
       successTitle: "Senha redefinida!",
-      successDescription: "Sua senha foi atualizada com sucesso. Já pode entrar na sua conta.",
+      successDescription:
+        "Sua senha foi atualizada com sucesso. Já pode entrar na sua conta. " +
+        "Para ver as conversas antigas, use a senha que você tinha antes da redefinição.",
       enterNow: "Entrar agora ",
       title: "Definir nova senha",
       description: "Escolha uma nova senha para acessar sua conta.",
@@ -1477,6 +1655,21 @@ export const texts = {
       scheduledFor: (date: string) => `Vai ao ar em ${date}`,
       scheduledPage: "Página agendada",
       scheduleCancel: "Cancelar agendamento",
+      scheduledDetails: "Detalhes",
+      scheduledHide: "Fechar detalhes",
+      scheduledPreview: "Prévia",
+      scheduledPreviewNote: "É o texto que vai ao ar na hora marcada.",
+      scheduledPreviewError: "Corrija antes de agendar:",
+      scheduledRecheck: "Conferência do agendado",
+      scheduledReady: "Pronto para ir ao ar.",
+      scheduledEdit: "Trazer para o compositor",
+      scheduledEditNote:
+        "Editar é trazer o agendado de volta ao compositor; o original sai da fila e você agenda de novo quando terminar.",
+      scheduledBack: "Voltar ao compositor",
+      scheduledInCommunity: "Em comunidade",
+      agendadoSemAssunto: "O agendado voltou sem assunto: escolha um antes de agendar de novo.",
+      agendadoComAnexos: "Os anexos do agendado não voltam para o compositor: anexe de novo.",
+      tipoIndisponivel: "Esse tipo de post não está disponível para a sua identidade agora.",
       publishedOffer: "Publicado. Quer compartilhar no LinkedIn?",
       linkedinShare: "Compartilhar no LinkedIn",
       placeholder: "Escreva sua publicação",
@@ -1550,6 +1743,7 @@ export const texts = {
         "Sem ele, não dá para saber como a publicação sairia. Confira a conexão e tente de novo.",
       professionalLoadErrorRetry: "Tentar de novo",
       corporateDestination: (name: string) => `Publicando como ${name}, no feed profissional.`,
+      alsoProfessional: "Publicar também no feed profissional",
     },
     personalizeFeed: "Personalizar feed",
     tabs: {
@@ -1592,6 +1786,64 @@ export const texts = {
       cta: "Criar página",
       dismiss: "Fechar",
       contextSwitch: "Modo profissional: empresas, vagas e serviços.",
+    },
+  },
+
+  /**
+   * Controles da administração da plataforma (`users.is_admin`). Só aparecem para quem
+   * `/moderation/me` diz que é admin; o backend recusa qualquer outro papel em `/admin/moderation/**`.
+   */
+  platformAdmin: {
+    /** Não é "moderador": moderador decide pela fila e pela votação; o admin age direto. */
+    title: "Painel administrativo",
+    open: "Ações administrativas",
+    post: {
+      remove: "Excluir postagem",
+      title: "Excluir postagem?",
+      description:
+        "A postagem sai do ar para todo mundo, com o conteúdo preservado para a auditoria. O motivo fica registrado com o seu nome.",
+      confirm: "Excluir postagem",
+      placeholder: "Por que esta postagem está sendo excluída? (mínimo 10 caracteres)",
+      tooShort: "Escreva pelo menos 10 caracteres.",
+      removed: "Postagem excluída.",
+      alreadyOffline: "Esta postagem já não estava no ar.",
+      notFound: "Postagem não encontrada.",
+      error: "Não foi possível excluir a postagem.",
+    },
+    profile: {
+      open: "Ações administrativas",
+      title: "Ações administrativas",
+      description:
+        "Advertências e sanções desta conta, aplicadas diretamente pela administração — sem votação. O motivo é obrigatório e fica no histórico.",
+      error: "Não foi possível carregar o histórico desta conta.",
+      warning: "Advertência registrada.",
+      sanction: "Sanção aplicada. A pessoa perde a sessão na hora.",
+      warningRevoked: "Advertência revogada.",
+      accountDeleted: "Conta excluída e anonimizada.",
+      accountDeleteError: "Não foi possível excluir a conta.",
+      actionError: "Não foi possível concluir a ação.",
+      historyEmpty: "Nenhuma advertência ou sanção nesta conta.",
+      /**
+       * O selo de apoiador registrado à mão, no painel do perfil. Para quando o Pix chegou e o
+       * comprovante não foi reconhecido — sem isto a pessoa paga e fica sem o selo.
+       */
+      seal: {
+        button: "Adicionar tag de apoiador",
+        buttonDone: "Selo de apoiador registrado",
+        hint: "Para quando a doação chegou e o comprovante não foi reconhecido. Registra o selo à mão, com o seu nome e o motivo.",
+        title: "Adicionar tag de apoiador?",
+        description: (target: string) =>
+          `${target} passa a aparecer como apoiador no perfil e nas publicações. Um selo por conta: a próxima tentativa só confirma que já foi registrado.`,
+        placeholder: "Por que o selo está sendo registrado à mão? (mínimo 10 caracteres)",
+        tooShort: "Escreva pelo menos 10 caracteres.",
+        confirm: "Registrar selo",
+        cancel: "Cancelar",
+        done: "Selo de apoiador registrado.",
+        already: "Esta conta já tem o selo registrado.",
+        error: "Não foi possível registrar o selo.",
+      },
+      reason: "Advertência",
+      sanctionReason: "Sanção",
     },
   },
 
@@ -1649,7 +1901,7 @@ export const texts = {
       rateLimitError: "Muitas ações em pouco tempo. Aguarde um minuto e tente de novo.",
       /** Sem resposta do servidor (rede, bloqueio do proxy): não é recusa da reação. */
       networkError: "Sem conexão com o servidor. Tente de novo em instantes.",
-      emojis: REACTION_EMOJIS,
+      emojis: REACTION_PICKER_EMOJIS,
     },
     report: {
       title: "Denunciar post",
@@ -1708,6 +1960,14 @@ export const texts = {
       removed: "Currículo removido.",
       saved: "Currículo atualizado.",
       error: "Não foi possível salvar o currículo. Tente novamente.",
+    },
+    /** Modo recrutador: ligado na conta, abre a central de recrutamento e o banco de talentos. */
+    recruiterMode: {
+      label: "Sou recrutador",
+      hint: "Ligado, você ganha a central de recrutamento (vagas) e o seu banco de talentos.",
+      on: "Modo recrutador ligado.",
+      off: "Modo recrutador desligado.",
+      error: "Não foi possível salvar o modo recrutador. Tente de novo.",
     },
     /** Etiqueta ao lado do nome: "vulgo Java". */
     aka: (value: string) => `vulgo ${value}`,
@@ -1844,6 +2104,45 @@ export const texts = {
     },
   },
 
+  portfolio: {
+    seoTitle: (name: string) => `Portfólio de ${name} · Énóis`,
+    seoFallbackTitle: "Portfólio",
+    seoDescription: (name: string) =>
+      `A vitrine profissional de ${name} no Énóis: projetos, textos, imagens e documentos publicados pela própria pessoa.`,
+    notFound: "Esta vitrine não existe ou não está no ar.",
+    blockMissing: "Esta peça não está mais no portfólio.",
+    backToProfile: "Ir para o perfil",
+    editorTitle: "Publicar no portfólio",
+    savePageError: "Não foi possível salvar a página.",
+    saveBlockError: "Não foi possível salvar a peça.",
+    removeError: "Não foi possível remover a peça.",
+    reorderError: "Não foi possível mudar a ordem das peças.",
+    publishError: "Não foi possível publicar. Tente de novo.",
+    pageSaved: "Página salva. O público continua vendo a versão publicada.",
+    blockSaved: "Peça salva.",
+    blockRemoved: "Peça removida.",
+    published: "Portfólio publicado.",
+    linkInvalid: "O link da peça precisa começar com https://.",
+    blockContentRequired: "A peça precisa de texto ou de link.",
+    blockTypeRequired: "Escolha o tipo da peça.",
+    projectInvalid: "Escolha um dos seus projetos do perfil.",
+    blockLimit: "O portfólio chegou ao limite de 30 peças.",
+    titleTooLong: "O título da peça passa de 160 caracteres.",
+    textTooLong: "O texto da peça passa de 4.000 caracteres.",
+    invalidPage: "A página precisa de HTML válido.",
+    cssTooLong: (limit: number) =>
+      `O CSS da página passa de ${limit.toLocaleString("pt-BR")} caracteres e não pode ser salvo. Enxugue o CSS (ou tire os style repetidos de cada elemento) e salve de novo.`,
+    loadError: "Não foi possível carregar sua vitrine.",
+    showcasesLoadError: "Não foi possível carregar as outras vitrines.",
+    loadMore: "Carregar mais vitrines",
+    retry: "Tentar de novo",
+    directoryTitle: "Vitrines",
+    directoryDescription: "As páginas de apresentação que a comunidade publicou.",
+    searchPlaceholder: "Buscar vitrines por título ou por quem publicou...",
+    searchEmpty: "Nenhuma vitrine carregada bate com essa busca.",
+    emptyDirectory: "Ainda não há vitrines publicadas.",
+    editMine: "Editar minha vitrine",
+  },
   blog: {
     readingTime: (minutes: number) => `${minutes} min de leitura estimada`,
     seoFallbackTitle: "Blog",
@@ -2221,6 +2520,7 @@ export const texts = {
       HISTORIA: "História",
       FILOSOFIA: "Filosofia",
       IDIOMAS: "Idiomas",
+      CIBERSEGURANCA: "Cibersegurança",
     },
     memberCount: (count: number) => `${count} membro${count === 1 ? "" : "s"}`,
     participating: "Participando",
@@ -2433,6 +2733,7 @@ export const texts = {
 
   jobs: {
     visit: "Visitar vaga",
+    loadingMore: "Carregando mais vagas…",
     applyByEmail: {
       resumeHint: "Currículo baixado: anexe no e-mail que acabou de abrir.",
       noProfile: "Entre na sua conta para usar o envio por e-mail.",
@@ -2956,6 +3257,7 @@ export const texts = {
       services: "Serviços",
       archived: "Arquivadas",
     },
+    newGroup: "Novo grupo",
     selectMode: "Selecionar",
     cancelSelection: "Cancelar",
     selectAll: "Selecionar tudo",
@@ -3378,6 +3680,29 @@ export const texts = {
       releaseNotes: "Novidades",
       identityRelease: "Verificação de identidade",
       network: "Rede Énóis",
+      economy: "Economia da carteira",
+    },
+    economy: {
+      reserveRbu: "Reserva do RBU",
+      origemDinamica: "Valor calculado (cofre e cotação)",
+      origemManual: "Valor manual em vigor",
+      eligibleToday: "Elegíveis hoje",
+      paidMonth: "Pago no mês",
+      projectedYear: "Projeção anual",
+      failures: "Ciclos com falha",
+      settle: (ciclo: string) => `Calcular o ciclo ${ciclo}`,
+      close: (ciclo: string) => `Fechar o ciclo ${ciclo}`,
+      closed: "Ciclo fechado: a sobra voltou para a tesouraria.",
+      recalculado: "Valor do RBU recalculado com o cofre e a cotação de agora.",
+      conferido: "Conferência do mês concluída.",
+      recalculate: "Recalcular o valor do RBU",
+      conferir: "Conferir o mês (RBU)",
+      errors: {
+        settle: "Não foi possível calcular o ciclo agora.",
+        close: "Não foi possível fechar o ciclo agora.",
+        recalculate: "Não foi possível recalcular o valor do RBU.",
+        conferir: "Não foi possível conferir o mês.",
+      },
     },
     network: {
       keyIssued: "Chave de API gerada. Copie antes de fechar.",
@@ -3716,7 +4041,6 @@ export const texts = {
   },
   /** Aviso da plataforma publicado por um admin (faixa e/ou popup). */
   notices: {
-    bannerLabel: "Aviso",
     close: "Fechar aviso",
     closeButton: "Entendi",
     dialogDescription: "Aviso publicado pela equipe do Énóis.",
@@ -3749,6 +4073,10 @@ export const texts = {
     notMember: "Entre na comunidade para acessar este canal.",
     enter: "Entrar na comunidade",
     error: "Não foi possível carregar o canal.",
+  },
+  /** A página do grupo: o caminho de volta para a lista, no topo (#1229). */
+  groupPage: {
+    back: "Voltar para os grupos",
   },
   /** Área do responsável legal (ECA Digital). */
   guardian: {
@@ -3925,7 +4253,7 @@ export const texts = {
     messageLabel: "Mensagem (opcional)",
     messagePlaceholder: "Por que você está enviando?",
     irreversible:
-      "A transferência é instantânea, isenta de taxa e não tem reversão — confira o nome e o valor com calma.",
+      "A transferência é instantânea e não tem reversão — confira o nome e o valor com calma. A taxa aparece antes de confirmar.",
     confirm: "Confirmar transferência",
     sent: "Faíscas enviadas!",
     transferError: "Não foi possível transferir. Confira a chave e o saldo.",
@@ -3943,6 +4271,107 @@ export const texts = {
     fagulhasExplained:
       "Uma faísca se divide em 1.000 fagulhas, como o real se divide em centavos. Por isso o saldo aparece em duas partes: as faíscas inteiras e as fagulhas que sobram.",
     fagulhasExample: "Exemplo: 101 faíscas 830 fagulhas é o mesmo que 101,83 faíscas.",
+    economy: {
+      rbuToday: "Você já recebeu a renda básica de hoje.",
+      rbuPending: "A renda básica de hoje ainda vai cair.",
+      rbuErrors: {
+        INSUFFICIENT:
+          "O orçamento do dia não cobriu todos. Falta fica registrada e o valor será pago assim que houver orçamento.",
+        RUNNING: "O pagamento do dia está em andamento. Tente de novo em instantes.",
+      },
+      rbuNotice:
+        "Direito de toda pessoa verificada, todos os dias, mesmo quem não entrou. A data é a de São Paulo.",
+      rbuReceivedOn: (dia: string) => `Crédito de ${dia}, só uma vez por dia.`,
+      rbuValues: (valorMf: number) =>
+        `Valor fixo de ${formatFaisca(valorMf)} por dia, igual para todo mundo e sem desconto quando entram mais pessoas. Pago mesmo a quem não entrou no dia.`,
+      rpaContribution: (domain: string) => `Contribuição · ${domain}`,
+      rpaPaid: "Recebido",
+      rpaRejected: "Não pago",
+      rpaCycles: "Histórico por ciclo",
+      rpaLoadError: "Não foi possível carregar suas contribuições agora.",
+      rpaRetry: "Tentar de novo",
+      rpaValues:
+        "Valores fixos em faíscas, decididos antes do ciclo: a cotação não muda o que foi pago.",
+      /**
+       * A renda básica não é um número fixo: o valor do dia sai do cofre e da cotação. As telas
+       * mostram a conta inteira, para a pessoa não achar que o valor mudou "do nada".
+       */
+      rbu: {
+        comoEChamado: "Como o valor é calculado",
+        dinamico: "Calculado pelo cofre e pela cotação",
+        manual: "Valor definido pela administração",
+        valorManualAviso:
+          "Neste momento a administração fixou um valor por dia. O cálculo do cofre e da cotação volta assim que ela devolver o controle.",
+        lastro: "Cálculo do valor do dia",
+        lastroDisponivel: "Lastro disponível (cofre)",
+        reservaOperacional: "Reserva operacional",
+        horizonteLabel: "Horizonte",
+        baseElegivelLabel: "Base elegível",
+        horizonte: (dias: number) => `${dias} dias`,
+        baseElegivel: (pessoas: number) => `${pessoas.toLocaleString("pt-BR")} pessoa(s)`,
+        tetoPorPessoa: "Teto por pessoa pelo lastro",
+        ajustePorCotacao: "Depois do ajuste pela cotação",
+        cotacaoLabel: "Cotação da faísca",
+        valorAnterior: "Valor anterior",
+        valorCalculado: "Valor calculado",
+        valorDiario: "Valor do dia",
+        limitadoPelaVariacao: "Limitado à variação máxima de um dia para o outro.",
+        limitadoPeloTeto: "No teto da faixa, mesmo que o lastro permita mais.",
+        limitadoPeloPiso: "No piso da faixa: o lastro não cobre mais que isso por pessoa.",
+        semLastro: "Sem lastro no cofre: o dia não tem de onde pagar.",
+        tendencia: {
+          MAIS_VALIOSA:
+            "A faísca está acima da referência: o valor não sobe, só o que paga em faíscas pode descer.",
+          MENOS_VALIOSA:
+            "A faísca está abaixo da referência: o valor sobe para o direito comprar o mesmo.",
+          REFERENCIA: "A faísca está na referência de R$ 0,01.",
+        } as Record<string, string>,
+        proximoPagamento: (dia: string) => `Próximo pagamento: ${dia}`,
+        /**
+         * O piso e o teto vêm do servidor (a faixa é configuração). Sem os números na tela, o
+         * admin não sabe por que o valor parou de mexer.
+         */
+        limitacao: {
+          PISO: "No piso",
+          TETO: "No teto",
+          VARIACAO: "Limitado pela variação",
+          LASTRO: "Sem lastro",
+        } as Record<string, string>,
+        motivosTitle: "Quem recebeu e quem não recebeu hoje",
+        motivos: {
+          ELIGIBLE: "Elegíveis (receberam)",
+          ACCOUNT_TOO_NEW: "Conta mais nova que a idade mínima",
+          IDENTITY_UNVERIFIED: "Identidade ainda não verificada",
+          CREATED_DURING_PERIOD: "Conta criada durante o período",
+          SUSPENDED: "Suspensa (recebe de novo quando volta)",
+          BANNED: "Banida",
+          DELETED: "Excluída",
+        } as Record<string, string>,
+        conferenciaTitle: "Conferência do mês com o ledger",
+        conferenciaOk: (mes: string) => `Fechada em ${mes}: os dois lados batem.`,
+        conferenciaDivergencia: (mes: string) =>
+          `Divergência em ${mes}: vale conferir antes de confiar no total do mês.`,
+        conferenciaVazia: (mes: string) =>
+          `Ainda não conferida em ${mes} (a conferência roda todo domingo).`,
+        coerente: "Bate",
+        divergente: "Não bate",
+        creditos: "Créditos",
+        lancamentos: "Lançamentos no ledger",
+        painelTitle: "Orçamento, cofre e projeções",
+        orcamento: "Orçamento do mês",
+        comprometido: "Comprometido",
+        disponivel: "Disponível",
+        projecaoMensal: "Projeção do mês",
+        projecaoAnual: "Projeção do ano",
+        cofre: "Cofre (tesouraria)",
+        reservaRbu: "Reserva do RBU",
+        criteriosTitle: "Como cada contribuição é avaliada",
+        receiveRight:
+          "Toda pessoa com conta verificada recebe este valor por dia, use ou não a plataforma.",
+        receiveRightDynamic:
+          "O valor do dia sai do cofre da plataforma e da cotação da faísca: quando a faísca vale menos, o direito paga mais faíscas para continuar valendo o mesmo.",
+      },
+    },
     kind: {
       AIRDROP: "Distribuição inicial",
       GENESIS_TREASURY: "Gênese",
@@ -4144,6 +4573,66 @@ export const texts = {
     count: (count: number) =>
       `${count} post${count === 1 ? "" : "s"} salvo${count === 1 ? "" : "s"}`,
     empty: "Nenhum post salvo ainda. Salve posts para encontrá-los facilmente depois.",
+  },
+
+  documentos: {
+    seoTitle: "Meus documentos · Énóis",
+    seoDescription:
+      "As Diretrizes e os Termos de Uso que estão em vigor, o que você já aceitou e o histórico de versões.",
+    title: "Meus documentos",
+    intro:
+      "Aqui ficam os documentos que valem agora no Énóis, o que você já aceitou e as versões anteriores. Cada versão é guardada inteira: o aceite vale para o texto exato que você leu.",
+    loading: "Carregando os documentos...",
+    error: "Não foi possível carregar os documentos agora.",
+    pendenciaTitulo: "O que falta aceitar",
+    pendenciaIntro:
+      "Estes textos pedem o seu aceite. Abra o documento, leia e aceite quando concordar — o aceite não é marcado sozinho.",
+    pendenciaIr: "Entre na sua conta para aceitar os documentos que pedem aceite.",
+    aceitar: "Li e aceito esta versão",
+    aceitando: "Registrando o aceite...",
+    aceiteAviso:
+      "O aceite registra a versão, o texto exato (pela impressão digital dele) e a data.",
+    aceiteFeito: "Você aceitou todas as versões em vigor.",
+    aceito: (data: string) => `Aceito em ${data}.`,
+    aceiteErro: "Não foi possível registrar o aceite. Se o texto mudou, recarregue a página.",
+    aceiteDeVersaoAntiga: "Esta versão não está em vigor: o aceite vale só para o texto atual.",
+    historico: "Versões anteriores",
+    versao: (versao: number) => `versão ${versao}`,
+    vigente: "Versão em vigor.",
+    naoVigente: "Esta versão ainda não está em vigor — dá para ler, mas não dá para aceitar.",
+    anterior: "Ler a versão anterior",
+    rotulo: {
+      DIRETRIZES: "Diretrizes da Comunidade",
+      TERMOS_DE_USO: "Termos de Uso",
+    },
+    admin: {
+      seoTitle: "Documentos legais · Admin",
+      title: "Documentos legais",
+      intro:
+        "Criar o rascunho de uma versão nova não muda o que está em vigor. Só a publicação explícita põe o texto no ar e passa a pedir o aceite de quem ainda não aceitou aquela versão.",
+      tipo: "Documento",
+      tituloCampo: "Título da versão",
+      resumo: "Resumo (o que muda nesta versão)",
+      conteudo: "Texto completo",
+      conteudoAjuda:
+        "Texto leve: parágrafos são linhas em branco, listas começam com “- ”. O texto entra exatamente como está aqui.",
+      enviar: "Criar rascunho",
+      enviando: "Criando rascunho...",
+      erro: "Não foi possível criar o rascunho.",
+      criarFeito: (versao: number) =>
+        `Rascunho da versão ${versao} criado. Nada mudou para quem usa o Énóis.`,
+      publicar: "Publicar esta versão",
+      publicarAviso:
+        "Publicar põe o texto em vigor agora e passa a pedir o aceite de quem não aceitou esta versão. Confira o texto antes: o que foi publicado não é editado.",
+      confirmacaoTitulo: "Confirmar a publicação",
+      publicando: "Publicando...",
+      publicados: "Versões no ar",
+      confirmar: "Confirmar publicação",
+      cancelar: "Cancelar",
+      publicado: "Versão publicada e em vigor.",
+      publicadoErro: "Não foi possível publicar a versão.",
+      vazio: "Nenhum documento publicado ainda.",
+    },
   },
 
   legal: {
@@ -4649,6 +5138,111 @@ export const texts = {
       "Fichas publicadas pelas mesas da rede. O que aparece aqui é o que o dono do personagem abriu.",
     libraryEmpty: "Nenhuma ficha publicada ainda.",
     librarySearchPlaceholder: "Buscar por personagem ou sistema...",
+  },
+
+  /**
+   * O Énóis Wrapped: a casca (carregando, sem dados, ainda não pronta, erro) usa as mensagens do
+   * DS; estas são as das telas da página, da capa ao fecho.
+   */
+  wrapped: {
+    seoTitle: "Seu Énóis Wrapped · Énóis",
+    // A casca "sem dados" também recebe a conta fora do público da retrospectiva (administradora
+    // ou sem e-mail verificado). A tela não pode dizer que a pessoa não publicou nada — só que a
+    // retrospectiva não foi montada para ela.
+    semDadosTitulo: "O seu Énóis Wrapped não foi montado para esta conta",
+    semDadosTexto:
+      "A retrospectiva é montada para as contas da rede com e-mail verificado. Nesta conta ela não é gerada.",
+    // A leitura põe a conta na frente da fila; o resultado sai na madrugada seguinte, dentro da
+    // janela (00:00 às 05:00), de 1º de dezembro a 1º de janeiro.
+    naoProntaTexto:
+      "A sua retrospectiva ainda não foi gerada. Quem abre é posto na frente da fila: ela aparece por aqui depois da próxima madrugada (00:00 às 05:00). Não precisa ficar recarregando.",
+    title: "Seu Énóis Wrapped",
+    subtitle: "A sua retrospectiva do ano no Énóis.",
+    shareTitle: "Meu Énóis Wrapped",
+    shareCopied: "Card copiado. Cole onde quiser.",
+    popupTitulo: "Seu Énóis Wrapped está no ar",
+    popupTexto:
+      "A sua retrospectiva do ano está pronta: o que você publicou, conversou e viveu por aqui, só com o que realmente aconteceu.",
+    popupAbrir: "Abrir minha retrospectiva",
+    popupDepois: "Depois",
+    etapa: (atual: number, total: number) => `Tela ${atual} de ${total}`,
+    listaDeTelas: "Telas da sua retrospectiva",
+    voltar: "Voltar",
+    avancar: "Avançar",
+    compartilhar: "Compartilhar",
+    verPublicacao: "Ver a publicação",
+    verPerfil: "Ver o perfil",
+    verComunidade: "Abrir a comunidade",
+
+    capaEtiqueta: (ano: number) => `Meu ${ano}`,
+    capaFrase: "o seu ano, em números e gráficos",
+    capaSub: "Tudo aqui aconteceu de verdade: cada número é um dia seu no Énóis.",
+    labelPublicacoes: "publicações",
+    labelComentarios: "comentários",
+    labelInteracoes: "interações",
+    interacoesRecebidas: "interações recebidas",
+    labelInteracoesSub: "feitas e recebidas",
+    labelComunidades: "comunidades",
+    labelDiasAtivos: "dias com Énóis",
+    labelMovimento: "movimento no ano",
+    graficoMeses: "Publicações por mês",
+    graficoSemana: "Dias da semana",
+    graficoAno: "Seu ano, dia a dia",
+    graficoHoras: "Horas do dia",
+    legendaPublicacoes: "publicações",
+    legendaComentarios: "comentários",
+    legendaRecebidas: "recebidas",
+    legendaFeitas: "feitas",
+
+    telaCapa: "Seu ano em números",
+    telaAssuntos: "Seus maiores assuntos",
+    telaAssuntosTexto: "O que mais apareceu no seu texto e nas suas conversas.",
+    assuntosPublicados: "Sobre o que você publicou",
+    assuntosComentados: "Onde você mais conversou",
+
+    telaMarcantes: "Os posts que marcaram seu ano",
+    marcantePropria: "Rendeu",
+    marcanteComunidade: "Você participou",
+    marcanteMetrica: "interações na publicação",
+    marcanteMetricaPropria: "interações que ela rendeu",
+
+    telaTretas: "Suas maiores tretas",
+    telaTretasTexto: "Discussões em que você não deixou o assunto passar batido.",
+    tretaComentarios: "comentários seus",
+    tretaDias: (dias: number) => `um debate que durou ${dias} dias`,
+    tretaMesmoDia: "tudo no mesmo dia",
+
+    telaInteracoes: "Com quem você mais se cruzou",
+    telaInteracoesTexto: "As pessoas que estiveram do seu lado, de um jeito ou de outro.",
+    vezes: "interações",
+    vezesSingular: "interação",
+    euFuiAtras: "você foi atrás",
+    veioAtras: "veio até você",
+
+    telaRitmo: "Seu ritmo no Énóis",
+    picoMes: (mes: string) => `O mês mais movimentado foi ${mes}`,
+    picoDia: (dia: string) => `E a ${dia} era o seu dia`,
+    picoHora: (hora: string) => `Sua hora favorita: ${hora}`,
+    cresceu: "A segunda metade do ano foi mais movimentada que a primeira.",
+    desacelerou: "A segunda metade foi mais calma que a primeira.",
+
+    telaComunidades: "Comunidades que você movimentou",
+    publicacoes: "publicações",
+    publicacaoSingular: "publicação",
+
+    telaPerfil: "Seu perfil de participação",
+    telaImpacto: "Seu impacto na comunidade",
+    diasComÉnois: (dias: number) => (dias === 1 ? "1 dia com Énóis" : `${dias} dias com Énóis`),
+    impactoConversas: "publicações que geraram conversa",
+    impactoCredibilidade: (valor: string) => `Sua credibilidade hoje: ${valor}`,
+
+    telaFecho: "Um feliz ano novo",
+    fechoTitulo: (ano: number) => `${ano} foi assim`,
+    fechoNome: (nome: string) => `${nome}, esse foi o seu ano no Énóis.`,
+    fechoFrase: "Esse foi o seu ano no Énóis.",
+    encerramentoTema: (tema: string) => `Seu tema do ano: ${tema}`,
+    obrigado:
+      "Obrigado por fazer parte da comunidade. O que você publica e conversa por aqui torna o Énóis mais de todo mundo.",
   },
 
   pwa: {

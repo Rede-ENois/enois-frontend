@@ -10,6 +10,7 @@ import { Button, Input, LoadingState, Textarea, useToast } from "@rede-enois/des
 import { ArrowLeft, Camera, Image as ImageIcon } from "lucide-react";
 
 import { corporateApi } from "@/lib/api";
+import { randomUUID } from "@/lib/api-client";
 import { resolveCdnUrl } from "@/lib/api/media";
 import { isValidNametag, nametagPath, normalizeNametag } from "@/lib/corporate/nametag";
 import { writeStoredContext } from "@/lib/interface-context";
@@ -167,7 +168,7 @@ function Profissional() {
   const uploadImage = (file: File, purpose: "AVATAR" | "BANNER") => {
     const upload = purpose === "AVATAR" ? avatarUpload : bannerUpload;
     return upload
-      .upload(file, purpose)
+      .upload(file, purpose, randomUUID())
       .then(async (result) => {
         const nextAvatar = purpose === "AVATAR" ? result.cdnUrl : form.avatar;
         const nextBanner = purpose === "BANNER" ? result.cdnUrl : form.banner;

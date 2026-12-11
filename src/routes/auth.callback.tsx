@@ -85,7 +85,7 @@ function OAuthCallback() {
         <img src="/brand/mark-primary.svg" alt="Énóis" width="44" height="44" />
 
         {challenge ? (
-          <TwoFactorForm challenge={challenge} onDone={finish} />
+          <TwoFactorForm challenge={challenge} password={null} onDone={finish} />
         ) : error ? (
           <>
             <h1 className="mt-4 text-lg font-semibold tracking-tight">{error}</h1>

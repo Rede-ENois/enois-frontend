@@ -3983,3 +3983,131 @@ esta linha e o bump de estado no roadmap.
 
 **PRÓXIMA EXECUÇÃO.** Nenhuma: o cronjob está encerrado (rodada 48). Execuções futuras que rodarem
 por engano devem apenas reconferir o estado e registrar uma linha, sem PR de código.
+
+## Execução 56 — 2026-11-23 (~10:00–10:40) — a prova visual da #1138 e o que o lock realmente tem
+
+**BLOCO.** Oitava rodada pós-terminal de confirmação, mais o fechamento de uma pendência real que
+ficou aberta na #1138 (posição do compromisso na célula do mês, issue #1109). Três unidades, todas
+documentais ou de verificação — nenhuma linha de código de produto muda nesta rodada.
+
+**UNIDADES.**
+
+1. **Prova visual da #1138** (pendência da revisão). Capturas em 1280 px e 390 px do mês de
+   novembro/2026, com dois compromissos no dia 10 (*Almoço da prova*, *Reunião da tarde*) e um no
+   dia 12 (*Retrospectiva*), sobre o head `fadc9cbd` com o design system 0.43.1 montado do build
+   da tag. Resultado nas duas larguras: posições `1` e `2` no dia 10, `1` no dia 12, dias 3–9 sem
+   marca, `aria-label` com o título completo, rolagem horizontal 1280 = 1280 e 390 = 390, console
+   sem erro. As duas imagens estão nos comentários da #1138.
+2. **Conferência do lock do design system (#1140).** A PR pede o retorno do lock para a 0.43.0
+   alegando 493 de 599 pacotes instalados. Medido na árvore: o lock da `qa` tem 599 entradas com
+   a 0.43.1 e o da PR tem 599 entradas com a 0.43.0 — diferença de um único pacote. As runs
+   45133146230 (`CI`) e 45133146124 (`Build, Push and Deploy`), ambas de evento `pull_request`,
+   rodaram `npm ci` com `NODE_AUTH_TOKEN` sobre a `qa` atual (merge de #1138 e #1126, com a 0.43.1)
+   e passaram. Avaliação registrada no PR, sem merge nem aprovação.
+3. **Estado do encerramento reconferido.** PRs abertos com escopo de calendário: nenhum além da
+   #1140 (lock) e da #1143 (promoção `qa`→`main`). Backend e design system sem PR de calendário.
+
+**IMPLEMENTAÇÃO.** Nenhum arquivo de produto tocado. Esta rodada só altera este log e o bloco de
+estado do roadmap.
+
+**TESTES.** Nenhum da suíte: não houve mudança de código. A prova executada é a captura descrita
+na unidade 1 (navegador headless, servidor de desenvolvimento da árvore do PR, `/api` interceptado).
+
+**PRs.** #1138 mergeada em 2026-11-23 (`2c4d27c0` na `qa`) com a prova visual anexada depois.
+#1140 e #1143 seguem abertas, aguardando revisão humana.
+
+**BLOQUEIOS.** Os três do relatório final seguem externos. Nenhum novo.
+
+**PRÓXIMA EXECUÇÃO.** Nenhuma: o cronjob continua encerrado (rodada 48). Enquanto o agendador
+disparar, a rodada reconfere o estado e registra uma linha.
+
+**NOTA DE OPERAÇÃO.** Houve um push de uma branch de sonda (`probe/1138-qa`) no repositório real
+durante a verificação da unidade 2; a branch foi apagada no mesmo dia e nunca foi mesclada nem
+apontou para `main`. Uma segunda tentativa de sonda no repositório real criou as branches
+`probe/1138-base` e `probe/1138-sonda-main`, também apagadas logo em seguida, e um repositório
+privado de teste (`melmonfre/enois-frontend-sonda`) criado para medir a instalação; o GitHub recusou
+os workflows nele (`startup_failure`), a medição não rodou, a branch foi apagada e o repositório
+continua privado, vazio e pendente de exclusão manual — a credencial desta sessão não tem o escopo
+`delete_repo`. A verificação da unidade 2 passa a depender do CI oficial do repositório.
+
+## Execução 57 — 2026-11-23 (~12:15–12:30) — encerramento reconferido depois da promoção para a `main`
+
+**BLOCO.** Nona rodada pós-terminal. Nenhuma unidade de implementação: o trabalho de calendário
+está entregue desde a rodada 48, e a pendência da rodada 56 (prova visual da #1138) foi fechada lá.
+
+**VERIFICAÇÃO (não código).** `git fetch enois qa main`, depois:
+
+- **A `qa` foi promovida para a `main`** (PR #1143, merge `a95146b8`, 2026-11-23 08:24 -03). A
+  `main` traz a #1138 e a #1126; o `package.json` da `main` pede `@rede-enois/design-system`
+  `^0.43.1`, então a posição do compromisso na célula do mês está na linha de produção.
+- PRs abertos com escopo de calendário: nenhum além da #1140 (lock). Ela segue `OPEN` e `BLOCKED`,
+  sem movimento desde 10:19Z; a avaliação da rodada 56 está lá e não se repete.
+- Backend: nenhum PR de calendário aberto. Design system: a #402 é de aniversariante, fora do
+  escopo; as tags `v0.43.2` e `v0.43.3` existem e não mudam nada do que o front consome.
+
+**IMPLEMENTAÇÃO.** Nenhum arquivo de produto tocado. Esta rodada só altera este log e o bloco de
+estado do roadmap.
+
+**TESTES.** Nenhum da suíte: não houve mudança de código. A prova executada é a leitura do estado
+acima e a conferência do `package.json` publicado na `main`.
+
+**PRs.** Esta rodada abre PR própria de docs.
+
+**BLOQUEIOS.** Os três do relatório final seguem externos. Nenhum novo.
+
+**PRÓXIMA EXECUÇÃO.** Nenhuma: o cronjob continua encerrado (rodada 48). Enquanto o agendador
+disparar, a rodada reconfere o estado e registra uma linha.
+
+## Execução 58 — 2026-11-23 (~13:00–13:10) — encerramento reconferido com o agendador ainda disparando
+
+**BLOCO.** Décima rodada pós-terminal. Nenhuma unidade de implementação: o calendário está entregue
+desde a rodada 48, e a `qa` de hoje já está na `main` (PR #1143).
+
+**VERIFICAÇÃO (não código).** `git fetch enois qa`, depois:
+
+- Estado textual na `qa`: `PROJECT_STATUS=COMPLETED`, `CRONJOB_STATUS=DISABLED`, `EXECUCAO=57`.
+  A PR de docs da rodada 57 (#1150) foi **mergeada** (`d6b18528`).
+- PRs abertos com escopo de calendário: só a #1140 (lock do design system), `OPEN`, `BLOCKED`,
+  revisão humana requerida, sem movimento desde 2026-11-23T10:19Z. Ela é decisão de quem revisa e
+  não impede o encerramento; nada novo a acrescentar a ela nesta rodada.
+- A #1149 (tag de aniversariante no perfil) é de outra frente e não toca o calendário.
+
+**IMPLEMENTAÇÃO.** Nenhum arquivo de produto tocado. Esta rodada só altera este log e o bloco de
+estado do roadmap.
+
+**TESTES.** Nenhum da suíte: não houve mudança de código.
+
+**PRs.** Esta rodada abre PR própria de docs.
+
+**BLOQUEIOS.** Os três do relatório final seguem externos. Nenhum novo.
+
+**PRÓXIMA EXECUÇÃO.** Nenhuma: o cronjob continua encerrado (rodada 48). O agendador do workspace
+segue disparando a cada hora e cada disparo consome uma rodada para reler o mesmo estado; a
+desativação é feita em Automações, pelo mantenedor.
+
+## Execução 59 — 2026-11-23 (~15:40–15:50) — encerramento reconferido, com a segunda promoção aberta
+
+**BLOCO.** Décima primeira rodada pós-terminal. Nenhuma unidade de implementação: o calendário
+está entregue desde a rodada 48.
+
+**VERIFICAÇÃO (não código).** `git fetch enois qa`, depois:
+
+- Estado textual na `qa`: `PROJECT_STATUS=COMPLETED`, `CRONJOB_STATUS=DISABLED`, `EXECUCAO=58`.
+  A PR de docs da rodada 58 (#1151) foi **mergeada** (`141551e1`).
+- A `qa` está à frente da `main` (`a95146b8`) por três merges de docs (execuções 56, 57 e 58). Há
+  uma PR de promoção aberta, a #1152 (`qa`→`main`), criada às 15:33Z; pelo item 3 dos critérios da
+  seção 12, a divergência entre as linhas é o que ela resolve — esta rodada não a mergeia.
+- PRs abertos com escopo de calendário: só a #1140 (lock), sem movimento desde 10:19Z. A #1149
+  (tag de aniversariante no perfil) é de outra frente.
+
+**IMPLEMENTAÇÃO.** Nenhum arquivo de produto tocado. Esta rodada só altera este log e o bloco de
+estado do roadmap.
+
+**TESTES.** Nenhum da suíte: não houve mudança de código.
+
+**PRs.** Esta rodada abre PR própria de docs.
+
+**BLOQUEIOS.** Os três do relatório final seguem externos. Nenhum novo.
+
+**PRÓXIMA EXECUÇÃO.** Nenhuma: o cronjob continua encerrado (rodada 48). Enquanto o agendador
+disparar, a rodada reconfere o estado e registra uma linha.

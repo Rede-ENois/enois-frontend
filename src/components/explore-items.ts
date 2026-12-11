@@ -23,6 +23,8 @@ import {
   ScrollText,
   ShoppingBag,
   Thermometer,
+  UserCheck,
+  Users,
   Wrench,
 } from "lucide-react";
 
@@ -104,6 +106,15 @@ export const exploreItems: {
     color: "var(--table-4)",
     module: null,
     keywords: ["desabafos", "apoio", "acolhida", "desabafar"],
+  },
+  {
+    section: "community",
+    href: "/vitrines",
+    text: texts.explore.items.vitrines,
+    icon: Briefcase,
+    color: "var(--table-1)",
+    module: null,
+    keywords: ["vitrines", "portfolio", "portfolios", "trabalho", "curriculo"],
   },
   {
     section: "community",
@@ -247,5 +258,23 @@ export const exploreItems: {
     color: "var(--table-2)",
     module: "MENTORING",
     notifies: "MENTORING",
+  },
+  {
+    section: "work",
+    href: "/bancos-de-talentos",
+    text: texts.explore.items.talentBanks,
+    icon: Users,
+    color: "var(--table-4)",
+    module: null,
+    keywords: ["banco de talentos", "recrutador", "vagas", "candidatos", "inscricao"],
+  },
+  {
+    section: "work",
+    href: "/minhas-inscricoes",
+    text: texts.explore.items.myTalentEnrollments,
+    icon: UserCheck,
+    color: "var(--table-6)",
+    module: null,
+    keywords: ["minhas inscricoes", "consentimento", "revogar", "banco de talentos"],
   },
 ];

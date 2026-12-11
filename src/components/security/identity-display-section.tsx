@@ -12,6 +12,7 @@ import {
 import { useToast } from "@rede-enois/design-system/ui";
 
 import { preferencesApi } from "@/lib/api";
+import { randomUUID } from "@/lib/api-client";
 import { useCurrentUser } from "@/lib/current-user";
 import { dataCurta } from "@/lib/date/format";
 import { useMediaUpload } from "@/lib/use-media-upload";
@@ -88,7 +89,7 @@ export function IdentitySection() {
       return;
     }
     try {
-      const result = await badgeUpload.upload(file, "BADGE");
+      const result = await badgeUpload.upload(file, "BADGE", randomUUID());
       const next = [...badges, result.cdnUrl];
       setBadges(next);
       await saveBadges.mutateAsync(next);

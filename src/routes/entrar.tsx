@@ -45,6 +45,8 @@ import { ThemeToggle } from "@/components/theme-toggle";
 
 const searchSchema = z.object({
   tab: z.enum(["login", "signup"]).optional().default("signup"),
+  /** Posta pelo cliente quando a sessão caiu de propósito (troca de senha/e-mail). */
+  sessao: z.enum(["encerrada"]).optional(),
 });
 
 export const Route = createFileRoute("/entrar")({
@@ -89,8 +91,11 @@ const signupSchema = z.object({
     .refine((value) => value === "on", { message: texts.auth.validation.termsRequired }),
 });
 
-function Auth() {
+// Exportada para o teste do fluxo de 2FA dirigir o formulário de verdade (um teste de rota
+// esconderia o caminho do código).
+export function Auth() {
   const initial = Route.useSearch().tab;
+  const sessaoEncerrada = Route.useSearch().sessao === "encerrada";
   const navigate = useNavigate();
   const [tab, setTab] = useState(initial);
   const [forgotOpen, setForgotOpen] = useState(false);
@@ -161,6 +166,13 @@ function Auth() {
                 {texts.auth.signupClosed.description}
               </p>
             </div>
+          )}
+
+          {sessaoEncerrada && (
+            <ErrorBanner
+              error={`${texts.auth.login.sessionEnded.title}. ${texts.auth.login.sessionEnded.description}`}
+              showDetails={false}
+            />
           )}
 
           <div className="mt-8">
@@ -318,6 +330,18 @@ function Divider() {
 }
 
 const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined;
+
+/**
+ * Sincroniza as chaves das mensagens depois que a sessão abriu (sem esperar). Roda nos dois passos
+ * do login: logo após a senha e, com 2FA, de novo depois do código — é o código que abre a sessão.
+ * Import dinâmico para a criptografia não entrar no primeiro carregamento da página de entrada.
+ */
+function syncE2eOnLogin(password: string | null): void {
+  if (!password) return;
+  void import("@/lib/e2e/key-manager").then(({ syncKeysOnLogin }) =>
+    syncKeysOnLogin(password).catch(() => {}),
+  );
+}
 
 function SignupForm(_props: AuthFormProps) {
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -646,6 +670,8 @@ function LoginForm({ onDone, onForgot }: LoginFormProps) {
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   /** Segundo fator pedido pelo backend depois da senha correta. */
   const [challenge, setChallenge] = useState<TwoFactorChallenge | null>(null);
+  /** Senha do primeiro passo, guardada em memória até o 2FA: é ela que abre a chave das mensagens. */
+  const [challengePassword, setChallengePassword] = useState<string | null>(null);
   /** Senha expirada: backend retornou token de reset. */
   const [expiredResetToken, setExpiredResetToken] = useState<string | null>(null);
 
@@ -662,6 +688,8 @@ function LoginForm({ onDone, onForgot }: LoginFormProps) {
     setErrors({});
     setFormError(null);
     setLoading(true);
+    // Sessão anterior (inclusive uma limitada de conta suspensa) não sobrevive a uma nova entrada.
+    clearSession();
     try {
       const result = await authApi.login({
         email: parsed.data.email,
@@ -678,6 +706,7 @@ function LoginForm({ onDone, onForgot }: LoginFormProps) {
       // Conta com segundo fator: a senha levou ao desafio, não à sessão.
       if ("twoFactorRequired" in result) {
         setChallenge(result);
+        setChallengePassword(parsed.data.password);
         return;
       }
 
@@ -688,9 +717,7 @@ function LoginForm({ onDone, onForgot }: LoginFormProps) {
       // E2E: sincroniza as chaves locais com o servidor (fire-and-forget).
       // Compara a chave publica local com a do servidor: se diferem, restaura do backup.
       // Garante que todos os devices usem o mesmo keypair sem re-configurar.
-      import("@/lib/e2e/key-manager").then(({ syncKeysOnLogin }) =>
-        syncKeysOnLogin(parsed.data.password).catch(() => {}),
-      );
+      syncE2eOnLogin(parsed.data.password);
       onDone();
     } catch (err) {
       if (err instanceof ApiError && err.code === "EMAIL_NOT_VERIFIED") {
@@ -708,7 +735,7 @@ function LoginForm({ onDone, onForgot }: LoginFormProps) {
   }
 
   if (challenge) {
-    return <TwoFactorForm challenge={challenge} onDone={onDone} />;
+    return <TwoFactorForm challenge={challenge} password={challengePassword} onDone={onDone} />;
   }
 
   if (expiredResetToken) {
@@ -806,9 +833,12 @@ function LoginForm({ onDone, onForgot }: LoginFormProps) {
  */
 export function TwoFactorForm({
   challenge,
+  password,
   onDone,
 }: {
   challenge: TwoFactorChallenge;
+  /** A senha digitada antes do desafio; null quando não passou pelo formulário (sem ela resta o banner). */
+  password: string | null;
   onDone: () => void;
 }) {
   const [code, setCode] = useState("");
@@ -829,6 +859,9 @@ export function TwoFactorForm({
         void navigate({ to: "/conta-suspensa", replace: true });
         return;
       }
+      // E2E: sincroniza as chaves locais com o servidor (fire-and-forget) depois que a sessão foi
+      // aceita; com a conta só aceita em modo limitado não há chave nova para sincronizar.
+      syncE2eOnLogin(password);
       onDone();
     } catch (err) {
       if (err instanceof ApiError && err.code === "TOO_MANY_ATTEMPTS") {

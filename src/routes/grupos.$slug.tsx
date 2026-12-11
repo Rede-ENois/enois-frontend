@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PROFILE_HTML_MAX_LENGTH } from "@/constants/profile";
-import { REACTION_FIGURE_EMOJIS } from "@/constants/reaction-emojis";
+import { REACTION_FIGURE_EMOJIS, REACTION_PICKER_EMOJIS } from "@/constants/reaction-emojis";
 import { texts } from "@/texts";
 import type { GroupMember } from "@/types/application/group/group-member";
 import type { GroupPost } from "@/types/application/group/group-post";
@@ -51,6 +51,7 @@ import {
 } from "lucide-react";
 
 import { groupsApi, moderationApi } from "@/lib/api";
+import { randomUUID } from "@/lib/api-client";
 import { resolveCdnUrl } from "@/lib/api/media";
 import { useCurrentUser } from "@/lib/current-user";
 import { dataHora, hora } from "@/lib/date/format";
@@ -64,6 +65,7 @@ import { AdminEntityPanel } from "@/components/admin/admin-entity-panel";
 import { AppContainer } from "@/components/app-container";
 import { BannerHtmlFrame } from "@/components/banner-html-frame";
 import { TamoJuntoBar } from "@/components/calls/tamo-junto-bar";
+import { GroupBackLink } from "@/components/design-system/group-back-link";
 import { HtmlEditor } from "@/components/html-editor";
 import { MentionTextarea } from "@/components/mention-textarea";
 import { formatTime } from "@/components/post/format-time";
@@ -175,6 +177,8 @@ function GrupoPage() {
   return (
     <AppContainer>
       <div className="mx-auto w-full max-w-3xl space-y-6">
+        <GroupBackLink />
+
         <div className="overflow-hidden rounded-2xl border border-border-soft bg-surface-card">
           {group.bannerHtml ? (
             <BannerHtmlFrame
@@ -365,15 +369,27 @@ function GroupFeed({ group }: { group: GroupView }) {
       if (media.length >= 4) break;
 
       const preview = URL.createObjectURL(file);
-      const item: MediaItem = { type: "image", file, preview, moderationStatus: "checking" };
+      const attachment = crypto.randomUUID();
+      const item: MediaItem = {
+        type: "image",
+        file,
+        preview,
+        attachment,
+        moderationStatus: "checking",
+      };
       setMedia((prev) => [...prev, item]);
       void upload
-        .upload(file, "POST_IMAGE")
+        .upload(file, "POST_IMAGE", attachment)
         .then((result) =>
           setMedia((current) =>
             current.map((entry) =>
               entry.preview === preview
-                ? { ...entry, mediaId: result.mediaId, moderationStatus: "allowed" }
+                ? {
+                    ...entry,
+                    mediaId: result.mediaId,
+                    // O envio terminou: o que resta é o servidor conferindo a imagem.
+                    moderationStatus: "allowed",
+                  }
                 : entry,
             ),
           ),
@@ -549,18 +565,21 @@ function GroupFeed({ group }: { group: GroupView }) {
 
               {/* Mesmo seletor do feed: até 4 imagens, só imagem (vídeo fica no feed). */}
               <ComposerMediaPicker
-                items={media.flatMap((item) => {
+                items={media.map((item) => {
                   // A prévia só vira `src` depois de conferida como `blob:`; o que não passa
-                  // simplesmente não é desenhado.
-                  const preview = mediaPreviewUrl(item.preview);
-                  return preview
-                    ? [
-                        {
-                          preview,
-                          status: item.moderationStatus === "checking" ? "checking" : "allowed",
-                        } as const,
-                      ]
-                    : [];
+                  // simplesmente não é desenhado, e a pílula mantém o lugar e o remover (#1144).
+                  const preview = mediaPreviewUrl(item.preview) ?? null;
+                  return {
+                    id: item.attachment,
+                    preview,
+                    status:
+                      item.moderationStatus === "checking"
+                        ? "checking"
+                        : item.moderationStatus === "prohibited"
+                          ? "prohibited"
+                          : "allowed",
+                    transport: item.attachment ? upload.transports[item.attachment] : undefined,
+                  };
                 })}
                 onFiles={addMediaFiles}
                 onRemove={removeMedia}
@@ -819,7 +838,7 @@ export function GroupPostItem({
 
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-subtle">
         <ReactionPicker
-          emojis={REACTION_FIGURE_EMOJIS}
+          emojis={REACTION_PICKER_EMOJIS}
           activeType={currentReaction}
           onReact={(type) => react.mutate(type)}
           buttonClassName="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs text-text-subtle transition hover:text-text-strong"
@@ -1132,6 +1151,7 @@ function EditGroupDialog({
       const result = await (kind === "avatar" ? avatarUpload : bannerUpload).upload(
         file,
         kind === "avatar" ? "AVATAR" : "COVER",
+        randomUUID(),
       );
       if (kind === "avatar") {
         setAvatar(result.cdnUrl);

@@ -55,6 +55,7 @@ import {
 } from "lucide-react";
 
 import { ApiError, communitiesApi, feedApi, moderationApi } from "@/lib/api";
+import { randomUUID } from "@/lib/api-client";
 import { resolveCdnUrl } from "@/lib/api/media";
 import { normalizePollOptions } from "@/lib/feed/poll-options";
 import { refreshFeedFirstPage } from "@/lib/feed/post-query-cache";
@@ -335,7 +336,7 @@ function CommunityDetail() {
       setMedia((current) => [...current, item]);
       if (isImage) {
         void upload
-          .upload(file, "POST_IMAGE")
+          .upload(file, "POST_IMAGE", randomUUID())
           .then((result) =>
             setMedia((current) =>
               current.map((entry) =>
@@ -698,7 +699,7 @@ function CommunityDetail() {
             >
               <div className="flex flex-wrap items-center gap-1.5">
                 <PostTypePicker
-                  options={POST_TYPES}
+                  options={POST_TYPES.filter((option) => option.id !== "BUSINESS")}
                   value={postType}
                   onChange={(id) => setPostType(id as PostView["type"])}
                 />
@@ -964,7 +965,7 @@ function EditCommunityForm({ community, onClose }: EditCommunityFormProps) {
   const handleCropComplete = useCallback(
     async (blob: Blob) => {
       const upload = cropPurpose === "COVER" ? coverUpload : avatarUpload;
-      const result = await upload.upload(croppedFile(blob), cropPurpose!);
+      const result = await upload.upload(croppedFile(blob), cropPurpose!, randomUUID());
       if (cropPurpose === "COVER") setCover(result.cdnUrl);
       else setAvatar(result.cdnUrl);
       if (cropImageSrc) URL.revokeObjectURL(cropImageSrc);

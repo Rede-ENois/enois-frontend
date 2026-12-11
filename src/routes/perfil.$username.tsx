@@ -11,9 +11,12 @@ import type { ProfileReplyView } from "@/types/application/feed/profile-reply-vi
 import type { ProfileAppearance } from "@/types/application/profile/profile-appearance";
 import type { UpdateProfileRequest } from "@/types/application/profile/update-profile-request";
 import type { ProfileCropPurpose } from "@/types/routes/profile/profile-crop-purpose";
+import type { ProfilePostsListProps } from "@/types/routes/profile/profile-posts-list-props";
 import type { RecommendationItemProps } from "@/types/routes/profile/recommendation-item-props";
 import type { SectionProps } from "@/types/routes/profile/section-props";
 import {
+  BirthdayCelebration,
+  BirthdaySeal,
   ContributorTag,
   DiarioLinhaTempo,
   EMPTY_PROFILE_LOOK,
@@ -69,6 +72,7 @@ import {
   Trophy,
 } from "lucide-react";
 
+import { useIsPlatformAdmin } from "@/lib/admin/use-is-platform-admin";
 import {
   ApiError,
   contributorSealsApi,
@@ -81,13 +85,16 @@ import {
   recommendationsApi,
 } from "@/lib/api";
 import { authApi } from "@/lib/api";
+import { randomUUID } from "@/lib/api-client";
 import { resolveCdnUrl } from "@/lib/api/media";
 import { conversationErrorMessage } from "@/lib/conversation-error";
 import { profileCardData } from "@/lib/cosmetics";
+import { BIRTHDAY_CELEBRATION_STICKERS } from "@/lib/emotes/birthday-stickers";
 import { withoutRepeatedPosts } from "@/lib/feed/repeated-posts";
 import { croppedFile } from "@/lib/media/cropped-file";
 import { connectionAction } from "@/lib/network/connection-action";
 import { buildShareTags } from "@/lib/open-graph";
+import { useMyPortfolioEntry } from "@/lib/portfolio/use-my-portfolio-entry";
 import { authorNameStyle } from "@/lib/profile-name-style";
 import { resolveProfileLook } from "@/lib/profile/profile-look";
 import { profileQueries } from "@/lib/query-options/profiles";
@@ -96,6 +103,7 @@ import { useAuth } from "@/lib/use-auth";
 import { useMediaUpload } from "@/lib/use-media-upload";
 import { useProfessionalIdentity } from "@/lib/use-professional-identity";
 
+import { AdminProfilePanel } from "@/components/admin/admin-profile-panel";
 import { AppContainer } from "@/components/app-container";
 import { AppearanceDialog } from "@/components/appearance/appearance-dialog";
 import { ProfileLookDialog } from "@/components/appearance/profile-look-dialog";
@@ -123,6 +131,7 @@ import { ProfilePeek } from "@/components/profile/profile-peek";
 import { ProfileQuickComposer } from "@/components/profile/profile-quick-composer";
 import { ProfileStatusDialog } from "@/components/profile/profile-status-dialog";
 import { ProfileProjectsSection } from "@/components/profile/projects-section";
+import { RecruiterModeSwitch } from "@/components/profile/recruiter-mode-switch";
 import { VerifiedContributorPrompt } from "@/components/verified-contributor-prompt";
 
 /** Paginas de "Publicacoes recentes": o mesmo tamanho do feed, para nao sobrecarregar o perfil. */
@@ -171,6 +180,43 @@ export const Route = createFileRoute("/perfil/$username")({
   ),
   component: Profile,
 });
+
+/** A lista do perfil: o selo vai no card cujo id é o do fixado, e só o dono vê o botão. */
+export function ListaDePublicacoesDoPerfil({
+  posts,
+  pinnedId,
+  isOwnProfile,
+  togglePin,
+}: ProfilePostsListProps) {
+  return posts.map((p) => (
+    <PostCard
+      key={p.id}
+      post={p}
+      pinned={p.id === pinnedId}
+      onTogglePin={isOwnProfile ? () => togglePin.mutate(p) : undefined}
+      pinPending={togglePin.isPending}
+    />
+  ));
+}
+
+/**
+ * A lista do perfil com o fixado no topo, fora da ordem cronológica (#1139). Na aba "Toda a
+ * atividade" ele sai do lugar em que a ordem o pôs e volta em primeiro, sem cópia; se não estiver
+ * nas páginas carregadas, a leitura de `GET /pin` entra na frente. Nas abas filtradas a ordem não
+ * muda — elas são o recorte escolhido —, mas o fixado que está nelas continua reconhecido.
+ */
+export function perfilComFixado<T extends { id: string }>(
+  lista: T[],
+  fixado: T | null | undefined,
+  aba: ProfileContentTab,
+): { posts: T[]; pinnedId: string | null } {
+  const pinnedId = fixado?.id ?? lista.find((item) => "pinned" in item && item.pinned)?.id ?? null;
+  if (aba !== "ALL" || !pinnedId) return { posts: lista, pinnedId };
+  const naLista = lista.find((item) => item.id === pinnedId);
+  if (naLista)
+    return { posts: [naLista, ...lista.filter((item) => item.id !== pinnedId)], pinnedId };
+  return { posts: fixado ? [fixado as T, ...lista] : lista, pinnedId };
+}
 
 /** "chegou hoje" / "há 3 dias" a partir da data de entrada (nulo quando não há data). */
 function joinedLabel(joinedAt: string | null): string | null {
@@ -222,6 +268,9 @@ function Profile() {
 
   const user = liveProfile ?? loaderUser;
   const isOwnProfile = me?.id === user.id;
+  // O editor do portfólio fica a um clique do próprio perfil, publicado ou não: até a primeira
+  // publicação, a entrada do feed e a do Explorar não existem, e a página ficava sem caminho.
+  const myPortfolio = useMyPortfolioEntry();
   // The professional side is a separate interface: on the own profile this is the way across.
   const professional = useProfessionalIdentity();
 
@@ -341,6 +390,31 @@ function Profile() {
   const userPosts = feedData?.pages.flatMap((page) => page.items) ?? [];
   const userReplies = repliesData?.pages.flatMap((page) => page.items) ?? [];
 
+  // O fixado abre o perfil fora da ordem cronológica (#1139). O backend já o manda em primeiro na
+  // primeira página da aba "Toda a atividade"; o GET /pin é a reserva para quando ele ficou fora
+  // das páginas carregadas — e o 404 lê como "ainda não há fixado" (null).
+  const { data: pinnedPost } = useQuery({
+    queryKey: ["profile", user.username, "pinned"],
+    queryFn: () => feedApi.pinnedOnProfile(user.username),
+    enabled: !isRepliesTab && !isDiarioTab,
+    retry: false,
+    staleTime: 60_000,
+  });
+  const { posts: orderedUserPosts, pinnedId } = perfilComFixado(userPosts, pinnedPost, profileTab);
+  const toggleProfilePin = useMutation({
+    mutationFn: (post: PostView) =>
+      post.id === pinnedId
+        ? feedApi.unpinOnProfile(user.username)
+        : feedApi.pinOnProfile(user.username, post.id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["profile", user.username, "pinned"] });
+      void queryClient.invalidateQueries({ queryKey: ["feed", "user", user.id] });
+    },
+    // O selo só muda quando o servidor confirma: a recusa (sem sessão, conexão, perfil errado) só
+    // avisa — o toast de erro é o suficiente para saber que nada mudou.
+    onError: () => toast(texts.errors.unexpected, "error"),
+  });
+
   // O card mostrava o tamanho da pagina carregada, entao congelava em 10 para quem tem mais posts
   // que isso. postsCount e o inteiro do backend; o fallback so vale numa leitura sem contagem.
   const postsCount = user.postsCount ?? userPosts.length;
@@ -425,7 +499,7 @@ function Profile() {
   const handleGifUpload = async (file: File, purpose: "AVATAR" | "BANNER") => {
     try {
       const upload = purpose === "AVATAR" ? avatarUpload : bannerUpload;
-      const result = await upload.upload(file, purpose);
+      const result = await upload.upload(file, purpose, randomUUID());
       const field = purpose === "AVATAR" ? "avatar" : "banner";
       await updateProfile.mutateAsync({ [field]: result.cdnUrl });
     } catch {
@@ -459,7 +533,7 @@ function Profile() {
   const handleCropComplete = useCallback(
     async (blob: Blob) => {
       const upload = cropPurpose === "AVATAR" ? avatarUpload : bannerUpload;
-      const result = await upload.upload(croppedFile(blob), cropPurpose!);
+      const result = await upload.upload(croppedFile(blob), cropPurpose!, randomUUID());
       const field = cropPurpose === "AVATAR" ? "avatar" : "banner";
       await updateProfile.mutateAsync({ [field]: result.cdnUrl });
       if (cropImageSrc) URL.revokeObjectURL(cropImageSrc);
@@ -483,10 +557,19 @@ function Profile() {
     publicLook: user.profileLook,
   });
   const themeMode = usePreferencesStore((state) => state.theme);
+  // Admin da plataforma no perfil de OUTRA pessoa: advertir, sancionar e ler o histórico da conta.
+  // No próprio perfil o bloco nem aparece — o backend recusa punir a si mesmo.
+  const isPlatformAdmin = useIsPlatformAdmin();
+  const showAdminPanel = isPlatformAdmin && !isOwnProfile;
 
   return (
     <AppContainer>
       <ProfileThemeScope look={socialLook} mode={themeMode}>
+        {/* Perfil de quem faz aniversário hoje: a festa é para quem visita, então o próprio
+            aniversariante não precisa vê-la no espelho. */}
+        {user.birthdayToday && !isOwnProfile && (
+          <BirthdayCelebration name={user.name} stickers={BIRTHDAY_CELEBRATION_STICKERS} />
+        )}
         <div className="space-y-5 sm:space-y-6">
           <input
             ref={bannerRef}
@@ -504,6 +587,8 @@ function Profile() {
           />
 
           <h1 className="sr-only">{user.name}</h1>
+
+          {showAdminPanel && <AdminProfilePanel username={user.username} />}
 
           <ProfileCard
             profile={{ ...profileCardData(user, renderedNameStyle), bio: null }}
@@ -558,6 +643,9 @@ function Profile() {
               <div className="space-y-3">
                 {/* Selo "Humanidade Comprovada": so quando o backend confirma a verificacao. */}
                 {user.humanityVerified && <HumanitySeal variant="full" />}
+
+                {/* Tag "Aniversariante": só no dia (o backend confere a data de nascimento). */}
+                {user.birthdayToday && <BirthdaySeal />}
 
                 {isContributor && <ContributorTag color={user.contributorTagColor} />}
 
@@ -629,6 +717,7 @@ function Profile() {
                       onEditBioHtml={() => setBioOpen(true)}
                       onEditAppearance={() => setAppearanceOpen(true)}
                       onEditLook={() => setLookOpen(true)}
+                      portfolio={myPortfolio.isSuccess ? { href: "/portfolio/editar" } : null}
                       photoBusy={avatarUpload.status === "uploading"}
                       coverBusy={bannerUpload.status === "uploading"}
                       professional={
@@ -643,6 +732,18 @@ function Profile() {
                       }
                     />
                     <EditProfileDialog profile={user} open={editOpen} onOpenChange={setEditOpen} />
+                    {/* Modo recrutador ligado: o painel do banco de talentos fica a um clique. */}
+                    {me?.isRecruiter && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void navigate({ to: "/recrutador/bancos" })}
+                      >
+                        {texts.talentBanks.openPanel}
+                      </Button>
+                    )}
+                    {/* Declaração visível no próprio perfil: ligada, a central e o banco abrem. */}
+                    <RecruiterModeSwitch />
                     <ProfileResumeDialog
                       open={resumeOpen}
                       onOpenChange={setResumeOpen}
@@ -982,13 +1083,22 @@ function Profile() {
                   if (items.length === 0)
                     return <p className="text-sm font-normal text-text-subtle">{emptyText}</p>;
 
+                  // O `space-y-4` só abre espaço ENTRE os cards: sem o `pt-4`, o primeiro encosta
+                  // na faixa das abas (#1330).
                   return (
-                    <div className="space-y-4">
-                      {isRepliesTab
-                        ? userReplies.map((reply) => (
-                            <ProfileReplyItem key={reply.comment.id} reply={reply} />
-                          ))
-                        : userPosts.map((p) => <PostCard key={p.id} post={p} />)}
+                    <div className="space-y-4 pt-4">
+                      {isRepliesTab ? (
+                        userReplies.map((reply) => (
+                          <ProfileReplyItem key={reply.comment.id} reply={reply} />
+                        ))
+                      ) : (
+                        <ListaDePublicacoesDoPerfil
+                          posts={orderedUserPosts}
+                          pinnedId={pinnedId}
+                          isOwnProfile={isOwnProfile}
+                          togglePin={toggleProfilePin}
+                        />
+                      )}
 
                       <InfiniteScroll
                         hasMore={Boolean(isRepliesTab ? hasMoreReplies : hasMoreUserPosts)}
