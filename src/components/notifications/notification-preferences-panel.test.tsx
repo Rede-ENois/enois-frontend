@@ -85,6 +85,7 @@ const PREFS = {
   muteReactions: false,
   mutePostComments: false,
   communityProjects: false,
+  favoriteCommunityPosts: false,
   updatedAt: null,
 };
 
@@ -158,6 +159,17 @@ describe("preferências de notificação: contêiner", () => {
     await flush();
     expect(view().communityProjectsPending).toBe(false);
     expect(view().saveStatus).toBe("saved");
+  });
+
+  it("salva o aviso de comunidades favoritas com atualização parcial (#1282)", async () => {
+    expect(view().favoriteCommunityPosts).toBe(false);
+    mocks.updatePreferences.mockResolvedValue({ ...PREFS, favoriteCommunityPosts: true });
+    act(() => view().onFavoriteCommunityPostsChange!(true));
+    await flush();
+
+    expect(mocks.updatePreferences).toHaveBeenCalledWith({ favoriteCommunityPosts: true });
+    expect(view().favoriteCommunityPosts).toBe(true);
+    expect(view().favoriteCommunityPostsPending).toBe(false);
   });
 
   it("reverte a assinatura de projetos se o salvamento falhar", async () => {

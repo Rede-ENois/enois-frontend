@@ -136,6 +136,11 @@ export function NotificationPreferencesPanel() {
         communityProjects={data?.communityProjects}
         onCommunityProjectsChange={(value) => save.mutate({ key: "communityProjects", value })}
         communityProjectsPending={pending.communityProjects}
+        favoriteCommunityPosts={data?.favoriteCommunityPosts}
+        onFavoriteCommunityPostsChange={(value) =>
+          save.mutate({ key: "favoriteCommunityPosts", value })
+        }
+        favoriteCommunityPostsPending={pending.favoriteCommunityPosts}
         pending={pending}
         saveStatus={saving ? "saving" : lastResult}
         pushEnabled={push.active}
