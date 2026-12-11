@@ -72,7 +72,9 @@ export function BlogPostEditor({
   // O post novo pode ir para o ar na hora marcada em vez de agora (só na criação, como o composer).
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [scheduleAt, setScheduleAt] = useState("");
-  const minScheduleAt = valorDeDataLocal(new Date(Date.now() + 60_000));
+  // Piso do seletor: agora + 1 min. Olha o relógio só ao abrir o agendamento (na renderização o
+  // React proíbe) e congela; o backend recusa de todo jeito hora que já passou.
+  const [minScheduleAt, setMinScheduleAt] = useState("");
   // O seletor de arquivo é nativo (o DS não tem campo de arquivo): o clique vem do botão dele.
   const filePicker = useRef<HTMLInputElement>(null);
   const upload = useMediaUpload();
@@ -466,7 +468,7 @@ export function BlogPostEditor({
           )}
 
           {!post && scheduleOpen && (
-            <div className="flex flex-col gap-1 rounded-xl border border-border-soft bg-surface-1 p-3">
+            <>
               <Label htmlFor="blog-schedule-at">{texts.blog.editor.scheduleDate}</Label>
 
               <Input
@@ -475,13 +477,8 @@ export function BlogPostEditor({
                 value={scheduleAt}
                 min={minScheduleAt}
                 onChange={(event) => setScheduleAt(event.target.value)}
-                className="w-full sm:max-w-xs"
               />
-
-              <p className="text-xs font-normal text-text-subtle">
-                {texts.blog.editor.scheduleHint}
-              </p>
-            </div>
+            </>
           )}
 
           {error && <p className="text-xs text-destructive">{error}</p>}
@@ -507,7 +504,10 @@ export function BlogPostEditor({
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => setScheduleOpen(true)}
+                  onClick={() => {
+                    setMinScheduleAt(valorDeDataLocal(Date.now() + 60_000));
+                    setScheduleOpen(true);
+                  }}
                   disabled={busy}
                 >
                   {texts.blog.editor.schedule}
