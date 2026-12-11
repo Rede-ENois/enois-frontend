@@ -1275,16 +1275,7 @@ function Profile() {
           queryClient.invalidateQueries({ queryKey: ["auth-me"] });
         }}
       />
-      <AppearanceDialog
-        open={appearanceOpen}
-        onOpenChange={setAppearanceOpen}
-        profileName={user.name}
-        profileNameFont={user.nameFont ?? undefined}
-        profileNameColor={user.nameColor}
-        profileNameTheme={user.nameTheme ?? undefined}
-        contributor={isOwnProfile && isContributor}
-        contributorTagColor={user.contributorTagColor ?? null}
-      />
+      <AppearanceDialog open={appearanceOpen} onOpenChange={setAppearanceOpen} />
       {isOwnProfile && (
         <ProfileLookDialog
           open={lookOpen}
@@ -1296,6 +1287,18 @@ function Profile() {
             }
           }
           onPreview={setLookPreview}
+          profile={{
+            name: user.name,
+            nameFont: user.nameFont ?? undefined,
+            nameColor: user.nameColor,
+            nameTheme: user.nameTheme ?? undefined,
+            contributor: isContributor,
+            contributorTagColor: user.contributorTagColor ?? null,
+            messages: {
+              tabIdentity: texts.appearance.profileLookTabIdentity,
+              tabItems: texts.appearance.profileLookTabItems,
+            },
+          }}
         />
       )}
       {isOwnProfile && (
