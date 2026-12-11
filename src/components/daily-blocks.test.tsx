@@ -135,8 +135,9 @@ describe("o relógio dos Blocos (#1224)", { timeout: 120_000 }, () => {
     // peça carregada: esperar a tela desenhar antes de medir põe o tempo todo dentro do relógio.
     expect(await esperarAte(() => largar() !== undefined && restante() !== null)).toBe(true);
 
-    // Ação a cada 500 ms por 5 s. O relógio lê ceil((6000 - ticks) / 10) em ticks de 100 ms, e o
-    // intervalo anda ~50. Cada ação pedida soma um tick; o conserto anda ~1,2× o tempo de parede.
+    // Ação a cada 500 ms por 5 s. O relógio lê ceil((6000 - ticks) / 10) em ticks de 100 ms, e só o
+    // intervalo anda os ticks (#1357: o replay do servidor não conta mais um tick por ação), então
+    // o relógio fica igual ao tempo de parede.
     const inicio = Date.now();
     while (Date.now() - inicio < 5_000 && largar() !== undefined) {
       const clique = largar();
@@ -150,9 +151,8 @@ describe("o relógio dos Blocos (#1224)", { timeout: 120_000 }, () => {
 
     expect(pedidos).toBeGreaterThan(5);
     expect(decorrido).toBeGreaterThan(4.8);
-    // O teto fica entre os dois: ~1,2× com o conserto; ~2× com a contagem dobrada (a folga de 1,3
-    // não engole o desvio que esta asserção nomeia). O relógio já está em segundos: dividir de novo
-    // tiraria a escala e a folga voltaria a ser de dez vezes.
+    // O teto fica acima do tempo de parede (as ações não somam tick) e abaixo do dobro da contagem
+    // por ação, que deixava o relógio adiantado do servidor (#1224/#1357).
     expect(relogioDaPartida).toBeLessThanOrEqual(decorrido * 1.3);
 
     // A mesma razão do bug, sem a tela: o conserto na frente (50 ticks de relógio + 10 de ação) e a
@@ -252,16 +252,27 @@ describe("o teclado dos Blocos (#1224)", { timeout: 30_000 }, () => {
   });
 });
 
-describe("a contagem do relógio no loop do Blocos (#1224)", () => {
-  it("cada ação anda o relógio que a partida local mostra", () => {
+describe("a contagem do relógio no loop do Blocos (#1224, #1357)", () => {
+  it("cada ação anda o relógio uma vez, como o replay por ações do servidor", () => {
     const fonte = readFileSync(join(process.cwd(), "src/components/daily-blocks.tsx"), "utf8");
+    // Recusa fora da lista conhecida (#1357): o servidor não tem a jogada, então a tela encerra a
+    // partida local (`endLocal`) em vez de seguir aceitando teclas num tabuleiro que ele recusou.
+    const recusa = fonte.slice(
+      fonte.indexOf("const retryable = status === 0 || status >= 500;"),
+      fonte.indexOf("pumpRef.current = pump;"),
+    );
+    expect(recusa).toContain("setSyncError(");
+    expect(recusa).toContain("endLocal();");
+    expect(recusa).not.toContain("void resync();");
+
     const perform = fonte.slice(
       fonte.indexOf("function perform("),
       fonte.indexOf("function retrySync("),
     );
-    // Um tick por ação: o mesmo que o servidor conta (replay de um tick por ação).
-    expect(perform).toMatch(/game\.ticks\+\+;/);
-    // E sem a trava antiga (um clique por tick), que deixava a ação de fora do relógio.
+    // O replay do servidor segue a sequência de ações (#1357), não o relógio de chegada: o único
+    // tick por ação é o do intervalo, e a ação não pode andar o relógio de novo.
+    expect(perform).toMatch(/stepBlocksGame\(game, action\);/);
+    expect(perform).not.toContain("game.ticks++");
     expect(perform).not.toContain("lastInputTick");
   });
 });

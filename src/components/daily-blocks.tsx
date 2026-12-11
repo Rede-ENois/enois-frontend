@@ -139,11 +139,18 @@ export function DailyBlocks() {
       const status = error instanceof ApiError ? error.status : 0;
       const code = error instanceof ApiError ? error.code : undefined;
       if (code === "GAME_FINISHED" || code === "ACTION_LIMIT" || code === "GAME_NOT_STARTED") {
-        queueRef.current = [];
+        dropQueued();
         await resync();
         return;
       }
-      const retryable = status === 0 || status === 429 || status >= 500;
+      // O servidor aceita uma ação a cada 80 ms e a fila manda a cada 90 ms: um 429 aqui só some se
+      // a fila esvaziar — insistir no item da frente travava a peça até as tentativas acabarem.
+      if (code === "ACTION_TOO_FAST") {
+        queueRef.current.shift();
+        void pumpRef.current();
+        return;
+      }
+      const retryable = status === 0 || status >= 500;
       if (retryable && head.attempts < 3) {
         head.attempts++;
         window.setTimeout(() => void pumpRef.current(), 400 * head.attempts);
@@ -153,9 +160,12 @@ export function DailyBlocks() {
         setSyncError("Falha de conexão ao sincronizar com o servidor. O jogo foi pausado.");
         return;
       }
+      // Recusa fora da lista: o servidor não tem a jogada, e a tela não pode seguir aceitando
+      // teclas num tabuleiro que ele recusou (o `syncError` pausa o relógio).
       queueRef.current = [];
+      finishingRef.current = false;
       setSyncError(error instanceof Error ? error.message : "Não foi possível registrar a ação.");
-      void resync();
+      endLocal();
     }
   }
   pumpRef.current = pump;
@@ -191,17 +201,24 @@ export function DailyBlocks() {
     }
   }
 
+  // A fila só carrega as ações da partida que continua na tela: depois de perder/vencer (ou de um
+  // 429), o servidor continua em PLAYING mas não pode receber mais jogadas.
+  function dropQueued() {
+    queueRef.current = [];
+    endLocal();
+  }
+
   function perform(action: BlocksAction) {
     const game = gameRef.current;
     if (!game || game.status !== "PLAYING" || official || syncError) return;
     if (game.actions >= BLOCKS_MAX_ACTIONS) return;
-    // O servidor conta um tick por ação e o tempo desde o início: a partida local tem de contar o
-    // mesmo, senão morre no teto com metade do relógio oficial e pula para o resultado (#1224).
-    game.ticks++;
     stepBlocksGame(game, action);
     queueRef.current.push({ action, requestId: randomUUID(), attempts: 0 });
     setFrame((value) => value + 1);
-    if (game.status !== "PLAYING" || game.actions >= BLOCKS_MAX_ACTIONS) endLocal();
+    // A peça que travou o jogo não está no servidor (o bag local não está lá): o replay dele
+    // continuaria em PLAYING e as jogadas seguintes iriam para outro tabuleiro.
+    if (game.status !== "PLAYING") return;
+    if (game.actions >= BLOCKS_MAX_ACTIONS) endLocal();
     else void pumpRef.current();
   }
 

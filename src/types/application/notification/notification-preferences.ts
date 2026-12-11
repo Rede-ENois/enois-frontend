@@ -12,5 +12,7 @@ export type NotificationPreferences = {
   mutePostComments: boolean;
   /** Ausente em um backend anterior à assinatura de projetos. */
   communityProjects?: boolean;
+  /** Aviso de publicação em comunidade favoritada (#1282); desligado por padrão. */
+  favoriteCommunityPosts?: boolean;
   updatedAt: string | null;
 };

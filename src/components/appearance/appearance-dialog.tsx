@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -12,16 +12,12 @@ import {
 } from "@rede-enois/design-system/domain";
 import { useToast } from "@rede-enois/design-system/ui";
 
-import { cosmeticsApi, marketplaceApi, themesApi } from "@/lib/api";
+import { marketplaceApi, themesApi } from "@/lib/api";
 import { registerGalleryCollection } from "@/lib/theme/gallery-collections";
 import { resolveThemeCollection } from "@/lib/theme/resolve-theme-collection";
 import { syncThemeCollection } from "@/lib/theme/sync-theme-collection";
 import { THEME_FILE_EXTENSION, buildThemeFile, parseThemeFile } from "@/lib/theme/theme-file";
 import { useIsAuthenticated } from "@/lib/use-auth";
-
-import { OwnedItems } from "@/components/wallet/owned-items";
-
-import { ThemeSellDialog } from "./theme-sell-dialog";
 
 /**
  * Personalização do tema.
@@ -29,17 +25,11 @@ import { ThemeSellDialog } from "./theme-sell-dialog";
  * As mudanças valem na hora — o diálogo é o próprio preview, com uma amostra do
  * app ao lado e um aviso de contraste que avisa quando a combinação fica difícil
  * de ler. Não há "salvar" porque não há o que desfazer depois: é preferência.
+ *
+ * Só o que vale NESTE aparelho (ou como preferência da conta). O que acompanha o perfil —
+ * estilo do nome, tag de contribuinte e itens — mora em "Aparência do perfil" (#1356).
  */
-export function AppearanceDialog({
-  open,
-  onOpenChange,
-  profileName,
-  profileNameFont,
-  profileNameColor,
-  profileNameTheme: profileNameThemeId,
-  contributor = false,
-  contributorTagColor = null,
-}: AppearanceDialogProps) {
+export function AppearanceDialog({ open, onOpenChange }: AppearanceDialogProps) {
   const theme = usePreferencesStore((state) => state.theme);
   const setTheme = usePreferencesStore((state) => state.setTheme);
   const settings = usePreferencesStore((state) => state.themeSettings);
@@ -53,37 +43,9 @@ export function AppearanceDialog({
   const setWidgetBackground = usePreferencesStore((state) => state.setWidgetBackground);
   const pageBackground = usePreferencesStore((state) => state.pageBackground);
   const setPageBackground = usePreferencesStore((state) => state.setPageBackground);
-  const displayNameFont = usePreferencesStore((state) => state.displayNameFont);
-  const setDisplayNameFont = usePreferencesStore((state) => state.setDisplayNameFont);
-  const displayNameColor = usePreferencesStore((state) => state.displayNameColor);
-  const setDisplayNameColor = usePreferencesStore((state) => state.setDisplayNameColor);
-  const displayNameTheme = usePreferencesStore((state) => state.displayNameTheme);
-  const setDisplayNameTheme = usePreferencesStore((state) => state.setDisplayNameTheme);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [fileStatus, setFileStatus] = useState<AppearanceFileStatus | null>(null);
-  const [sellOpen, setSellOpen] = useState(false);
-  const [tagColor, setTagColor] = useState<string | null>(contributorTagColor);
-
-  useEffect(() => {
-    setTagColor(contributorTagColor);
-  }, [contributorTagColor]);
-
-  const nameStyleMutation = useMutation({
-    mutationFn: cosmeticsApi.setNameStyle,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["profile"] });
-      void queryClient.invalidateQueries({ queryKey: ["me"] });
-    },
-  });
-
-  const contributorTagMutation = useMutation({
-    mutationFn: cosmeticsApi.setContributorTagColor,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["profile"] });
-      void queryClient.invalidateQueries({ queryKey: ["me"] });
-    },
-  });
 
   // Temas comprados na loja: o conteúdo é aberto pelo backend (só o comprador), registrado na
   // coleção local e aplicado como qualquer tema da galeria.
@@ -122,11 +84,6 @@ export function AppearanceDialog({
         .map((purchase) => [purchase.itemId as string, purchase]),
     ).values(),
   ].map((purchase) => ({ itemId: purchase.itemId as string, title: purchase.title ?? null }));
-
-  const updateContributorTag = (color: string | null) => {
-    setTagColor(color);
-    contributorTagMutation.mutate({ color });
-  };
 
   const activeCollection = resolveThemeCollection(themeCollection);
 
@@ -201,18 +158,6 @@ export function AppearanceDialog({
     <AppearanceDialogView
       open={open}
       onOpenChange={handleOpenChange}
-      profileName={profileName}
-      nameStyle={{
-        theme: displayNameTheme ?? profileNameThemeId ?? null,
-        font: displayNameFont ?? profileNameFont ?? null,
-        color: displayNameColor ?? profileNameColor ?? null,
-      }}
-      onNameStyleChange={(next) => {
-        setDisplayNameTheme(next.theme);
-        setDisplayNameFont(next.font);
-        setDisplayNameColor(next.color);
-        nameStyleMutation.mutate(next);
-      }}
       mode={theme}
       onModeChange={setTheme}
       settings={settings}
@@ -238,29 +183,17 @@ export function AppearanceDialog({
       onExport={handleExport}
       onImport={(file) => void handleImport(file)}
       fileStatus={fileStatus}
-      onSell={() => setSellOpen(true)}
+      onSell={() => {
+        // A venda usa a mesma personalização ativa, e a tela do marketplace já é dona dela (e
+        // do diálogo de venda): daqui a pessoa continua lá.
+        handleOpenChange(false);
+        void navigate({ to: "/carteira", search: { tab: "loja" } });
+      }}
       onReset={() => {
         resetThemeSettings();
         queryClient.setQueryData(["me", "theme"], { theme: null });
         void syncThemeCollection(null);
       }}
-      sellDialog={<ThemeSellDialog open={sellOpen} onOpenChange={setSellOpen} />}
-      contributorTagColor={tagColor}
-      onContributorTagColorChange={contributor ? updateContributorTag : undefined}
-      // Frames, badges and banners equip from here too, not only from the wallet (issue #566).
-      // Rendered only while the tab is open, so the catalog is fetched on demand.
-      itemsSlot={
-        authenticated ? (
-          <OwnedItems
-            onGoToStore={() => {
-              // Fecha pelo mesmo caminho do botão de fechar: ir para a loja também encerra
-              // a prévia, senão o tema experimentado continua vestido na próxima tela.
-              handleOpenChange(false);
-              void navigate({ to: "/carteira", search: { tab: "loja" } });
-            }}
-          />
-        ) : undefined
-      }
     />
   );
 }
