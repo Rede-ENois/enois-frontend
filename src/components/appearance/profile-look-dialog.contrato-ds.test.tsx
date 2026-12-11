@@ -64,7 +64,6 @@ describe("contrato do front com a Aparência do perfil do design system", () => 
           open
           onOpenChange={() => {}}
           value={toProfileAppearance(null)}
-          onPreview={() => {}}
           onDraftChange={() => {}}
           onSave={() => {}}
           messages={{
@@ -108,7 +107,6 @@ describe("contrato do front com a Aparência do perfil do design system", () => 
           open
           onOpenChange={() => {}}
           value={toProfileAppearance(null)}
-          onPreview={() => {}}
           onDraftChange={() => {}}
           onSave={() => {}}
         />,
