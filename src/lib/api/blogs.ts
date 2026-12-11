@@ -3,6 +3,7 @@ import type { Blog } from "@/types/application/blog/blog";
 import type { BlogPost } from "@/types/application/blog/blog-post";
 import type { BlogPostFormat } from "@/types/application/blog/blog-post-format";
 import type { BlogSummary } from "@/types/application/blog/blog-summary";
+import type { ScheduledBlogPost } from "@/types/application/blog/scheduled-blog-post";
 
 import { api, buildQuery } from "../api-client";
 
@@ -36,6 +37,20 @@ export const blogsApi = {
     postId: string,
     data: { title: string; body: string; format: BlogPostFormat; mediaIds?: string[] },
   ) => api.patch<BlogPost>(`/blogs/me/posts/${encodeURIComponent(postId)}`, data),
+
+  /**
+   * Agenda o post: ele entra no blog e avisa quem segue só na hora marcada. Volta o item da fila
+   * (cancelar é o `feedApi.cancelScheduled` de sempre).
+   */
+  schedulePost: (data: {
+    title: string;
+    body: string;
+    format: BlogPostFormat;
+    notifySubscribers?: boolean;
+    scheduledAt: string;
+  }) => api.post<ScheduledBlogPost>("/blogs/me/posts/scheduled", data),
+
+  scheduledPosts: () => api.get<ScheduledBlogPost[]>("/blogs/me/posts/scheduled"),
 
   removePost: (postId: string) =>
     api.delete<StatusResponse>(`/blogs/me/posts/${encodeURIComponent(postId)}`),

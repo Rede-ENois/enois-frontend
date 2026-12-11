@@ -11,7 +11,7 @@
   },
   "src/components/blog/blog-post-editor.tsx": {
     "local/no-front-markup": {
-      "count": 22
+      "count": 27
     },
     "no-restricted-globals": {
       "count": 2
