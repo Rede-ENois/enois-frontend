@@ -43,10 +43,12 @@ ENV VITE_SITE_DOMAINS=$VITE_SITE_DOMAINS
 ARG VITE_IDENTITY_ENABLED=
 ENV VITE_IDENTITY_ENABLED=$VITE_IDENTITY_ENABLED
 
-# O quadro do KofScript busca `/kof/kof-runtime.mjs` e `/kof/pacote.json` na PRÓPRIA origem: os
-# dois vêm do pacote do design-system, onde `npm run build` os monta. Entram no `public/` antes do
-# build, então saem como estáticos do app (`public/kof` no dev tem os mesmos dois).
-RUN mkdir -p public/kof && cp -R node_modules/@rede-enois/design-system/dist/kof/. public/kof/
+# O quadro do KofScript busca `/kof/kof-runtime.mjs`, `/kof/pacote.json` e `/kof/kof-sandbox.html`
+# na PRÓPRIA origem: os três vêm da pasta `kof/` da raiz do pacote do design-system (o `npm run
+# build` dele a monta). A cópia tem de ser ANTES do `vite build`: o Vite lê o `public/` uma vez, e o
+# que chega depois não sai no build — o servidor respondia `index.html` em `/kof/pacote.json` e o
+# quadro avisava "Não foi possível carregar o interpretador".
+RUN rm -rf public/kof && cp -R node_modules/@rede-enois/design-system/kof public/kof
 
 RUN NITRO_PRESET=node-server npm run build
 

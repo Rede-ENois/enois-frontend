@@ -255,6 +255,16 @@ describe("o teclado dos Blocos (#1224)", { timeout: 30_000 }, () => {
 describe("a contagem do relógio no loop do Blocos (#1224, #1357)", () => {
   it("cada ação anda o relógio uma vez, como o replay por ações do servidor", () => {
     const fonte = readFileSync(join(process.cwd(), "src/components/daily-blocks.tsx"), "utf8");
+    // Recusa fora da lista conhecida (#1357): o servidor não tem a jogada, então a tela encerra a
+    // partida local (`endLocal`) em vez de seguir aceitando teclas num tabuleiro que ele recusou.
+    const recusa = fonte.slice(
+      fonte.indexOf("const retryable = status === 0 || status >= 500;"),
+      fonte.indexOf("pumpRef.current = pump;"),
+    );
+    expect(recusa).toContain("setSyncError(");
+    expect(recusa).toContain("endLocal();");
+    expect(recusa).not.toContain("void resync();");
+
     const perform = fonte.slice(
       fonte.indexOf("function perform("),
       fonte.indexOf("function retrySync("),
