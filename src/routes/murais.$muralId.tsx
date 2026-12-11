@@ -10,10 +10,12 @@ import {
   MuralFormulario,
   MuralQuadro,
 } from "@rede-enois/design-system/domain";
-import { EmptyState, PageHeader, useToast } from "@rede-enois/design-system/ui";
+import { Button, EmptyState, PageHeader, useToast } from "@rede-enois/design-system/ui";
+import { Copy, ExternalLink, MessageCircle } from "lucide-react";
 
 import { muraisApi } from "@/lib/api";
 import { useCurrentUser } from "@/lib/current-user";
+import { quadroAusente } from "@/lib/detalhe-de-quadro";
 import { mensagemDeErroMural as mensagemDeErro } from "@/lib/murais-helpers";
 import { postIdDoElo } from "@/lib/post-links";
 import { requireAuth } from "@/lib/require-auth";
@@ -45,11 +47,32 @@ function MuralPage() {
     );
   }
 
-  if (quadro.isError || !quadro.data) {
+  if (quadro.isError) {
+    // Só o 404 é "não existe mais": sessão que não chegou e servidor fora do ar ganham o erro com
+    // recarga, senão a pessoa vai procurar um problema que não é dela.
+    const missing = quadroAusente(quadro.error);
     return (
       <AppContainer>
         <PageHeader title={texts.murais.title} description={texts.murais.subtitle} />
-        <EmptyState title={texts.murais.naoEncontrado} />
+
+        <EmptyState
+          title={missing ? texts.murais.naoEncontrado : texts.murais.erroLeitura}
+          description={missing ? undefined : texts.murais.erroLeituraHint}
+        >
+          {!missing && (
+            <Button variant="outline" size="sm" onClick={() => void quadro.refetch()}>
+              {texts.murais.tentarDeNovo}
+            </Button>
+          )}
+        </EmptyState>
+      </AppContainer>
+    );
+  }
+
+  if (!quadro.data) {
+    return (
+      <AppContainer>
+        <PageHeader title={texts.murais.title} description={texts.murais.subtitle} />
       </AppContainer>
     );
   }
@@ -151,6 +174,38 @@ function MuralAberto({
     },
   });
 
+  const urlDoMural = () =>
+    typeof window === "undefined"
+      ? `/murais/${mural.id}`
+      : `${window.location.origin}/murais/${mural.id}`;
+
+  const copiarLink = async () => {
+    try {
+      await navigator.clipboard.writeText(urlDoMural());
+      toast(texts.murais.compartilharLinkCopiado, "success");
+    } catch {
+      toast(texts.murais.compartilharErroCopiar, "error");
+    }
+  };
+
+  const enviarPeloChat = async () => {
+    try {
+      await navigator.clipboard.writeText(urlDoMural());
+      toast(texts.murais.compartilharLinkCopiado, "success");
+      void navigate({ to: "/mensagens" });
+    } catch {
+      toast(texts.murais.compartilharErroCopiar, "error");
+    }
+  };
+
+  const compartilharNoAparelho = () => {
+    if (typeof navigator !== "undefined" && "share" in navigator) {
+      void navigator.share({ url: urlDoMural() }).catch(() => undefined);
+      return;
+    }
+    void copiarLink();
+  };
+
   return (
     <>
       <MuralQuadro
@@ -166,6 +221,21 @@ function MuralAberto({
         }}
         colando={colar.isPending}
         colarErro={colarErro}
+        compartilhar={
+          <>
+            <Button variant="ghost" size="sm" onClick={() => void enviarPeloChat()}>
+              <MessageCircle /> {texts.murais.compartilharMenuEnviar}
+            </Button>
+
+            <Button variant="ghost" size="sm" onClick={() => void copiarLink()}>
+              <Copy /> {texts.murais.compartilharMenuCopiar}
+            </Button>
+
+            <Button variant="ghost" size="sm" onClick={compartilharNoAparelho}>
+              <ExternalLink /> {texts.murais.compartilharMenuAparelho}
+            </Button>
+          </>
+        }
       >
         {contribuicoes.map((contribuicao) => (
           <MuralContribuicaoCartao

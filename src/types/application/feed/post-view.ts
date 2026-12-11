@@ -20,6 +20,10 @@ export type PostView = {
   authorContributor?: AuthorContributorTag | null;
   /** Selo "Humanidade Comprovada" do autor (em lote, uma consulta por página). */
   authorHumanityVerified?: boolean;
+  /** Tag "Aniversariante" quando o autor faz aniversário hoje; ausente = não faz. */
+  authorBirthdayToday?: boolean;
+  /** Fixado no topo do próprio perfil (#1139); só a listagem do perfil marca. */
+  pinned?: boolean;
   /** Notas de rodapé aprovadas (verificação da comunidade); vazio = nenhuma. */
   communityNotes?: PostNote[] | null;
   /** Nota do próprio leitor neste post (em análise/negada/aprovada). */
@@ -50,6 +54,8 @@ export type PostView = {
     | "INSTANTE"
     /** Ponteiro de um post de blog: o conteúdo mora em /blog/{username}. */
     | "BLOG"
+    /** Ponteiro de uma vitrine: o conteúdo mora em /portfolio/{username}. */
+    | "PORTFOLIO"
     /** Enquete: o content é o título e o `poll` traz as alternativas e o voto. */
     | "POLL"
     /** Reclamação: desabafo/denúncia de problema (pedido do painel de suporte). */

@@ -1,16 +1,26 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 
-import { PANEL_TABS, resolveActiveTab, visiblePanelGroups } from "@/routes/-moderador/panel-groups";
+import {
+  PANEL_TABS,
+  TAB_GROUP_OF,
+  resolveActiveTab,
+  tabsOfActiveGroup,
+  visiblePanelGroups,
+} from "@/routes/-moderador/panel-groups";
 import { texts } from "@/texts";
 import type { ModeratorApplicationView } from "@/types/application/moderation/moderator-application-view";
 import type { ModeratorMeView } from "@/types/application/moderation/moderator-me-view";
 import type { SanctionProposalDecision } from "@/types/application/moderation/sanction-proposal-decision";
 import type { SanctionProposalView } from "@/types/application/moderation/sanction-proposal-view";
+import type { ModeratorGroupId } from "@/types/routes/moderador/moderator-group-id";
 import type { ModeratorTabId } from "@/types/routes/moderador/moderator-tab-id";
-import { ModeratorWorkspace } from "@rede-enois/design-system/domain";
+import {
+  ModeratorWorkspace,
+  ReportsSection as ReportsSectionView,
+} from "@rede-enois/design-system/domain";
 import {
   Button,
   ConfirmDialog,
@@ -19,9 +29,41 @@ import {
   Textarea,
   useToast,
 } from "@rede-enois/design-system/ui";
-import { ArrowLeft, Check, Shield, ShieldCheck, X } from "lucide-react";
+import {
+  Activity,
+  ArrowLeft,
+  Bug,
+  Check,
+  Coins,
+  FileText,
+  Flag,
+  FolderKanban,
+  Gamepad2,
+  Gavel,
+  GitPullRequest,
+  History,
+  Inbox,
+  LifeBuoy,
+  Lightbulb,
+  Mail,
+  Megaphone,
+  Scale,
+  ScanEye,
+  Server,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  StickyNote,
+  Trash2,
+  UserCheck,
+  Users,
+  X,
+} from "lucide-react";
 
 import { moderationApi } from "@/lib/api";
+import { ApiError } from "@/lib/api-client";
+import { reportsAdminApi } from "@/lib/api/reports-admin";
 import { dataHora } from "@/lib/date/format";
 import { requireAuth } from "@/lib/require-auth";
 
@@ -30,6 +72,7 @@ import { AppealsSection } from "@/components/moderation/appeals-section";
 import { ContributionsSection } from "@/components/moderation/contributions-section";
 import { ContributorsSection } from "@/components/moderation/contributors-section";
 import { DisputesSection } from "@/components/moderation/disputes-section";
+import { EconomySection } from "@/components/moderation/economy-section";
 import { EmailLogSection } from "@/components/moderation/email-log-section";
 import { GamesReviewSection } from "@/components/moderation/games-review-section";
 import { IdentityReleaseSection } from "@/components/moderation/identity-release-section";
@@ -42,7 +85,6 @@ import { PenaltiesSection } from "@/components/moderation/penalties-section";
 import { ProjectsReviewSection } from "@/components/moderation/projects-review-section";
 import { PullRequestsSection } from "@/components/moderation/pull-requests-section";
 import { ReleaseNotesSection } from "@/components/moderation/release-notes-section";
-import { ReportsSection } from "@/components/moderation/reports-section";
 import { SuggestionsSection } from "@/components/moderation/suggestions-section";
 import { SupportTicketsSection } from "@/components/moderation/support-tickets-section";
 import { SuspiciousPostsSection } from "@/components/moderation/suspicious-posts-section";
@@ -59,6 +101,66 @@ export const Route = createFileRoute("/moderador")({
   component: Moderador,
 });
 
+/**
+ * Uma aba do painel, e o grupo em que ela vive.
+ *
+ * <p>As abas são o trabalho do dia a dia do time de moderação: o que chegou para decidir. O grupo
+ * importa porque a lista ANTES era um `select` único com 22 opções — não dava para saber o que era
+ * urgente, o que era rotina e o que era administração, e o item certo ficava a três cliques dentro
+ * de uma lista sem ordem.</p>
+ */
+/**
+ * O ícone de cada grupo. Fica aqui, não em `panel-groups`, porque ícone é decisão de tela: o
+ * módulo de dados não depende da biblioteca de ícones.
+ */
+const GROUP_ICON: Record<ModeratorGroupId, typeof Flag> = {
+  queue: Inbox,
+  content: FileText,
+  community: Users,
+  admin: ShieldCheck,
+};
+
+/**
+ * O ícone de cada aba. Fica aqui, não em `panel-groups`, porque ícone é decisão de tela: o
+ * módulo de dados não depende da biblioteca de ícones.
+ */
+const TAB_ICON: Record<ModeratorTabId, typeof Flag> = {
+  reports: Flag,
+  games: Gamepad2,
+  projects: FolderKanban,
+  support: LifeBuoy,
+  suggestions: Lightbulb,
+  issues: Bug,
+  pulls: GitPullRequest,
+  notes: StickyNote,
+  history: History,
+  appeals: ShieldAlert,
+  disputes: Scale,
+  applications: UserCheck,
+  users: Gavel,
+  notices: Megaphone,
+  releaseNotes: Sparkles,
+  suspicious: ScanEye,
+  suspiciousPosts: Trash2,
+  emails: Mail,
+  monitoring: Activity,
+  contributors: Users,
+  githubContributions: GitPullRequest,
+  identityRelease: ShieldCheck,
+  network: Server,
+  economy: Coins,
+};
+
+/**
+ * Painel de moderador.
+ *
+ * - Sem papel: mostra a credibilidade e, se elegível (>= 200), o formulário de candidatura.
+ * - Moderador aprovado: todas as filas do painel (denúncias, jogos, suporte e histórico,
+ *   recursos, disputas, usuários, contas suspostas, e-mails e monitoramento).
+ * - Admin: o mesmo, mais as candidaturas e a gestão de moderadores.
+ *
+ * Quem decide o papel é o backend; esta tela só reflete `/moderation/me`.
+ */
 function Moderador() {
   const { aba: tab = "reports" } = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -158,6 +260,8 @@ function Moderador() {
             {canModerate && activeTab === "history" && <SupportTicketsSection mode="history" />}
             {canModerate && activeTab === "appeals" && <AppealsSection />}
             {canModerate && activeTab === "disputes" && <DisputesSection />}
+
+            {me.admin && activeTab === "economy" && <EconomySection />}
             {me.admin && activeTab === "applications" && <ApplicationsSection />}
             {activeTab === "users" && <SanctionSection me={me} />}
             {canModerate && activeTab === "suspicious" && <SuspiciousUsersSection />}
@@ -1146,5 +1250,116 @@ function SanctionProposalCard({
         </>
       )}
     </li>
+  );
+}
+
+function isAlreadyReviewed(failure: unknown): boolean {
+  return failure instanceof ApiError && failure.code === "ALREADY_REVIEWED";
+}
+
+/**
+ * A fila de denúncias: a view e o cartão são do design system (votação, filtros, "Punir agora" do
+ * cartão); aqui ficam o pedido de punição, a reconciliação com o servidor quando o caso já foi
+ * decidido por outra pessoa e a reabertura da fila depois de uma ação do painel.
+ */
+function ReportsSection({ admin }: { admin: boolean }) {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  // Trava sincrona: dois cliques no mesmo instante não viram duas ações.
+  const actionLock = useRef(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const reports = useQuery({
+    queryKey: ["moderator", "reports"],
+    queryFn: () => moderationApi.reports(),
+    retry: false,
+  });
+
+  const vote = useMutation({
+    mutationFn: ({ reportId, vote }: { reportId: string; vote: "PUNISH" | "DISMISS" }) =>
+      moderationApi.vote(reportId, vote),
+    onSuccess: async (result) => {
+      toast(result.message, "success");
+      await queryClient.invalidateQueries({ queryKey: ["moderator", "reports"] });
+    },
+    onError: () => toast(texts.moderator.reports.voteError, "error"),
+  });
+
+  const reconcile = (reportId: string) =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["moderator", "reports"] }),
+      queryClient.invalidateQueries({ queryKey: ["admin", "report", reportId] }),
+      queryClient.invalidateQueries({ queryKey: ["moderator", "sanctions"] }),
+    ]);
+
+  const penalize = useMutation({
+    mutationFn: ({ reportId, reason }: { reportId: string; reason: string }) =>
+      reportsAdminApi.penalize(reportId),
+    onSuccess: async (_result, variables) => {
+      toast(texts.moderator.reports.penalizeDone, "success");
+      await reconcile(variables.reportId);
+    },
+    onError: async (failure, variables) => {
+      if (!isAlreadyReviewed(failure)) {
+        setActionError(texts.moderator.reports.actionError);
+        return;
+      }
+      // O conflito confirma que o caso saiu da fila por outra pessoa: tira a linha e avisa.
+      queryClient.setQueryData(["moderator", "reports"], (rows: unknown) =>
+        Array.isArray(rows)
+          ? rows.filter((report: { reportId?: string }) => report.reportId !== variables.reportId)
+          : rows,
+      );
+      await reconcile(variables.reportId);
+      toast(texts.moderator.reports.alreadyReviewed, "error");
+    },
+    onSettled: () => {
+      actionLock.current = false;
+    },
+  });
+
+  const applyPenalize = async (reportId: string, reason: string): Promise<boolean> => {
+    if (!admin || actionLock.current || vote.isPending || penalize.isPending) return false;
+    actionLock.current = true;
+    setActionError(null);
+    try {
+      await penalize.mutateAsync({ reportId, reason });
+      return true;
+    } catch {
+      // A falha fica no cartão (inclusive a de "já decidida"), que tira a linha sozinho.
+      return false;
+    }
+  };
+
+  return (
+    <>
+      <ReportsSectionView
+        reports={(reports.data ?? []).map((report) => ({
+          ...report,
+          canPenalize:
+            Boolean(report.authorId) &&
+            ["POST", "COMMENT", "USER", "GROUP_POST", "GROUP_COMMENT", "CALL"].includes(
+              report.targetType,
+            ),
+          createdAtLabel: dataHora(report.createdAt),
+          reviewHref: `/moderacao/${encodeURIComponent(report.reportId)}`,
+        }))}
+        admin={admin}
+        loading={reports.isPending}
+        error={reports.isError}
+        pending={vote.isPending || penalize.isPending || reports.isFetching}
+        onRetry={() => void reports.refetch()}
+        onVote={(reportId, choice) => {
+          if (actionLock.current || vote.isPending || penalize.isPending) return;
+          vote.mutate({ reportId, vote: choice });
+        }}
+        onPenalize={applyPenalize}
+      />
+      {actionError && (
+        <p role="alert" className="text-sm text-destructive">
+          {actionError}
+        </p>
+      )}
+    </>
   );
 }

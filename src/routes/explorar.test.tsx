@@ -7,6 +7,8 @@ import { texts } from "@/texts";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ApiError } from "@/lib/api-client";
+
 /**
  * A rota do Explorar: o app traduz preferências, contagens e interface para o contrato do hub no
  * design system, e este teste prende exatamente essa tradução — os três estados de verdade
@@ -19,6 +21,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   personalization: vi.fn(),
   navigationCounts: vi.fn(),
+  me: vi.fn(),
+  portfolioByUsername: vi.fn(),
+  portfolioList: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -40,6 +45,10 @@ vi.mock("@/lib/navigation-signals", () => ({
 vi.mock("@/lib/require-auth", () => ({ requireAuth: () => undefined }));
 vi.mock("@/lib/use-personalization", () => ({
   usePersonalization: mocks.personalization,
+}));
+vi.mock("@/lib/api", () => ({
+  profileApi: { me: mocks.me },
+  portfolioApi: { byUsername: mocks.portfolioByUsername, list: mocks.portfolioList },
 }));
 vi.mock("@/components/app-container", () => ({
   AppContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -84,6 +93,18 @@ describe("rota do Explorar", () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     mocks.personalization.mockReset();
     mocks.navigationCounts.mockReset();
+    mocks.me.mockReset();
+    mocks.portfolioByUsername.mockReset();
+    mocks.portfolioList.mockReset();
+    mocks.me.mockResolvedValue({ username: "eu", name: "Eu", avatar: null });
+    mocks.portfolioByUsername.mockResolvedValue({
+      username: "eu",
+      version: 1,
+      html: "<h1>Interfaces</h1>",
+      publishedAt: "2026-11-20T12:00:00Z",
+      blocks: [],
+    });
+    mocks.portfolioList.mockResolvedValue({ items: [], nextCursor: null });
     mocks.personalization.mockReturnValue(pessoais());
     mocks.navigationCounts.mockReturnValue({
       summary: undefined,
@@ -149,5 +170,89 @@ describe("rota do Explorar", () => {
     await settle();
 
     expect(refetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("vitrines no Explorar", () => {
+  let root: Root;
+  let host: HTMLDivElement;
+
+  const settle = () => act(() => new Promise<void>((done) => setTimeout(done, 0)));
+
+  const render = async () => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => {
+      root.render(
+        <QueryClientProvider
+          client={
+            new QueryClient({
+              defaultOptions: { queries: { retry: false, gcTime: 0 } },
+            })
+          }
+        >
+          <ExplorePage />
+        </QueryClientProvider>,
+      );
+    });
+    await settle();
+  };
+
+  beforeEach(() => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    mocks.personalization.mockReset();
+    mocks.navigationCounts.mockReset();
+    mocks.me.mockReset();
+    mocks.portfolioByUsername.mockReset();
+    mocks.portfolioList.mockReset();
+    mocks.personalization.mockReturnValue(pessoais());
+    mocks.navigationCounts.mockReturnValue({
+      summary: undefined,
+      disabledModules: new Set<string>(),
+      unreadMessages: 0,
+      pendingRequests: 0,
+    });
+    mocks.me.mockResolvedValue({ username: "eu", name: "Eu", avatar: null });
+    mocks.portfolioByUsername.mockResolvedValue({
+      username: "eu",
+      version: 1,
+      html: "<h1>Interfaces</h1>",
+      publishedAt: "2026-11-20T12:00:00Z",
+      blocks: [],
+    });
+    mocks.portfolioList.mockResolvedValue({ items: [], nextCursor: null });
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    host.remove();
+  });
+
+  it("a vitrine é uma sala de Comunidade, como Desabafos — e nada dela fica solto acima", async () => {
+    await render();
+
+    const comunidade = document.body.querySelector("section#explorar-community");
+    if (!comunidade) throw new Error("seção Comunidade não renderizada");
+    const vitrines = [...comunidade.querySelectorAll("a")].find(
+      (item) => item.getAttribute("href") === "/vitrines",
+    );
+    if (!vitrines) throw new Error("sala de vitrines não renderizada");
+    expect(vitrines.textContent).toContain("Vitrines");
+    expect(vitrines.textContent).toContain("As páginas de apresentação da comunidade");
+
+    // O que a pessoa via antes: a própria vitrine como card logo abaixo da busca, fora das salas.
+    const hub = document.body;
+    expect(hub.textContent).not.toContain("Publique a sua página");
+    expect(hub.querySelector('a[href="/portfolio/editar"]')).toBeNull();
+    expect(hub.querySelector('a[href="/portfolio/eu"]')).toBeNull();
+  });
+
+  it("a sala de vitrines leva à lista e não carrega as vitrines de ninguém", async () => {
+    await render();
+
+    // O Explorar só oferece a porta. As próprias e as outras vitrines chegam em /vitrines.
+    expect(mocks.portfolioByUsername).not.toHaveBeenCalled();
+    expect(mocks.portfolioList).not.toHaveBeenCalled();
   });
 });

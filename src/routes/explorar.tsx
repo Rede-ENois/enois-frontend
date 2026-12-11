@@ -29,6 +29,9 @@ const SECTION_ORDER = Object.keys(
  * The hub has three states of truth: loading while the preferences that decide which rooms exist
  * have not arrived, error (with a retry) when they fail, and ready once there are rooms to show.
  * The news counts only light dots on tiles — they never block the hub.
+ *
+ * A vitrine é uma sala como as outras: entra em Comunidade pelo `exploreItems`, com o ícone e a
+ * linha do que ela é, e nada dela fica solto acima do hub.
  */
 function ExplorePage() {
   const personalization = usePersonalization();

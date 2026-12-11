@@ -29,8 +29,7 @@ import {
   subscriptionDoPush,
 } from "@/lib/push-navigation";
 import { registerServiceWorker } from "@/lib/pwa";
-import { useReactionPickerNav } from "@/lib/reactions/reaction-picker-nav";
-import { useEnoisReactionGlyphs } from "@/lib/reactions/use-enois-reaction-glyphs";
+import { useReactionPicker } from "@/lib/reactions/reaction-picker";
 import { hasSession, isProtectedPath, shouldLeaveLanding } from "@/lib/require-auth";
 import { THEME_BOOTSTRAP_SCRIPT } from "@/lib/theme-bootstrap";
 import { useThemeSync } from "@/lib/theme/use-theme-sync";
@@ -52,6 +51,7 @@ import { OnboardingRedirect } from "@/components/onboarding/onboarding-redirect"
 import { RouteErrorBoundary } from "@/components/route-error-boundary";
 import { SkipLink } from "@/components/skip-link";
 import { WhatsNewGate } from "@/components/whats-new/whats-new-gate";
+import { WrappedPopupGate } from "@/components/wrapped/wrapped-popup-gate";
 
 import appCss from "../styles.css?url";
 
@@ -223,8 +223,7 @@ function RootInsideProvider() {
 
   useThemeSync();
   useScrollDirection();
-  useEnoisReactionGlyphs();
-  useReactionPickerNav();
+  useReactionPicker();
 
   useEffect(() => {
     registerServiceWorker();
@@ -308,6 +307,7 @@ function RootInsideProvider() {
         <HealthyUsageGuard />
         <OnboardingRedirect />
         <WhatsNewGate />
+        <WrappedPopupGate />
         <AgeGate />
         <AdminNoticeDialog />
       </CallsProvider>

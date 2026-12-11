@@ -1,23 +1,14 @@
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { texts } from "@/texts";
+import type { FigurinhaComunidade } from "@/types/application/figurinhas/figurinha-comunidade";
+import type { PreparoDoArquivo } from "@/types/application/figurinhas/preparo-do-arquivo";
 import type { EmotePickerDialogProps } from "@/types/components/emotes/emote-picker-dialog-props";
-import type { EmotePickerItem } from "@/types/components/emotes/emote-picker-item";
-import type { EmotePickerTab } from "@/types/components/emotes/emote-picker-tab";
-import type { RecentEmote } from "@/types/components/emotes/recent-emote";
-import {
-  EmotePickerDialogView,
-  EmotePickerIcon,
-  EmotePickerTriggerButton,
-} from "@rede-enois/design-system/domain";
+import type { PublicadaNoSeletor } from "@/types/components/emotes/publicada-no-seletor";
+import { EmotePickerIcon, EmotePickerTriggerButton } from "@rede-enois/design-system/domain";
 
-import { emoteImageUrl } from "@/lib/emotes/api";
-import { filterEnoisEmojis, getEnoisEmojiSrc } from "@/lib/emotes/enois-pack";
-import { loadRecentEmotes, rememberRecentEmote } from "@/lib/emotes/recent-emotes";
-import { useEmoteIndex, useEmotePage } from "@/lib/emotes/use-emotes";
-
-/** Pausa da busca: sem ela, cada tecla vira uma página nova no backend. */
-const ESPERA_DA_BUSCA = 250;
+import { enderecoDoEnvio, soltarEnderecoDoEnvio } from "./enderecos-do-envio";
+import { ListaDoSeletor } from "./lista-do-seletor";
 
 /**
  * Seletor de figurinhas, no formato dos chats: busca e a grade. O clique devolve o CÓDIGO
@@ -32,133 +23,214 @@ const ESPERA_DA_BUSCA = 250;
  * também serve a imagem (`/emotes/image/...`). É isso que garante que toda figurinha da lista já
  * está no cache do site — e aparece igual no texto de quem lê.
  *
- * O desenho é do DS (`EmotePickerDialogView`, com o `EmotePickerTriggerButton` como botão): aqui
- * ficam só as escolhas — qual aba está aberta, o que vai na grade e o que o clique guarda.
+ * A aba Da comunidade é o catálogo feito pela rede (`GET /figurinhas`) e a grade dele é a mesma:
+ * busca e página no rodapé. Ao lado das abas fica "Enviar figurinha", que abre o mesmo formulário
+ * da página de figurinhas: a publicada entra na frente da grade na hora, com o código para copiar,
+ * e o que era envio vira mais uma figurinha para escolher no texto.
+ *
+ * Aqui ficam o estado de aberto, a aba da abertura, as figurinhas publicadas pela gaveta de envio
+ * e o botão que abre: a caixa do seletor é a `ListaDoSeletor`, montada a cada abertura.
  */
-export function EmotePickerDialog({ onOpenChange, onSelect }: EmotePickerDialogProps) {
-  const [busca, setBusca] = useState("");
-  const [termo, setTermo] = useState("");
-  const [pagina, setPagina] = useState(1);
-  const [recentes, setRecentes] = useState<RecentEmote[]>([]);
-  const [aba, setAba] = useState<EmotePickerTab>("all");
+export function EmotePickerDialog({
+  onOpenChange,
+  onSelect,
+  protegido = false,
+}: EmotePickerDialogProps) {
   const [aberto, setAberto] = useState(false);
-  // Liga o botão ao seletor: são irmãos, e o botão nasce onde o campo de escrita o põe.
-  const id = useId();
-  // Fechado, o seletor só lê o índice em cache: abrir o campo de escrita não custa requisição. O
-  // índice é reserva das entradas antigas — a aba Recentes desenha o que está no aparelho.
-  const index = useEmoteIndex(aberto);
-  // A figurinha que saiu do catálogo ainda é a que a pessoa usou: sem miniatura salva e sem índice,
-  // é a célula que fica sem imagem — a lista não some.
-  const recentesVisiveis = recentes.map((item) => ({
-    code: item.code,
-    src: item.thumb ?? getEnoisEmojiSrc(item.code) ?? index.get(item.code) ?? undefined,
-  }));
+  // O que foi publicado pela gaveta do envio. Fica aqui, e não na lista: a gaveta fecha o seletor, e
+  // a próxima abertura começa na comunidade com a nova figurinha na frente da página.
+  // Junto vai o arquivo que o navegador acabou de enviar: a lista desenha com ela, sem baixar do
+  // servidor uma figurinha que o próprio navegador acabou de mandar.
+  // A cabeça do seletor: o que fica guardado entre aberturas e as funções estáveis que a gaveta do
+  // envio (montada fora daqui) e a lista guardam. O state lido dentro da função é o da última
+  // renderização: o efeito escreve o mesmo valor no ref quando pinta, e a lista e a gaveta leem dele
+  // — assim o que chega por uma função guardada antes não volta uma publicação no tempo.
+  const {
+    publicadas,
+    setPublicadas,
+    ultima,
+    setUltima,
+    publicadasRef,
+    abaAoAbrir,
+    setAbaAoAbrir,
+    botaoId,
+  } = useSeletorGuardado();
 
-  // A busca só vai ao backend depois de uma pausa: cada tecla dispararia uma página nova. O termo
-  // e a página voltam ao começo JUNTOS — separados, o app pediria a página atual com o termo novo
-  // e logo em seguida a primeira página, dois pedidos para o mesmo resultado. Sem termo novo não há
-  // o que recomeçar: abrir o seletor também rodava esta espera e desfazia a troca de página.
-  useEffect(() => {
-    if (!aberto) return;
-    const proximoTermo = busca.trim();
-    if (proximoTermo === termo) return;
-    const timer = setTimeout(() => {
-      setTermo(proximoTermo);
-      setPagina(1);
-    }, ESPERA_DA_BUSCA);
-    return () => clearTimeout(timer);
-  }, [busca, aberto, termo]);
+  // Os dois ganchos do seletor são estáveis: quem os chama é a gaveta, montada fora daqui, e ela
+  // guarda a versão de onde foram tirados.
+  const aoPublicar = useCallback(
+    (figurinha: FigurinhaComunidade, preparo: PreparoDoArquivo) => {
+      // O mesmo objeto nos dois lugares: é por identidade que a lista e a linha se reconhecem.
+      const publicada = { figurinha, preparo };
+      setPublicadas((atuais) => [publicada, ...atuais]);
+      setUltima(publicada);
+    },
+    [setPublicadas, setUltima],
+  );
+  const onEnviar = useCallback(() => {
+    setAbaAoAbrir("community");
+    // O envio é a gaveta do `EnviosFlutuantes`, não um diálogo dentro deste: a lista sai de cena
+    // e só volta na próxima abertura, já na comunidade.
+    setAberto(false);
+    onOpenChange?.(false);
+  }, [onOpenChange, setAbaAoAbrir]);
 
-  // Fechou: da próxima vez começa do começo, não no meio de uma busca antiga. Abrindo, começa em
-  // Recentes quando há algo lá (issue #555); senão, no catálogo.
-  useEffect(() => {
-    if (!aberto) {
-      setBusca("");
-      setTermo("");
-      setPagina(1);
-      return;
-    }
-    const salvos = loadRecentEmotes();
-    setRecentes(salvos);
-    setAba(salvos.length > 0 ? "recent" : "all");
-  }, [aberto]);
+  // Fechar o seletor só o tira de cena: a publicada segue no state (e no endereço dos bytes dela)
+  // até a lista tirá-la — criado uma vez, reabrir não cria outro.
+  const fechar = useCallback(() => {
+    setAberto(false);
+    onOpenChange?.(false);
+  }, [onOpenChange]);
 
-  // Buscar em Recentes cai no catálogo; em É Nóis a busca é local, na lista do pacote.
-  const mostrandoRecentes = aba === "recent" && !busca.trim() && recentesVisiveis.length > 0;
-  const mostrandoEnois = aba === "enois";
-  const enoisFiltrados = mostrandoEnois
-    ? filterEnoisEmojis(busca).map((item) => ({ code: item.code, src: item.src }))
-    : [];
-
-  const escolher = (code: string, thumb?: string) => {
-    setRecentes(rememberRecentEmote({ code, thumb: thumb ?? null }));
-    onSelect(code);
+  const abrir = () => {
+    setAberto(true);
+    onOpenChange?.(true);
   };
 
-  const { data, isLoading, isError, isPlaceholderData } = useEmotePage(
-    pagina,
-    termo,
-    aberto && !mostrandoRecentes && !mostrandoEnois,
+  // A linha "publicada" desenha os bytes que subiram, não o endereço do servidor.
+  const linha = useMemo(
+    () =>
+      ultima
+        ? {
+            codigo: ultima.figurinha.codigo,
+            nome: ultima.figurinha.nome,
+            imagem: enderecoDoEnvio(ultima.preparo),
+          }
+        : undefined,
+    [ultima],
   );
 
-  const abas = [
-    ...(recentesVisiveis.length > 0 && !busca.trim()
-      ? [{ value: "recent", label: texts.emotes.tabRecent }]
-      : []),
-    { value: "enois", label: texts.emotes.tabEnois },
-    { value: "all", label: texts.emotes.tabAll },
-  ];
+  // Trocada a rota com o seletor aberto, o endereço da mais recente iria embora com o diálogo. O
+  // desmonte solta o que ficou; o ref diz o que ainda está vivo, escrito a cada mudança.
+  const vivas = useRef<PublicadaNoSeletor[]>([]);
+  useEffect(() => {
+    vivas.current = publicadas;
+  }, [publicadas]);
+  useEffect(
+    () => () => {
+      for (const { preparo } of vivas.current) soltarEnderecoDoEnvio(preparo);
+    },
+    [],
+  );
 
-  // `src` é o que a grade desenha: a miniatura do proxy (`/api/emotes/...`), como sempre. O
-  // clique devolve o caminho CRU do backend (`/emotes/image/...`), que é o formato que o Recentes
-  // valida e guarda (`recent-emotes` recusa URL fora do padrão); o do pacote É Nóis
-  // (`/emojis/...`) é o mesmo nos dois.
-  const crus: EmotePickerItem[] = mostrandoRecentes
-    ? recentesVisiveis
-    : mostrandoEnois
-      ? enoisFiltrados
-      : (data?.items ?? []).map((emote) => ({ code: emote.code, src: emote.thumb }));
-  const itens: EmotePickerItem[] = crus.map((item) => ({
-    code: item.code,
-    src: item.src ? emoteImageUrl(item.src) : undefined,
-  }));
-  // O item volta do clique com o `src` desenhado; o Recentes precisa do cru por trás dele.
-  const cruPorDesenho = new Map(crus.map((item, indice) => [itens[indice]?.src, item.src]));
-  const caminhoCru = (item: EmotePickerItem) => cruPorDesenho.get(item.src) ?? item.src;
+  // A publicada fica na lista entre aberturas: fechar o seletor só troca a aba de baixo, e a
+  // próxima abertura começa na comunidade, com ela na frente. O endereço dos bytes só é solto
+  // quando a publicada sai de cena: escolhida no texto, ou a lista fechada com a linha à vista.
+  const aoEscolherPublicada = useCallback(
+    (publicada: PublicadaNoSeletor) => {
+      setPublicadas((atuais) => atuais.filter((item) => item !== publicada));
+      soltarEnderecoDoEnvio(publicada.preparo);
+    },
+    [setPublicadas],
+  );
+
+  // Quem fecha é a lista (o "Fechar" dela): fechar não tira a publicada da lista.
+  const aoFechar = useCallback(() => fechar(), [fechar]);
+  // A lista avisa que fechou (o Radix tirou ela da tela, ou a escolha fechou o seletor): o diálogo
+  // some com ela — o Radix não o desmonta sozinho, e a próxima abertura mostraria a lista de antes.
+  const aoAbertoMudou = useCallback((aberto: boolean) => {
+    if (!aberto) setAberto(false);
+  }, []);
+  const lembrarAbertura = useCallback(
+    (aba: "third" | "community") => {
+      setAbaAoAbrir(aba);
+      setAberto(false);
+      onOpenChange?.(false);
+    },
+    [onOpenChange, setAbaAoAbrir],
+  );
+
+  // A lista fechou com a linha de uma publicada à vista (o Radix a tirou, com a gaveta ou sem): é a
+  // publicada que a linha mostrava que sai, e a listagem não espera a próxima abertura para não
+  // desenhá-la.
+  const descartarLinha = useCallback(
+    (codigoDaLinha?: string) => {
+      const alvo = publicadasRef.current.find((item) => item.figurinha.codigo === codigoDaLinha);
+      if (!alvo) return;
+      setPublicadas((atuais) => atuais.filter((item) => item !== alvo));
+      setUltima((atual) => (atual === alvo ? null : atual));
+      soltarEnderecoDoEnvio(alvo.preparo);
+    },
+    [publicadasRef, setPublicadas, setUltima],
+  );
+  // Se a gaveta publicou: a linha que ela abriu com (que a lista guardou ao abrir) sai só quando
+  // ela fecha sem publicar. A gaveta guarda as funções do antepassado de renderizações antigas,
+  // então o estado mora no ref.
+  const daGaveta = useRef({ publicou: false });
+  const publicouNaGaveta = useCallback(() => {
+    daGaveta.current.publicou = true;
+  }, []);
+  // Publicou algo, a publicação fica na lista; fechou com a linha vazia, o que sai é a linha da
+  // publicada anterior que ela estava mostrando.
+  const gavetaFechou = useCallback(
+    (linhaAoAbrir?: string) => {
+      if (linhaAoAbrir && !daGaveta.current.publicou) descartarLinha(linhaAoAbrir);
+      daGaveta.current.publicou = false;
+    },
+    [descartarLinha],
+  );
 
   return (
     <>
-      <EmotePickerDialogView
-        id={id}
-        open={aberto}
-        onOpenChange={(open) => {
-          setAberto(open);
-          onOpenChange?.(open);
-        }}
-        onSelect={(item) => escolher(item.code, caminhoCru(item))}
-        query={busca}
-        onQueryChange={setBusca}
-        tab={aba}
-        onTabChange={(value) => setAba(value as EmotePickerTab)}
-        tabs={abas}
-        items={itens}
-        localTab={mostrandoRecentes || mostrandoEnois}
-        loading={isLoading}
-        error={isError}
-        stale={isPlaceholderData}
-        total={data?.total ?? 0}
-        page={data?.page ?? 1}
-        totalPages={data?.totalPages ?? 1}
-        onPageChange={setPagina}
-      />
+      {/* Montada a cada abertura: a próxima começa do começo, na aba que a abertura pedir. */}
+      {aberto && (
+        <ListaDoSeletor
+          onAbertoMudou={aoAbertoMudou}
+          aoFecharGaveta={lembrarAbertura}
+          aoPublicarNaGaveta={publicouNaGaveta}
+          aoFecharAGaveta={gavetaFechou}
+          onSelect={onSelect}
+          onEnviar={onEnviar}
+          abaInicial={abaAoAbrir}
+          publicadas={publicadas}
+          aoEscolherPublicada={aoEscolherPublicada}
+          aoPublicar={aoPublicar}
+          linhaPublicada={linha}
+          onFormularioFechou={descartarLinha}
+          aoFechar={aoFechar}
+          protegido={protegido}
+        />
+      )}
+
+      {/* A caixa da lista cobre o botão, mas ele fica por baixo: fechada, é dele que se abre o
+          seletor de novo. */}
       <EmotePickerTriggerButton
-        id={id}
+        id={botaoId}
         trigger={<EmotePickerIcon />}
         label={texts.emotes.button}
-        onOpen={() => setAberto(true)}
+        onOpen={abrir}
       />
     </>
   );
 }
 
 export { EmotePickerIcon };
+
+/** O que o seletor guarda entre aberturas, com a cópia viva da lista de publicadas. */
+function useSeletorGuardado() {
+  const [publicadas, setPublicadas] = useState<PublicadaNoSeletor[]>([]);
+  // A publicada mais recente, para a linha do formulário desenhar o mesmo endereço da lista.
+  const [ultima, setUltima] = useState<PublicadaNoSeletor | null>(null);
+  // A mesma lista em ref, escrita na pintura: a gaveta e a lista guardam funções daqui de
+  // renderizações anteriores, e o que chega por elas é lido no ref, não no state capturado.
+  const publicadasRef = useRef<PublicadaNoSeletor[]>(publicadas);
+  useEffect(() => {
+    publicadasRef.current = publicadas;
+  }, [publicadas]);
+  const [abaAoAbrir, setAbaAoAbrir] = useState<"third" | "community">("third");
+  const botaoId = useId();
+  // Os setters e o ref são estáveis: entram para o lint, não mudam a função.
+  return useMemo(
+    () => ({
+      publicadas,
+      setPublicadas,
+      ultima,
+      setUltima,
+      publicadasRef,
+      abaAoAbrir,
+      setAbaAoAbrir,
+      botaoId,
+    }),
+    [publicadas, ultima, abaAoAbrir, botaoId],
+  );
+}

@@ -10,6 +10,7 @@ import { Button, Input, Textarea, useToast } from "@rede-enois/design-system/ui"
 import { BarChart3, Newspaper, Pencil, X } from "lucide-react";
 
 import { gamesApi } from "@/lib/api";
+import { randomUUID } from "@/lib/api-client";
 import { resolveCdnUrl } from "@/lib/api/media";
 import { requireAuth } from "@/lib/require-auth";
 import { useMediaUpload } from "@/lib/use-media-upload";
@@ -89,7 +90,11 @@ function StudioPanel() {
     if (!file) return;
     try {
       const uploader = kind === "avatar" ? avatarUpload : coverUpload;
-      const result = await uploader.upload(file, kind === "avatar" ? "AVATAR" : "BANNER");
+      const result = await uploader.upload(
+        file,
+        kind === "avatar" ? "AVATAR" : "BANNER",
+        randomUUID(),
+      );
       if (kind === "avatar") setAvatar(result.cdnUrl);
       else setCover(result.cdnUrl);
     } catch (error) {

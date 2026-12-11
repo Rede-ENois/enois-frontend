@@ -2,6 +2,7 @@ import {
   type ChangeEvent,
   type FormEvent,
   Fragment,
+  memo,
   useCallback,
   useEffect,
   useRef,
@@ -20,6 +21,9 @@ import type { CreatePostInput } from "@/types/application/feed/create-post-input
 import type { FeedPage } from "@/types/application/feed/feed-page";
 import type { FeedTab } from "@/types/application/feed/feed-tab";
 import type { PostView } from "@/types/application/feed/post-view";
+import type { ScheduledPostView } from "@/types/application/feed/scheduled-post-view";
+import type { ScheduledPlan } from "@/types/components/feed/scheduled-plan";
+import type { ScheduledPreviewView } from "@/types/components/feed/scheduled-preview-view";
 import type { ComposerActionProps } from "@/types/routes/feed/composer-action-props";
 import type { HomeTab } from "@/types/routes/feed/home-tab";
 import type { MediaItem } from "@/types/routes/feed/media-item";
@@ -56,12 +60,17 @@ import {
   PopoverContent,
   PopoverTrigger,
   PullIndicator,
+  Tabs,
+  TabsList,
+  TabsTrigger,
   useToast,
 } from "@rede-enois/design-system/ui";
 import {
+  AlertCircle,
   AlertTriangle,
   ArrowUp,
   BarChart3,
+  BookOpen,
   Briefcase,
   Calendar,
   CalendarClock,
@@ -69,24 +78,38 @@ import {
   ChevronRight,
   Clock,
   Code2,
+  Compass,
   EyeOff,
   FileText,
   Film,
+  Flame,
+  FolderGit2,
   GraduationCap,
+  HelpCircle,
   Image,
+  Layers,
+  Lightbulb,
   Loader2,
+  MessageSquare,
+  Newspaper,
   RefreshCw,
+  SlidersHorizontal,
+  Smile,
+  Sparkles,
+  Star,
   UserPlus,
   X,
 } from "lucide-react";
 
 import { authApi, corporateApi, eventsApi, feedApi, networkApi, profileApi } from "@/lib/api";
+import { randomUUID } from "@/lib/api-client";
 import { takeComposerFiles } from "@/lib/composer-handoff";
 import { dataHora, ingressoDeEvento, valorDeDataLocal } from "@/lib/date/format";
 import { canReachScroll, clearFeedScroll, readFeedScroll } from "@/lib/feed-scroll-restoration";
 import { captionRequired } from "@/lib/feed/caption-required";
 import { carriesCaughtUp, caughtUpOrder, useMarkFeedSeen } from "@/lib/feed/caught-up";
 import { composerExpanded as composerExpandedWith } from "@/lib/feed/composer-expanded";
+import { availableFeedPostTypes, resolveFeedPostType } from "@/lib/feed/composer-post-type";
 import { crossPostFailureMessage, crossPostsToCorporate } from "@/lib/feed/cross-post";
 import { useFeedArrivals } from "@/lib/feed/feed-arrivals";
 import { useFeedLiveRefresh } from "@/lib/feed/feed-live";
@@ -115,18 +138,31 @@ import { useMediaUpload } from "@/lib/use-media-upload";
 import { cn } from "@/lib/utils";
 
 import { AppContainer } from "@/components/app-container";
+import {
+  ScheduledPlanDialog,
+  ScheduledPostList,
+  ScheduledPreviewDialog,
+} from "@/components/design-system/scheduled-post-detail";
 import { SaciDuelBanner } from "@/components/events/saci-duel-banner";
 import { SaciSpot } from "@/components/events/saci-spot";
 import { CompanyPromptCard } from "@/components/feed/company-prompt-card";
 import { PostTypePicker } from "@/components/feed/post-type-picker";
 import { ProfessionalComposerNotice } from "@/components/feed/professional-composer-notice";
+import {
+  planIssues,
+  planView,
+  scheduledListPresenter,
+  scheduledPreviewView,
+} from "@/components/feed/scheduled-post-presenter";
 import { TodayGamesCard } from "@/components/games/today-games-card";
 import { HtmlEditor } from "@/components/html-editor";
 import { LinkedInSyncPrompt } from "@/components/linkedin-sync-prompt";
 import { MentionTextarea } from "@/components/mention-textarea";
 import { ConductLessonDialog } from "@/components/moderation/conduct-lesson-dialog";
 import { NightRestReminder } from "@/components/night-rest-reminder";
+import { PortfolioFeedEntry } from "@/components/portfolio/portfolio-feed-entry";
 import { PostCard } from "@/components/post-card";
+import { PdfAttachmentCard } from "@/components/post/pdf-attachment-card";
 import { PollComposer } from "@/components/post/poll-composer";
 import { ProfilePeek } from "@/components/profile/profile-peek";
 
@@ -151,6 +187,23 @@ const TAB_LABELS: Record<HomeTab, string> = {
   FUN: texts.feed.tabs.fun,
 };
 
+const TAB_ICONS: Record<HomeTab, typeof Layers> = {
+  ALL: Layers,
+  FOR_YOU: Compass,
+  UNSEEN: Clock,
+  TRENDING: Flame,
+  INTERACTED: MessageSquare,
+  CORPORATE: Briefcase,
+  FOLLOWING: Compass,
+  RECENT: MessageSquare,
+  PROJECTS: Layers,
+  NEWS: Layers,
+  TUTORIALS: Layers,
+  OPPORTUNITIES: Briefcase,
+  REVIEWS: MessageSquare,
+  FUN: Flame,
+};
+
 /** Tipos de post para o filtro do feed "Tudo". */
 const POST_TYPE_FILTERS = [
   { value: "", label: texts.feed.tabs.allTypes },
@@ -166,6 +219,21 @@ const POST_TYPE_FILTERS = [
   { value: "POLL", label: "Enquetes" },
   { value: "COMPLAINT", label: "Reclamações" },
 ] as const;
+
+const POST_TYPE_ICONS: Record<string, typeof Sparkles> = {
+  "": Sparkles,
+  INSIGHT: Lightbulb,
+  QUESTION: HelpCircle,
+  PROJECT: FolderGit2,
+  NEWS: Newspaper,
+  TUTORIAL: BookOpen,
+  OPPORTUNITY: Briefcase,
+  REVIEW: Star,
+  DIVERTIDO: Smile,
+  ARTICLE: FileText,
+  POLL: BarChart3,
+  COMPLAINT: AlertCircle,
+};
 
 export const Route = createFileRoute("/feed")({
   beforeLoad: requireAuth,
@@ -301,7 +369,7 @@ function useEvents(enabled: boolean) {
  * do topo, o React vê um tipo de elemento diferente ali e remonta o `PostCard`, perdendo estado
  * local (comentários abertos) sempre que uma publicação nova chega (issue #743).
  */
-export function FeedPostRow({
+export const FeedPostRow = memo(function FeedPostRow({
   post,
   index,
   feedTab,
@@ -317,7 +385,7 @@ export function FeedPostRow({
       <PostCard post={post} feedTab={feedTab} />
     </div>
   );
-}
+});
 
 // Exportada para o teste da guarda de duplo envio; a rota continua montando pelo Route.
 export function Home() {
@@ -354,7 +422,6 @@ export function Home() {
 
   // Dentro do corporativo o seletor volta para a aba social em que a pessoa estava.
   const otherFeed: HomeTab = professional ? lastSocialTab : "CORPORATE";
-  const [menuTipoFeed, setMenuTipoFeed] = useState(false);
   const [menuTopic, setMenuTopic] = useState(false);
   const [typeFilter, setTypeFilter] = useState("");
   const [questionStatus, setQuestionStatus] = useState<QuestionStatus>("all");
@@ -431,7 +498,9 @@ export function Home() {
   const [media, setMedia] = useState<MediaItem[]>([]);
   const mediaReady = media.every(
     (item) =>
-      item.type !== "image" || (item.moderationStatus === "allowed" && Boolean(item.mediaId)),
+      item.type !== "image" ||
+      item.file.type === "application/pdf" ||
+      (item.moderationStatus === "allowed" && Boolean(item.mediaId)),
   );
   const [mediaSpoiler, setMediaSpoiler] = useState(false);
   const [conductLessonOpen, setConductLessonOpen] = useState(false);
@@ -444,11 +513,17 @@ export function Home() {
   // Agendamento: o post fica na fila do backend e só entra no feed na hora marcada.
   const [schedulingOpen, setSchedulingOpen] = useState(false);
   const [scheduleAt, setScheduleAt] = useState("");
+  // Agendado aberto no detalhe (#1194) e a prévia em tela cheia.
+  const [scheduledDetail, setScheduledDetail] = useState<string | null>(null);
+  const [scheduledPreview, setScheduledPreview] = useState<ScheduledPreviewView | null>(null);
+  // A prévia do que vai ser agendado: o "Agendar" do diálogo chega com `scheduleConfirmRef`.
+  const [schedulePreviewOpen, setSchedulePreviewOpen] = useState(false);
+  const scheduleConfirmRef = useRef(false);
   const [showScrollTop, setShowScrollTop] = useState(false);
   // Publicar também no feed profissional (#723): a mesma publicação sai como BUSINESS assinada
   // pelo perfil profissional. A oferta só existe fora da interface profissional (lá tudo já vai
   // para o feed corporativo), com o perfil ativo, e para os tipos que pertencem aos dois feeds.
-  const [crossPost, setCrossPostState] = useState(true);
+  const [crossPost, setCrossPostState] = useState(false);
   const [crossPostError, setCrossPostError] = useState<string | null>(null);
   // Marcar a oferta tira o aviso de "sem perfil profissional": a próxima tentativa é nova.
   const setCrossPost = (v: boolean) => {
@@ -478,7 +553,9 @@ export function Home() {
     }
   }, [identity]);
 
-  const pageMode = postType === "PAGE";
+  const availableTypes = availableFeedPostTypes(identity);
+  const resolvedPostType = resolveFeedPostType(identity, postType);
+  const pageMode = resolvedPostType === "PAGE";
   // Qualquer trabalho em andamento mantém o compositor inteiro aberto (rascunho, mídia, tipo
   // diferente do de repouso). BUSINESS é o repouso da identidade profissional: contá-lo prendia
   // o compositor expandido para sempre e o launcher nunca aparecia.
@@ -486,19 +563,26 @@ export function Home() {
     open: composerOpen,
     draft,
     mediaCount: media.length,
-    postType,
+    postType: resolvedPostType,
   });
-  const articleMode = postType === "ARTICLE";
+  const articleMode = resolvedPostType === "ARTICLE";
   // Enquete: o campo de cima vira o título e as alternativas são o que se vota.
   const [pollOptions, setPollOptions] = useState<string[]>(["", ""]);
   const [pollMultipleChoice, setPollMultipleChoice] = useState(false);
   const [pollEndsAt, setPollEndsAt] = useState<string | undefined>(undefined);
-  const pollMode = postType === "POLL";
-  const availableTypes =
-    identity === "CORPORATE"
-      ? POST_TYPES.filter((option) => option.id === "BUSINESS")
-      : POST_TYPES.filter((option) => option.id !== "BUSINESS");
-  const currentType = availableTypes.find((option) => option.id === postType) ?? availableTypes[0];
+  const pollMode = resolvedPostType === "POLL";
+  // O plano que vai sair do compositor agora: é ele que a prévia confere antes do envio.
+  const scheduledPlan: ScheduledPlan = {
+    type: resolvedPostType,
+    draft,
+    pageHtml,
+    articleBody,
+    topic,
+    pollOptions: pollMode ? normalizePollOptions(pollOptions) : [],
+    mediaCount: media.length,
+  };
+  const currentType =
+    availableTypes.find((option) => option.id === resolvedPostType) ?? availableTypes[0];
   const fileRef = useRef<HTMLInputElement>(null);
   // Guarda de reentrada da publicação (ver `publishPost`): um ref, não estado — o segundo envio
   // precisa ser descartado na hora, sem esperar um novo render.
@@ -529,6 +613,11 @@ export function Home() {
     staleTime: 60_000,
   });
   const scheduledList = scheduledQuery.data ?? [];
+  // Tudo o que a lista desenha dos agendados vem pronto do presenter.
+  const scheduledViews = scheduledListPresenter(
+    scheduledList,
+    (scheduledPage: string) => scheduledPage,
+  );
 
   // Rascunho do compositor (V332): um por conta, em qualquer dispositivo. Salva sozinho
   // enquanto a pessoa escreve; publicar, agendar ou descartar apaga.
@@ -554,7 +643,7 @@ export function Home() {
       articleBody === "" &&
       normalizePollOptions(pollOptions).length === 0;
     if (!compositorIntacto) return;
-    setPostType(salvo.type as PostView["type"]);
+    setPostType(resolveFeedPostType(identity, salvo.type as PostView["type"]));
     setDraft(salvo.content ?? "");
     setPageHtml(salvo.pageHtml ?? "");
     setArticleBody(salvo.articleBody ?? "");
@@ -592,7 +681,7 @@ export function Home() {
         return;
       }
       saveDraftMutation.mutate({
-        type: postType,
+        type: resolvedPostType,
         content: pageMode ? "" : draft,
         ...(pageMode ? { pageHtml } : {}),
         ...(articleMode ? { articleBody } : {}),
@@ -656,6 +745,39 @@ export function Home() {
     onError: (error) => toast(error.message, "error"),
   });
 
+  const scheduleErrors = planIssues(scheduledPlan).filter(
+    (issue) => issue.level === "error",
+  ).length;
+  const scheduleForLabel = scheduleAt
+    ? texts.feed.composer.scheduledFor(dataHora(new Date(scheduleAt).toISOString()))
+    : "";
+
+  /**
+   * Trazer o agendado para o compositor (#1194): o texto, o tipo, a página/artigo e a enquete
+   * voltam aos campos como foram guardados; a fila solta o original e a pessoa agenda de novo.
+   */
+  const trazerAgendado = (agendado: ScheduledPostView) => {
+    const tipo = agendado.type as PostView["type"];
+    const disponivel = availableTypes.some((option) => option.id === tipo) ? tipo : "INSIGHT";
+    postTypeSelecionado.current = disponivel;
+    setPostType(disponivel);
+    setDraft(agendado.content ?? "");
+    setArticleBody(agendado.articleBody ?? "");
+    setPageHtml(agendado.pageHtml ?? "");
+    setPollOptions(
+      agendado.pollOptions && agendado.pollOptions.length > 0 ? agendado.pollOptions : ["", ""],
+    );
+    if (agendado.topic) setTopic(agendado.topic);
+    setCrossPost(false);
+    setScheduledDetail(null);
+    setComposerOpen(true);
+    if (tipo !== disponivel) toast(texts.feed.composer.tipoIndisponivel, "error");
+    if (!agendado.topic && !agendado.communityId)
+      toast(texts.feed.composer.agendadoSemAssunto, "error");
+    if ((agendado.mediaCount ?? 0) > 0) toast(texts.feed.composer.agendadoComAnexos, "error");
+    cancelScheduled.mutate(agendado.id);
+  };
+
   const schedulePublish = async () => {
     if (!mediaReady) return;
     const content = draft.trim();
@@ -665,6 +787,12 @@ export function Home() {
     const scheduledOptions = normalizePollOptions(pollOptions);
     if (pollMode && scheduledOptions.length < POLL_MIN_OPTIONS) return;
     if (!scheduleAt) return;
+    // Primeiro clique: a prévia. O segundo, já com ela à vista, agenda de verdade.
+    if (!scheduleConfirmRef.current) {
+      setSchedulePreviewOpen(true);
+      return;
+    }
+    setSchedulePreviewOpen(false);
 
     setPublishError(null);
     try {
@@ -679,7 +807,7 @@ export function Home() {
         });
       }
       await schedulePost.mutateAsync({
-        type: postType,
+        type: resolvedPostType,
         content: pageMode ? "" : finalContent,
         mediaIds,
         mediaSpoiler,
@@ -705,6 +833,8 @@ export function Home() {
       setPollOptions(["", ""]);
       setScheduleAt("");
       setSchedulingOpen(false);
+      scheduleConfirmRef.current = false;
+      setSchedulePreviewOpen(false);
       // Agendou: o rascunho não tem mais o que guardar.
       setRascunhoSalvoEm(null);
       void feedApi.discardDraft().catch(() => {});
@@ -719,9 +849,11 @@ export function Home() {
   /**
    * Depois de publicar de fato: se a publicação foi ao feed profissional, a lista corporativa na
    * tela também confere a primeira página (o refresh da publicação cobre o feed em que ela está).
+   * A oferta do LinkedIn é da identidade profissional — replicada, o post social conta com ela
+   * desde que o servidor espelhe (#1248: o espelho depende do conteúdo, que aqui já existe).
    */
-  const handlePublished = async (postId: string | null, corporate: boolean) => {
-    if (!corporate) return;
+  const handlePublished = async (postId: string | null, corporate: boolean, replicated = false) => {
+    if (!corporate && !replicated) return;
     try {
       const linked = await authApi.oauthProviders();
       if (postId && linked.some((l) => l.provider === "LINKEDIN")) {
@@ -730,6 +862,7 @@ export function Home() {
     } catch {
       // sem a checagem, simplesmente não oferta — a publicação no énois já aconteceu
     }
+    if (!corporate) return;
     const key = feedQueryKey("CORPORATE", undefined, undefined);
     void queryClient.invalidateQueries({ queryKey: key });
   };
@@ -753,9 +886,11 @@ export function Home() {
     publishingRef.current = true;
     const formData = new FormData(event.currentTarget);
     setPublishError(null);
-    // Publicação replicada sai como BUSINESS: é o tipo que o perfil profissional assina e o que
-    // o feed corporativo lista (#723).
-    const replicada = crossPostsToCorporate(postType, crossPost);
+    // Publicação replicada sai no tipo escolhido, no feed social, e o servidor cria o espelho
+    // BUSINESS no feed profissional (#723, #1248): mandar BUSINESS daqui publicava só no
+    // profissional e nada aparecia no perfil social. É "vai replicar", não "pediu replicar": o
+    // tipo muda sem zerar a oferta, e o LinkedIn só se oferece para o que de fato foi espelhado.
+    const replicada = crossPostAvailable && crossPostByType && crossPost;
     try {
       let mediaIds: string[] = [];
       if (!pageMode && media.length > 0) {
@@ -763,7 +898,7 @@ export function Home() {
       }
       const result = await createPost.mutateAsync({
         content: pageMode ? "" : content,
-        type: replicada ? "BUSINESS" : postType,
+        type: resolvedPostType,
         mediaIds,
         mediaSpoiler,
         ...(pageMode ? { pageHtml } : {}),
@@ -772,6 +907,7 @@ export function Home() {
         mentionedUserIds: pageMode ? [] : mentionedUserIds,
         topic,
         website: String(formData.get("website") ?? ""),
+        ...(replicada ? { alsoCorporate: true } : {}),
       });
       if (result.failure !== null) {
         throw result.failure;
@@ -790,7 +926,7 @@ export function Home() {
       // Publicou: o rascunho não tem mais o que guardar.
       setRascunhoSalvoEm(null);
       void feedApi.discardDraft().catch(() => {});
-      void handlePublished(created?.id ?? null, postType === "BUSINESS" || replicada);
+      void handlePublished(created?.id ?? null, postType === "BUSINESS", replicada);
     } catch (err) {
       // Replicar sem perfil profissional ativo: a oferta desmarcou (o post segue no feed social
       // ao enviar de novo); qualquer outro erro fica na mensagem da publicação.
@@ -813,14 +949,15 @@ export function Home() {
     for (const file of files) {
       const isVideo = file.type.startsWith("video/");
       const isImage = file.type.startsWith("image/");
-      if (!isVideo && !isImage) continue;
+      const isPdf = file.type === "application/pdf";
+      if (!isVideo && !isImage && !isPdf) continue;
 
       const hasExistingImages = media.some((m) => m.type === "image");
       const hasExistingVideo = media.some((m) => m.type === "video");
 
       if (isVideo && (hasExistingImages || hasExistingVideo || media.length >= 1)) break;
-      if (isImage && hasExistingVideo) break;
-      if (isImage && media.length >= 4) break;
+      if ((isImage || isPdf) && hasExistingVideo) break;
+      if ((isImage || isPdf) && media.length >= 4) break;
 
       const preview = URL.createObjectURL(file);
       const item: MediaItem = {
@@ -832,7 +969,7 @@ export function Home() {
       setMedia((prev) => [...prev, item]);
       if (isImage) {
         void upload
-          .upload(file, "POST_IMAGE")
+          .upload(file, "POST_IMAGE", randomUUID())
           .then((result) =>
             setMedia((current) =>
               current.map((entry) =>
@@ -931,7 +1068,16 @@ export function Home() {
   );
 
   useEffect(() => {
-    const updateScrollTopVisibility = () => setShowScrollTop(window.scrollY > 400);
+    let ticking = false;
+    const updateScrollTopVisibility = () => {
+      if (!ticking) {
+        window.requestAnimationFrame(() => {
+          setShowScrollTop(window.scrollY > 400);
+          ticking = false;
+        });
+        ticking = true;
+      }
+    };
 
     updateScrollTopVisibility();
     window.addEventListener("scroll", updateScrollTopVisibility, { passive: true });
@@ -1021,7 +1167,7 @@ export function Home() {
             <input
               ref={fileRef}
               type="file"
-              accept="image/*,video/*"
+              accept="image/*,video/*,application/pdf"
               multiple
               className="hidden"
               onChange={handleMediaSelect}
@@ -1204,11 +1350,19 @@ export function Home() {
                               active={mediaSpoiler}
                               label={texts.posts.mediaSpoiler.badge}
                             >
-                              <img
-                                src={previewUrl}
-                                alt=""
-                                className={`h-48 w-full object-cover bg-surface-1 ${item.moderationStatus === "prohibited" ? "scale-105 blur-lg" : ""}`}
-                              />
+                              {item.file.type === "application/pdf" && previewUrl ? (
+                                <PdfAttachmentCard
+                                  url={previewUrl}
+                                  title={item.file.name}
+                                  file={item.file}
+                                />
+                              ) : (
+                                <img
+                                  src={previewUrl}
+                                  alt=""
+                                  className={`h-48 w-full object-cover bg-surface-1 ${item.moderationStatus === "prohibited" ? "scale-105 blur-lg" : ""}`}
+                                />
+                              )}
                             </SpoilerPreview>
 
                             {item.moderationStatus === "prohibited" && (
@@ -1352,7 +1506,7 @@ export function Home() {
                   <div>
                     <PostTypePicker
                       options={availableTypes}
-                      value={postType}
+                      value={resolvedPostType}
                       onChange={(id) => setPostType(id as PostView["type"])}
                     />
 
@@ -1540,118 +1694,95 @@ export function Home() {
             </form>
           )}
 
+          {/* Prévia antes de agendar e a fila (#1194): o que vai ao ar, a conferência e o detalhe. */}
+          <ScheduledPlanDialog
+            open={schedulePreviewOpen}
+            onOpenChange={setSchedulePreviewOpen}
+            view={planView(scheduledPlan, scheduleForLabel)}
+            scheduledFor={scheduleForLabel}
+            errors={scheduleErrors}
+            pending={schedulePost.isPending}
+            onBack={() => {
+              scheduleConfirmRef.current = false;
+              setSchedulePreviewOpen(false);
+            }}
+            onConfirm={() => {
+              scheduleConfirmRef.current = true;
+              void schedulePublish();
+            }}
+          />
+
+          {scheduledPreview && (
+            <ScheduledPreviewDialog
+              view={scheduledPreview}
+              onClose={() => setScheduledPreview(null)}
+            />
+          )}
+
           {scheduledList.length > 0 && (
-            <section className="surface-card p-4">
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-text-strong">
-                <CalendarClock className="h-4 w-4 text-primary" />
-
-                <>{texts.feed.composer.scheduledTitle(scheduledList.length)}</>
-              </h2>
-
-              <ul className="mt-2 space-y-2">
-                {scheduledList.map((agendado) => (
-                  <li
-                    key={agendado.id}
-                    className="flex items-start justify-between gap-2 rounded-xl bg-surface-1 px-3 py-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm text-text-strong">
-                        {agendado.content ||
-                          (agendado.pageHtml ? texts.feed.composer.scheduledPage : agendado.type)}
-                      </p>
-
-                      <p className="text-xs text-text-subtle">
-                        {texts.feed.composer.scheduledFor(dataHora(agendado.scheduledAt))}
-                        {agendado.lastError ? ` · ${agendado.lastError}` : ""}
-                      </p>
-                    </div>
-
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      className="rounded-full"
-                      title={texts.feed.composer.scheduleCancel}
-                      aria-label={texts.feed.composer.scheduleCancel}
-                      disabled={cancelScheduled.isPending}
-                      onClick={() => cancelScheduled.mutate(agendado.id)}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <ScheduledPostList
+              views={scheduledViews}
+              openId={scheduledDetail}
+              canceling={cancelScheduled.isPending}
+              onToggle={(id) => setScheduledDetail((atual) => (atual === id ? null : id))}
+              onCancel={(id) => cancelScheduled.mutate(id)}
+              onEdit={(view) => {
+                const agendado = scheduledList.find((item) => item.id === view.key);
+                if (agendado) trazerAgendado(agendado);
+              }}
+              onPreview={(view) => {
+                const agendado = scheduledList.find((item) => item.id === view.key);
+                if (agendado)
+                  setScheduledPreview(
+                    scheduledPreviewView(agendado, (scheduledPage: string) => scheduledPage),
+                  );
+              }}
+            />
           )}
 
-          {/* Tipo de feed: as opcoes ficam recolhidas atras do botao (sao muitas e ocupavam
-              tres linhas na tela). A legenda diz do que se trata; o botao mostra o que esta
-              escolhido e abre a lista. A lista traz as duas familias — o corporativo na social e a
-              aba social na profissional —, porque o feed profissional só era alcançado pelo
-              perfil (#723). */}
           {professional && (
-            <h2 className="text-sm font-medium text-text-strong">{texts.feed.tabs.corporate}</h2>
+            <h2 className="text-sm font-semibold text-text-strong">{texts.feed.tabs.corporate}</h2>
           )}
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-normal text-text-subtle">{texts.feed.tabs.type}</span>
 
-            <Popover open={menuTipoFeed} onOpenChange={setMenuTipoFeed}>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={texts.feed.tabs.openList}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-border-soft bg-surface-card px-3 py-1.5 text-sm font-normal text-text-strong transition hover:border-primary hover:text-primary"
-                >
-                  {TAB_LABELS[tab]}
+          <Tabs value={tab} onValueChange={(val) => setTab(val as HomeTab)}>
+            <TabsList>
+              {HOME_TABS.map((opcao) => {
+                const Icon = TAB_ICONS[opcao] ?? Layers;
+                const label =
+                  opcao === "CORPORATE" && !professional
+                    ? texts.feed.tabs.corporate
+                    : (TAB_LABELS[opcao] ?? opcao);
 
-                  <ChevronDown className="h-3.5 w-3.5 text-text-subtle" />
-                </button>
-              </PopoverTrigger>
+                return (
+                  <TabsTrigger key={opcao} value={opcao}>
+                    <Icon size={16} aria-hidden="true" />
 
-              <PopoverContent align="start" className="w-56 p-1">
-                <div className="flex max-h-80 flex-col gap-0.5 overflow-y-auto">
-                  {HOME_TABS.map((opcao) => (
-                    <button
-                      key={opcao}
-                      type="button"
-                      onClick={() => {
-                        setTab(opcao);
-                        setMenuTipoFeed(false);
-                      }}
-                      aria-pressed={opcao === tab}
-                      className={cn(
-                        "rounded-lg px-3 py-2 text-left text-sm font-normal transition",
-                        opcao === tab
-                          ? "bg-primary-soft text-primary"
-                          : "text-text-subtle hover:bg-surface-2 hover:text-text-strong",
-                      )}
-                    >
-                      {opcao === "CORPORATE" && !professional
-                        ? texts.feed.tabs.corporateHint
-                        : TAB_LABELS[opcao]}
-                    </button>
-                  ))}
-                </div>
-              </PopoverContent>
-            </Popover>
-          </div>
+                    <>{label}</>
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
+          </Tabs>
 
           {tab === "ALL" && (
-            /* Doze tipos em `flex-wrap` ocupavam QUATRO linhas no celular antes de qualquer
-               post — a primeira dobra era so filtro. O PillRow rola para o lado (o mesmo gesto
-               dos filtros do feed), ocupa UMA linha e nada fica cortado nem escondido: os
-               tipos continuam todos alcancaveis. */
-            <PillRow label={texts.feed.tabs.type} className="pb-2">
-              {POST_TYPE_FILTERS.map((f) => (
-                <Pill
-                  key={f.value}
-                  size="sm"
-                  active={typeFilter === f.value}
-                  onClick={() => setTypeFilter(f.value)}
-                >
-                  <>{f.label}</>
-                </Pill>
-              ))}
+            <PillRow label={texts.feed.tabs.type}>
+              {POST_TYPE_FILTERS.map((f) => {
+                const Icon = POST_TYPE_ICONS[f.value] ?? Sparkles;
+                const active = typeFilter === f.value;
+
+                return (
+                  <Pill
+                    key={f.value}
+                    size="sm"
+                    active={active}
+                    onClick={() => setTypeFilter(f.value)}
+                  >
+                    <Icon size={14} aria-hidden="true" />
+
+                    <>{f.label}</>
+                  </Pill>
+                );
+              })}
             </PillRow>
           )}
 
@@ -1701,13 +1832,31 @@ export function Home() {
 
             <div className="space-y-4">
               {!feedLoading &&
-                feedPosts.map((p, index) => (
-                  <Fragment key={p.id}>
-                    {index === caughtUpAt && <CaughtUpDivider />}
+                feedPosts.map((p, index) => {
+                  const row = (
+                    <Fragment key={p.id}>
+                      {index === caughtUpAt && <CaughtUpDivider />}
 
-                    <FeedPostRow post={p} index={index} feedTab={tab} firstPostRef={firstPostRef} />
-                  </Fragment>
-                ))}
+                      <FeedPostRow
+                        post={p}
+                        index={index}
+                        feedTab={tab}
+                        firstPostRef={firstPostRef}
+                      />
+                    </Fragment>
+                  );
+
+                  // A entrada do feed principal, logo depois do compositor: a vitrine de quem está
+                  // lendo, ou o convite para montar a dela, antes de qualquer publicação.
+                  return tab === "FOR_YOU" && index === 0 ? (
+                    <Fragment key={`portfolio-${p.id}`}>
+                      <PortfolioFeedEntry />
+                      {row}
+                    </Fragment>
+                  ) : (
+                    row
+                  );
+                })}
 
               {!feedLoading && feedPosts.length === 0 && (
                 <EmptyState

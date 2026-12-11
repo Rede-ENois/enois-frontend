@@ -3,9 +3,9 @@ import { texts } from "@/texts";
 import { ApiError } from "@/lib/api-client";
 
 /**
- * Tipos que uma conta pessoal pode mandar também para o feed profissional (#723, item 3). A
- * publicação continua sendo uma só: quem a assina passa a ser o perfil profissional do autor, e o
- * feed corporativo lista estas publicações junto das BUSINESS.
+ * Tipos que uma conta pessoal pode mandar também para o feed profissional (#723 / #1248).
+ * Com `alsoCorporate`, o backend mantém o post social e cria uma cópia BUSINESS assinada pelo
+ * perfil profissional (duas publicações; a social não some do perfil pessoal).
  */
 export const FEED_CROSS_POST_TYPES = ["INSIGHT", "PROJECT", "OPPORTUNITY", "TUTORIAL", "ARTICLE"];
 

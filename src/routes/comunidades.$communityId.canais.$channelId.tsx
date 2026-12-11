@@ -83,15 +83,27 @@ function ChannelPage() {
       if (media.length >= 4) break;
 
       const preview = URL.createObjectURL(file);
-      const item: MediaItem = { type: "image", file, preview, moderationStatus: "checking" };
+      const attachment = crypto.randomUUID();
+      const item: MediaItem = {
+        type: "image",
+        file,
+        preview,
+        attachment,
+        moderationStatus: "checking",
+      };
       setMedia((prev) => [...prev, item]);
       void upload
-        .upload(file, "POST_IMAGE")
+        .upload(file, "POST_IMAGE", attachment)
         .then((result) =>
           setMedia((current) =>
             current.map((entry) =>
               entry.preview === preview
-                ? { ...entry, mediaId: result.mediaId, moderationStatus: "allowed" }
+                ? {
+                    ...entry,
+                    mediaId: result.mediaId,
+                    // O envio terminou: o que resta é o servidor conferindo a imagem.
+                    moderationStatus: "allowed",
+                  }
                 : entry,
             ),
           ),
@@ -230,23 +242,21 @@ function ChannelPage() {
               className="resize-y rounded-2xl border-border bg-muted/40"
             />
             <ComposerMediaPicker
-              items={media.flatMap((item) => {
+              items={media.map((item) => {
                 // A prévia só vira `src` depois de conferida como `blob:`; o que não passa
-                // simplesmente não é desenhado.
-                const preview = mediaPreviewUrl(item.preview);
-                return preview
-                  ? [
-                      {
-                        preview,
-                        status:
-                          item.moderationStatus === "checking"
-                            ? "checking"
-                            : item.moderationStatus === "prohibited"
-                              ? "prohibited"
-                              : "allowed",
-                      } as const,
-                    ]
-                  : [];
+                // simplesmente não é desenhado, e a pílula mantém o lugar e o remover (#1144).
+                const preview = mediaPreviewUrl(item.preview) ?? null;
+                return {
+                  id: item.attachment,
+                  preview,
+                  status:
+                    item.moderationStatus === "checking"
+                      ? "checking"
+                      : item.moderationStatus === "prohibited"
+                        ? "prohibited"
+                        : "allowed",
+                  transport: item.attachment ? upload.transports[item.attachment] : undefined,
+                };
               })}
               onFiles={addMediaFiles}
               onRemove={removeMedia}

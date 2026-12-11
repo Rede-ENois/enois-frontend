@@ -99,6 +99,26 @@ describe("key-manager", () => {
   );
 
   it(
+    "syncKeysOnLogin não gera par novo por cima de um par local quando o servidor está sem keypair",
+    async () => {
+      const { syncKeysOnLogin, getLocalPublicKey } = await import("./key-manager");
+
+      // O aparelho tem um par que abre o que chegou cifrado para ele; o servidor nunca recebeu.
+      const local = await generateKeypair();
+      store.set("my-public-key", await exportPublicKey(local.publicKey));
+      store.set("my-private-key", await exportPrivateKey(local.privateKey));
+      myKeypair.mockRejectedValue(new Error("404"));
+
+      await syncKeysOnLogin("senha");
+
+      // Gerar outro no login jogaria fora a privada e as mensagens antigas ficariam ilegíveis.
+      expect(uploadKeypair).not.toHaveBeenCalled();
+      expect(await getLocalPublicKey()).toBe(await exportPublicKey(local.publicKey));
+    },
+    TEMPO_CRIPTO,
+  );
+
+  it(
     "restoreFromBackup downloads and decrypts the keypair",
     async () => {
       const { restoreFromBackup, getLocalPrivateKey, getLocalPublicKey } =

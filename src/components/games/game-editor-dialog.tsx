@@ -12,6 +12,7 @@ import {
 import { useToast } from "@rede-enois/design-system/ui";
 
 import { gamesApi } from "@/lib/api";
+import { randomUUID } from "@/lib/api-client";
 import { useMediaUpload } from "@/lib/use-media-upload";
 
 /**
@@ -90,7 +91,11 @@ export function GameEditorDialog({
 
   async function uploadImage(kind: GameImageKind, file: File): Promise<string | null> {
     try {
-      const result = await uploader.upload(file, kind === "icon" ? "GAME_ICON" : "GAME_BANNER");
+      const result = await uploader.upload(
+        file,
+        kind === "icon" ? "GAME_ICON" : "GAME_BANNER",
+        randomUUID(),
+      );
       return result.cdnUrl;
     } catch (error) {
       toast(error instanceof Error ? error.message : texts.games.panel.uploadError, "error");

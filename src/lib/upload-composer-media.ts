@@ -8,7 +8,9 @@ export async function uploadComposerMedia(
   uploadAll: (files: UploadInput[]) => Promise<UploadResult[]>,
 ): Promise<string[]> {
   const pending = media.filter((item) => !item.mediaId);
-  const uploaded = pending.length ? await uploadAll(pending.map(({ file }) => ({ file }))) : [];
+  const uploaded = pending.length
+    ? await uploadAll(pending.map(({ file, attachment }) => ({ file, attachment })))
+    : [];
   if (uploaded.length !== pending.length) {
     throw new Error("O envio não retornou todos os arquivos selecionados.");
   }
