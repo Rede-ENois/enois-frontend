@@ -160,9 +160,12 @@ export function DailyBlocks() {
         setSyncError("Falha de conexão ao sincronizar com o servidor. O jogo foi pausado.");
         return;
       }
+      // Recusa fora da lista: o servidor não tem a jogada, e a tela não pode seguir aceitando
+      // teclas num tabuleiro que ele recusou (o `syncError` pausa o relógio).
       queueRef.current = [];
+      finishingRef.current = false;
       setSyncError(error instanceof Error ? error.message : "Não foi possível registrar a ação.");
-      void resync();
+      endLocal();
     }
   }
   pumpRef.current = pump;
