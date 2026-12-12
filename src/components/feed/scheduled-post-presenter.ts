@@ -48,7 +48,8 @@ export function scheduledIssues(agendado: ScheduledPostView): ScheduledIssue[] {
   if (agendado.pageHtml) {
     issues.push(...pageIssues(agendado.pageHtml));
   }
-  if (!agendado.communityId && !agendado.topic) {
+  // O assunto é regra do feed (comunidade ou tópico); o post do blog não tem nenhum dos dois.
+  if (agendado.type !== "BLOG" && !agendado.communityId && !agendado.topic) {
     issues.push({ level: "error", text: "O agendado não tem assunto." });
   }
   if (agendado.type === "ARTICLE" && !agendado.articleBody?.trim()) {

@@ -38,6 +38,8 @@ import { HtmlEditor } from "@/components/html-editor";
 import { MentionTextarea } from "@/components/mention-textarea";
 import { RichText } from "@/components/post/rich-text";
 
+import { ScheduledBlogPosts } from "./scheduled-blog-posts";
+
 /**
  * Escrever ou editar um post do blog, em tela cheia (`/blog/post/new` e `/blog/post/{id}`).
  * Com `post` é edição (preenche e salva por cima); sem ele publica um post novo. Dois formatos: "Texto" (markdown simples, com barra e prévia) e "HTML/CSS" (editor
@@ -207,6 +209,19 @@ export function BlogPostEditor({
     onError: (err) => setError(err instanceof Error ? err.message : texts.blog.editor.error),
   });
 
+  /**
+   * O agendado de volta ao editor ("Trazer para o editor"): o mesmo formulário, agora com o que
+   * estava na fila. O rascunho que já existia fica como está — ele é sobrescrito na próxima
+   * gravação automática com este texto.
+   */
+  const trazerAgendado = (agendado: { title: string; body: string; format: string }) => {
+    setTitle(agendado.title);
+    setBody(agendado.body);
+    setFormat(agendado.format === "HTML" ? "HTML" : "MARKDOWN");
+    setScheduleOpen(false);
+    setScheduleAt("");
+  };
+
   /** Agenda o post (só texto): o backend guarda título, corpo e formato e publica na hora marcada. */
   const schedule = useMutation({
     mutationFn: () =>
@@ -317,6 +332,8 @@ export function BlogPostEditor({
         <Link to="/blogs">{texts.blog.title}</Link>
 
         <PageHeader title={post ? texts.blog.editor.editPost : texts.blog.newPost} />
+
+        {!post && <ScheduledBlogPosts onBringBack={trazerAgendado} />}
 
         {!post && (title || body) && draftSaved !== null && (
           <MetaLine>

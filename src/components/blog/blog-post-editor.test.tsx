@@ -28,6 +28,8 @@ vi.mock("@/lib/use-auth", () => ({
 vi.mock("@/components/app-container", () => ({
   AppContainer: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
+// A fila do agendamento fica fora daqui: o teste não fala com a rede.
+vi.mock("./scheduled-blog-posts", () => ({ ScheduledBlogPosts: () => null }));
 vi.mock("@rede-enois/design-system/ui", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@rede-enois/design-system/ui")>();
   return { ...actual, useToast: () => ({ toast: vi.fn() }) };

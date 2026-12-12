@@ -50,6 +50,9 @@ export function ScheduledPlanDialog(props: {
 /**
  * A fila de agendados (#1194): a linha mostra o resumo e o horário, "Detalhes" abre a conferência
  * do que o servidor guardou, o X cancela e o "Trazer para o compositor" devolve o texto.
+ *
+ * A mesma fila serve o blog (#1195). Sem `onPreview` não há detalhe: a conferência é do
+ * composer, e o "Trazer para o compositor" ali devolve o texto ao editor do blog.
  */
 export function ScheduledPostList(props: {
   views: ScheduledDetailsView[];
@@ -57,8 +60,8 @@ export function ScheduledPostList(props: {
   canceling: boolean;
   onToggle: (id: string) => void;
   onCancel: (id: string) => void;
-  onEdit: (view: ScheduledDetailsView) => void;
-  onPreview: (view: ScheduledDetailsView) => void;
+  onEdit?: (view: ScheduledDetailsView) => void;
+  onPreview?: (view: ScheduledDetailsView) => void;
 }) {
   const { views } = props;
   return (
@@ -71,7 +74,7 @@ export function ScheduledPostList(props: {
 
       <ul className="mt-2 space-y-2">
         {views.map((view) => {
-          const aberto = view.key === props.openId;
+          const aberto = view.key === props.openId && !!props.onPreview;
           return (
             <li key={view.key} className="rounded-xl bg-surface-1 px-3 py-2">
               <div className="flex items-start justify-between gap-2">
@@ -85,19 +88,31 @@ export function ScheduledPostList(props: {
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    className="rounded-full"
-                    aria-expanded={aberto}
-                    onClick={() => props.onToggle(view.key)}
-                  >
-                    {aberto
-                      ? texts.feed.composer.scheduledHide
-                      : texts.feed.composer.scheduledDetails}
-                  </Button>
-
+                  {props.onEdit && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="rounded-full"
+                      onClick={() => props.onEdit?.(view)}
+                    >
+                      {texts.feed.composer.scheduledEdit}
+                    </Button>
+                  )}
+                  {props.onPreview && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="rounded-full"
+                      aria-expanded={aberto}
+                      onClick={() => props.onToggle(view.key)}
+                    >
+                      {aberto
+                        ? texts.feed.composer.scheduledHide
+                        : texts.feed.composer.scheduledDetails}
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     size="sm"
@@ -117,9 +132,9 @@ export function ScheduledPostList(props: {
                 <ScheduledPostDetails
                   view={view}
                   canceling={props.canceling}
-                  onPreview={() => props.onPreview(view)}
+                  onPreview={() => props.onPreview?.(view)}
                   onCancel={() => props.onCancel(view.key)}
-                  onEdit={() => props.onEdit(view)}
+                  onEdit={() => props.onEdit?.(view)}
                 />
               )}
             </li>

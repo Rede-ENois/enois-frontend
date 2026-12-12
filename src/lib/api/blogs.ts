@@ -50,8 +50,6 @@ export const blogsApi = {
     scheduledAt: string;
   }) => api.post<ScheduledBlogPost>("/blogs/me/posts/scheduled", data),
 
-  scheduledPosts: () => api.get<ScheduledBlogPost[]>("/blogs/me/posts/scheduled"),
-
   removePost: (postId: string) =>
     api.delete<StatusResponse>(`/blogs/me/posts/${encodeURIComponent(postId)}`),
 
