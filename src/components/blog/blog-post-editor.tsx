@@ -23,6 +23,7 @@ import { blogsApi } from "@/lib/api/blogs";
 import { feedApi } from "@/lib/api/feed";
 import { mediaApi } from "@/lib/api/media";
 import { getCurrentUserId } from "@/lib/current-user";
+import { valorDeDataLocal } from "@/lib/date/format";
 import { refreshFeedFirstPage } from "@/lib/feed/post-query-cache";
 import {
   BLOG_POST_MEDIA_LIMIT,
@@ -68,6 +69,12 @@ export function BlogPostEditor({
     })),
   );
   const [mediaError, setMediaError] = useState<string | null>(null);
+  // O post novo pode ir para o ar na hora marcada em vez de agora (só na criação, como o composer).
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [scheduleAt, setScheduleAt] = useState("");
+  // Piso do seletor: agora + 1 min. Olha o relógio só ao abrir o agendamento (na renderização o
+  // React proíbe) e congela; o backend recusa de todo jeito hora que já passou.
+  const [minScheduleAt, setMinScheduleAt] = useState("");
   // O seletor de arquivo é nativo (o DS não tem campo de arquivo): o clique vem do botão dele.
   const filePicker = useRef<HTMLInputElement>(null);
   const upload = useMediaUpload();
@@ -200,8 +207,42 @@ export function BlogPostEditor({
     onError: (err) => setError(err instanceof Error ? err.message : texts.blog.editor.error),
   });
 
+  /** Agenda o post (só texto): o backend guarda título, corpo e formato e publica na hora marcada. */
+  const schedule = useMutation({
+    mutationFn: () =>
+      blogsApi.schedulePost({
+        title,
+        body,
+        format,
+        notifySubscribers: avisar,
+        scheduledAt: new Date(scheduleAt).toISOString(),
+      }),
+    onSuccess: async () => {
+      if (draftId) {
+        try {
+          await feedApi.discardDraftById(draftId);
+        } catch {
+          // O agendamento já foi concluído mesmo se o descarte do rascunho falhar.
+        }
+      }
+      queryClient.invalidateQueries({ queryKey: ["blog"] });
+      queryClient.invalidateQueries({ queryKey: ["blogs"] });
+      toast(texts.blog.editor.scheduled);
+      const mine = await blogsApi.mine().catch(() => null);
+      if (mine) {
+        navigate({ to: "/blog/$username", params: { username: mine.slug } });
+      } else {
+        navigate({ to: "/blogs" });
+      }
+    },
+    onError: (err) => setError(err instanceof Error ? err.message : texts.blog.editor.error),
+  });
+
+  const busy = publish.isPending || schedule.isPending;
   const canPublish =
-    title.trim().length > 0 && body.trim().length > 0 && !publish.isPending && !pendingAttachments;
+    title.trim().length > 0 && body.trim().length > 0 && !busy && !pendingAttachments;
+  const canSchedule =
+    canPublish && attachments.length === 0 && scheduleAt.length > 0 && scheduleAt >= minScheduleAt;
 
   /**
    * Sobe UM anexo. O `uploadAll` para no primeiro arquivo que falha e perde a referência do que já
@@ -347,7 +388,9 @@ export function BlogPostEditor({
             />
           )}
 
-          <div className="space-y-2">
+          {/* O agendamento guarda o texto: com anexo na tela, o envio marcado não teria como
+              levá-lo junto sem prometer o que a hora marcada não entrega. */}
+          <div className={scheduleOpen ? "hidden space-y-2" : "space-y-2"}>
             <MetaLine>{`${texts.blog.editor.mediaTitle} · ${texts.blog.editor.mediaHint}`}</MetaLine>
 
             {/* A lista é de Pills: cada anexo é o próprio controle — o enviado sai por um clique
@@ -424,6 +467,20 @@ export function BlogPostEditor({
             </Select>
           )}
 
+          {!post && scheduleOpen && (
+            <>
+              <Label htmlFor="blog-schedule-at">{texts.blog.editor.scheduleDate}</Label>
+
+              <Input
+                id="blog-schedule-at"
+                type="datetime-local"
+                value={scheduleAt}
+                min={minScheduleAt}
+                onChange={(event) => setScheduleAt(event.target.value)}
+              />
+            </>
+          )}
+
           {error && <p className="text-xs text-destructive">{error}</p>}
 
           <div className="flex justify-end gap-2">
@@ -433,13 +490,46 @@ export function BlogPostEditor({
               </Button>
             </Link>
 
-            <Button size="sm" onClick={() => publish.mutate()} disabled={!canPublish}>
-              {publish.isPending
-                ? texts.common.publishing
-                : post
-                  ? texts.blog.editor.savePost
-                  : texts.blog.editor.publish}
-            </Button>
+            {!post && scheduleOpen ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setScheduleOpen(false)}
+                disabled={schedule.isPending}
+              >
+                {texts.blog.editor.scheduleBack}
+              </Button>
+            ) : (
+              !post && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setMinScheduleAt(valorDeDataLocal(Date.now() + 60_000));
+                    setScheduleOpen(true);
+                  }}
+                  disabled={busy}
+                >
+                  {texts.blog.editor.schedule}
+                </Button>
+              )
+            )}
+
+            {!post && scheduleOpen ? (
+              <Button size="sm" onClick={() => schedule.mutate()} disabled={!canSchedule}>
+                {schedule.isPending
+                  ? texts.blog.editor.scheduling
+                  : texts.blog.editor.scheduleAction}
+              </Button>
+            ) : (
+              <Button size="sm" onClick={() => publish.mutate()} disabled={!canPublish}>
+                {publish.isPending
+                  ? texts.common.publishing
+                  : post
+                    ? texts.blog.editor.savePost
+                    : texts.blog.editor.publish}
+              </Button>
+            )}
           </div>
         </div>
       </div>
