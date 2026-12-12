@@ -22,6 +22,7 @@ export function conversationPeer(
     };
   }
   return {
+    // A moldura é do avatar que o chat desenha, como no perfil e no feed (#1325).
     peer: otherUser && { ...otherUser, nameStyle: authorNameStyle(otherUser) },
     profileHref: `/perfil/${otherUser?.username ?? otherId ?? ""}`,
   };
