@@ -77,7 +77,8 @@ export function ScheduledBlogPosts({
     onBringBack?.({
       title: agendado.content ?? "",
       body: agendado.articleBody ?? "",
-      format: agendado.pageHtml ? "HTML" : "MARKDOWN",
+      // O formato desceu junto: o corpo de um post em HTML marcado como markdown iria como texto.
+      format: agendado.bodyFormat === "HTML" ? "HTML" : "MARKDOWN",
     });
     trazer.mutate(view.key);
   };
