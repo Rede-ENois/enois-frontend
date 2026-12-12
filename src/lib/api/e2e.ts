@@ -13,6 +13,13 @@ export const e2eApi = {
       algorithm,
     }),
 
+  /**
+   * Recifra o histórico inteiro com a senha nova de uma vez. A mesma pública só troca o envelope
+   * da privada; as gerações antigas continuam no histórico, agora abertas pela senha nova.
+   */
+  reencryptKeypairs: (keypairs: Array<{ publicKey: string; encryptedPrivateKey: string }>) =>
+    api.post<{ status: string }>("/e2e/keypairs/reencrypt", keypairs),
+
   myKeypair: () => api.get<KeypairView>("/e2e/keypair"),
 
   /** Keypairs do próprio usuário, do mais recente pro mais antigo (o ativo é o primeiro). */

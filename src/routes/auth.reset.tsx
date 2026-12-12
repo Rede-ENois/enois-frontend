@@ -32,6 +32,25 @@ const resetSchema = z.object({
   password: z.string().min(8, texts.auth.validation.passwordMin).max(128),
 });
 
+/**
+ * Depois do reset, as chaves das mensagens no servidor ainda estão fechadas com a senha antiga —
+ * a que a pessoa esqueceu. Quem chega aqui neste aparelho (é ele que tem a privada em claro)
+ * recifra com a senha nova, e o passado continua legível em qualquer aparelho depois disso.
+ *
+ * O reset devolve sessão (ou renova a que o link trouxe), então a recifragem roda com autorização.
+ * Num aparelho sem chaves o no-op é normal; se a recifragem falhar, a senha já foi trocada e o
+ * aviso aparece na tela de sucesso em vez de esconder a falha.
+ */
+async function rewrapMessageKeys(newPassword: string): Promise<boolean> {
+  try {
+    const { reencryptAllAndUpload } = await import("@/lib/e2e/key-manager");
+    await reencryptAllAndUpload(newPassword);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function ResetPassword() {
   const search = Route.useSearch();
   const navigate = useNavigate();
@@ -40,6 +59,8 @@ function ResetPassword() {
   const [loading, setLoading] = useState(false);
   const [show, setShow] = useState(false);
   const [done, setDone] = useState(false);
+  // Se a recifragem das chaves não puder acontecer aqui, a tela de sucesso diz o que fazer.
+  const [keysRewrapped, setKeysRewrapped] = useState(true);
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -59,6 +80,7 @@ function ResetPassword() {
     setLoading(true);
     try {
       await authApi.resetPassword(token, parsed.data.password);
+      setKeysRewrapped(await rewrapMessageKeys(parsed.data.password));
       setDone(true);
     } catch (err) {
       if (err instanceof ApiError && err.code === "TOKEN_ALREADY_USED") {
@@ -127,6 +149,7 @@ function ResetPassword() {
 
               <p className="mt-2 text-sm text-muted-foreground">
                 {texts.auth.reset.successDescription}
+                {!keysRewrapped ? ` ${texts.auth.reset.keysNotRewrapped}` : ""}
               </p>
 
               <Button

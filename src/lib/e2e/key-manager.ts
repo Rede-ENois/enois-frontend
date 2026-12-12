@@ -13,8 +13,11 @@
  *    - Decifra a privada ativa com a senha
  *    - Armazena a ativa e também as antigas que a senha abrir
  *
- * 3. Troca de senha: reEncryptAndUpload(oldPassword, newPassword)
- *    - Decifra com senha antiga, re-cifra com nova, re-upload
+ * 3. Troca ou reset de senha: reencryptAllAndUpload(newPassword)
+ *    - Re-cifra com a senha nova o par ativo e cada geração do histórico local, e reenvia em lote
+ * 4. Login: syncKeysOnLogin(password)
+ *    - Com chaves locais já recifradas por outra sessão, completa o envelope do histórico no
+ *      servidor (o par ativo já abre com a senha nova; as gerações antigas, não)
  *
  * Chaves antigas moram em `priv:<publicKey>` com índice em `my-history-keys`: mensagens
  * recebidas enquanto um keypair anterior era o ativo só abrem com a privada DAQUELE par.
@@ -264,6 +267,14 @@ export async function serverHasKeypair(): Promise<boolean> {
  *
  * NUNCA gera keypair novo se o servidor ja tem um: se a restauracao falha com o servidor
  * tendo keypair, a senha esta errada e gerar novo destruiria as conversation keys antigas.
+ *
+ * Com a chave local ja igual à do servidor nao ha o que restaurar, MAS o historico local pode
+ * ser justamente o que ficou preso na senha antiga: a recifragem roda neste aparelho, a sessao
+ * cai junto, e o reenvio do lote pode ter falhado depois disso (rede, aba fechada). O par ativo
+ * entao ja abre com a senha nova — e esta e a unica senha que existe para abrir e reenviar as
+ * geracoes antigas. Por isso, aqui, o lote de recifragem e tentado por conta propria: se o
+ * servidor cobrar a senha antiga em alguma geracao (outra sessao ainda nao recifrou), a falha e
+ * engolida e a proxima troca/reset conclui.
  */
 export async function syncKeysOnLogin(password: string): Promise<void> {
   let serverKeypair: Awaited<ReturnType<typeof e2eApi.myKeypair>> | null = null;
@@ -275,7 +286,10 @@ export async function syncKeysOnLogin(password: string): Promise<void> {
 
   if (serverKeypair) {
     const localPub = await getLocalPublicKey();
-    if (localPub === serverKeypair.publicKey) return;
+    if (localPub === serverKeypair.publicKey) {
+      await reencryptAllAndUpload(password).catch(() => {});
+      return;
+    }
     // Restaura do servidor. Se falhar (senha errada), NAO gera novo.
     await restoreFromBackup(password);
     return;
@@ -288,15 +302,42 @@ export async function syncKeysOnLogin(password: string): Promise<void> {
   await generateAndUpload(password);
 }
 
-/** Re-cifra a chave privada com nova senha e re-upload (pra troca de senha). */
-export async function reEncryptAndUpload(newPassword: string): Promise<void> {
-  const privateKeyBase64 = await readLocal(PRIVATE_KEY_ID);
-  const publicKeyBase64 = await readLocal(PUBLIC_KEY_ID);
-  if (!privateKeyBase64 || !publicKeyBase64) {
-    throw new Error("Chaves E2E não encontradas localmente.");
+/**
+ * Recifra com a senha nova TODAS as privadas deste aparelho — o par ativo e as gerações do
+ * histórico — e reenvia de uma vez.
+ *
+ * A senha só fecha o envelope da privada, e cada privada guardada aqui abre um pedaço do passado
+ * (as mensagens da época do par daquele keypair). Recifrar só a ativa deixava o histórico preso
+ * na senha antiga: depois de um reset, o aparelho novo restaurava o par de agora e todo o resto
+ * virava "não foi possível decifrar". Todas as gerações compartilham a mesma privada nesta
+ * máquina, então a senha nova abre o passado inteiro.
+ *
+ * Nada local é sobrescrito: a privada em claro não muda, só o envelope enviado ao servidor.
+ * Devolve quantas gerações foram recifradas; sem chaves locais, é um no-op (o servidor guarda
+ * o que o aparelho de origem enviou).
+ */
+export async function reencryptAllAndUpload(newPassword: string): Promise<number> {
+  const activePrivate = await readLocal(PRIVATE_KEY_ID);
+  const activePublic = await readLocal(PUBLIC_KEY_ID);
+  if (!activePrivate || !activePublic) return 0;
+
+  const envelopes = [
+    {
+      publicKey: activePublic,
+      encryptedPrivateKey: await encryptPrivateKey(activePrivate, newPassword),
+    },
+  ];
+  for (const publicKey of await readHistoryIndex()) {
+    if (publicKey === activePublic) continue;
+    const archived = await readLocal(historyKeyId(publicKey));
+    if (!archived) continue;
+    envelopes.push({
+      publicKey,
+      encryptedPrivateKey: await encryptPrivateKey(archived, newPassword),
+    });
   }
-  const encryptedPrivateKey = await encryptPrivateKey(privateKeyBase64, newPassword);
-  await e2eApi.uploadKeypair(publicKeyBase64, encryptedPrivateKey, "RSA-OAEP");
+  await e2eApi.reencryptKeypairs(envelopes);
+  return envelopes.length;
 }
 
 /** Limpa chaves locais (logout). */

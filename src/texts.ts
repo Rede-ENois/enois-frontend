@@ -1070,8 +1070,12 @@ export const texts = {
       usedLink: "Este link já foi usado. Solicite uma nova redefinição de senha.",
       successTitle: "Senha redefinida!",
       successDescription:
-        "Sua senha foi atualizada com sucesso. Já pode entrar na sua conta. " +
-        "Para ver as conversas antigas, use a senha que você tinha antes da redefinição.",
+        "Sua senha foi atualizada com sucesso. Já pode entrar na sua conta, e suas conversas " +
+        "continuam disponíveis com a senha nova.",
+      keysNotRewrapped:
+        "Suas conversas continuam aqui, mas o aparelho que guarda as chaves não estava disponível " +
+        "agora para protegê-las com a senha nova. Entre no aparelho onde você usava o Énóis com " +
+        "esta conta para concluir.",
       enterNow: "Entrar agora ",
       title: "Definir nova senha",
       description: "Escolha uma nova senha para acessar sua conta.",
@@ -1301,6 +1305,8 @@ export const texts = {
     changePassword: {
       error: "Não foi possível trocar a senha. Confira a senha atual.",
       errorCreate: "Não foi possível criar a senha. Tente novamente.",
+      keysNotRewrapped:
+        "Sua senha foi alterada, mas as chaves das mensagens não puderam ser atualizadas agora. Entre com a nova senha e abra o chat para concluir com a senha nova.",
     },
     deleteAccount: {
       error: "Não foi possível excluir a conta. Confira a senha.",

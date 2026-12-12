@@ -7,17 +7,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /**
  * Trocar a senha do login tem que levar as mensagens cifradas junto.
  *
- * A chave privada das mensagens fica no servidor cifrada com a SENHA. Antes, a troca só derrubava
- * a sessão: o login seguinte com a senha nova não abria a cópia antiga e o chat pedia para
- * "configurar a criptografia" de novo. Agora a troca re-cifra e re-envia a chave ANTES de a
- * sessão morrer (depois ela responde 401), e só quando a chave deste aparelho está em mãos.
+ * A chave privada das mensagens fica no servidor cifrada com a SENHA. A ordem importa: a troca
+ * revoga a sessão, então a recifragem vai ANTES do POST da senha (depois dele o envio das chaves
+ * volta 401 e a cópia do servidor fica presa na senha antiga). A recifragem cobre o par ativo e
+ * todas as gerações do histórico; quem não tem chaves neste aparelho não faz nada.
  */
 const ordem: string[] = [];
 const mocks = vi.hoisted(() => ({
   changePassword: vi.fn(),
   clearSession: vi.fn(),
-  reEncryptAndUpload: vi.fn(),
-  getLocalPrivateKey: vi.fn(),
+  reencryptAllAndUpload: vi.fn(),
   me: vi.fn(),
   submit: vi.fn<(values: { currentPassword: string; newPassword: string }) => void>(),
 }));
@@ -28,13 +27,13 @@ vi.mock("@/lib/api", () => ({
   clearSession: mocks.clearSession,
 }));
 vi.mock("@/lib/e2e/key-manager", () => ({
-  reEncryptAndUpload: mocks.reEncryptAndUpload,
-  getLocalPrivateKey: mocks.getLocalPrivateKey,
+  reencryptAllAndUpload: mocks.reencryptAllAndUpload,
 }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: () => ({ data: mocks.me(), isPending: false }),
 }));
-// A view do DS só é um botão que entrega os valores; o que importa é o que o diálogo faz com eles.
+// A view do DS só entrega os valores e mostra o erro que o diálogo passar; o que importa é a ordem
+// dos passos e o que a pessoa vê quando a recifragem falha.
 vi.mock("@rede-enois/design-system/domain", () => ({
   ChangePasswordDialog: ({
     onSubmit,
@@ -67,31 +66,40 @@ describe("troca de senha e as chaves das mensagens", () => {
       ordem.push("senha");
     });
     mocks.clearSession.mockReset().mockImplementation(() => ordem.push("limpa"));
-    mocks.reEncryptAndUpload.mockReset().mockImplementation(async () => {
+    mocks.reencryptAllAndUpload.mockReset().mockImplementation(async () => {
       ordem.push("chave");
+      return 1;
     });
-    mocks.getLocalPrivateKey.mockReset().mockResolvedValue("privada-base64");
     mocks.me.mockReset().mockReturnValue({ hasPassword: true });
-    vi.stubGlobal("window", { location: { href: "" } });
   });
 
-  let root: Root;
-  let host: HTMLDivElement;
+  let root: Root | null = null;
+  let host: HTMLDivElement | null = null;
 
   beforeEach(() => {
-    ({ root, host } = mount());
+    // O jsdom não navega em `location.href = …`; o destino que o diálogo pede fica num objeto
+    // do teste (o aviso vai na URL justamente para sobreviver ao recarregamento).
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { href: "" },
+    });
   });
 
   afterEach(() => {
-    act(() => root.unmount());
-    host.remove();
+    if (root) act(() => root!.unmount());
+    host?.remove();
+    root = null;
+    host = null;
   });
+
+  const destino = () => new URL(String(window.location.href), "http://localhost");
 
   async function changePassword() {
     await act(async () => (await import("./change-password-dialog")).ChangePasswordDialog);
     const { ChangePasswordDialog } = await import("./change-password-dialog");
+    ({ root, host } = mount());
     await act(async () => {
-      root.render(<ChangePasswordDialog open onOpenChange={() => {}} />);
+      root?.render(<ChangePasswordDialog open onOpenChange={() => {}} />);
     });
     await act(async () => {
       mocks.submit(values);
@@ -99,21 +107,27 @@ describe("troca de senha e as chaves das mensagens", () => {
     await flush();
   }
 
-  it("re-cifra a chave com a senha nova com a sessão ainda viva", async () => {
+  it("recifra as chaves com a senha nova ANTES de a troca revogar a sessão", async () => {
     await changePassword();
 
-    expect(ordem).toEqual(["senha", "chave", "limpa"]);
-    expect(mocks.reEncryptAndUpload).toHaveBeenCalledWith("nova-1234");
-    expect(window.location.href).toBe("/entrar?tab=login");
+    expect(ordem).toEqual(["chave", "senha", "limpa"]);
+    expect(mocks.reencryptAllAndUpload).toHaveBeenCalledWith("nova-1234");
+    expect(destino().pathname).toBe("/entrar");
+    expect(destino().searchParams.get("tab")).toBe("login");
+    expect(destino().searchParams.has("aviso")).toBe(false);
   });
 
-  it("sem a chave neste aparelho não inventa envelope: só troca a senha", async () => {
-    mocks.getLocalPrivateKey.mockResolvedValue(null);
+  it("sem chave neste aparelho não inventa envelope: só troca a senha", async () => {
+    mocks.reencryptAllAndUpload.mockImplementation(async () => {
+      ordem.push("chave");
+      return 0;
+    });
 
     await changePassword();
 
-    expect(mocks.reEncryptAndUpload).not.toHaveBeenCalled();
-    expect(ordem).toEqual(["senha", "limpa"]);
+    expect(ordem).toEqual(["chave", "senha", "limpa"]);
+    expect(destino().pathname).toBe("/entrar");
+    expect(destino().searchParams.has("aviso")).toBe(false);
   });
 
   it("conta criando a primeira senha (sem senha antes) não mexe em chave de aparelho", async () => {
@@ -121,14 +135,22 @@ describe("troca de senha e as chaves das mensagens", () => {
 
     await changePassword();
 
-    expect(mocks.reEncryptAndUpload).not.toHaveBeenCalled();
+    expect(mocks.reencryptAllAndUpload).not.toHaveBeenCalled();
+    expect(ordem).toEqual(["senha", "limpa"]);
   });
 
-  it("falha ao guardar a chave não impede a troca de senha", async () => {
-    mocks.reEncryptAndUpload.mockRejectedValue(new Error("rede"));
+  it("falha na recifragem troca a senha mesmo assim e leva o aviso para o login", async () => {
+    mocks.reencryptAllAndUpload.mockImplementation(async () => {
+      ordem.push("chave");
+      throw new Error("rede");
+    });
 
     await changePassword();
 
-    expect(ordem).toEqual(["senha", "limpa"]);
+    // Nunca prender a pessoa numa senha que ela está abandonando: a troca acontece.
+    expect(ordem).toEqual(["chave", "senha", "limpa"]);
+    // E a falha não some em silêncio: o aviso vai na URL, que sobrevive ao recarregamento.
+    expect(destino().pathname).toBe("/entrar");
+    expect(destino().searchParams.get("aviso")).toBe("chaves");
   });
 });
