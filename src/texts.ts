@@ -745,6 +745,10 @@ export const texts = {
     action: "Aparência",
     purchasedThemeApplied: "Tema aplicado.",
     purchasedThemeError: "Não foi possível aplicar o tema agora.",
+    // Separadores que o design system ainda não traz no vocabulário padrão da "Aparência do
+    // perfil" (#1356); o resto dos textos vem de `defaultMessages` do DS.
+    profileLookTabIdentity: "Identidade",
+    profileLookTabItems: "Itens",
   },
 
   errors: {

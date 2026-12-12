@@ -165,7 +165,10 @@ function PostDetail() {
           }
           search={"feedTab" in backTarget && backTarget.feedTab ? { aba: backTarget.feedTab } : {}}
           onClick={(e: React.MouseEvent) => {
-            if (backTarget.to === "/feed" && window.history.length > 1) {
+            // A montagem do perfil liga e desliga o diálogo de aparência em efeito: com a
+            // "Aparência do perfil" na página a navegação ainda está pendente, e o voltar do
+            // histórico desfaria essa navegação em vez de parar no diálogo.
+            if (backTarget.to === "/feed" && router.state.status !== "pending") {
               e.preventDefault();
               router.history.back();
             }

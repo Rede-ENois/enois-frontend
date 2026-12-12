@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import type { ReactNode } from "react";
 
 import { usePreferencesStore } from "@/stores/preferences.store";
 import { type Root, createRoot } from "react-dom/client";
@@ -20,7 +19,6 @@ vi.mock("@/lib/use-auth", () => ({ useIsAuthenticated: () => true }));
 vi.mock("@/lib/theme/sync-theme-collection", () => ({ syncThemeCollection: vi.fn() }));
 vi.mock("@/lib/theme/resolve-theme-collection", () => ({ resolveThemeCollection: () => null }));
 vi.mock("@/lib/api", () => ({
-  cosmeticsApi: { setNameStyle: vi.fn(), setContributorTagColor: vi.fn() },
   marketplaceApi: { purchases: vi.fn() },
   themesApi: { get: vi.fn() },
 }));
@@ -30,11 +28,11 @@ vi.mock("@rede-enois/design-system/domain", async (importOriginal) => ({
   AppearanceDialog: ({
     onOpenChange,
     onCollectionPreview,
-    itemsSlot,
+    onSell,
   }: {
     onOpenChange: (open: boolean) => void;
     onCollectionPreview: (id: string | null) => void;
-    itemsSlot?: ReactNode;
+    onSell: () => void;
   }) => (
     <div>
       <button type="button" onClick={() => onOpenChange(false)}>
@@ -44,18 +42,13 @@ vi.mock("@rede-enois/design-system/domain", async (importOriginal) => ({
       <button type="button" onClick={() => onCollectionPreview("tema-experimentado")}>
         experimentar
       </button>
-      {itemsSlot}
+
+      <button type="button" onClick={onSell}>
+        vender tema
+      </button>
     </div>
   ),
 }));
-vi.mock("@/components/wallet/owned-items", () => ({
-  OwnedItems: ({ onGoToStore }: { onGoToStore: () => void }) => (
-    <button type="button" onClick={onGoToStore}>
-      ir para a loja
-    </button>
-  ),
-}));
-vi.mock("./theme-sell-dialog", () => ({ ThemeSellDialog: () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -100,12 +93,12 @@ describe("prévia de tema da galeria", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it("ir para a loja também encerra a prévia", () => {
+  it("vender o tema leva para a loja e também encerra a prévia", () => {
     render();
     click(host, "experimentar");
     expect(preview()).toBe("tema-experimentado");
 
-    click(host, "ir para a loja");
+    click(host, "vender tema");
 
     expect(preview()).toBeNull();
     expect(navigate).toHaveBeenCalledWith({ to: "/carteira", search: { tab: "loja" } });
