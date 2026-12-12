@@ -177,7 +177,7 @@ function EditProjectDialog({
             defaultValue={project.problem}
             required
             minLength={30}
-            maxLength={4000}
+            maxLength={10000}
           />
 
           <Label htmlFor="mp-scope">{copy.scope}</Label>
@@ -186,7 +186,7 @@ function EditProjectDialog({
             id="mp-scope"
             name="scope"
             defaultValue={project.scope ?? ""}
-            maxLength={4000}
+            maxLength={10000}
           />
 
           <Label htmlFor="mp-deliverables">{copy.deliverables}</Label>
@@ -196,7 +196,7 @@ function EditProjectDialog({
             name="deliverables"
             defaultValue={project.deliverables ?? ""}
             required
-            maxLength={4000}
+            maxLength={10000}
           />
 
           <Label htmlFor="mp-acceptance">{copy.acceptance}</Label>
@@ -206,7 +206,7 @@ function EditProjectDialog({
             name="acceptance"
             defaultValue={project.acceptanceCriteria ?? ""}
             required
-            maxLength={4000}
+            maxLength={10000}
           />
 
           <Label htmlFor="mp-budget">{copy.budget}</Label>
