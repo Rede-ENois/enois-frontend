@@ -21,7 +21,7 @@ function requestedUrl(): URL {
 describe("notificationsApi.list", () => {
   afterEach(() => vi.mocked(api.get).mockReset());
 
-  it("sem unreadFirst, pede a lista em ordem de chegada", async () => {
+  it("sem filtros, pede a lista em ordem de chegada", async () => {
     vi.mocked(api.get).mockResolvedValueOnce({ items: [], nextCursor: null });
 
     await notificationsApi.list(null, 10, "SOCIAL");
@@ -30,30 +30,34 @@ describe("notificationsApi.list", () => {
     expect(url.pathname).toBe("/notifications");
     expect(url.searchParams.get("limit")).toBe("10");
     expect(url.searchParams.get("context")).toBe("SOCIAL");
+    expect(url.searchParams.has("read")).toBe(false);
+    expect(url.searchParams.has("excludeKind")).toBe(false);
     expect(url.searchParams.has("unreadFirst")).toBe(false);
     expect(url.searchParams.has("cursor")).toBe(false);
   });
 
-  it("com unreadFirst, pede os não lidos primeiro e repassa o cursor recebido", async () => {
+  it("com read falso, pede só os não lidos e repassa o cursor recebido", async () => {
     vi.mocked(api.get).mockResolvedValueOnce({ items: [], nextCursor: null });
 
-    await notificationsApi.list("proxima-de-novas", 10, "SOCIAL", true);
+    await notificationsApi.list("proxima-de-novas", 10, "SOCIAL", { read: false });
 
     const url = requestedUrl();
     expect(url.pathname).toBe("/notifications");
-    expect(url.searchParams.get("unreadFirst")).toBe("true");
+    expect(url.searchParams.get("read")).toBe("false");
+    expect(url.searchParams.has("unreadFirst")).toBe(false);
     expect(url.searchParams.get("cursor")).toBe("proxima-de-novas");
     expect(url.searchParams.get("limit")).toBe("10");
     expect(url.searchParams.get("context")).toBe("SOCIAL");
   });
 
-  it("unreadFirst falso não vai na URL", async () => {
+  it("com read verdadeiro e excludeKind, pede só os lidos e sem os tipos excluídos", async () => {
     vi.mocked(api.get).mockResolvedValueOnce({ items: [], nextCursor: null });
 
-    await notificationsApi.list(null, 10, "SOCIAL", false);
+    await notificationsApi.list(null, 10, "SOCIAL", { read: true, excludeKind: ["A", "B"] });
 
     const url = requestedUrl();
-    expect(url.searchParams.has("unreadFirst")).toBe(false);
+    expect(url.searchParams.get("read")).toBe("true");
+    expect(url.searchParams.get("excludeKind")).toBe("A,B");
     expect(url.searchParams.get("limit")).toBe("10");
     expect(url.searchParams.get("context")).toBe("SOCIAL");
   });

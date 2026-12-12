@@ -1,5 +1,6 @@
 import type { PageResponse } from "@/types/application/api/page-response";
 import type { Notification } from "@/types/application/notification/notification";
+import type { NotificationListFilters } from "@/types/application/notification/notification-list-filters";
 import type { NotificationPreferences } from "@/types/application/notification/notification-preferences";
 import type { UnreadSummary } from "@/types/application/notification/unread-summary";
 import type { InterfaceContext } from "@rede-enois/design-system/domain";
@@ -9,14 +10,18 @@ import { api, buildQuery } from "../api-client";
 export const notificationsApi = {
   /**
    * `context`: notifications of that interface plus the account-wide ones (omitted = all).
-   * `unreadFirst`: os não lidos vêm antes dos lidos — é o que garante que a aba "Novas" consiga
-   * mostrar tudo o que o sino conta antes de a lista chegar ao fim (#1147).
-   * `cursor` é opaco: repasse o `nextCursor` recebido. Com `unreadFirst` é um cursor por chave,
-   * que guarda o último aviso entregue, então ler um aviso já carregado não desloca os seguintes.
+   * `filters.read`: `false` traz só os não lidos e `true` só os lidos; omitido, traz os dois.
+   * `filters.excludeKind`: tipos de aviso que ficam de fora, em maiúsculas.
+   * `cursor` é opaco: repasse o `nextCursor` recebido.
    */
-  list: (cursor?: string | null, limit = 20, context?: InterfaceContext, unreadFirst = false) =>
+  list: (
+    cursor?: string | null,
+    limit = 20,
+    context?: InterfaceContext,
+    filters?: NotificationListFilters,
+  ) =>
     api.get<PageResponse<Notification>>(
-      `/notifications${buildQuery({ cursor, limit, context, unreadFirst: unreadFirst || undefined })}`,
+      `/notifications${buildQuery({ cursor, limit, context, read: filters?.read, excludeKind: filters?.excludeKind?.join(",") })}`,
     ),
 
   /** Unread count per area, for the menu and dock signals (same `context` filter as `list`). */
