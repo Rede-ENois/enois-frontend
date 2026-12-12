@@ -119,7 +119,8 @@ describe("ScheduledBlogPosts", () => {
   it("trazer de volta devolve o texto, tira o agendado e não come chaves do código", async () => {
     mocks.scheduled.mockResolvedValue([
       agendado("a", "BLOG", "Título da fila", {
-        articleBody: "function soma(a, b) { return a + b; }",
+        bodyFormat: "HTML",
+        articleBody: "<p>function soma(a, b) { return a + b; }</p>",
       }),
     ]);
     mocks.cancelScheduled.mockResolvedValue({ id: "a", status: "CANCELLED" });
@@ -130,8 +131,8 @@ describe("ScheduledBlogPosts", () => {
 
     expect(onBringBack).toHaveBeenCalledWith({
       title: "Título da fila",
-      body: "function soma(a, b) { return a + b; }",
-      format: "MARKDOWN",
+      body: "<p>function soma(a, b) { return a + b; }</p>",
+      format: "HTML",
     });
     expect(mocks.cancelScheduled).toHaveBeenCalledWith("a");
     // A resposta da fila chega num microtask: o agendado sai da tela logo depois.
