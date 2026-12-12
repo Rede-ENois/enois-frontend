@@ -74,6 +74,11 @@ describe("conferência do agendado (#1194)", () => {
     ).toContain("A enquete está com menos de duas alternativas.");
   });
 
+  it("post do blog agendado não tem assunto: não falta assunto", () => {
+    // Antes da regra do blog, a fila acusava "O agendado não tem assunto." em todo post do blog.
+    expect(scheduledIssues(agendado({ type: "BLOG", topic: null }))).toEqual([]);
+  });
+
   it("em comunidade o assunto é dela: não falta assunto", () => {
     expect(scheduledIssues(agendado({ topic: null, communityId: "c1" }))).toEqual([]);
     expect(scheduledDetailsView(agendado({ topic: null, communityId: "c1" }), t).topic).toBe(
