@@ -112,6 +112,8 @@ describe("ScheduledBlogPosts", () => {
     await act(async () => botaoRotulado("Cancelar agendamento")?.click());
 
     expect(mocks.cancelScheduled).toHaveBeenCalledWith("a");
+    // A resposta da fila chega num microtask: a linha sai de tela logo depois.
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
     expect(host.textContent).not.toContain("Meu texto");
     expect(host.textContent).toContain("Outro texto");
   });
