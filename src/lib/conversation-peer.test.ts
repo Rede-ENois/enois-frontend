@@ -27,6 +27,17 @@ describe("conversationPeer", () => {
     expect(JSON.stringify(peer)).not.toContain("aminadojava");
   });
 
+  it("leva a moldura equipada da conta para o avatar do chat (#1325)", () => {
+    const { peer } = conversationPeer({ identities: {} }, "u2", {
+      ...social,
+      avatarFrame: "moldura-noel",
+    } as Profile);
+    expect(peer?.avatarFrame).toBe("moldura-noel");
+
+    const { peer: semMoldura } = conversationPeer({ identities: {} }, "u2", social);
+    expect(semMoldura && "avatarFrame" in semMoldura ? semMoldura.avatarFrame : null).toBeFalsy();
+  });
+
   it("sem identidade profissional, usa o perfil da conta", () => {
     const { peer, profileHref } = conversationPeer({ identities: {} }, "u2", social);
 
