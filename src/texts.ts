@@ -2204,6 +2204,18 @@ export const texts = {
       notifySubscribersHint:
         "Avisar os assinantes: quem assina o seu blog recebe um e-mail com este post (além da notificação no app).",
       notifySubscribersNo: "Avisar os assinantes: não, só publicar no app.",
+      schedule: "Agendar",
+      scheduleAction: "Agendar post",
+      scheduling: "Agendando...",
+      scheduleDate: "Publicar em",
+      scheduleHint:
+        "O post fica fora do blog até a hora marcada; aí ele entra e quem segue é avisado (ou não, conforme a opção acima).",
+      scheduleBack: "Publicar agora",
+      scheduled: "Post agendado. Ele entra no blog na hora marcada.",
+      scheduleCancel: "Cancelar agendamento",
+      scheduleCancelled: "Agendamento cancelado. O post não vai ao ar.",
+      scheduleBroughtBack: "O agendado saiu da fila e o texto está no editor.",
+      scheduleInvalid: "Escolha uma data pelo menos 1 minuto à frente.",
       updated: "Post atualizado.",
       editPost: "Editar post",
       deletePost: "Excluir post",
