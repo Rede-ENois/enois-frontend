@@ -479,7 +479,7 @@ function FreelanceDialog({
             onChange={(event) => setScope(event.target.value)}
             placeholder={texts.jobs.freelancePage.scopeField}
             rows={5}
-            maxLength={4000}
+            maxLength={10000}
           />
 
           <label className="block space-y-1 text-sm">
