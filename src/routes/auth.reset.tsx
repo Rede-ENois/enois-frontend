@@ -79,8 +79,24 @@ function ResetPassword() {
     setErrors({});
     setLoading(true);
     try {
+      // A pública do par ativo sela a recifragem pendente, lida antes: redefinir a senha derruba a
+      // sessão, e depois dela a próxima tela autenticada é um login — a privada do mesmo par abre
+      // o envelope lá.
+      const { registrarRecifragemPendente } = await import("@/lib/e2e/key-manager");
+      const { guardarEnvelopeDaRecifragem, chavePublicaDaConta, descartarEnvelopeDaRecifragem } =
+        await import("@/stores/senha-recifragem.store");
+      const chaveDeAbertura = await chavePublicaDaConta().catch(() => null);
       await authApi.resetPassword(token, parsed.data.password);
-      setKeysRewrapped(await rewrapMessageKeys(parsed.data.password));
+      const recifradas = await rewrapMessageKeys(parsed.data.password);
+      setKeysRewrapped(recifradas);
+      // O que a recifragem não levou fica para o próximo login reenviar, com a senha nova guardada
+      // SÓ dentro do envelope (a privada do par ativo o abre depois do relogin).
+      if (!recifradas && chaveDeAbertura) {
+        await registrarRecifragemPendente();
+        await guardarEnvelopeDaRecifragem(parsed.data.password, chaveDeAbertura);
+      } else {
+        descartarEnvelopeDaRecifragem();
+      }
       setDone(true);
     } catch (err) {
       if (err instanceof ApiError && err.code === "TOKEN_ALREADY_USED") {

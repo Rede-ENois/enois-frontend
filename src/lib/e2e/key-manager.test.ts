@@ -293,6 +293,35 @@ describe("key-manager", () => {
     TEMPO_CRIPTO,
   );
 
+  it("a pública e a privada do par ativo ficam legíveis para o envelope da recifragem", async () => {
+    const { chavePublicaLocalDaRecifragem, chaveLocalDaRecifragem } = await import("./key-manager");
+    // Sem par no aparelho, as duas dizem "não" — quem sela o envelope não inventa chave.
+    expect(await chavePublicaLocalDaRecifragem()).toBeNull();
+    expect(await chaveLocalDaRecifragem()).toBeNull();
+
+    const par = await generateKeypair();
+    const publica = await exportPublicKey(par.publicKey);
+    const privada = await exportPrivateKey(par.privateKey);
+    store.set("my-public-key", publica);
+    store.set("my-private-key", privada);
+
+    expect(await chavePublicaLocalDaRecifragem()).toBe(publica);
+    expect(await chaveLocalDaRecifragem()).toBe(privada);
+  });
+
+  it("marcar a recifragem pendente é idempotente e não sobrescreve o estado já gravado", async () => {
+    const { registrarRecifragemPendente, pendingRewrap } = await import("./key-manager");
+
+    await registrarRecifragemPendente();
+    expect(await pendingRewrap()).not.toBeNull();
+    expect(store.get("rewrap-pendente")).toBe("chaves");
+
+    // Uma troca seguinte que parou depois da ativa não regride para "chaves".
+    store.set("rewrap-pendente", "chaves-parciais");
+    await registrarRecifragemPendente();
+    expect(store.get("rewrap-pendente")).toBe("chaves-parciais");
+  });
+
   it(
     "retomada com a sessão nova conclui o envio pendente e apaga a marca",
     async () => {

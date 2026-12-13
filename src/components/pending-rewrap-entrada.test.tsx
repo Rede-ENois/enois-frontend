@@ -29,6 +29,9 @@ const e2e = vi.hoisted(() => ({
   retomarRecifragemPendente: vi.fn<(senha: string) => Promise<boolean>>(),
   syncKeysOnLogin: vi.fn<(senha: string) => Promise<void>>(),
   reencryptAllAndUpload: vi.fn<(senha: string) => Promise<number>>(),
+  registrarRecifragemPendente: vi.fn<() => Promise<void>>(),
+  // O par do aparelho, como o key-manager o vê: a pública sela o envelope, a privada o abre.
+  par: { privada: null as string | null, publica: null as string | null },
 }));
 const submeter = vi.hoisted(() => ({
   atual: null as ((values: { currentPassword: string; newPassword: string }) => void) | null,
@@ -62,6 +65,9 @@ vi.mock("@/lib/e2e/key-manager", () => ({
   retomarRecifragemPendente: e2e.retomarRecifragemPendente,
   syncKeysOnLogin: e2e.syncKeysOnLogin,
   reencryptAllAndUpload: e2e.reencryptAllAndUpload,
+  registrarRecifragemPendente: e2e.registrarRecifragemPendente,
+  chaveLocalDaRecifragem: async () => e2e.par.privada,
+  chavePublicaLocalDaRecifragem: async () => e2e.par.publica,
   RecifragemParcialError: class RecifragemParcialError extends Error {
     enviadas: number;
     total: number;
@@ -118,7 +124,7 @@ vi.mock("@rede-enois/design-system/domain", () => ({
 }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const CHAVE_NA_ABA = "enois:senha-recifragem";
+const CHAVE_NA_ABA = "enois:recifragem-envelope";
 const AVISO_ENTRADA = "enois:sessao-iniciada";
 
 const flush = async () => {
@@ -189,14 +195,23 @@ async function trocarSenha() {
 }
 
 describe("da troca de senha até a recifragem pendente retomada, pelo login de verdade", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    // O aparelho com chave E2E: sem ela a troca não deixa envelope (e o teste não teria o que
+    // atravessar a navegação).
+    const { generateKeypair, exportPrivateKey, exportPublicKey } = await import("@/lib/e2e/crypto");
+    const par = await generateKeypair();
+    e2e.par = {
+      privada: await exportPrivateKey(par.privateKey),
+      publica: await exportPublicKey(par.publicKey),
+    };
     sessao.aberta = true;
     sessaoInicial.aberta = true;
     navegacao.destino = null;
     submeter.atual = null;
     sessionStorage.clear();
     for (const fn of Object.values(api)) fn.mockReset();
-    for (const fn of Object.values(e2e)) fn.mockReset();
+    for (const fn of Object.values(e2e))
+      if (typeof fn === "function" && "mockReset" in fn) fn.mockReset();
 
     api.login.mockImplementation(async () => {
       // O login abre a sessão e a casca avisa a entrada — sem recarregar a página.
@@ -209,6 +224,7 @@ describe("da troca de senha até a recifragem pendente retomada, pelo login de v
     e2e.pendingRewrap.mockResolvedValue("chaves");
     e2e.retomarRecifragemPendente.mockResolvedValue(true);
     e2e.syncKeysOnLogin.mockResolvedValue(undefined);
+    e2e.registrarRecifragemPendente.mockResolvedValue(undefined);
     // A recifragem no diálogo cai: a ativa viajou no primeiro lote, que não foi confirmado.
     e2e.reencryptAllAndUpload.mockRejectedValue(new Error("rede"));
 
@@ -243,8 +259,11 @@ describe("da troca de senha até a recifragem pendente retomada, pelo login de v
     expect(e2e.reencryptAllAndUpload).toHaveBeenCalledWith("nova-1234");
     expect(api.changePassword).toHaveBeenCalled();
     expect(navegacao.destino).toBe("/entrar?tab=login&aviso=chaves");
-    // A senha nova fica só na sessão da aba: o relogin é uma navegação de documento inteiro.
-    expect(sessionStorage.getItem(CHAVE_NA_ABA)).toBe("nova-1234");
+    // A senha nova fica só no envelope da aba — nunca em claro — e a marca diz que há reenvio.
+    const envelope = sessionStorage.getItem(CHAVE_NA_ABA);
+    expect(envelope).toBeTruthy();
+    expect(envelope).not.toContain("nova-1234");
+    expect(e2e.registrarRecifragemPendente).toHaveBeenCalled();
 
     // 3. Navegação de documento inteiro para o login; a casca continua montada com o retry.
     await trocarDeDocumento(
@@ -267,7 +286,7 @@ describe("da troca de senha até a recifragem pendente retomada, pelo login de v
     expect(sessionStorage.getItem(CHAVE_NA_ABA)).toBeNull();
   });
 
-  it("troca com a recifragem inteira não deixa senha na aba para depois", async () => {
+  it("troca com a recifragem inteira não deixa envelope na aba para depois", async () => {
     e2e.reencryptAllAndUpload.mockResolvedValue(2);
 
     host = makeHost();
@@ -275,5 +294,6 @@ describe("da troca de senha até a recifragem pendente retomada, pelo login de v
 
     expect(navegacao.destino).toBe("/entrar?tab=login");
     expect(sessionStorage.getItem(CHAVE_NA_ABA)).toBeNull();
+    expect(e2e.registrarRecifragemPendente).not.toHaveBeenCalled();
   });
 });

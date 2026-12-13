@@ -90,6 +90,35 @@ async function removeLocal(key: string): Promise<void> {
 
 export type { RewrapPendingView };
 
+/**
+ * A privada do par ativo como está guardada neste aparelho — ainda cifrada pela senha de login.
+ *
+ * É a chave que abre o envelope da recifragem pendente (`stores/senha-recifragem.store`): o
+ * diálogo a lê ANTES da troca e cifra a senha nova com ela; depois do relogin, com a privada da
+ * sessão nova na memória, o envelope abre. Aqui não há nada em claro.
+ */
+export async function chaveLocalDaRecifragem(): Promise<string | null> {
+  return readLocal(PRIVATE_KEY_ID);
+}
+
+/**
+ * A pública do par ativo da conta (base64, spki) — o lado que sela o envelope da recifragem
+ * pendente (`stores/senha-recifragem.store`). Só a privada correspondente, guardada aqui cifrada
+ * pela senha de login, abre o que ela selou.
+ */
+export async function chavePublicaLocalDaRecifragem(): Promise<string | null> {
+  return readLocal(PUBLIC_KEY_ID);
+}
+
+/**
+ * Marca no aparelho que uma troca de senha deixou a recifragem para retomar. A marca EXISTENTE não
+ * muda: é ela que decide o aviso ("chaves" x "chaves-parciais") enquanto os lotes não saem.
+ */
+export async function registrarRecifragemPendente(): Promise<void> {
+  if ((await readLocal(RECIFRAGEM_PENDENTE_ID)) !== null) return;
+  await markReencryptPending(false);
+}
+
 async function markReencryptPending(ativaRecifrada: boolean): Promise<void> {
   await storeLocal(RECIFRAGEM_PENDENTE_ID, ativaRecifrada ? "chaves-parciais" : "chaves");
 }

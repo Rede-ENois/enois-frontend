@@ -4,20 +4,22 @@ import { act } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { EVENTO_ENTRADA, fireSessionStarted, guardarSenhaDoLoginNova } from "@/lib/pending-rewrap";
+import { EVENTO_ENTRADA, fireSessionStarted } from "@/lib/pending-rewrap";
 
 /**
  * A retomada da recifragem fica presa à sessão NOVA e à senha que a pessoa tem em mãos.
  *
  * A troca de senha revoga a sessão; reler durante o login saía com 401. Este componente é o
  * "depois": espera a sessão abrir (na montagem, com a sessão já aberta; ou no `EVENTO_ENTRADA` que
- * o login dispara no mesmo documento) e entrega a senha guardada para `retomarRecifragemPendente`.
- * O consumidor aqui é o de verdade — só o IndexedDB e o POST saem daqui.
+ * o login dispara no mesmo documento) e abre o envelope selado pela troca para reenviar com a
+ * senha nova. O consumidor aqui é o de verdade, com cripto de verdade; só o par do aparelho, o
+ * IndexedDB e o POST se substituem.
  */
 const mocks = vi.hoisted(() => ({
   autenticado: { value: true },
   pendingRewrap: vi.fn<() => Promise<"chaves" | "chaves-parciais" | null>>(),
   retomar: vi.fn<(senha: string) => Promise<boolean>>(),
+  privada: { value: null as string | null },
 }));
 
 vi.mock("@/lib/use-auth", () => ({
@@ -27,9 +29,24 @@ vi.mock("@/lib/use-auth", () => ({
 vi.mock("@/lib/e2e/key-manager", () => ({
   pendingRewrap: mocks.pendingRewrap,
   retomarRecifragemPendente: mocks.retomar,
+  chaveLocalDaRecifragem: async () => mocks.privada.value,
 }));
 
-const CHAVE_NA_ABA = "enois:senha-recifragem";
+const CHAVE_NA_ABA = "enois:recifragem-envelope";
+const SENHA = "senha-nova";
+
+/** O par deste aparelho e o envelope selado para a pública dele — o que a troca deixa na aba. */
+async function selar() {
+  const { generateKeypair, exportPrivateKey, exportPublicKey } = await import("@/lib/e2e/crypto");
+  const par = await generateKeypair();
+  mocks.privada.value = await exportPrivateKey(par.privateKey);
+  const { guardarEnvelopeDaRecifragem } = await import("@/stores/senha-recifragem.store");
+  const { importPublicKey } = await import("@/lib/e2e/crypto");
+  await guardarEnvelopeDaRecifragem(
+    SENHA,
+    await importPublicKey(await exportPublicKey(par.publicKey)),
+  );
+}
 
 const flush = async () => {
   for (let i = 0; i < 10; i++) await new Promise((resolve) => setTimeout(resolve, 0));
@@ -45,6 +62,7 @@ describe("retomada da recifragem depois do login", () => {
     mocks.autenticado.value = true;
     mocks.pendingRewrap.mockReset();
     mocks.retomar.mockReset().mockResolvedValue(true);
+    mocks.privada.value = null;
     sessionStorage.clear();
   });
 
@@ -74,34 +92,51 @@ describe("retomada da recifragem depois do login", () => {
     await act(flush);
   }
 
-  it("com pendência e senha guardada, reenvia com a sessão já aberta", async () => {
+  it("com pendência e envelope selado, reenvia com a sessão já aberta", async () => {
     mocks.pendingRewrap.mockResolvedValue("chaves-parciais");
-    guardarSenhaDoLoginNova("senha-nova");
+    await selar();
 
     await montar();
 
-    expect(mocks.retomar).toHaveBeenCalledWith("senha-nova");
+    expect(mocks.retomar).toHaveBeenCalledWith(SENHA);
     // Concluída: a senha sai da aba.
     expect(sessionStorage.getItem(CHAVE_NA_ABA)).toBeNull();
   });
 
-  it("entrada comum (sem pendência) não custa nada além de ler a marca", async () => {
+  it("entrada comum (sem envelope) não custa nada além de ler a aba", async () => {
     mocks.pendingRewrap.mockResolvedValue(null);
 
     await montar();
 
     expect(mocks.retomar).not.toHaveBeenCalled();
-    // Sem pendência, a senha guardada nem é tocada.
-    expect(sessionStorage.getItem(CHAVE_NA_ABA)).toBeNull();
+    expect(mocks.pendingRewrap).not.toHaveBeenCalled();
   });
 
-  it("pendência sem a senha (redefinição por e-mail) não inventa envio", async () => {
+  it("pendência sem o envelope (outro aparelho) não inventa envio", async () => {
     mocks.pendingRewrap.mockResolvedValue("chaves");
 
     await montar();
 
-    // A marca continua no IndexedDB: a próxima troca ou entrada com senha conclui.
+    // A marca continua no IndexedDB: uma troca ou redefinição com o par na mão conclui.
     expect(mocks.retomar).not.toHaveBeenCalled();
+  });
+
+  it("envelope selado para outro par não abre nem apaga o que havia", async () => {
+    await selar();
+    const { generateKeypair, exportPrivateKey } = await import("@/lib/e2e/crypto");
+    // A sessão é de outro aparelho: a privada não é a que selou.
+    mocks.privada.value = await exportPrivateKey((await generateKeypair()).privateKey);
+
+    await montar();
+
+    expect(mocks.retomar).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem(CHAVE_NA_ABA)).not.toBeNull();
+  });
+
+  it("nada da senha fica em claro na aba — só o envelope", async () => {
+    await selar();
+
+    expect(sessionStorage.getItem(CHAVE_NA_ABA)).not.toContain(SENHA);
   });
 
   it("visitante não mexe em chave nenhuma", async () => {
@@ -115,7 +150,7 @@ describe("retomada da recifragem depois do login", () => {
   it("montado deslogado, o login no mesmo documento dispara a retomada", async () => {
     mocks.autenticado.value = false;
     mocks.pendingRewrap.mockResolvedValue("chaves");
-    guardarSenhaDoLoginNova("senha-digitada");
+    await selar();
     await montar();
     expect(mocks.retomar).not.toHaveBeenCalled();
 
@@ -123,25 +158,24 @@ describe("retomada da recifragem depois do login", () => {
     mocks.autenticado.value = true;
     await entrar();
 
-    expect(mocks.retomar).toHaveBeenCalledWith("senha-digitada");
+    expect(mocks.retomar).toHaveBeenCalledWith(SENHA);
   });
 
-  it("falha não engessa: a mesma entrada tentada de novo reenvia e consome a senha", async () => {
+  it("falha não engessa: a mesma entrada tentada de novo reenvia e consome o envelope", async () => {
     mocks.pendingRewrap.mockResolvedValue("chaves");
-    guardarSenhaDoLoginNova("senha-nova");
+    await selar();
     mocks.retomar.mockResolvedValueOnce(false);
 
     await montar();
     expect(mocks.retomar).toHaveBeenCalledTimes(1);
-    // Falhou: a senha continua na aba (e é consumida a cada tentativa, nunca copiada para outro
+    // Falhou: o envelope continua na aba (aberto a cada tentativa, nunca copiado para outro
     // lugar), então uma nova entrada pode tentar outra vez.
-    expect(sessionStorage.getItem(CHAVE_NA_ABA)).toBeNull();
-    guardarSenhaDoLoginNova("senha-nova");
+    expect(sessionStorage.getItem(CHAVE_NA_ABA)).not.toBeNull();
 
     await entrar();
 
     expect(mocks.retomar).toHaveBeenCalledTimes(2);
-    expect(mocks.retomar).toHaveBeenLastCalledWith("senha-nova");
+    expect(mocks.retomar).toHaveBeenLastCalledWith(SENHA);
     expect(sessionStorage.getItem(CHAVE_NA_ABA)).toBeNull();
   });
 

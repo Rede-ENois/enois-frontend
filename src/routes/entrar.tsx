@@ -23,7 +23,6 @@ import { ApiError, authApi, clearSession } from "@/lib/api";
 import { anoAtual } from "@/lib/date/format";
 import { hasMinAge } from "@/lib/min-age";
 import { landingPathForStoredUser } from "@/lib/onboarding";
-import { guardarSenhaDoLoginNova } from "@/lib/pending-rewrap";
 import { ogMetas } from "@/lib/seo";
 import { storeSession } from "@/lib/session";
 import { twoFactorLockedMessage } from "@/lib/two-factor-locked";
@@ -356,9 +355,8 @@ const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | u
  */
 function syncE2eOnLogin(password: string | null): void {
   if (!password) return;
-  // A recifragem pendente não é tentada aqui (a sessão de antes morreu na troca de senha): esta
-  // senha é só a cópia que a próxima tela autenticada usa para retomar, se houver pendência.
-  guardarSenhaDoLoginNova(password);
+  // A recifragem pendente não é tentada aqui (a sessão de antes morreu na troca de senha): a
+  // próxima tela autenticada abre o envelope cifrado e retoma. Nada da senha digitada é guardado.
   void import("@/lib/e2e/key-manager").then(({ syncKeysOnLogin }) =>
     syncKeysOnLogin(password).catch(() => {}),
   );
@@ -989,12 +987,25 @@ function PasswordExpiredForm({ resetToken, onDone }: { resetToken: string; onDon
     setError(null);
     setLoading(true);
     try {
+      // Mesmo cuidado da tela /reset-password: o envelope selado para a pública do par ativo é
+      // aberto pela privada depois do relogin; nada da senha nova fica em claro na aba.
+      const { registrarRecifragemPendente } = await import("@/lib/e2e/key-manager");
+      const { guardarEnvelopeDaRecifragem, chavePublicaDaConta, descartarEnvelopeDaRecifragem } =
+        await import("@/stores/senha-recifragem.store");
+      const chaveDeAbertura = await chavePublicaDaConta().catch(() => null);
       const result = await authApi.resetPassword(resetToken, password);
       // Backend retorna sessao quando o reset veio de senha expirada (auto-login).
       if ("user" in result) {
         storeSession(result as never);
+        descartarEnvelopeDaRecifragem();
         window.location.href = "/feed";
         return;
+      }
+      // Sem sessão nova o servidor exige o login, que dispara o reenvio: a senha nova fica só no
+      // envelope, e a privada do par ativo o abre com a sessão nova.
+      if (chaveDeAbertura) {
+        await registrarRecifragemPendente();
+        await guardarEnvelopeDaRecifragem(password, chaveDeAbertura);
       }
       setSuccess(true);
     } catch (err) {
