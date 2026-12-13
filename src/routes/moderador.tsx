@@ -286,7 +286,7 @@ function Moderador() {
             )}
             {canModerate && activeTab === "history" && <SupportTicketsSection mode="history" />}
             {canModerate && activeTab === "appeals" && <AppealsSection />}
-            {canModerate && activeTab === "disputes" && <DisputesSection />}
+            {me.admin && activeTab === "disputes" && <DisputesSection />}
 
             {me.admin && activeTab === "economy" && <EconomySection />}
             {me.admin && activeTab === "applications" && <ApplicationsSection />}

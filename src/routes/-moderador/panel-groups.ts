@@ -50,7 +50,8 @@ export const PANEL_TABS: PanelTab[] = [
   {
     id: "disputes",
     label: texts.moderator.tabs.disputes,
-    adminOnly: false,
+    // Decidir contestação mexe em saldo e restringe conta: o backend só aceita admin.
+    adminOnly: true,
     queue: true,
   },
   {

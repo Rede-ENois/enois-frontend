@@ -74,8 +74,17 @@ describe("painel de moderador: grupos de navegação", () => {
   });
 
   it("a aba pedida é respeitada quando a pessoa pode vê-la", () => {
-    expect(resolveActiveTab("disputes", false)).toBe("disputes");
+    expect(resolveActiveTab("disputes", true)).toBe("disputes");
     expect(resolveActiveTab("applications", true)).toBe("applications");
+  });
+
+  it("contestações são só para admin: moderador que pedir cai na fila", () => {
+    expect(resolveActiveTab("disputes", false)).toBe("reports");
+    expect(
+      visiblePanelGroups(false)
+        .flatMap((entry) => entry.tabs)
+        .map((tab) => tab.id),
+    ).not.toContain("disputes");
   });
 
   it("aba que a pessoa não pode ver cai na primeira da fila", () => {
