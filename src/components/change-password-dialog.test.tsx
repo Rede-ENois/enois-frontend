@@ -191,6 +191,18 @@ describe("troca de senha e as chaves das mensagens", () => {
     expect(sessionStorage.getItem(CHAVE_NA_ABA)).toBe("nova-1234");
   });
 
+  it("a senha guardada se limita ao que cabe na aba e some na primeira leitura", async () => {
+    const pendingRewrap = await import("@/lib/pending-rewrap");
+    const longa = "senha-nova-bem-longa-".repeat(40);
+
+    pendingRewrap.guardarSenhaDoLoginNova(longa);
+    // O que vai para o storage é só a senha nova; nenhuma outra credencial do diálogo vai junto.
+    expect(sessionStorage.getItem(CHAVE_NA_ABA)).toBe(longa);
+
+    expect(pendingRewrap.consumirSenhaDoLoginNova()).toBe(longa);
+    expect(sessionStorage.getItem(CHAVE_NA_ABA)).toBeNull();
+  });
+
   it("troca sem pendência não guarda a senha na aba", async () => {
     await changePassword();
 
