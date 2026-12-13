@@ -90,6 +90,35 @@ async function removeLocal(key: string): Promise<void> {
 
 export type { RewrapPendingView };
 
+/**
+ * A privada do par ativo como está guardada neste aparelho — ainda cifrada pela senha de login.
+ *
+ * É a chave que abre o envelope da recifragem pendente (`stores/senha-recifragem.store`): o
+ * diálogo a lê ANTES da troca e cifra a senha nova com ela; depois do relogin, com a privada da
+ * sessão nova na memória, o envelope abre. Aqui não há nada em claro.
+ */
+export async function chaveLocalDaRecifragem(): Promise<string | null> {
+  return readLocal(PRIVATE_KEY_ID);
+}
+
+/**
+ * A pública do par ativo da conta (base64, spki) — o lado que sela o envelope da recifragem
+ * pendente (`stores/senha-recifragem.store`). Só a privada correspondente, guardada aqui cifrada
+ * pela senha de login, abre o que ela selou.
+ */
+export async function chavePublicaLocalDaRecifragem(): Promise<string | null> {
+  return readLocal(PUBLIC_KEY_ID);
+}
+
+/**
+ * Marca no aparelho que uma troca de senha deixou a recifragem para retomar. A marca EXISTENTE não
+ * muda: é ela que decide o aviso ("chaves" x "chaves-parciais") enquanto os lotes não saem.
+ */
+export async function registrarRecifragemPendente(): Promise<void> {
+  if ((await readLocal(RECIFRAGEM_PENDENTE_ID)) !== null) return;
+  await markReencryptPending(false);
+}
+
 async function markReencryptPending(ativaRecifrada: boolean): Promise<void> {
   await storeLocal(RECIFRAGEM_PENDENTE_ID, ativaRecifrada ? "chaves-parciais" : "chaves");
 }
@@ -391,20 +420,25 @@ export async function reencryptAllAndUpload(newPassword: string): Promise<number
   // A ativa É a primeira do envio, mesmo tendo sido montada por último.
   const primeiro = envelopes.pop()!;
   envelopes.unshift(primeiro);
+  // A marca nasce antes do PRIMEIRO envio ("chaves" = nada confirmado), para uma aba fechada no meio
+  // deixar a retomada clara. Só sobe para "chaves-parciais" depois que o servidor confirmou um lote
+  // que leva a ativa: o aviso não pode prometer "as mensagens de agora já abrem" a partir de um lote
+  // que falhou inteiro.
+  await markReencryptPending(false);
   let enviadas = 0;
+  let ativaConfirmada = false;
   for (let inicio = 0; inicio < envelopes.length; inicio += REENCRYPT_BATCH_SIZE) {
     const lote = envelopes.slice(inicio, inicio + REENCRYPT_BATCH_SIZE);
-    if (enviadas === 0) {
-      // A marca nasce junto com o PRIMEIRO lote e diz o que ele levou: se o lote falhar inteiro,
-      // so a marca "chaves-parciais" (ativa no lote) pode prometer "as mensagens de agora ja abrem".
-      await markReencryptPending(lote.some((e) => e.publicKey === activePublic));
-    }
     try {
       await e2eApi.reencryptKeypairs(lote);
     } catch (err) {
-      throw new RecifragemParcialError(enviadas, envelopes.length, enviadas > 0, err);
+      throw new RecifragemParcialError(enviadas, envelopes.length, ativaConfirmada, err);
     }
     enviadas += lote.length;
+    if (!ativaConfirmada && lote.some((e) => e.publicKey === activePublic)) {
+      ativaConfirmada = true;
+      await markReencryptPending(true);
+    }
   }
   await removeLocal(RECIFRAGEM_PENDENTE_ID);
   return envelopes.length;

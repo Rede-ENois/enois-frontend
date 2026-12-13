@@ -2,6 +2,11 @@ import { useState } from "react";
 
 import { useQuery } from "@tanstack/react-query";
 
+import {
+  chavePublicaDaConta,
+  descartarEnvelopeDaRecifragem,
+  guardarEnvelopeDaRecifragem,
+} from "@/stores/senha-recifragem.store";
 import { texts } from "@/texts";
 import type { ChangePasswordDialogProps } from "@/types/components/account/change-password-dialog-props";
 import {
@@ -10,7 +15,6 @@ import {
 } from "@rede-enois/design-system/domain";
 
 import { ApiError, authApi, clearSession } from "@/lib/api";
-import { guardarSenhaDoLoginNova } from "@/lib/pending-rewrap";
 
 /**
  * Aviso na URL do login quando as chaves das mensagens não foram recifradas inteiras:
@@ -49,6 +53,9 @@ export function ChangePasswordDialog({ open, onOpenChange }: ChangePasswordDialo
     // senha nova pedia "configurar" de novo e o aparelho novo não abria o passado. A privada em
     // claro neste aparelho basta para recifrar: a senha atual não é pedida de novo.
     let aviso: typeof AVISO_CHAVES | typeof AVISO_CHAVES_PARCIAIS | null = null;
+    // O par ativo da conta no aparelho: a pública sela o envelope do relogin e a privada abre-o
+    // depois. Lido antes da troca, enquanto este ainda é o par que o servidor considera ativo.
+    let chaveDeAbertura: CryptoKey | null = null;
     try {
       if (hasPassword) {
         const { reencryptAllAndUpload, RecifragemParcialError } =
@@ -64,13 +71,31 @@ export function ChangePasswordDialog({ open, onOpenChange }: ChangePasswordDialo
             err instanceof RecifragemParcialError && err.ativaRecifrada
               ? AVISO_CHAVES_PARCIAIS
               : AVISO_CHAVES;
+          // A privada da sessão ATUAL abre o que a retomada vai precisar — o envio acima pode ter
+          // passado a privada local para a senha nova, e a retomada seguinte reenvia a partir do
+          // servidor, que ainda abre com esta.
+          chaveDeAbertura = await chavePublicaDaConta().catch(() => null);
         }
+      }
+      if (!hasPassword) {
+        // Conta social sem senha: o keypair é criado antes da troca, com a senha nova, e o
+        // servidor já tem tudo cifrado com ela — o mesmo que a ativação do banner faz.
+        const { ativarE2eComNovaSenha } = await import("@/lib/e2e/ativar-e2e");
+        await ativarE2eComNovaSenha(values.newPassword);
+        chaveDeAbertura = await chavePublicaDaConta().catch(() => null);
       }
       await authApi.changePassword(values);
       if (aviso) {
-        // A conclusão pendente só é aceita com a sessão nova, e só a senha nova abre o envelope:
-        // a que a pessoa digitou agora é a única cópia dela que existe depois da troca.
-        guardarSenhaDoLoginNova(values.newPassword);
+        // A conclusão pendente só é aceita com a sessão nova, e fechá-la precisa da senha nova:
+        // nada dela fica em claro. O envelope é selado para a pública do par ativo lido ANTES da
+        // troca (o mesmo que o servidor vai passar a cobrir) e só a privada dele abre o relogin.
+        const { registrarRecifragemPendente } = await import("@/lib/e2e/key-manager");
+        await registrarRecifragemPendente();
+        if (chaveDeAbertura) {
+          await guardarEnvelopeDaRecifragem(values.newPassword, chaveDeAbertura);
+        }
+      } else {
+        descartarEnvelopeDaRecifragem();
       }
       // O backend revoga todas as sessoes ao trocar a senha: e preciso entrar de novo. A mensagem
       // é lida DEPOIS de sair: o aviso fica no login e não se perde com o recarregamento.

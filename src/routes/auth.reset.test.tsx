@@ -16,6 +16,8 @@ const ordem: string[] = [];
 const mocks = vi.hoisted(() => ({
   resetPassword: vi.fn(),
   reencryptAllAndUpload: vi.fn(),
+  registrarRecifragemPendente: vi.fn<() => Promise<void>>(),
+  par: { privada: null as string | null, publica: null as string | null },
   search: { token: "tok-reset" } as { token?: string },
 }));
 
@@ -35,6 +37,9 @@ vi.mock("@/lib/seo", () => ({ ogMetas: () => [] }));
 vi.mock("@/components/auth-hero", () => ({ AuthHero: () => null }));
 vi.mock("@/lib/e2e/key-manager", () => ({
   reencryptAllAndUpload: mocks.reencryptAllAndUpload,
+  registrarRecifragemPendente: mocks.registrarRecifragemPendente,
+  chaveLocalDaRecifragem: async () => mocks.par.privada,
+  chavePublicaLocalDaRecifragem: async () => mocks.par.publica,
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -47,7 +52,15 @@ describe("redefinição de senha e as chaves das mensagens", () => {
   let root: Root;
   let host: HTMLDivElement;
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    sessionStorage.clear();
+    const { generateKeypair, exportPrivateKey, exportPublicKey } = await import("@/lib/e2e/crypto");
+    const par = await generateKeypair();
+    mocks.par = {
+      privada: await exportPrivateKey(par.privateKey),
+      publica: await exportPublicKey(par.publicKey),
+    };
+    mocks.registrarRecifragemPendente.mockReset().mockResolvedValue(undefined);
     ordem.length = 0;
     mocks.search = { token: "tok-reset" };
     mocks.resetPassword.mockReset().mockImplementation(async () => {
@@ -62,6 +75,7 @@ describe("redefinição de senha e as chaves das mensagens", () => {
   afterEach(() => {
     act(() => root?.unmount());
     host?.remove();
+    sessionStorage.clear();
   });
 
   async function abrirEEnviar() {
@@ -95,6 +109,9 @@ describe("redefinição de senha e as chaves das mensagens", () => {
 
     expect(ordem).toEqual(["reset", "chave"]);
     expect(mocks.reencryptAllAndUpload).toHaveBeenCalledWith("nova-senha-123");
+    // Recifragem inteira: não sobra nada para o login reenviar.
+    expect(sessionStorage.getItem("enois:recifragem-envelope")).toBeNull();
+    expect(mocks.registrarRecifragemPendente).not.toHaveBeenCalled();
     expect(texto).toContain("Senha redefinida");
     expect(texto).not.toMatch(/senha que você tinha antes/i);
     // Caminho feliz não alerta ninguém: o aviso de recifragem só aparece quando falhou.
@@ -112,5 +129,23 @@ describe("redefinição de senha e as chaves das mensagens", () => {
     expect(ordem).toEqual(["reset", "chave"]);
     expect(texto).toContain("Senha redefinida");
     expect(texto).toMatch(/chaves não estava disponível|concluir/i);
+    // O que a recifragem não levou fica para o login, com a senha nova SÓ no envelope.
+    expect(mocks.registrarRecifragemPendente).toHaveBeenCalled();
+    const envelope = sessionStorage.getItem("enois:recifragem-envelope");
+    expect(envelope).toBeTruthy();
+    expect(envelope).not.toContain("nova-senha-123");
+  });
+
+  it("redefinição em aparelho sem par não deixa envelope nem inventa pendência", async () => {
+    mocks.par = { privada: null, publica: null };
+    mocks.reencryptAllAndUpload.mockImplementation(async () => {
+      ordem.push("chave");
+      throw new Error("rede");
+    });
+
+    await abrirEEnviar();
+
+    expect(sessionStorage.getItem("enois:recifragem-envelope")).toBeNull();
+    expect(mocks.registrarRecifragemPendente).not.toHaveBeenCalled();
   });
 });
