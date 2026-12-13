@@ -1306,14 +1306,16 @@ export const texts = {
     changePassword: {
       error: "Não foi possível trocar a senha. Confira a senha atual.",
       errorCreate: "Não foi possível criar a senha. Tente novamente.",
-      // Quem troca a senha está no aparelho que tem as chaves, e é ele que conclui (o login
-      // retoma sozinho o envio pendente). Avisar "num aparelho novo, configure" seria mandar a
-      // pessoa justo para o lugar onde as gerações que ficaram presas não abrem mais.
+      // Quem troca a senha está no aparelho que tem as chaves, e é ele que conclui: entrar com a
+      // senha nova AQUI retoma o envio pendente na primeira tela. Avisar "num aparelho novo,
+      // configure" seria mandar a pessoa justo para o lugar onde as gerações presas não abrem mais.
+      // A promessa é condicional ("se o envio falhar de novo"): a conclusão depende de entrar com a
+      // senha nova nesta aba — redefinir por e-mail não entrega a senha, e a pendência espera.
       keysNotRewrapped:
-        "Sua senha foi alterada, mas as chaves das mensagens ainda não terminaram de ser atualizadas. Entre com a nova senha NESTE aparelho para concluir — não reconfigure as mensagens em outro aparelho antes disso.",
+        "Sua senha foi alterada, mas as chaves das mensagens ainda não foram atualizadas no servidor. Entre NESTE aparelho com a senha nova (é preciso ser a que você acabou de definir) para tentar de novo — não reconfigure as mensagens em outro aparelho antes disso.",
       // A ativa foi recifrada; as antigas que faltaram só abrem por aparelho com a chave privada.
       keysAlreadyMoved:
-        "Sua senha foi alterada e as mensagens de agora já abrem com ela. Algumas conversas mais antigas ainda não — entre com a nova senha NESTE aparelho para concluir.",
+        "Sua senha foi alterada e as mensagens de agora já abrem com ela. Algumas conversas mais antigas ainda não — entre NESTE aparelho com a senha nova (a que você acabou de definir) para concluir.",
     },
     deleteAccount: {
       error: "Não foi possível excluir a conta. Confira a senha.",
@@ -3244,6 +3246,11 @@ export const texts = {
   messages: {
     seoTitle: "Mensagens · Énóis",
     title: "Mensagens",
+    // Banner do E2E: "esqueci minha senha". Diz o que a redefinição resolve (entrar de novo) e o
+    // que ela não resolve (o histórico deste aparelho, que só abre com a senha anterior).
+    forgotPasswordNote:
+      "Redefinir a senha do login te deixa entrar de novo, mas as conversas deste aparelho só " +
+      "abrem com a senha que você tinha antes.",
     back: "Voltar",
     new: "Nova",
     searchContacts: "Buscar contatos...",

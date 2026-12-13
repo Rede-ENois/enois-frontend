@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   reencryptAllAndUpload: vi.fn(),
   me: vi.fn(),
   submit: vi.fn<(values: { currentPassword: string; newPassword: string }) => void>(),
+  guardarSenha: vi.fn(),
 }));
 
 vi.mock("@/lib/api", () => ({
@@ -41,6 +42,7 @@ vi.mock("@/lib/e2e/key-manager", () => ({
     }
   },
 }));
+vi.mock("@/lib/pending-rewrap", () => ({ guardarSenhaDoLoginNova: mocks.guardarSenha }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: () => ({ data: mocks.me(), isPending: false }),
 }));
@@ -83,6 +85,7 @@ describe("troca de senha e as chaves das mensagens", () => {
       return 1;
     });
     mocks.me.mockReset().mockReturnValue({ hasPassword: true });
+    mocks.guardarSenha.mockReset();
   });
 
   let root: Root | null = null;
@@ -164,6 +167,9 @@ describe("troca de senha e as chaves das mensagens", () => {
     // E a falha não some em silêncio: o aviso vai na URL, que sobrevive ao recarregamento.
     expect(destino().pathname).toBe("/entrar");
     expect(destino().searchParams.get("aviso")).toBe("chaves");
+    // A conclusão só é aceita com a sessão nova e só a senha nova abre o envelope: é ela que fica
+    // guardada (em memória da aba) para a primeira tela autenticada retomar o envio.
+    expect(mocks.guardarSenha).toHaveBeenCalledWith("nova-1234");
   });
 
   it("falha no meio do lote leva o aviso de ativa já recifrada", async () => {
@@ -177,5 +183,6 @@ describe("troca de senha e as chaves das mensagens", () => {
 
     expect(ordem).toEqual(["chave", "senha", "limpa"]);
     expect(destino().searchParams.get("aviso")).toBe("chaves-parciais");
+    expect(mocks.guardarSenha).toHaveBeenCalledWith("nova-1234");
   });
 });
