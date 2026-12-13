@@ -10,6 +10,7 @@ import {
 } from "@rede-enois/design-system/domain";
 
 import { ApiError, authApi, clearSession } from "@/lib/api";
+import { guardarSenhaDoLoginNova } from "@/lib/pending-rewrap";
 
 /**
  * Aviso na URL do login quando as chaves das mensagens não foram recifradas inteiras:
@@ -66,6 +67,11 @@ export function ChangePasswordDialog({ open, onOpenChange }: ChangePasswordDialo
         }
       }
       await authApi.changePassword(values);
+      if (aviso) {
+        // A conclusão pendente só é aceita com a sessão nova, e só a senha nova abre o envelope:
+        // a que a pessoa digitou agora é a única cópia dela que existe depois da troca.
+        guardarSenhaDoLoginNova(values.newPassword);
+      }
       // O backend revoga todas as sessoes ao trocar a senha: e preciso entrar de novo. A mensagem
       // é lida DEPOIS de sair: o aviso fica no login e não se perde com o recarregamento.
       clearSession();

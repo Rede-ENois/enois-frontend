@@ -1,5 +1,8 @@
+import { texts } from "@/texts";
+import type { E2eSetupBannerProps } from "@/types/components/messages/e2e-setup-banner-props";
 import { E2eSetupBanner as E2eSetupBannerView } from "@rede-enois/design-system/domain";
 
+import { authApi } from "@/lib/api";
 import { ativarE2eComNovaSenha } from "@/lib/e2e/ativar-e2e";
 import { generateAndUpload, restoreFromBackup, serverHasKeypair } from "@/lib/e2e/key-manager";
 
@@ -11,14 +14,12 @@ import { generateAndUpload, restoreFromBackup, serverHasKeypair } from "@/lib/e2
  * Se o servidor ja tem keypair, so tenta restaurar — NUNCA gera novo por cima. Gerar novo
  * destruiria as conversation keys cifradas com o keypair anterior e as mensagens antigas
  * ficariam como "Mensagem Cifrada" pra sempre.
+ *
+ * "Esqueci minha senha": sem esse caminho o banner listava, como única saída, "redefinir não abre
+ * as mensagens antigas" — quem esqueceu a senha ficava sem jeito de entrar. O formulário de
+ * redefinição e o link moram no DS; aqui só entram o envio e a nota sobre o histórico.
  */
-export function E2eSetupBanner({
-  hasPassword,
-  onSetupComplete,
-}: {
-  hasPassword: boolean;
-  onSetupComplete: () => void;
-}) {
+export function E2eSetupBanner({ hasPassword, onSetupComplete }: E2eSetupBannerProps) {
   const finish = () => {
     onSetupComplete();
     return true;
@@ -43,6 +44,13 @@ export function E2eSetupBanner({
         // sessão, e o upload do keypair depois sairia com 401.
         ativarE2eComNovaSenha(newPassword).then(finish, () => false)
       }
+      onRequestPasswordReset={(email) =>
+        authApi.forgotPassword(email).then(
+          () => true,
+          () => false,
+        )
+      }
+      passwordResetNote={texts.messages.forgotPasswordNote}
     />
   );
 }

@@ -48,6 +48,7 @@ import { MessageStream } from "@/components/messages/message-stream";
 import { ModuleDisabledGate } from "@/components/module-disabled-gate";
 import { AdminNoticeDialog } from "@/components/notices/admin-notice";
 import { OnboardingRedirect } from "@/components/onboarding/onboarding-redirect";
+import { PendingRewrapRetry } from "@/components/pending-rewrap-retry";
 import { RouteErrorBoundary } from "@/components/route-error-boundary";
 import { SkipLink } from "@/components/skip-link";
 import { WhatsNewGate } from "@/components/whats-new/whats-new-gate";
@@ -301,6 +302,7 @@ function RootInsideProvider() {
         </ModuleDisabledGate>
 
         <ChatDockMount />
+        <PendingRewrapRetry />
         <MessageStream />
         <InstallPwaBanner />
         <LiteModeEffects />

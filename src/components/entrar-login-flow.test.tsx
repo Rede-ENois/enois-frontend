@@ -163,3 +163,30 @@ describe("login pelo formulário real", () => {
     expect(syncKeysOnLogin).toHaveBeenCalledWith("senha-da-ana");
   });
 });
+
+describe("a recifragem pendente não é tentada no momento do login", () => {
+  beforeEach(() => {
+    api.login.mockReset();
+    syncKeysOnLogin.mockReset();
+    syncKeysOnLogin.mockResolvedValue(undefined);
+    storeSession.mockReset();
+    host = makeHost();
+  });
+
+  afterEach(() => {
+    act(() => host.root.unmount());
+    host.container.remove();
+  });
+
+  it("o login só restaura o par; o reenvio com a sessão nova é de outra tela", async () => {
+    api.login.mockResolvedValue({ user: { id: "u1" } });
+
+    await fillForm({ email: "ana@exemplo.com", password: "senha-nova" });
+
+    // Aqui a sessão de antes já morreu (a troca de senha revogou). Se o login tentasse recifrar,
+    // o POST sairia com 401 — por isso o único caminho de chaves na entrada é o de sincronizar o
+    // par. O reenvio pendente mora em `PendingRewrapRetry`, com o teste dele ao lado.
+    expect(syncKeysOnLogin).toHaveBeenCalledWith("senha-nova");
+    expect(storeSession).toHaveBeenCalled();
+  });
+});

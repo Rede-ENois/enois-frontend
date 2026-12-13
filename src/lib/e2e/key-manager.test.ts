@@ -253,22 +253,17 @@ describe("key-manager", () => {
         algorithm: "RSA-OAEP",
       });
 
-      store.set("rewrap-pendente", "1");
+      store.set("rewrap-pendente", "chaves-parciais");
       await syncKeysOnLogin("senha");
 
       // myKeypair called but restoreFromBackup should NOT have been called
       // (no decrypt needed since keys match)
       expect(myKeypair).toHaveBeenCalledOnce();
-      // E o envelope do historico e reenviado com a senha nova: e ela que abre o passado no
-      // aparelho depois de o outro recifrar e derrubar a sessao.
-      expect(reencryptKeypairs).toHaveBeenCalledOnce();
-      const [envelopes] = reencryptKeypairs.mock.calls[0] as [
-        Array<{ publicKey: string; encryptedPrivateKey: string }>,
-      ];
-      expect(envelopes).toEqual([
-        { publicKey: pubBase64, encryptedPrivateKey: expect.any(String) },
-      ]);
-      expect(await decryptPrivateKey(envelopes[0]!.encryptedPrivateKey, "senha")).toBe(privBase64);
+      // E NADA e reenviado aqui: a troca de senha ja revogou a sessao, e este passo roda antes de
+      // a sessao nova existir — o POST sairia com 401. Quem retoma e `retomarRecifragemPendente`,
+      // numa tela autenticada (teste abaixo).
+      expect(reencryptKeypairs).not.toHaveBeenCalled();
+      expect(store.get("rewrap-pendente")).toBe("chaves-parciais");
     },
     TEMPO_CRIPTO,
   );
@@ -289,10 +284,8 @@ describe("key-manager", () => {
         encryptedPrivateKey: await encryptPrivateKey(privBase64, "senha-nova"),
         algorithm: "RSA-OAEP",
       });
-      reencryptKeypairs.mockRejectedValueOnce(new Error("rede"));
 
-      // Sem pendência marcada pela troca, o login não faz envio nenhum: nada de POST de rede a
-      // cada login de quem tem as chaves.
+      // Sem pendência marcada, o login não faz envio nenhum: nada de POST de rede a cada login.
       await expect(syncKeysOnLogin("senha-nova")).resolves.toBeUndefined();
       expect(reencryptKeypairs).not.toHaveBeenCalled();
       expect(store.has("rewrap-pendente")).toBe(false);
@@ -301,54 +294,63 @@ describe("key-manager", () => {
   );
 
   it(
-    "login conclui o envio que a troca deixou pendente e apaga a marca",
+    "retomada com a sessão nova conclui o envio pendente e apaga a marca",
     async () => {
-      const { syncKeysOnLogin } = await import("./key-manager");
+      const { retomarRecifragemPendente, pendingRewrap } = await import("./key-manager");
 
-      const keypair = await generateKeypair();
-      const pubBase64 = await exportPublicKey(keypair.publicKey);
-      const privBase64 = await exportPrivateKey(keypair.privateKey);
-      store.set("my-public-key", pubBase64);
-      store.set("my-private-key", privBase64);
-      store.set("rewrap-pendente", "1");
-      reencryptKeypairs.mockResolvedValueOnce({ status: "REENCRYPTED" });
-      myKeypair.mockResolvedValue({
-        publicKey: pubBase64,
-        encryptedPrivateKey: await encryptPrivateKey(privBase64, "senha-nova"),
-        algorithm: "RSA-OAEP",
-      });
+      const { privAtiva, privAntiga } = await aparelhoComDuasGeracoes();
+      store.set("rewrap-pendente", "chaves-parciais");
 
-      await syncKeysOnLogin("senha-nova");
+      expect(await retomarRecifragemPendente("senha-nova")).toBe(true);
 
+      // Um POST, na ordem da fila: a ativa primeiro, o histórico depois.
       expect(reencryptKeypairs).toHaveBeenCalledOnce();
-      // Concluído: o próximo login não reenvia de novo.
-      expect(store.has("rewrap-pendente")).toBe(false);
+      const [envelopes] = reencryptKeypairs.mock.calls[0] as [
+        Array<{ publicKey: string; encryptedPrivateKey: string }>,
+      ];
+      expect(envelopes).toHaveLength(2);
+      expect(await decryptPrivateKey(envelopes[0]!.encryptedPrivateKey, "senha-nova")).toBe(
+        privAtiva,
+      );
+      expect(await decryptPrivateKey(envelopes[1]!.encryptedPrivateKey, "senha-nova")).toBe(
+        privAntiga,
+      );
+      // Concluído: a próxima entrada não tenta de novo.
+      expect(await pendingRewrap()).toBeNull();
     },
     TEMPO_CRIPTO,
   );
 
   it(
-    "falha na conclusão mantém a marca para o próximo login tentar de novo",
+    "retomada que o servidor recusa (501/401, outra senha) mantém a marca para a próxima entrada",
     async () => {
-      const { syncKeysOnLogin } = await import("./key-manager");
+      const { retomarRecifragemPendente, pendingRewrap } = await import("./key-manager");
 
-      const keypair = await generateKeypair();
-      const pubBase64 = await exportPublicKey(keypair.publicKey);
-      const privBase64 = await exportPrivateKey(keypair.privateKey);
-      store.set("my-public-key", pubBase64);
-      store.set("my-private-key", privBase64);
-      store.set("rewrap-pendente", "1");
-      myKeypair.mockResolvedValue({
-        publicKey: pubBase64,
-        encryptedPrivateKey: await encryptPrivateKey(privBase64, "senha-nova"),
-        algorithm: "RSA-OAEP",
-      });
-      reencryptKeypairs.mockRejectedValueOnce(new Error("rede"));
+      await aparelhoComDuasGeracoes();
+      store.set("rewrap-pendente", "chaves");
+      reencryptKeypairs.mockRejectedValueOnce(new Error("401 Unauthorized"));
 
-      // O login nunca cai por causa do envelope — mas a pendência fica lá para a próxima entrada.
-      await expect(syncKeysOnLogin("senha-nova")).resolves.toBeUndefined();
+      // Nem conclui nem derruba a tela; a pendência fica dita e a próxima entrada tenta outra vez.
+      // O primeiro lote (a ativa) cai inteiro: o pior caso do reenvio é só isto. Nada foi
+      // confirmado, mas a marca continua "parcial" desde a troca — a ativa seguramente foi
+      // recifrada, e o aviso de login segue o texto de então. Insistir com a senha errada não
+      // rebaixa a marca.
+      expect(await retomarRecifragemPendente("senha-errada")).toBe(false);
+      expect(await pendingRewrap()).toBe("chaves-parciais");
+    },
+    // 2 + 50 chaves RSA no jsdom: o Vitest sozinho pesa em máquina carregada.
+    TEMPO_CRIPTO * 4,
+  );
 
-      expect(store.get("rewrap-pendente")).toBe("1");
+  it(
+    "sem marca, a retomada não chama o servidor",
+    async () => {
+      const { retomarRecifragemPendente } = await import("./key-manager");
+
+      await aparelhoComDuasGeracoes();
+
+      expect(await retomarRecifragemPendente("senha-nova")).toBe(false);
+      expect(reencryptKeypairs).not.toHaveBeenCalled();
     },
     TEMPO_CRIPTO,
   );
@@ -539,6 +541,8 @@ describe("key-manager", () => {
 
     store.set("my-public-key", pubAtiva);
     store.set("my-private-key", privAtiva);
+    // O aparelho guarda uma cópia da privada sob cada geração, como o restore faz.
+    store.set(`priv:${pubAtiva}`, privAtiva);
     store.set(`priv:${pubAntiga}`, privAntiga);
     store.set("my-history-keys", JSON.stringify([pubAntiga]));
     return { pubAtiva, privAtiva, pubAntiga, privAntiga };
@@ -558,6 +562,8 @@ describe("key-manager", () => {
 
       expect(enviadas).toBe(2);
       expect(reencryptKeypairs).toHaveBeenCalledTimes(1);
+      // Concluído: nenhuma marca sobra para o próximo login tentar de novo.
+      expect(store.has("rewrap-pendente")).toBe(false);
       const envelopes = reencryptKeypairs.mock.calls[0][0] as Array<{
         publicKey: string;
         encryptedPrivateKey: string;
@@ -635,6 +641,76 @@ describe("key-manager", () => {
       expect(erro).toMatchObject({ enviadas: 50, total: 51 });
     },
     TEMPO_CRIPTO,
+  );
+
+  it(
+    "falha do PRIMEIRO lote (ativa junto) fica marcada como 'chaves-parciais', não 'chaves'",
+    async () => {
+      const { reencryptAllAndUpload, RecifragemParcialError, pendingRewrap } =
+        await import("./key-manager");
+
+      const { pubAntiga, privAntiga } = await aparelhoComDuasGeracoes();
+      // O primeiro lote (ativa + hist-0) cai inteiro, antes de o servidor confirmar geração.
+      reencryptKeypairs.mockRejectedValueOnce(new Error("rede"));
+
+      const erro = await reencryptAllAndUpload("nova-1234").catch((e: unknown) => e);
+
+      expect(erro).toBeInstanceOf(RecifragemParcialError);
+      expect(erro).toMatchObject({ enviadas: 0, ativaRecifrada: false });
+      // A ativa viaja no primeiro lote, então "nada confirmado" ainda pode significar "rebaixar só
+      // o histórico": o pior caso de uma falha total é este, e é o aviso que a pessoa recebe.
+      expect(await pendingRewrap()).toBe("chaves-parciais");
+      // A privada antiga continua no aparelho para a retomada.
+      expect(store.get(`priv:${pubAntiga}`)).toBe(privAntiga);
+    },
+    TEMPO_CRIPTO,
+  );
+
+  it(
+    "lote que falha DEPOIS do primeiro deixa a pendência como 'chaves-parciais' (ativa recifrada)",
+    async () => {
+      const { reencryptAllAndUpload, RecifragemParcialError, REENCRYPT_BATCH_SIZE, pendingRewrap } =
+        await import("./key-manager");
+
+      const { pubAtiva, privAtiva, pubAntiga } = await aparelhoComDuasGeracoes();
+      // O payload precisa passar de um lote (a ativa ocupa uma vaga): 50 gerações distintas no
+      // índice, cada uma com a privada guardada, dão 51 envelopes em dois lotes.
+      const geracoes: string[] = [];
+      for (let i = 0; i < REENCRYPT_BATCH_SIZE; i++) {
+        const par = await generateKeypair();
+        const pub = await exportPublicKey(par.publicKey);
+        store.set(`priv:${pub}`, await exportPrivateKey(par.privateKey));
+        geracoes.push(pub);
+      }
+      store.set("my-history-keys", JSON.stringify([pubAntiga, ...geracoes]));
+
+      reencryptKeypairs
+        .mockResolvedValueOnce({ status: "REENCRYPTED" })
+        .mockRejectedValueOnce(new Error("timeout"));
+
+      const erro = await reencryptAllAndUpload("nova-1234").catch((e: unknown) => e);
+      expect(erro).toBeInstanceOf(RecifragemParcialError);
+      expect(erro).toMatchObject({
+        enviadas: REENCRYPT_BATCH_SIZE,
+        total: 52,
+        ativaRecifrada: true,
+      });
+
+      const capturas = reencryptKeypairs.mock.calls.map(
+        (call) => call[0] as Array<{ publicKey: string; encryptedPrivateKey: string }>,
+      );
+      expect(capturas).toHaveLength(2);
+      // O primeiro lote leva a ativa; o segundo cai e não a carrega de novo.
+      expect(capturas[0]![0]!.publicKey).toBe(pubAtiva);
+      expect(capturas[1]!.some((e) => e.publicKey === pubAtiva)).toBe(false);
+      expect(await decryptPrivateKey(capturas[0]![0]!.encryptedPrivateKey, "nova-1234")).toBe(
+        privAtiva,
+      );
+      // O que faltou é só histórico: a ativa (e o resto do primeiro lote) já está confirmada.
+      expect(await pendingRewrap()).toBe("chaves-parciais");
+    },
+    // 2 + 50 chaves RSA no jsdom: o Vitest sozinho pesa em máquina carregada.
+    TEMPO_CRIPTO * 4,
   );
 
   it(

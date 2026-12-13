@@ -10,22 +10,12 @@ import type { OAuthProvider } from "@/types/application/auth/oauth-provider";
 import type { TwoFactorChallenge } from "@/types/application/auth/two-factor-challenge";
 import type { AuthFormProps } from "@/types/routes/auth/auth-form-props";
 import type { FieldProps } from "@/types/routes/auth/field-props";
-import type { ForgotPasswordDialogProps } from "@/types/routes/auth/forgot-password-dialog-props";
 import type { LoginFormProps } from "@/types/routes/auth/login-form-props";
 import type { SocialButtonsProps } from "@/types/routes/auth/social-buttons-props";
 import type { TabBtnProps } from "@/types/routes/auth/tab-btn-props";
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
-import {
-  Button,
-  DateTextInput,
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  Input,
-  Label,
-  PasswordInput,
-} from "@rede-enois/design-system/ui";
+import { ForgotPasswordDialog } from "@rede-enois/design-system/domain";
+import { Button, DateTextInput, Input, Label, PasswordInput } from "@rede-enois/design-system/ui";
 import { ArrowRight, Loader2, MailCheck, ShieldCheck } from "lucide-react";
 import { z } from "zod";
 
@@ -204,7 +194,16 @@ export function Auth() {
             )}
           </div>
 
-          <ForgotPasswordDialog open={forgotOpen} onOpenChange={setForgotOpen} />
+          <ForgotPasswordDialog
+            open={forgotOpen}
+            onOpenChange={setForgotOpen}
+            onSubmit={(email) =>
+              authApi.forgotPassword(email).then(
+                () => true,
+                () => false,
+              )
+            }
+          />
 
           <p className="mt-6 text-center text-xs text-muted-foreground">
             <>{texts.auth.terms.prefix}</>
@@ -1067,102 +1066,6 @@ function Field({ label, error, right, children }: FieldProps) {
       {children}
       {error && <p className="text-xs text-destructive">{error}</p>}
     </div>
-  );
-}
-
-function ForgotPasswordDialog({ open, onOpenChange }: ForgotPasswordDialogProps) {
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState<unknown>(null);
-  const [loading, setLoading] = useState(false);
-  const [sent, setSent] = useState(false);
-
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    const email = String(fd.get("email") ?? "").trim();
-    if (!z.string().email().safeParse(email).success) {
-      setErrors({ email: texts.auth.validation.invalidEmail });
-      return;
-    }
-    setErrors({});
-    setFormError(null);
-    setLoading(true);
-    try {
-      await authApi.forgotPassword(email);
-      setSent(true);
-    } catch (err) {
-      setFormError(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const close = () => {
-    setSent(false);
-    setErrors({});
-    onOpenChange(false);
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={(v) => (v ? onOpenChange(v) : close())}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="font-semibold tracking-tight">
-            {texts.auth.forgot.title}
-          </DialogTitle>
-        </DialogHeader>
-        {sent ? (
-          <div className="space-y-4 pb-2 pt-2">
-            <div className="flex items-start gap-3 rounded-xl bg-primary/10 p-4">
-              <MailCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-
-              <div>
-                <p className="text-sm font-medium">{texts.auth.forgot.checkEmail}</p>
-
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {texts.auth.forgot.sentDescription}
-                </p>
-              </div>
-            </div>
-
-            <Button className="w-full rounded-full" onClick={close}>
-              {texts.auth.forgot.understood}
-            </Button>
-          </div>
-        ) : (
-          <form onSubmit={submit} className="space-y-4 pb-2 pt-2" noValidate>
-            <p className="text-sm text-muted-foreground">{texts.auth.forgot.description}</p>
-
-            <div className="space-y-1.5">
-              <Label className="text-sm font-medium">{texts.auth.fields.email}</Label>
-
-              <Input
-                aria-label={texts.auth.fields.email}
-                name="email"
-                type="email"
-                placeholder={texts.auth.placeholders.email}
-                autoComplete="email"
-                required
-                maxLength={255}
-              />
-              {errors.email && <p className="text-xs text-destructive">{errors.email}</p>}
-            </div>
-            {!!formError && <ErrorBanner error={formError} />}
-            <Button type="submit" className="w-full gap-2 rounded-full" disabled={loading}>
-              {loading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <>
-                  <>{texts.auth.forgot.sendLink} </>
-
-                  <ArrowRight className="h-4 w-4" />
-                </>
-              )}
-            </Button>
-          </form>
-        )}
-      </DialogContent>
-    </Dialog>
   );
 }
 

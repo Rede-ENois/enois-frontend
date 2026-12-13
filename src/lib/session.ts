@@ -1,6 +1,7 @@
 import type { SessionPayload } from "@/types/application/auth/session-payload";
 
 import { setAuthHint } from "./auth-hint";
+import { fireSessionStarted } from "./pending-rewrap";
 import { resetSessionScopedData } from "./query-client";
 import { SESSION_FLAG_KEY, renewSessionKey } from "./session-key";
 
@@ -27,6 +28,7 @@ export function storeSession({ expiresAt, refreshExpiresAt, user }: SessionPaylo
   if (!wasActive) {
     renewSessionKey();
     resetSessionScopedData();
+    fireSessionStarted();
   }
 }
 
