@@ -39,10 +39,14 @@ describe("painel de moderador: grupos de navegação", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("o grupo de administração é o único com abas exclusivas de admin", () => {
+  it("as abas exclusivas de admin ficam no grupo de administração, menos a fila", () => {
+    // Contestações continuam na fila do dia: é dinheiro parado, o admin acha ali.
+    const daFila = ["disputes"];
     for (const tab of PANEL_TABS) {
       if (tab.adminOnly) {
-        expect(TAB_GROUP_OF[tab.id], `aba admin ${tab.id}`).toBe("admin");
+        expect(TAB_GROUP_OF[tab.id], `aba admin ${tab.id}`).toBe(
+          daFila.includes(tab.id) ? "queue" : "admin",
+        );
       }
     }
   });

@@ -1,3 +1,5 @@
+import { describe, expect, it } from "vitest";
+
 import { ApiError } from "@/lib/api-client";
 
 import { disputeErrorMessage } from "./dispute-error-message";
