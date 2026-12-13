@@ -1,7 +1,13 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { encryptPrivateKey, exportPrivateKey, exportPublicKey, generateKeypair } from "./crypto";
+import {
+  decryptPrivateKey,
+  encryptPrivateKey,
+  exportPrivateKey,
+  exportPublicKey,
+  generateKeypair,
+} from "./crypto";
 
 // --- Mock IndexedDB with a simple in-memory store ---
 const store = new Map<string, string>();
@@ -54,12 +60,14 @@ vi.stubGlobal("indexedDB", {
 
 // --- Mock e2eApi ---
 const uploadKeypair = vi.fn().mockResolvedValue({ id: "kp_1", status: "ACTIVE" });
+const reencryptKeypairs = vi.fn().mockResolvedValue({ status: "REENCRYPTED" });
 const myKeypair = vi.fn();
 const keypairHistory = vi.fn();
 
 vi.mock("@/lib/api/e2e", () => ({
   e2eApi: {
     uploadKeypair: (...args: unknown[]) => uploadKeypair(...args),
+    reencryptKeypairs: (...args: unknown[]) => reencryptKeypairs(...args),
     myKeypair: () => myKeypair(),
     keypairHistory: () => keypairHistory(),
   },
@@ -73,6 +81,7 @@ describe("key-manager", () => {
   beforeEach(() => {
     store.clear();
     uploadKeypair.mockClear();
+    reencryptKeypairs.mockClear();
     myKeypair.mockClear();
     keypairHistory.mockClear();
   });
@@ -243,6 +252,41 @@ describe("key-manager", () => {
       // myKeypair called but restoreFromBackup should NOT have been called
       // (no decrypt needed since keys match)
       expect(myKeypair).toHaveBeenCalledOnce();
+      // E o envelope do historico e reenviado com a senha nova: e ela que abre o passado no
+      // aparelho depois de o outro recifrar e derrubar a sessao.
+      expect(reencryptKeypairs).toHaveBeenCalledOnce();
+      const [envelopes] = reencryptKeypairs.mock.calls[0] as [
+        Array<{ publicKey: string; encryptedPrivateKey: string }>,
+      ];
+      expect(envelopes).toEqual([
+        { publicKey: pubBase64, encryptedPrivateKey: expect.any(String) },
+      ]);
+      expect(await decryptPrivateKey(envelopes[0]!.encryptedPrivateKey, "senha")).toBe(privBase64);
+    },
+    TEMPO_CRIPTO,
+  );
+
+  it(
+    "login com chave local já recifrada conclui o histórico mesmo se o reenvio falhar",
+    async () => {
+      const { syncKeysOnLogin } = await import("./key-manager");
+
+      const keypair = await generateKeypair();
+      const pubBase64 = await exportPublicKey(keypair.publicKey);
+      const privBase64 = await exportPrivateKey(keypair.privateKey);
+      store.set("my-public-key", pubBase64);
+      store.set("my-private-key", privBase64);
+
+      myKeypair.mockResolvedValue({
+        publicKey: pubBase64,
+        encryptedPrivateKey: await encryptPrivateKey(privBase64, "senha-nova"),
+        algorithm: "RSA-OAEP",
+      });
+      reencryptKeypairs.mockRejectedValueOnce(new Error("rede"));
+
+      // O login nunca pode cair por causa do envelope: é aqui que a privada aparece em claro.
+      await expect(syncKeysOnLogin("senha-nova")).resolves.toBeUndefined();
+      expect(reencryptKeypairs).toHaveBeenCalledOnce();
     },
     TEMPO_CRIPTO,
   );
@@ -417,6 +461,64 @@ describe("key-manager", () => {
       });
 
       expect(await isE2eReady()).toBe(true);
+    },
+    TEMPO_CRIPTO,
+  );
+
+  // Troca ou reset de senha: as privadas voltam pelo servidor abertas SÓ pela senha nova.
+  // A que fica sem recifragem é a que "sumiu" num aparelho novo.
+  async function aparelhoComDuasGeracoes() {
+    const ativa = await generateKeypair();
+    const antiga = await generateKeypair();
+    const pubAtiva = await exportPublicKey(ativa.publicKey);
+    const privAtiva = await exportPrivateKey(ativa.privateKey);
+    const pubAntiga = await exportPublicKey(antiga.publicKey);
+    const privAntiga = await exportPrivateKey(antiga.privateKey);
+
+    store.set("my-public-key", pubAtiva);
+    store.set("my-private-key", privAtiva);
+    store.set(`priv:${pubAntiga}`, privAntiga);
+    store.set("my-history-keys", JSON.stringify([pubAntiga]));
+    return { pubAtiva, privAtiva, pubAntiga, privAntiga };
+  }
+
+  async function abrirEnvelope(base64: string, senha: string) {
+    return decryptPrivateKey(base64, senha);
+  }
+
+  it(
+    "reencryptAllAndUpload recifra o par ativo E o histórico com a senha nova",
+    async () => {
+      const { reencryptAllAndUpload } = await import("./key-manager");
+      const { pubAtiva, privAtiva, pubAntiga, privAntiga } = await aparelhoComDuasGeracoes();
+
+      const enviadas = await reencryptAllAndUpload("nova-1234");
+
+      expect(enviadas).toBe(2);
+      expect(reencryptKeypairs).toHaveBeenCalledTimes(1);
+      const envelopes = reencryptKeypairs.mock.calls[0][0] as Array<{
+        publicKey: string;
+        encryptedPrivateKey: string;
+      }>;
+      expect(envelopes.map((e) => e.publicKey).sort()).toEqual([pubAtiva, pubAntiga].sort());
+
+      // A senha NOVA abre as duas; a antiga não abre mais.
+      for (const envelope of envelopes) {
+        const esperada = envelope.publicKey === pubAtiva ? privAtiva : privAntiga;
+        expect(await abrirEnvelope(envelope.encryptedPrivateKey, "nova-1234")).toBe(esperada);
+        await expect(abrirEnvelope(envelope.encryptedPrivateKey, "velha")).rejects.toThrow();
+      }
+    },
+    TEMPO_CRIPTO,
+  );
+
+  it(
+    "reencryptAllAndUpload sem chaves locais é no-op e não chama o servidor",
+    async () => {
+      const { reencryptAllAndUpload } = await import("./key-manager");
+
+      expect(await reencryptAllAndUpload("nova-1234")).toBe(0);
+      expect(reencryptKeypairs).not.toHaveBeenCalled();
     },
     TEMPO_CRIPTO,
   );

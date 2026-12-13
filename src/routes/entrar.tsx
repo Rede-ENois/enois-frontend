@@ -46,6 +46,12 @@ const searchSchema = z.object({
   tab: z.enum(["login", "signup"]).optional().default("signup"),
   /** Posta pelo cliente quando a sessão caiu de propósito (troca de senha/e-mail). */
   sessao: z.enum(["encerrada"]).optional(),
+  /**
+   * Posta pela troca de senha quando as chaves das mensagens não puderam ser recifradas com a
+   * senha nova. Vem na URL porque o aviso nasce no diálogo e a pessoa é levada para cá de
+   * imediato — um estado em memória morreria com o recarregamento.
+   */
+  aviso: z.enum(["chaves"]).optional(),
 });
 
 export const Route = createFileRoute("/entrar")({
@@ -95,6 +101,7 @@ const signupSchema = z.object({
 export function Auth() {
   const initial = Route.useSearch().tab;
   const sessaoEncerrada = Route.useSearch().sessao === "encerrada";
+  const chavesNaoRecifradas = Route.useSearch().aviso === "chaves";
   const navigate = useNavigate();
   const [tab, setTab] = useState(initial);
   const [forgotOpen, setForgotOpen] = useState(false);
@@ -170,6 +177,13 @@ export function Auth() {
           {sessaoEncerrada && (
             <ErrorBanner
               error={`${texts.auth.login.sessionEnded.title}. ${texts.auth.login.sessionEnded.description}`}
+              showDetails={false}
+            />
+          )}
+
+          {chavesNaoRecifradas && (
+            <ErrorBanner
+              error={texts.account.changePassword.keysNotRewrapped}
               showDetails={false}
             />
           )}
