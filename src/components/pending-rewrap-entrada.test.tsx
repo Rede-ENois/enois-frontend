@@ -93,7 +93,18 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
   }),
   useNavigate: () => vi.fn(),
 }));
-// A view do DS só entrega os valores; o diálogo (e a senha que ele guarda) é o de verdade.
+// O desenho não participa: este teste percorre o diálogo (e a senha que ele guarda) e o login de
+// verdade. O DS fica de fora — as views, a mensageria que elas leem (zod, catálogo) e o
+// lucide-react que elas desenham, que no vitest arrasta o React do próprio pacote. As views do
+// formulário viram campos simples; a do diálogo de troca só entrega os valores.
+vi.mock("@rede-enois/design-system", () => ({}));
+vi.mock("@rede-enois/design-system/ui", () => ({
+  Button: ({ children }: { children?: React.ReactNode }) => <button>{children}</button>,
+  DateTextInput: () => null,
+  Input: (props: React.InputHTMLAttributes<HTMLInputElement>) => <input {...props} />,
+  Label: ({ children }: { children?: React.ReactNode }) => <label>{children}</label>,
+  PasswordInput: (props: React.InputHTMLAttributes<HTMLInputElement>) => <input {...props} />,
+}));
 vi.mock("@rede-enois/design-system/domain", () => ({
   ForgotPasswordDialog: () => null,
   ChangePasswordDialog: ({
@@ -105,7 +116,6 @@ vi.mock("@rede-enois/design-system/domain", () => ({
     return null;
   },
 }));
-
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const CHAVE_NA_ABA = "enois:senha-recifragem";
