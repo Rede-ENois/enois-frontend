@@ -23,6 +23,10 @@ const fakeObjectStore = (mode: string) => ({
     queueMicrotask(() => req.onsuccess?.());
     return req;
   },
+  delete: (key: string) => {
+    store.delete(key);
+    return { onsuccess: null, onerror: null };
+  },
   clear: () => {
     store.clear();
     return { onsuccess: null, onerror: null };
@@ -81,7 +85,9 @@ describe("key-manager", () => {
   beforeEach(() => {
     store.clear();
     uploadKeypair.mockClear();
-    reencryptKeypairs.mockClear();
+    // mockClear preserva as implementações empilhadas de testes anteriores: cada teste começa do
+    // padrão (envelope enviado com sucesso), salvo quando ele mesmo define o próprio.
+    reencryptKeypairs.mockReset().mockResolvedValue({ status: "REENCRYPTED" });
     myKeypair.mockClear();
     keypairHistory.mockClear();
   });
@@ -247,6 +253,7 @@ describe("key-manager", () => {
         algorithm: "RSA-OAEP",
       });
 
+      store.set("rewrap-pendente", "1");
       await syncKeysOnLogin("senha");
 
       // myKeypair called but restoreFromBackup should NOT have been called
@@ -267,7 +274,7 @@ describe("key-manager", () => {
   );
 
   it(
-    "login com chave local já recifrada conclui o histórico mesmo se o reenvio falhar",
+    "login sem pendência marcada não reenvia as chaves a cada entrada",
     async () => {
       const { syncKeysOnLogin } = await import("./key-manager");
 
@@ -284,9 +291,64 @@ describe("key-manager", () => {
       });
       reencryptKeypairs.mockRejectedValueOnce(new Error("rede"));
 
-      // O login nunca pode cair por causa do envelope: é aqui que a privada aparece em claro.
+      // Sem pendência marcada pela troca, o login não faz envio nenhum: nada de POST de rede a
+      // cada login de quem tem as chaves.
       await expect(syncKeysOnLogin("senha-nova")).resolves.toBeUndefined();
+      expect(reencryptKeypairs).not.toHaveBeenCalled();
+      expect(store.has("rewrap-pendente")).toBe(false);
+    },
+    TEMPO_CRIPTO,
+  );
+
+  it(
+    "login conclui o envio que a troca deixou pendente e apaga a marca",
+    async () => {
+      const { syncKeysOnLogin } = await import("./key-manager");
+
+      const keypair = await generateKeypair();
+      const pubBase64 = await exportPublicKey(keypair.publicKey);
+      const privBase64 = await exportPrivateKey(keypair.privateKey);
+      store.set("my-public-key", pubBase64);
+      store.set("my-private-key", privBase64);
+      store.set("rewrap-pendente", "1");
+      reencryptKeypairs.mockResolvedValueOnce({ status: "REENCRYPTED" });
+      myKeypair.mockResolvedValue({
+        publicKey: pubBase64,
+        encryptedPrivateKey: await encryptPrivateKey(privBase64, "senha-nova"),
+        algorithm: "RSA-OAEP",
+      });
+
+      await syncKeysOnLogin("senha-nova");
+
       expect(reencryptKeypairs).toHaveBeenCalledOnce();
+      // Concluído: o próximo login não reenvia de novo.
+      expect(store.has("rewrap-pendente")).toBe(false);
+    },
+    TEMPO_CRIPTO,
+  );
+
+  it(
+    "falha na conclusão mantém a marca para o próximo login tentar de novo",
+    async () => {
+      const { syncKeysOnLogin } = await import("./key-manager");
+
+      const keypair = await generateKeypair();
+      const pubBase64 = await exportPublicKey(keypair.publicKey);
+      const privBase64 = await exportPrivateKey(keypair.privateKey);
+      store.set("my-public-key", pubBase64);
+      store.set("my-private-key", privBase64);
+      store.set("rewrap-pendente", "1");
+      myKeypair.mockResolvedValue({
+        publicKey: pubBase64,
+        encryptedPrivateKey: await encryptPrivateKey(privBase64, "senha-nova"),
+        algorithm: "RSA-OAEP",
+      });
+      reencryptKeypairs.mockRejectedValueOnce(new Error("rede"));
+
+      // O login nunca cai por causa do envelope — mas a pendência fica lá para a próxima entrada.
+      await expect(syncKeysOnLogin("senha-nova")).resolves.toBeUndefined();
+
+      expect(store.get("rewrap-pendente")).toBe("1");
     },
     TEMPO_CRIPTO,
   );
@@ -508,6 +570,69 @@ describe("key-manager", () => {
         expect(await abrirEnvelope(envelope.encryptedPrivateKey, "nova-1234")).toBe(esperada);
         await expect(abrirEnvelope(envelope.encryptedPrivateKey, "velha")).rejects.toThrow();
       }
+    },
+    TEMPO_CRIPTO,
+  );
+
+  it(
+    "reencryptAllAndUpload corta em lotes de 50 com a ativa PRIMEIRO",
+    async () => {
+      const { reencryptAllAndUpload, REENCRYPT_BATCH_SIZE } = await import("./key-manager");
+      const privadaReusada = await exportPrivateKey((await generateKeypair()).privateKey);
+      const { pubAtiva } = await aparelhoComDuasGeracoes();
+      // 50 gerações com a MESMA privada (um envelope só): gerar 50 RSA de verdade é lento e o
+      // que este teste mede é o corte e a ordem dos lotes, não a cifra.
+      const cifragem = vi.spyOn(await import("./crypto"), "encryptPrivateKey");
+      for (let i = 0; i < REENCRYPT_BATCH_SIZE; i++) {
+        // Privada de verdade: gerar 50 RSA é lento, então a mesma serve para todas as gerações.
+        store.set(`priv:hist-${i}`, privadaReusada);
+      }
+      store.set(
+        "my-history-keys",
+        JSON.stringify(Array.from({ length: 50 }, (_, i) => `hist-${i}`)),
+      );
+
+      const enviadas = await reencryptAllAndUpload("nova-1234");
+
+      // 51 gerações: 50 no primeiro lote (com a ativa na frente) + 1 no segundo.
+      expect(enviadas).toBe(51);
+      expect(reencryptKeypairs).toHaveBeenCalledTimes(2);
+      const primeiro = reencryptKeypairs.mock.calls[0][0] as Array<{ publicKey: string }>;
+      const segundo = reencryptKeypairs.mock.calls[1][0] as Array<{ publicKey: string }>;
+      expect(primeiro).toHaveLength(50);
+      expect(segundo).toHaveLength(1);
+      expect(primeiro[0]!.publicKey).toBe(pubAtiva);
+      // A mesma privada em 50 gerações vira UM envelope reutilizado, não 50 cifragens.
+      expect(cifragem).toHaveBeenCalledTimes(2);
+      cifragem.mockRestore();
+    },
+    TEMPO_CRIPTO,
+  );
+
+  it(
+    "lote que falha no meio diz quantas gerações já foram recifradas",
+    async () => {
+      const { reencryptAllAndUpload, RecifragemParcialError, REENCRYPT_BATCH_SIZE } =
+        await import("./key-manager");
+      const privadaReusada = await exportPrivateKey((await generateKeypair()).privateKey);
+      await aparelhoComDuasGeracoes();
+      for (let i = 0; i < REENCRYPT_BATCH_SIZE; i++) {
+        // Privada de verdade: gerar 50 RSA é lento, então a mesma serve para todas as gerações.
+        store.set(`priv:hist-${i}`, privadaReusada);
+      }
+      store.set(
+        "my-history-keys",
+        JSON.stringify(Array.from({ length: 50 }, (_, i) => `hist-${i}`)),
+      );
+      // O primeiro lote entra; o segundo cai.
+      reencryptKeypairs
+        .mockResolvedValueOnce({ status: "REENCRYPTED" })
+        .mockRejectedValueOnce(new Error("timeout"));
+
+      const erro = await reencryptAllAndUpload("nova-1234").catch((e: unknown) => e);
+
+      expect(erro).toBeInstanceOf(RecifragemParcialError);
+      expect(erro).toMatchObject({ enviadas: 50, total: 51 });
     },
     TEMPO_CRIPTO,
   );

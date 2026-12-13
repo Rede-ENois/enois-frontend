@@ -47,11 +47,12 @@ const searchSchema = z.object({
   /** Posta pelo cliente quando a sessão caiu de propósito (troca de senha/e-mail). */
   sessao: z.enum(["encerrada"]).optional(),
   /**
-   * Posta pela troca de senha quando as chaves das mensagens não puderam ser recifradas com a
-   * senha nova. Vem na URL porque o aviso nasce no diálogo e a pessoa é levada para cá de
-   * imediato — um estado em memória morreria com o recarregamento.
+   * Posta pela troca de senha quando as chaves das mensagens não foram recifradas inteiras com a
+   * senha nova (`chaves`: nada confirmado; `chaves-parciais`: a ativa sim). Vem na URL porque o
+   * aviso nasce no diálogo e a pessoa é levada para cá de imediato — um estado em memória
+   * morreria com o recarregamento.
    */
-  aviso: z.enum(["chaves"]).optional(),
+  aviso: z.enum(["chaves", "chaves-parciais"]).optional(),
 });
 
 export const Route = createFileRoute("/entrar")({
@@ -101,7 +102,7 @@ const signupSchema = z.object({
 export function Auth() {
   const initial = Route.useSearch().tab;
   const sessaoEncerrada = Route.useSearch().sessao === "encerrada";
-  const chavesNaoRecifradas = Route.useSearch().aviso === "chaves";
+  const avisoChaves = Route.useSearch().aviso;
   const navigate = useNavigate();
   const [tab, setTab] = useState(initial);
   const [forgotOpen, setForgotOpen] = useState(false);
@@ -181,9 +182,13 @@ export function Auth() {
             />
           )}
 
-          {chavesNaoRecifradas && (
+          {avisoChaves && (
             <ErrorBanner
-              error={texts.account.changePassword.keysNotRewrapped}
+              error={
+                avisoChaves === "chaves-parciais"
+                  ? texts.account.changePassword.keysAlreadyMoved
+                  : texts.account.changePassword.keysNotRewrapped
+              }
               showDetails={false}
             />
           )}

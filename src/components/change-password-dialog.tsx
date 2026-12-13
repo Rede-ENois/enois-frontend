@@ -11,8 +11,12 @@ import {
 
 import { ApiError, authApi, clearSession } from "@/lib/api";
 
-/** Chave do aviso na URL do login quando as chaves não puderam ser recifradas (abaixo). */
+/**
+ * Aviso na URL do login quando as chaves das mensagens não foram recifradas inteiras:
+ * `chaves` = nada confirmado como recifrado; `chaves-parciais` = a ativa sim, o histórico não.
+ */
 export const AVISO_CHAVES = "chaves";
+export const AVISO_CHAVES_PARCIAIS = "chaves-parciais";
 
 /**
  * Troca de senha — e, para quem entrou por login social, a CRIAÇÃO da primeira.
@@ -43,27 +47,29 @@ export function ChangePasswordDialog({ open, onOpenChange }: ChangePasswordDialo
     // das chaves voltaria 401, deixando a cópia do servidor na senha antiga — o login com a
     // senha nova pedia "configurar" de novo e o aparelho novo não abria o passado. A privada em
     // claro neste aparelho basta para recifrar: a senha atual não é pedida de novo.
-    let failed = false;
+    let aviso: typeof AVISO_CHAVES | typeof AVISO_CHAVES_PARCIAIS | null = null;
     try {
       if (hasPassword) {
-        const { reencryptAllAndUpload } = await import("@/lib/e2e/key-manager");
+        const { reencryptAllAndUpload, RecifragemParcialError } =
+          await import("@/lib/e2e/key-manager");
         try {
           await reencryptAllAndUpload(values.newPassword);
-        } catch {
-          // Sem chaves neste aparelho não há o que recifrar. Com chaves, falhar aqui (rede,
-          // servidor) não some em silêncio: a senha é trocada de qualquer forma (nunca prender a
-          // pessoa numa senha que ela está tentando abandonar), e a pessoa é avisada de que o
-          // chat vai pedir a senha nova num aparelho novo antes de reconfigurar.
-          failed = true;
+        } catch (err) {
+          // Falhar aqui (rede, servidor) não some em silêncio: a senha é trocada de qualquer
+          // forma — nunca prender a pessoa numa senha que ela está tentando abandonar. Nada
+          // disso é tudo-ou-nada: o login retoma o envio pendente, e se a ativa chegou a ser
+          // recifrada, as mensagens de agora já abrem com a senha nova.
+          aviso =
+            err instanceof RecifragemParcialError && err.ativaRecifrada
+              ? AVISO_CHAVES_PARCIAIS
+              : AVISO_CHAVES;
         }
       }
       await authApi.changePassword(values);
       // O backend revoga todas as sessoes ao trocar a senha: e preciso entrar de novo. A mensagem
       // é lida DEPOIS de sair: o aviso fica no login e não se perde com o recarregamento.
       clearSession();
-      window.location.href = failed
-        ? `/entrar?tab=login&aviso=${AVISO_CHAVES}`
-        : "/entrar?tab=login";
+      window.location.href = aviso ? `/entrar?tab=login&aviso=${aviso}` : "/entrar?tab=login";
     } catch (err) {
       setError(
         err instanceof ApiError

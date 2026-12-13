@@ -28,6 +28,18 @@ vi.mock("@/lib/api", () => ({
 }));
 vi.mock("@/lib/e2e/key-manager", () => ({
   reencryptAllAndUpload: mocks.reencryptAllAndUpload,
+  // O diálogo distingue "nada confirmado" de "ativa já recifrada" pelo tipo do erro.
+  RecifragemParcialError: class RecifragemParcialError extends Error {
+    enviadas: number;
+    total: number;
+    ativaRecifrada: boolean;
+    constructor(enviadas: number, total: number, ativaRecifrada: boolean) {
+      super(`parcial ${enviadas}/${total}`);
+      this.enviadas = enviadas;
+      this.total = total;
+      this.ativaRecifrada = ativaRecifrada;
+    }
+  },
 }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: () => ({ data: mocks.me(), isPending: false }),
@@ -152,5 +164,18 @@ describe("troca de senha e as chaves das mensagens", () => {
     // E a falha não some em silêncio: o aviso vai na URL, que sobrevive ao recarregamento.
     expect(destino().pathname).toBe("/entrar");
     expect(destino().searchParams.get("aviso")).toBe("chaves");
+  });
+
+  it("falha no meio do lote leva o aviso de ativa já recifrada", async () => {
+    const { RecifragemParcialError } = await import("@/lib/e2e/key-manager");
+    mocks.reencryptAllAndUpload.mockImplementation(async () => {
+      ordem.push("chave");
+      throw new RecifragemParcialError(50, 80, true, new Error("timeout"));
+    });
+
+    await changePassword();
+
+    expect(ordem).toEqual(["chave", "senha", "limpa"]);
+    expect(destino().searchParams.get("aviso")).toBe("chaves-parciais");
   });
 });
