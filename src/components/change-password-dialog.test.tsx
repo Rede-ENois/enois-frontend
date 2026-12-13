@@ -19,7 +19,6 @@ const mocks = vi.hoisted(() => ({
   reencryptAllAndUpload: vi.fn(),
   me: vi.fn(),
   submit: vi.fn<(values: { currentPassword: string; newPassword: string }) => void>(),
-  guardarSenha: vi.fn(),
 }));
 
 vi.mock("@/lib/api", () => ({
@@ -42,7 +41,6 @@ vi.mock("@/lib/e2e/key-manager", () => ({
     }
   },
 }));
-vi.mock("@/lib/pending-rewrap", () => ({ guardarSenhaDoLoginNova: mocks.guardarSenha }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: () => ({ data: mocks.me(), isPending: false }),
 }));
@@ -72,9 +70,11 @@ const flush = async () => {
 };
 
 const values = { currentPassword: "antiga-123", newPassword: "nova-1234" };
+const CHAVE_NA_ABA = "enois:senha-recifragem";
 
 describe("troca de senha e as chaves das mensagens", () => {
   beforeEach(() => {
+    sessionStorage.clear();
     ordem.length = 0;
     mocks.changePassword.mockReset().mockImplementation(async () => {
       ordem.push("senha");
@@ -85,7 +85,6 @@ describe("troca de senha e as chaves das mensagens", () => {
       return 1;
     });
     mocks.me.mockReset().mockReturnValue({ hasPassword: true });
-    mocks.guardarSenha.mockReset();
   });
 
   let root: Root | null = null;
@@ -168,8 +167,34 @@ describe("troca de senha e as chaves das mensagens", () => {
     expect(destino().pathname).toBe("/entrar");
     expect(destino().searchParams.get("aviso")).toBe("chaves");
     // A conclusão só é aceita com a sessão nova e só a senha nova abre o envelope: é ela que fica
-    // guardada (em memória da aba) para a primeira tela autenticada retomar o envio.
-    expect(mocks.guardarSenha).toHaveBeenCalledWith("nova-1234");
+    // guardada para a primeira tela autenticada retomar o envio — depois de a navegação acima
+    // apagar tudo o que era só memória.
+    expect(sessionStorage.getItem(CHAVE_NA_ABA)).toBe("nova-1234");
+  });
+
+  it("a senha nova sobrevive ao reload que o próprio diálogo faz (e o diálogo novo não a apaga)", async () => {
+    mocks.reencryptAllAndUpload.mockImplementation(async () => {
+      ordem.push("chave");
+      throw new Error("rede");
+    });
+
+    await changePassword();
+    expect(destino().searchParams.get("aviso")).toBe("chaves");
+
+    // O jsdom não recarrega: um documento novo é simulado soltando tudo o que era do documento
+    // antigo (a view do DS, o React) e replantando só o que o navegador mantém entre cargas — os
+    // storages. Um `let` de módulo morreria aqui, junto com a senha; a sessão da aba não.
+    vi.resetModules();
+    await changePassword();
+
+    expect(destino().searchParams.get("aviso")).toBe("chaves");
+    expect(sessionStorage.getItem(CHAVE_NA_ABA)).toBe("nova-1234");
+  });
+
+  it("troca sem pendência não guarda a senha na aba", async () => {
+    await changePassword();
+
+    expect(sessionStorage.getItem(CHAVE_NA_ABA)).toBeNull();
   });
 
   it("falha no meio do lote leva o aviso de ativa já recifrada", async () => {
@@ -183,6 +208,6 @@ describe("troca de senha e as chaves das mensagens", () => {
 
     expect(ordem).toEqual(["chave", "senha", "limpa"]);
     expect(destino().searchParams.get("aviso")).toBe("chaves-parciais");
-    expect(mocks.guardarSenha).toHaveBeenCalledWith("nova-1234");
+    expect(sessionStorage.getItem(CHAVE_NA_ABA)).toBe("nova-1234");
   });
 });

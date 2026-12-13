@@ -331,12 +331,11 @@ describe("key-manager", () => {
       reencryptKeypairs.mockRejectedValueOnce(new Error("401 Unauthorized"));
 
       // Nem conclui nem derruba a tela; a pendência fica dita e a próxima entrada tenta outra vez.
-      // O primeiro lote (a ativa) cai inteiro: o pior caso do reenvio é só isto. Nada foi
-      // confirmado, mas a marca continua "parcial" desde a troca — a ativa seguramente foi
-      // recifrada, e o aviso de login segue o texto de então. Insistir com a senha errada não
-      // rebaixa a marca.
+      // O primeiro lote (a ativa) cai inteiro: nada foi confirmado nesta tentativa. A marca
+      // continua "chaves" — o que esta tentativa não provou não pode virar promessa, e a próxima
+      // entrada segue tentando.
       expect(await retomarRecifragemPendente("senha-errada")).toBe(false);
-      expect(await pendingRewrap()).toBe("chaves-parciais");
+      expect(await pendingRewrap()).toBe("chaves");
     },
     // 2 + 50 chaves RSA no jsdom: o Vitest sozinho pesa em máquina carregada.
     TEMPO_CRIPTO * 4,
@@ -630,21 +629,31 @@ describe("key-manager", () => {
         "my-history-keys",
         JSON.stringify(Array.from({ length: 50 }, (_, i) => `hist-${i}`)),
       );
-      // O primeiro lote entra; o segundo cai.
+      // O primeiro lote entra; o segundo cai. A marca é lida no momento de cada POST: ela só pode
+      // dizer "parcial" depois de a resposta do primeiro lote confirmar a ativa (o aviso de login lê
+      // a marca, não a intenção do envio).
+      const marcasDuranteOEnvio: Array<string | null> = [];
       reencryptKeypairs
-        .mockResolvedValueOnce({ status: "REENCRYPTED" })
-        .mockRejectedValueOnce(new Error("timeout"));
+        .mockImplementationOnce(async () => {
+          marcasDuranteOEnvio.push(store.get("rewrap-pendente") ?? null);
+          return { status: "REENCRYPTED" };
+        })
+        .mockImplementationOnce(async () => {
+          marcasDuranteOEnvio.push(store.get("rewrap-pendente") ?? null);
+          throw new Error("timeout");
+        });
 
       const erro = await reencryptAllAndUpload("nova-1234").catch((e: unknown) => e);
 
       expect(erro).toBeInstanceOf(RecifragemParcialError);
-      expect(erro).toMatchObject({ enviadas: 50, total: 51 });
+      expect(erro).toMatchObject({ enviadas: 50, total: 51, ativaRecifrada: true });
+      expect(marcasDuranteOEnvio).toEqual(["chaves", "chaves-parciais"]);
     },
     TEMPO_CRIPTO,
   );
 
   it(
-    "falha do PRIMEIRO lote (ativa junto) fica marcada como 'chaves-parciais', não 'chaves'",
+    "falha do PRIMEIRO lote que leva a ativa não promete 'chaves-parciais' sem confirmação",
     async () => {
       const { reencryptAllAndUpload, RecifragemParcialError, pendingRewrap } =
         await import("./key-manager");
@@ -657,9 +666,10 @@ describe("key-manager", () => {
 
       expect(erro).toBeInstanceOf(RecifragemParcialError);
       expect(erro).toMatchObject({ enviadas: 0, ativaRecifrada: false });
-      // A ativa viaja no primeiro lote, então "nada confirmado" ainda pode significar "rebaixar só
-      // o histórico": o pior caso de uma falha total é este, e é o aviso que a pessoa recebe.
-      expect(await pendingRewrap()).toBe("chaves-parciais");
+      // A ativa viaja no primeiro lote, mas o lote caiu inteiro: nada foi confirmado no servidor e
+      // a marca não pode dizer "as mensagens de agora já abrem". "chaves" é o aviso honesto — só o
+      // histórico e a ativa, recifrados no próximo envio confirmado, sobem a marca para "parcial".
+      expect(await pendingRewrap()).toBe("chaves");
       // A privada antiga continua no aparelho para a retomada.
       expect(store.get(`priv:${pubAntiga}`)).toBe(privAntiga);
     },
@@ -711,6 +721,20 @@ describe("key-manager", () => {
     },
     // 2 + 50 chaves RSA no jsdom: o Vitest sozinho pesa em máquina carregada.
     TEMPO_CRIPTO * 4,
+  );
+
+  it(
+    "envio confirmado inteiro não deixa marca: a pendência só existe quando o envio parou",
+    async () => {
+      const { reencryptAllAndUpload, pendingRewrap } = await import("./key-manager");
+
+      await aparelhoComDuasGeracoes();
+
+      expect(await reencryptAllAndUpload("nova-1234")).toBe(2);
+      expect(reencryptKeypairs).toHaveBeenCalledOnce();
+      expect(await pendingRewrap()).toBeNull();
+    },
+    TEMPO_CRIPTO,
   );
 
   it(

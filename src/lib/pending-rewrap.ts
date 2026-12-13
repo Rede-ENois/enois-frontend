@@ -1,24 +1,27 @@
+import {
+  consumirSenhaNovaDaRecifragem,
+  descartarSenhaNovaDaRecifragem,
+  guardarSenhaNovaDaRecifragem,
+} from "@/stores/senha-recifragem.store";
+
 /**
- * A senha que abre a recifragem pendente, guardada só em memória da aba.
+ * A senha que abre a recifragem pendente, e o aviso de que uma conta entrou.
  *
  * A troca de senha revoga a sessão, então o login entra de novo logo depois. Se a recifragem das
  * chaves ficou pela metade, o servidor só aceita o reenvio com a sessão NOVA (a recifragem durante
  * o login saía com 401), e o envelope precisa da senha nova — a única cópia dela depois da troca é
- * a que a pessoa digitou no login. O diálogo guarda aqui, no envio bem-sucedido, e a primeira tela
- * autenticada entrega para `retomarRecifragemPendente`. Não vai para disco: fechar a aba apaga.
+ * a que a pessoa digitar. O diálogo guarda a senha nova na sessão da aba (ver
+ * `stores/senha-recifragem.store`): o relogin é uma navegação de documento inteiro, e a sessão da
+ * aba é o único lugar que a atravessa sem ir para o disco.
  */
-let senhaDoLogin: string | null = null;
 
-export function guardarSenhaDoLoginNova(password: string): void {
-  senhaDoLogin = password;
-}
+export const guardarSenhaDoLoginNova = guardarSenhaNovaDaRecifragem;
 
 /** Lê a senha guardada e a descarta — quem chamou é o único que a usa, uma vez. */
-export function consumirSenhaDoLoginNova(): string | null {
-  const senha = senhaDoLogin;
-  senhaDoLogin = null;
-  return senha;
-}
+export const consumirSenhaDoLoginNova = consumirSenhaNovaDaRecifragem;
+
+/** A tentativa concluiu: a senha guardada na aba não serve mais para nada. */
+export const descartarSenhaDoLoginNova = descartarSenhaNovaDaRecifragem;
 
 export const EVENTO_ENTRADA = "enois:sessao-iniciada";
 

@@ -23,6 +23,7 @@ import { ApiError, authApi, clearSession } from "@/lib/api";
 import { anoAtual } from "@/lib/date/format";
 import { hasMinAge } from "@/lib/min-age";
 import { landingPathForStoredUser } from "@/lib/onboarding";
+import { guardarSenhaDoLoginNova } from "@/lib/pending-rewrap";
 import { ogMetas } from "@/lib/seo";
 import { storeSession } from "@/lib/session";
 import { twoFactorLockedMessage } from "@/lib/two-factor-locked";
@@ -355,6 +356,9 @@ const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | u
  */
 function syncE2eOnLogin(password: string | null): void {
   if (!password) return;
+  // A recifragem pendente não é tentada aqui (a sessão de antes morreu na troca de senha): esta
+  // senha é só a cópia que a próxima tela autenticada usa para retomar, se houver pendência.
+  guardarSenhaDoLoginNova(password);
   void import("@/lib/e2e/key-manager").then(({ syncKeysOnLogin }) =>
     syncKeysOnLogin(password).catch(() => {}),
   );

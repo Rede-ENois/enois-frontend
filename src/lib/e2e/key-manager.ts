@@ -391,20 +391,25 @@ export async function reencryptAllAndUpload(newPassword: string): Promise<number
   // A ativa É a primeira do envio, mesmo tendo sido montada por último.
   const primeiro = envelopes.pop()!;
   envelopes.unshift(primeiro);
+  // A marca nasce antes do PRIMEIRO envio ("chaves" = nada confirmado), para uma aba fechada no meio
+  // deixar a retomada clara. Só sobe para "chaves-parciais" depois que o servidor confirmou um lote
+  // que leva a ativa: o aviso não pode prometer "as mensagens de agora já abrem" a partir de um lote
+  // que falhou inteiro.
+  await markReencryptPending(false);
   let enviadas = 0;
+  let ativaConfirmada = false;
   for (let inicio = 0; inicio < envelopes.length; inicio += REENCRYPT_BATCH_SIZE) {
     const lote = envelopes.slice(inicio, inicio + REENCRYPT_BATCH_SIZE);
-    if (enviadas === 0) {
-      // A marca nasce junto com o PRIMEIRO lote e diz o que ele levou: se o lote falhar inteiro,
-      // so a marca "chaves-parciais" (ativa no lote) pode prometer "as mensagens de agora ja abrem".
-      await markReencryptPending(lote.some((e) => e.publicKey === activePublic));
-    }
     try {
       await e2eApi.reencryptKeypairs(lote);
     } catch (err) {
-      throw new RecifragemParcialError(enviadas, envelopes.length, enviadas > 0, err);
+      throw new RecifragemParcialError(enviadas, envelopes.length, ativaConfirmada, err);
     }
     enviadas += lote.length;
+    if (!ativaConfirmada && lote.some((e) => e.publicKey === activePublic)) {
+      ativaConfirmada = true;
+      await markReencryptPending(true);
+    }
   }
   await removeLocal(RECIFRAGEM_PENDENTE_ID);
   return envelopes.length;
