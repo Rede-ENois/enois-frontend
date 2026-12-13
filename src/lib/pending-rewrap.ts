@@ -12,7 +12,8 @@ import {
  * o login saía com 401), e o envelope precisa da senha nova — a única cópia dela depois da troca é
  * a que a pessoa digitar. O diálogo guarda a senha nova na sessão da aba (ver
  * `stores/senha-recifragem.store`): o relogin é uma navegação de documento inteiro, e a sessão da
- * aba é o único lugar que a atravessa sem ir para o disco.
+ * aba é o único lugar que a atravessa sem ir para o disco. Só a senha NOVA fica lá, e só por
+ * enquanto a recifragem está pendente.
  */
 
 export const guardarSenhaDoLoginNova = guardarSenhaNovaDaRecifragem;
