@@ -17,7 +17,8 @@
  *    - Re-cifra com a senha nova o par ativo e cada geração do histórico local, e reenvia em lote
  * 4. Login: syncKeysOnLogin(password)
  *    - Com chaves locais já recifradas por outra sessão, completa o envelope do histórico no
- *      servidor (o par ativo já abre com a senha nova; as gerações antigas, não)
+ *      servidor — mas só quando a troca avisou que o envio ficou incompleto (marca em
+ *      `RECIFRAGEM_PENDENTE_ID`); no login comum não há envio
  *
  * Chaves antigas moram em `priv:<publicKey>` com índice em `my-history-keys`: mensagens
  * recebidas enquanto um keypair anterior era o ativo só abrem com a privada DAQUELE par.
@@ -40,6 +41,11 @@ const STORE_NAME = "keys";
 const PRIVATE_KEY_ID = "my-private-key";
 const PUBLIC_KEY_ID = "my-public-key";
 const HISTORY_INDEX_ID = "my-history-keys";
+/**
+ * Marca de "a troca de senha não conseguiu reenviar as chaves; conclua no próximo login". Fica no
+ * IDB (não em memória): ela precisa sobreviver justamente ao caminho que termina em sair da conta.
+ */
+const RECIFRAGEM_PENDENTE_ID = "rewrap-pendente";
 
 /** Abre (ou cria) o IndexedDB de chaves E2E. */
 function openDb(): Promise<IDBDatabase> {
@@ -59,6 +65,20 @@ async function storeLocal(key: string, value: string): Promise<void> {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, "readwrite");
       tx.objectStore(STORE_NAME).put(value, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+async function removeLocal(key: string): Promise<void> {
+  const db = await openDb();
+  try {
+    return await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      tx.objectStore(STORE_NAME).delete(key);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
@@ -287,7 +307,16 @@ export async function syncKeysOnLogin(password: string): Promise<void> {
   if (serverKeypair) {
     const localPub = await getLocalPublicKey();
     if (localPub === serverKeypair.publicKey) {
-      await reencryptAllAndUpload(password).catch(() => {});
+      if (await readLocal(RECIFRAGEM_PENDENTE_ID)) {
+        // A troca que pediu isto ja derrubou a sessao de entao; a senha que chegou aqui e a nova.
+        // A falha nao derruba o login (a privada ja esta em claro e a marca fica para a proxima
+        // entrada tentar de novo), mas tambem nao some em silencio.
+        try {
+          await reencryptAllAndUpload(password);
+        } catch (err) {
+          console.warn("Recifragem pendente não concluída; será tentada no próximo login.", err);
+        }
+      }
       return;
     }
     // Restaura do servidor. Se falhar (senha errada), NAO gera novo.
@@ -302,15 +331,23 @@ export async function syncKeysOnLogin(password: string): Promise<void> {
   await generateAndUpload(password);
 }
 
+/** Teto do servidor em `POST /e2e/keypairs/reencrypt`: lote acima disso volta 400 inteiro. */
+export const REENCRYPT_BATCH_SIZE = 50;
+
 /**
  * Recifra com a senha nova TODAS as privadas deste aparelho — o par ativo e as gerações do
- * histórico — e reenvia de uma vez.
+ * histórico — e reenvia em lotes.
  *
  * A senha só fecha o envelope da privada, e cada privada guardada aqui abre um pedaço do passado
  * (as mensagens da época do par daquele keypair). Recifrar só a ativa deixava o histórico preso
  * na senha antiga: depois de um reset, o aparelho novo restaurava o par de agora e todo o resto
  * virava "não foi possível decifrar". Todas as gerações compartilham a mesma privada nesta
  * máquina, então a senha nova abre o passado inteiro.
+ *
+ * O servidor recusa o lote inteiro acima de 50, e cada lote é gravado numa transação própria no
+ * servidor. Por isso o envio vai em lotes de 50 com a ATIVA PRIMEIRO: se um lote seguinte falhar,
+ * a ativa — o que abre as mensagens de agora — já está recifrada, e o erro diz em qual lote parou
+ * para a pessoa poder retomar no aparelho de origem.
  *
  * Nada local é sobrescrito: a privada em claro não muda, só o envelope enviado ao servidor.
  * Devolve quantas gerações foram recifradas; sem chaves locais, é um no-op (o servidor guarda
@@ -327,17 +364,53 @@ export async function reencryptAllAndUpload(newPassword: string): Promise<number
       encryptedPrivateKey: await encryptPrivateKey(activePrivate, newPassword),
     },
   ];
+  // Cada PRIVADA é cifrada uma vez: o histórico pode ter o mesmo par em duas entradas (o índice
+  // repetido após um reenvio) e cifrar de novo costa segundos por geração sem mudar o resultado —
+  // o mesmo par com a mesma senha abre com qualquer um dos envelopes.
+  const cifradas = new Map<string, string>();
+  const conhecidas = new Set<string>([activePublic]);
   for (const publicKey of await readHistoryIndex()) {
-    if (publicKey === activePublic) continue;
+    if (conhecidas.has(publicKey)) continue;
+    conhecidas.add(publicKey);
     const archived = await readLocal(historyKeyId(publicKey));
     if (!archived) continue;
-    envelopes.push({
-      publicKey,
-      encryptedPrivateKey: await encryptPrivateKey(archived, newPassword),
-    });
+    let encryptedPrivateKey = cifradas.get(archived);
+    if (!encryptedPrivateKey) {
+      encryptedPrivateKey = await encryptPrivateKey(archived, newPassword);
+      cifradas.set(archived, encryptedPrivateKey);
+    }
+    envelopes.push({ publicKey, encryptedPrivateKey });
   }
-  await e2eApi.reencryptKeypairs(envelopes);
+
+  await storeLocal(RECIFRAGEM_PENDENTE_ID, "1");
+  let enviadas = 0;
+  for (let inicio = 0; inicio < envelopes.length; inicio += REENCRYPT_BATCH_SIZE) {
+    const lote = envelopes.slice(inicio, inicio + REENCRYPT_BATCH_SIZE);
+    try {
+      await e2eApi.reencryptKeypairs(lote);
+    } catch (err) {
+      throw new RecifragemParcialError(enviadas, envelopes.length, enviadas > 0, err);
+    }
+    enviadas += lote.length;
+  }
+  await removeLocal(RECIFRAGEM_PENDENTE_ID);
   return envelopes.length;
+}
+
+/** A recifragem parou no meio: `enviadas` gerações já estão na senha nova no servidor. */
+export class RecifragemParcialError extends Error {
+  readonly enviadas: number;
+  readonly total: number;
+  /** A senha (nova) recifrou a privada ativa: as mensagens de agora abrem. */
+  readonly ativaRecifrada: boolean;
+
+  constructor(enviadas: number, total: number, ativaRecifrada: boolean, cause: unknown) {
+    super(`Recifragem parou com ${enviadas} de ${total} gerações enviadas: ${String(cause)}`);
+    this.name = "RecifragemParcialError";
+    this.enviadas = enviadas;
+    this.total = total;
+    this.ativaRecifrada = ativaRecifrada;
+  }
 }
 
 /** Limpa chaves locais (logout). */

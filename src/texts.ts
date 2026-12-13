@@ -1075,7 +1075,8 @@ export const texts = {
       keysNotRewrapped:
         "Suas conversas continuam aqui, mas o aparelho que guarda as chaves não estava disponível " +
         "agora para protegê-las com a senha nova. Entre no aparelho onde você usava o Énóis com " +
-        "esta conta para concluir.",
+        "esta conta para concluir — de um aparelho novo, sem as chaves, as conversas antigas não " +
+        "abrem com a senha nova.",
       enterNow: "Entrar agora ",
       title: "Definir nova senha",
       description: "Escolha uma nova senha para acessar sua conta.",
@@ -1305,8 +1306,14 @@ export const texts = {
     changePassword: {
       error: "Não foi possível trocar a senha. Confira a senha atual.",
       errorCreate: "Não foi possível criar a senha. Tente novamente.",
+      // Quem troca a senha está no aparelho que tem as chaves, e é ele que conclui (o login
+      // retoma sozinho o envio pendente). Avisar "num aparelho novo, configure" seria mandar a
+      // pessoa justo para o lugar onde as gerações que ficaram presas não abrem mais.
       keysNotRewrapped:
-        "Sua senha foi alterada, mas as chaves das mensagens não puderam ser atualizadas agora. Entre com a nova senha e abra o chat para concluir com a senha nova.",
+        "Sua senha foi alterada, mas as chaves das mensagens ainda não terminaram de ser atualizadas. Entre com a nova senha NESTE aparelho para concluir — não reconfigure as mensagens em outro aparelho antes disso.",
+      // A ativa foi recifrada; as antigas que faltaram só abrem por aparelho com a chave privada.
+      keysAlreadyMoved:
+        "Sua senha foi alterada e as mensagens de agora já abrem com ela. Algumas conversas mais antigas ainda não — entre com a nova senha NESTE aparelho para concluir.",
     },
     deleteAccount: {
       error: "Não foi possível excluir a conta. Confira a senha.",
