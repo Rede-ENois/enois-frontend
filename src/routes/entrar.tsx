@@ -10,22 +10,12 @@ import type { OAuthProvider } from "@/types/application/auth/oauth-provider";
 import type { TwoFactorChallenge } from "@/types/application/auth/two-factor-challenge";
 import type { AuthFormProps } from "@/types/routes/auth/auth-form-props";
 import type { FieldProps } from "@/types/routes/auth/field-props";
-import type { ForgotPasswordDialogProps } from "@/types/routes/auth/forgot-password-dialog-props";
 import type { LoginFormProps } from "@/types/routes/auth/login-form-props";
 import type { SocialButtonsProps } from "@/types/routes/auth/social-buttons-props";
 import type { TabBtnProps } from "@/types/routes/auth/tab-btn-props";
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
-import {
-  Button,
-  DateTextInput,
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  Input,
-  Label,
-  PasswordInput,
-} from "@rede-enois/design-system/ui";
+import { ForgotPasswordDialog } from "@rede-enois/design-system/domain";
+import { Button, DateTextInput, Input, Label, PasswordInput } from "@rede-enois/design-system/ui";
 import { ArrowRight, Loader2, MailCheck, ShieldCheck } from "lucide-react";
 import { z } from "zod";
 
@@ -46,6 +36,13 @@ const searchSchema = z.object({
   tab: z.enum(["login", "signup"]).optional().default("signup"),
   /** Posta pelo cliente quando a sessão caiu de propósito (troca de senha/e-mail). */
   sessao: z.enum(["encerrada"]).optional(),
+  /**
+   * Posta pela troca de senha quando as chaves das mensagens não foram recifradas inteiras com a
+   * senha nova (`chaves`: nada confirmado; `chaves-parciais`: a ativa sim). Vem na URL porque o
+   * aviso nasce no diálogo e a pessoa é levada para cá de imediato — um estado em memória
+   * morreria com o recarregamento.
+   */
+  aviso: z.enum(["chaves", "chaves-parciais"]).optional(),
 });
 
 export const Route = createFileRoute("/entrar")({
@@ -95,6 +92,7 @@ const signupSchema = z.object({
 export function Auth() {
   const initial = Route.useSearch().tab;
   const sessaoEncerrada = Route.useSearch().sessao === "encerrada";
+  const avisoChaves = Route.useSearch().aviso;
   const navigate = useNavigate();
   const [tab, setTab] = useState(initial);
   const [forgotOpen, setForgotOpen] = useState(false);
@@ -174,6 +172,17 @@ export function Auth() {
             />
           )}
 
+          {avisoChaves && (
+            <ErrorBanner
+              error={
+                avisoChaves === "chaves-parciais"
+                  ? texts.account.changePassword.keysAlreadyMoved
+                  : texts.account.changePassword.keysNotRewrapped
+              }
+              showDetails={false}
+            />
+          )}
+
           <div className="mt-8">
             {activeTab === "signup" ? (
               <SignupForm onDone={() => navigate({ to: "/feed" })} />
@@ -185,7 +194,16 @@ export function Auth() {
             )}
           </div>
 
-          <ForgotPasswordDialog open={forgotOpen} onOpenChange={setForgotOpen} />
+          <ForgotPasswordDialog
+            open={forgotOpen}
+            onOpenChange={setForgotOpen}
+            onSubmit={(email) =>
+              authApi.forgotPassword(email).then(
+                () => true,
+                () => false,
+              )
+            }
+          />
 
           <p className="mt-6 text-center text-xs text-muted-foreground">
             <>{texts.auth.terms.prefix}</>
@@ -337,6 +355,8 @@ const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | u
  */
 function syncE2eOnLogin(password: string | null): void {
   if (!password) return;
+  // A recifragem pendente não é tentada aqui (a sessão de antes morreu na troca de senha): a
+  // próxima tela autenticada abre o envelope cifrado e retoma. Nada da senha digitada é guardado.
   void import("@/lib/e2e/key-manager").then(({ syncKeysOnLogin }) =>
     syncKeysOnLogin(password).catch(() => {}),
   );
@@ -967,12 +987,25 @@ function PasswordExpiredForm({ resetToken, onDone }: { resetToken: string; onDon
     setError(null);
     setLoading(true);
     try {
+      // Mesmo cuidado da tela /reset-password: o envelope selado para a pública do par ativo é
+      // aberto pela privada depois do relogin; nada da senha nova fica em claro na aba.
+      const { registrarRecifragemPendente } = await import("@/lib/e2e/key-manager");
+      const { guardarEnvelopeDaRecifragem, chavePublicaDaConta, descartarEnvelopeDaRecifragem } =
+        await import("@/stores/senha-recifragem.store");
+      const chaveDeAbertura = await chavePublicaDaConta().catch(() => null);
       const result = await authApi.resetPassword(resetToken, password);
       // Backend retorna sessao quando o reset veio de senha expirada (auto-login).
       if ("user" in result) {
         storeSession(result as never);
+        descartarEnvelopeDaRecifragem();
         window.location.href = "/feed";
         return;
+      }
+      // Sem sessão nova o servidor exige o login, que dispara o reenvio: a senha nova fica só no
+      // envelope, e a privada do par ativo o abre com a sessão nova.
+      if (chaveDeAbertura) {
+        await registrarRecifragemPendente();
+        await guardarEnvelopeDaRecifragem(password, chaveDeAbertura);
       }
       setSuccess(true);
     } catch (err) {
@@ -1048,102 +1081,6 @@ function Field({ label, error, right, children }: FieldProps) {
       {children}
       {error && <p className="text-xs text-destructive">{error}</p>}
     </div>
-  );
-}
-
-function ForgotPasswordDialog({ open, onOpenChange }: ForgotPasswordDialogProps) {
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState<unknown>(null);
-  const [loading, setLoading] = useState(false);
-  const [sent, setSent] = useState(false);
-
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    const email = String(fd.get("email") ?? "").trim();
-    if (!z.string().email().safeParse(email).success) {
-      setErrors({ email: texts.auth.validation.invalidEmail });
-      return;
-    }
-    setErrors({});
-    setFormError(null);
-    setLoading(true);
-    try {
-      await authApi.forgotPassword(email);
-      setSent(true);
-    } catch (err) {
-      setFormError(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const close = () => {
-    setSent(false);
-    setErrors({});
-    onOpenChange(false);
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={(v) => (v ? onOpenChange(v) : close())}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="font-semibold tracking-tight">
-            {texts.auth.forgot.title}
-          </DialogTitle>
-        </DialogHeader>
-        {sent ? (
-          <div className="space-y-4 pb-2 pt-2">
-            <div className="flex items-start gap-3 rounded-xl bg-primary/10 p-4">
-              <MailCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-
-              <div>
-                <p className="text-sm font-medium">{texts.auth.forgot.checkEmail}</p>
-
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {texts.auth.forgot.sentDescription}
-                </p>
-              </div>
-            </div>
-
-            <Button className="w-full rounded-full" onClick={close}>
-              {texts.auth.forgot.understood}
-            </Button>
-          </div>
-        ) : (
-          <form onSubmit={submit} className="space-y-4 pb-2 pt-2" noValidate>
-            <p className="text-sm text-muted-foreground">{texts.auth.forgot.description}</p>
-
-            <div className="space-y-1.5">
-              <Label className="text-sm font-medium">{texts.auth.fields.email}</Label>
-
-              <Input
-                aria-label={texts.auth.fields.email}
-                name="email"
-                type="email"
-                placeholder={texts.auth.placeholders.email}
-                autoComplete="email"
-                required
-                maxLength={255}
-              />
-              {errors.email && <p className="text-xs text-destructive">{errors.email}</p>}
-            </div>
-            {!!formError && <ErrorBanner error={formError} />}
-            <Button type="submit" className="w-full gap-2 rounded-full" disabled={loading}>
-              {loading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <>
-                  <>{texts.auth.forgot.sendLink} </>
-
-                  <ArrowRight className="h-4 w-4" />
-                </>
-              )}
-            </Button>
-          </form>
-        )}
-      </DialogContent>
-    </Dialog>
   );
 }
 

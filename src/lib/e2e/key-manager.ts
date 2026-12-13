@@ -13,13 +13,18 @@
  *    - Decifra a privada ativa com a senha
  *    - Armazena a ativa e também as antigas que a senha abrir
  *
- * 3. Troca de senha: reEncryptAndUpload(oldPassword, newPassword)
- *    - Decifra com senha antiga, re-cifra com nova, re-upload
+ * 3. Troca ou reset de senha: reencryptAllAndUpload(newPassword)
+ *    - Re-cifra com a senha nova o par ativo e cada geração do histórico local, e reenvia em lote
+ * 4. Login: syncKeysOnLogin(password)
+ *    - Só restaura/cria o par. O reenvio de uma recifragem que a troca deixou pendente acontece
+ *      depois da entrada, com a sessão nova (`retomarRecifragemPendente`): reler no momento do
+ *      login sairia com 401, porque a troca já revogou a sessão de então
  *
  * Chaves antigas moram em `priv:<publicKey>` com índice em `my-history-keys`: mensagens
  * recebidas enquanto um keypair anterior era o ativo só abrem com a privada DAQUELE par.
  */
 import type { KeypairHistoryView } from "@/types/application/e2e/keypair-history-view";
+import type { RewrapPendingView } from "@/types/application/e2e/rewrap-pending-view";
 
 import { e2eApi } from "@/lib/api/e2e";
 
@@ -37,6 +42,11 @@ const STORE_NAME = "keys";
 const PRIVATE_KEY_ID = "my-private-key";
 const PUBLIC_KEY_ID = "my-public-key";
 const HISTORY_INDEX_ID = "my-history-keys";
+/**
+ * Marca de "a troca de senha não conseguiu reenviar as chaves; conclua no próximo login". Fica no
+ * IDB (não em memória): ela precisa sobreviver justamente ao caminho que termina em sair da conta.
+ */
+const RECIFRAGEM_PENDENTE_ID = "rewrap-pendente";
 
 /** Abre (ou cria) o IndexedDB de chaves E2E. */
 function openDb(): Promise<IDBDatabase> {
@@ -62,6 +72,61 @@ async function storeLocal(key: string, value: string): Promise<void> {
   } finally {
     db.close();
   }
+}
+
+async function removeLocal(key: string): Promise<void> {
+  const db = await openDb();
+  try {
+    return await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      tx.objectStore(STORE_NAME).delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export type { RewrapPendingView };
+
+/**
+ * A privada do par ativo como está guardada neste aparelho — ainda cifrada pela senha de login.
+ *
+ * É a chave que abre o envelope da recifragem pendente (`stores/senha-recifragem.store`): o
+ * diálogo a lê ANTES da troca e cifra a senha nova com ela; depois do relogin, com a privada da
+ * sessão nova na memória, o envelope abre. Aqui não há nada em claro.
+ */
+export async function chaveLocalDaRecifragem(): Promise<string | null> {
+  return readLocal(PRIVATE_KEY_ID);
+}
+
+/**
+ * A pública do par ativo da conta (base64, spki) — o lado que sela o envelope da recifragem
+ * pendente (`stores/senha-recifragem.store`). Só a privada correspondente, guardada aqui cifrada
+ * pela senha de login, abre o que ela selou.
+ */
+export async function chavePublicaLocalDaRecifragem(): Promise<string | null> {
+  return readLocal(PUBLIC_KEY_ID);
+}
+
+/**
+ * Marca no aparelho que uma troca de senha deixou a recifragem para retomar. A marca EXISTENTE não
+ * muda: é ela que decide o aviso ("chaves" x "chaves-parciais") enquanto os lotes não saem.
+ */
+export async function registrarRecifragemPendente(): Promise<void> {
+  if ((await readLocal(RECIFRAGEM_PENDENTE_ID)) !== null) return;
+  await markReencryptPending(false);
+}
+
+async function markReencryptPending(ativaRecifrada: boolean): Promise<void> {
+  await storeLocal(RECIFRAGEM_PENDENTE_ID, ativaRecifrada ? "chaves-parciais" : "chaves");
+}
+
+export async function pendingRewrap(): Promise<RewrapPendingView | null> {
+  const marca = await readLocal(RECIFRAGEM_PENDENTE_ID);
+  if (!marca) return null;
+  return marca as RewrapPendingView;
 }
 
 async function readLocal(key: string): Promise<string | null> {
@@ -264,6 +329,11 @@ export async function serverHasKeypair(): Promise<boolean> {
  *
  * NUNCA gera keypair novo se o servidor ja tem um: se a restauracao falha com o servidor
  * tendo keypair, a senha esta errada e gerar novo destruiria as conversation keys antigas.
+ *
+ * Com a chave local ja igual à do servidor nao ha o que restaurar. Uma recifragem que ficou pela
+ * metade continua pendente e NAO e retomada aqui: a troca de senha revoga a sessao, e este passo
+ * roda logo depois dela, antes de a sessao nova existir — `POST /e2e/keypairs/reencrypt` sairia
+ * com 401. Quem retoma e `retomarRecifragemPendente`, na tela autenticada (`PendingRewrapRetry`).
  */
 export async function syncKeysOnLogin(password: string): Promise<void> {
   let serverKeypair: Awaited<ReturnType<typeof e2eApi.myKeypair>> | null = null;
@@ -288,15 +358,126 @@ export async function syncKeysOnLogin(password: string): Promise<void> {
   await generateAndUpload(password);
 }
 
-/** Re-cifra a chave privada com nova senha e re-upload (pra troca de senha). */
-export async function reEncryptAndUpload(newPassword: string): Promise<void> {
-  const privateKeyBase64 = await readLocal(PRIVATE_KEY_ID);
-  const publicKeyBase64 = await readLocal(PUBLIC_KEY_ID);
-  if (!privateKeyBase64 || !publicKeyBase64) {
-    throw new Error("Chaves E2E não encontradas localmente.");
+/** Teto do servidor em `POST /e2e/keypairs/reencrypt`: lote acima disso volta 400 inteiro. */
+export const REENCRYPT_BATCH_SIZE = 50;
+
+/**
+ * Recifra com a senha nova TODAS as privadas deste aparelho — o par ativo e as gerações do
+ * histórico — e reenvia em lotes.
+ *
+ * A senha só fecha o envelope da privada, e cada privada guardada aqui abre um pedaço do passado
+ * (as mensagens da época do par daquele keypair). Recifrar só a ativa deixava o histórico preso
+ * na senha antiga: depois de um reset, o aparelho novo restaurava o par de agora e todo o resto
+ * virava "não foi possível decifrar". Todas as gerações compartilham a mesma privada nesta
+ * máquina, então a senha nova abre o passado inteiro.
+ *
+ * O servidor recusa o lote inteiro acima de 50, e cada lote é gravado numa transação própria no
+ * servidor. Por isso o envio vai em lotes de 50 com a ATIVA PRIMEIRO: se um lote seguinte falhar,
+ * a ativa — o que abre as mensagens de agora — já está recifrada, e o erro diz em qual lote parou
+ * para a pessoa poder retomar no aparelho de origem.
+ *
+ * Nada local é sobrescrito: a privada em claro não muda, só o envelope enviado ao servidor.
+ * O envelope da ativa é montado no começo, com a privada que está em {@code PRIVATE_KEY_ID} naquele
+ * instante — não com a cópia do índice do histórico, que pode ser outra privada (chave nova gerada
+ * e a antiga arquivada): cifrar a errada ali deixaria as mensagens de agora presas à senha antiga.
+ *
+ * Devolve quantas gerações foram recifradas; sem chaves locais, é um no-op (o servidor guarda
+ * o que o aparelho de origem enviou).
+ */
+export async function reencryptAllAndUpload(newPassword: string): Promise<number> {
+  const activePrivate = await readLocal(PRIVATE_KEY_ID);
+  const activePublic = await readLocal(PUBLIC_KEY_ID);
+  if (!activePrivate || !activePublic) return 0;
+
+  const envelopes: Array<{ publicKey: string; encryptedPrivateKey: string }> = [];
+  // Cada PRIVADA é cifrada uma vez: o histórico pode ter o mesmo par em duas entradas (o índice
+  // repetido após um reenvio) e cifrar de novo costa segundos por geração sem mudar o resultado —
+  // o mesmo par com a mesma senha abre com qualquer um dos envelopes. A ativa também passa aqui:
+  // se uma geração antiga usa a MESMA privada, a cifragem dela é reaproveitada no lugar de refazer.
+  const cifradas = new Map<string, string>();
+  const conhecidas = new Set<string>([activePublic]);
+  for (const publicKey of await readHistoryIndex()) {
+    if (conhecidas.has(publicKey)) continue;
+    conhecidas.add(publicKey);
+    const archived = await readLocal(historyKeyId(publicKey));
+    if (!archived) continue;
+    let encryptedPrivateKey = cifradas.get(archived);
+    if (!encryptedPrivateKey) {
+      encryptedPrivateKey = await encryptPrivateKey(archived, newPassword);
+      cifradas.set(archived, encryptedPrivateKey);
+    }
+    envelopes.push({ publicKey, encryptedPrivateKey });
   }
-  const encryptedPrivateKey = await encryptPrivateKey(privateKeyBase64, newPassword);
-  await e2eApi.uploadKeypair(publicKeyBase64, encryptedPrivateKey, "RSA-OAEP");
+
+  // A ativa entra no PRIMEIRO lote (é ela que abre as mensagens de agora). Fica por último só para
+  // reaproveitar a cifragem de uma geração com a MESMA privada — o teste de dedup mede duas
+  // cifragens para 51 gerações.
+  envelopes.push({
+    publicKey: activePublic,
+    encryptedPrivateKey:
+      cifradas.get(activePrivate) ?? (await encryptPrivateKey(activePrivate, newPassword)),
+  });
+  // A ativa É a primeira do envio, mesmo tendo sido montada por último.
+  const primeiro = envelopes.pop()!;
+  envelopes.unshift(primeiro);
+  // A marca nasce antes do PRIMEIRO envio ("chaves" = nada confirmado), para uma aba fechada no meio
+  // deixar a retomada clara. Só sobe para "chaves-parciais" depois que o servidor confirmou um lote
+  // que leva a ativa: o aviso não pode prometer "as mensagens de agora já abrem" a partir de um lote
+  // que falhou inteiro.
+  await markReencryptPending(false);
+  let enviadas = 0;
+  let ativaConfirmada = false;
+  for (let inicio = 0; inicio < envelopes.length; inicio += REENCRYPT_BATCH_SIZE) {
+    const lote = envelopes.slice(inicio, inicio + REENCRYPT_BATCH_SIZE);
+    try {
+      await e2eApi.reencryptKeypairs(lote);
+    } catch (err) {
+      throw new RecifragemParcialError(enviadas, envelopes.length, ativaConfirmada, err);
+    }
+    enviadas += lote.length;
+    if (!ativaConfirmada && lote.some((e) => e.publicKey === activePublic)) {
+      ativaConfirmada = true;
+      await markReencryptPending(true);
+    }
+  }
+  await removeLocal(RECIFRAGEM_PENDENTE_ID);
+  return envelopes.length;
+}
+
+/**
+ * Retoma, com a sessão já aberta, a recifragem que a troca de senha deixou pela metade.
+ *
+ * A retomada precisa da senha NOVA (é ela que fecha o envelope), e a única cópia dela que sobra
+ * depois da troca é a que a pessoa acabou de digitar no login. Por isso ela vem por parâmetro.
+ * Chamado por `PendingRewrapRetry`, depois de a sessão nova existir. Devolve `true` quando
+ * concluiu (a marca some); `false` quando não havia pendência de fato ou a nova senha não é a da
+ * conta (o servidor recusa a recifragem e a marca fica para a próxima entrada).
+ */
+export async function retomarRecifragemPendente(newPassword: string): Promise<boolean> {
+  if (!(await pendingRewrap())) return false;
+  try {
+    await reencryptAllAndUpload(newPassword);
+    return true;
+  } catch (err) {
+    console.warn("Recifragem pendente não concluída; será tentada na próxima entrada.", err);
+    return false;
+  }
+}
+
+/** A recifragem parou no meio: `enviadas` gerações já estão na senha nova no servidor. */
+export class RecifragemParcialError extends Error {
+  readonly enviadas: number;
+  readonly total: number;
+  /** A senha (nova) recifrou a privada ativa: as mensagens de agora abrem. */
+  readonly ativaRecifrada: boolean;
+
+  constructor(enviadas: number, total: number, ativaRecifrada: boolean, cause: unknown) {
+    super(`Recifragem parou com ${enviadas} de ${total} gerações enviadas: ${String(cause)}`);
+    this.name = "RecifragemParcialError";
+    this.enviadas = enviadas;
+    this.total = total;
+    this.ativaRecifrada = ativaRecifrada;
+  }
 }
 
 /** Limpa chaves locais (logout). */

@@ -39,6 +39,19 @@ vi.mock("@/lib/use-auth-config", () => ({
   useAuthConfig: () => ({ data: { captchaMode: "OFF", googleLoginEnabled: false } }),
 }));
 vi.mock("@/lib/onboarding", () => ({ landingPathForStoredUser: () => "/feed" }));
+// A tela de entrada desenha views do DS (e o DS desenha os próprios ícones); este teste olha o
+// fluxo do formulário, então nada disso precisa renderizar de verdade. O lucide-react inteiro fica
+// de fora: o barril é enorme, e no vitest ele arrasta o React do próprio pacote junto.
+vi.mock("@rede-enois/design-system/domain", () => ({
+  ForgotPasswordDialog: () => null,
+}));
+vi.mock("@rede-enois/design-system/ui", () => ({
+  Button: ({ children }: { children?: React.ReactNode }) => <button>{children}</button>,
+  DateTextInput: () => null,
+  Input: (props: React.InputHTMLAttributes<HTMLInputElement>) => <input {...props} />,
+  Label: ({ children }: { children?: React.ReactNode }) => <label>{children}</label>,
+  PasswordInput: (props: React.InputHTMLAttributes<HTMLInputElement>) => <input {...props} />,
+}));
 vi.mock("@/components/auth-hero", () => ({ AuthHero: () => null }));
 vi.mock("@/components/error-banner", () => ({
   ErrorBanner: ({ error }: { error: unknown }) => <p>{String(error)}</p>,
@@ -161,5 +174,32 @@ describe("login pelo formulário real", () => {
     await fillForm({ email: "ana@exemplo.com", password: "senha-da-ana" });
 
     expect(syncKeysOnLogin).toHaveBeenCalledWith("senha-da-ana");
+  });
+});
+
+describe("a recifragem pendente não é tentada no momento do login", () => {
+  beforeEach(() => {
+    api.login.mockReset();
+    syncKeysOnLogin.mockReset();
+    syncKeysOnLogin.mockResolvedValue(undefined);
+    storeSession.mockReset();
+    host = makeHost();
+  });
+
+  afterEach(() => {
+    act(() => host.root.unmount());
+    host.container.remove();
+  });
+
+  it("o login só restaura o par; o reenvio com a sessão nova é de outra tela", async () => {
+    api.login.mockResolvedValue({ user: { id: "u1" } });
+
+    await fillForm({ email: "ana@exemplo.com", password: "senha-nova" });
+
+    // Aqui a sessão de antes já morreu (a troca de senha revogou). Se o login tentasse recifrar,
+    // o POST sairia com 401 — por isso o único caminho de chaves na entrada é o de sincronizar o
+    // par. O reenvio pendente mora em `PendingRewrapRetry`, com o teste dele ao lado.
+    expect(syncKeysOnLogin).toHaveBeenCalledWith("senha-nova");
+    expect(storeSession).toHaveBeenCalled();
   });
 });

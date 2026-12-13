@@ -522,7 +522,7 @@
   },
   "src/routes/entrar.tsx": {
     "local/no-front-markup": {
-      "count": 199
+      "count": 174
     },
     "no-restricted-syntax": {
       "count": 2

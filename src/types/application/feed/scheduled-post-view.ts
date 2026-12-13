@@ -9,6 +9,8 @@ export type ScheduledPostView = {
   content?: string | null;
   pageHtml?: string | null;
   articleBody?: string | null;
+  /** "MARKDOWN" ou "HTML": o formato do corpo (o post do blog agenda com ele). */
+  bodyFormat?: string | null;
   topic?: string | null;
   pollOptions?: string[] | null;
   mediaCount?: number;
