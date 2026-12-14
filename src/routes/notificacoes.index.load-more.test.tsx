@@ -4,6 +4,7 @@ import { act } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import type { Notification } from "@/types/application/notification/notification";
+import type { NotificationListFilters } from "@/types/application/notification/notification-list-filters";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -75,14 +76,20 @@ function notice(id: string, read: boolean, minutesAgo: number): Notification {
 const read = Array.from({ length: 40 }, (_, i) => notice(`r${i + 1}`, true, i));
 const unread = Array.from({ length: 12 }, (_, i) => notice(`u${i + 1}`, false, 100 + i));
 
-/** Servidor falso: cada lista na própria ordem, cursor = índice da próxima página. */
+/** Servidor falso: só os não lidos ou só os lidos, cursor = índice da próxima página. */
 function serve() {
-  const calls = { unreadFirst: 0, recent: 0 };
+  const calls = { novas: 0, historico: 0 };
   mocks.list.mockImplementation(
-    async (cursor: string | null, _size: number, _ctx: string, unreadFirst?: boolean) => {
-      const all = unreadFirst ? [...unread, ...read] : [...read, ...unread];
-      if (unreadFirst) calls.unreadFirst++;
-      else calls.recent++;
+    async (
+      cursor: string | null,
+      _size: number,
+      _ctx: string,
+      filters?: NotificationListFilters,
+    ) => {
+      const onlyUnread = filters?.read === false;
+      const all = onlyUnread ? unread : read;
+      if (onlyUnread) calls.novas++;
+      else calls.historico++;
       const start = cursor === null ? 0 : Number(cursor) * PAGE_SIZE;
       const page = start / PAGE_SIZE;
       const items = all.slice(start, start + PAGE_SIZE);
@@ -96,7 +103,7 @@ describe("/notificacoes — carregar mais por aba", () => {
   let root: Root;
   let host: HTMLDivElement;
   let client: QueryClient;
-  let calls: { unreadFirst: number; recent: number };
+  let calls: { novas: number; historico: number };
 
   const settle = () => act(() => new Promise<void>((done) => setTimeout(done, 0)));
 
@@ -150,7 +157,7 @@ describe("/notificacoes — carregar mais por aba", () => {
 
     expect(shown("u")).toBe(12);
     expect(loadMore()).toBeUndefined();
-    expect(calls).toEqual({ unreadFirst: 2, recent: 1 });
+    expect(calls).toEqual({ novas: 2, historico: 1 });
   });
 
   it("no Histórico, um clique traz mais lidos, o botão continua e só a lista do Histórico é pedida", async () => {
@@ -164,6 +171,6 @@ describe("/notificacoes — carregar mais por aba", () => {
 
     expect(shown("r")).toBe(20);
     expect(loadMore()).toBeDefined();
-    expect(calls).toEqual({ unreadFirst: 1, recent: 2 });
+    expect(calls).toEqual({ novas: 1, historico: 2 });
   });
 });
