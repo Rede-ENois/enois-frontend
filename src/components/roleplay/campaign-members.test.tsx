@@ -12,18 +12,21 @@ import type { RoleplayCampaignPageProps } from "@rede-enois/design-system/domain
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const mocks = vi.hoisted(() => ({ navigate: vi.fn(), toast: vi.fn() }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: { component: () => ReactNode }) => ({
     options,
     useParams: () => ({ slug: "campanha-teste-997" }),
   }),
+  // A página monta o hook da exclusão do mestre (#1338) mesmo sem clicar em excluir.
+  useNavigate: () => mocks.navigate,
 }));
 vi.mock("@/components/app-container", () => ({
   AppContainer: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));
 vi.mock("@rede-enois/design-system/ui", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@rede-enois/design-system/ui")>()),
-  useToast: () => ({ toast: vi.fn() }),
+  useToast: () => ({ toast: mocks.toast }),
 }));
 vi.mock("@/lib/use-auth", () => ({ useIsAuthenticated: () => true }));
 
