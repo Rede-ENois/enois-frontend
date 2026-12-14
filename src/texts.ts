@@ -2260,6 +2260,8 @@ export const texts = {
     buy: "Comprar",
     buying: "Retendo faíscas…",
     buyError: "Não foi possível comprar agora. Confira seu saldo e tente de novo.",
+    ownItem: "Não dá para comprar o seu próprio item.",
+    insufficientFunds: "Faíscas insuficientes para esta compra.",
     useMine: "Usar meu tema",
     usingMine: "Aplicando…",
     useMineError: "Não foi possível aplicar o seu tema agora. Tente de novo.",
@@ -5078,6 +5080,13 @@ export const texts = {
     archiveConfirm:
       "Arquivar encerra a campanha: ela sai da descoberta e recusa novas entradas. Continuar?",
     archived: "Campanha arquivada.",
+    delete: "Excluir campanha",
+    deleteConfirmTitle: "Excluir campanha?",
+    deleteConfirm:
+      "Isto apaga a campanha para sempre: mesas, fichas, chat e o mundo por aqui. Não tem como desfazer.",
+    confirmDelete: "Excluir campanha",
+    deleted: "Campanha excluída.",
+    deleteError: "Não foi possível excluir a campanha.",
     tabTable: "Mesa",
     tabSheet: "Ficha",
     tabDice: "Dados",

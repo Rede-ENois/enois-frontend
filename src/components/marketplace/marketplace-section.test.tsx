@@ -8,6 +8,8 @@ import type { MarketplaceListing } from "@/types/application/marketplace/marketp
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ApiError } from "@/lib/api";
+
 import { MarketplaceSection } from "./marketplace-section";
 
 /**
@@ -23,16 +25,21 @@ const mocks = vi.hoisted(() => ({
   user: { id: "user_VisITANTE" },
 }));
 
-vi.mock("@/lib/api", () => ({
-  marketplaceApi: {
-    catalog: mocks.catalog,
-    buy: mocks.buy,
-    ownerDownload: mocks.ownerDownload,
-    purchases: vi.fn().mockResolvedValue([]),
-    sales: vi.fn().mockResolvedValue([]),
-  },
-  themesApi: { get: mocks.theme },
-}));
+vi.mock("@/lib/api", async (importOriginal) => {
+  // O ApiError de verdade: o componente traduz o code do back (OWN_ITEM, INSUFFICIENT_SPARKS).
+  const original = await importOriginal<typeof import("@/lib/api")>();
+  return {
+    ApiError: original.ApiError,
+    marketplaceApi: {
+      catalog: mocks.catalog,
+      buy: mocks.buy,
+      ownerDownload: mocks.ownerDownload,
+      purchases: vi.fn().mockResolvedValue([]),
+      sales: vi.fn().mockResolvedValue([]),
+    },
+    themesApi: { get: mocks.theme },
+  };
+});
 vi.mock("@/lib/use-auth", () => ({
   useIsAuthenticated: () => true,
   useAuth: () => ({ user: mocks.user }),
@@ -175,6 +182,24 @@ describe("detalhes da listagem no marketplace", () => {
 
     expect(dialogo()!.querySelector("[role='alert']")?.textContent).toContain(
       "Não foi possível comprar",
+    );
+  });
+
+  it("mostra o motivo que o back deu (OWN_ITEM), não um erro genérico", async () => {
+    mocks.buy.mockRejectedValue(
+      new ApiError(400, "OWN_ITEM", "Não dá para comprar o seu próprio item."),
+    );
+    await montar();
+    act(() => botao("Ver detalhes")[0].click());
+
+    const comprar = [...dialogo()!.querySelectorAll("button")].find(
+      (b) => b.textContent === "Comprar",
+    );
+    act(() => comprar!.click());
+    await flush();
+
+    expect(dialogo()!.querySelector("[role='alert']")?.textContent).toContain(
+      "o seu próprio item",
     );
   });
 

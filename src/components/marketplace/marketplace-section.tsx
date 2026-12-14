@@ -22,7 +22,7 @@ import {
 } from "@rede-enois/design-system/ui";
 import { BadgeCheck, Check, RotateCcw, Search, Sparkles, Store } from "lucide-react";
 
-import { marketplaceApi, themesApi } from "@/lib/api";
+import { ApiError, marketplaceApi, themesApi } from "@/lib/api";
 import { formatFaisca, parseFaiscaInput } from "@/lib/faisca";
 import { useListingTheme } from "@/lib/marketplace/use-listing-theme";
 import { registerGalleryCollection } from "@/lib/theme/gallery-collections";
@@ -356,6 +356,22 @@ function SellerLine({ listing }: { listing: MarketplaceListingView }) {
   );
 }
 
+/** Códigos que valem frase própria na tela; o resto usa a frase escrita no back. */
+const BUY_ERROR_TEXTS: Record<string, string> = {
+  OWN_ITEM: texts.marketplace.ownItem,
+  INSUFFICIENT_SPARKS: texts.marketplace.insufficientFunds,
+};
+
+/** O que dizer quando a compra falha: o motivo do back em vez de um "tente de novo" genérico. */
+function buyErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.code && BUY_ERROR_TEXTS[error.code]) return BUY_ERROR_TEXTS[error.code];
+    // Já comprado, listagem fechada: a frase do back está pronta para a tela.
+    if (error.message) return error.message;
+  }
+  return texts.marketplace.buyError;
+}
+
 /**
  * Detalhes da listagem: o que se leva (descrição inteira e, no tema, a amostra) antes de gastar
  * faísca. O conteúdo em si só sai depois da compra.
@@ -366,7 +382,7 @@ function ListingDetailsDialog({
   open,
   onOpenChange,
   buying,
-  buyFailed,
+  buyError,
   onBuy,
   mine,
   usingMine,
@@ -378,7 +394,8 @@ function ListingDetailsDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   buying: boolean;
-  buyFailed: boolean;
+  /** Mensagem da falha de compra (já traduzida do code do back). */
+  buyError?: string;
   onBuy: () => void;
   /** O tema listado é meu: aplicar não passa por compra. */
   mine: boolean;
@@ -387,8 +404,8 @@ function ListingDetailsDialog({
   onUseMine?: () => void;
 }) {
   const description = listing.description?.trim();
-  const actionFailed = mine ? useMineFailed : buyFailed;
-  const actionError = mine ? texts.marketplace.useMineError : texts.marketplace.buyError;
+  const actionFailed = mine ? useMineFailed : !!buyError;
+  const actionError = mine ? texts.marketplace.useMineError : buyError;
   const actionDisabled = mine ? usingMine : buying;
   const actionLabel = mine
     ? usingMine
@@ -507,8 +524,6 @@ function ListingCard({
       setDetailsOpen(false);
     },
   });
-  const actionFailed = mine ? useMine.isError : buy.isError;
-  const actionError = mine ? texts.marketplace.useMineError : texts.marketplace.buyError;
   const actionPending = mine ? useMine.isPending : buy.isPending;
   const actionLabel = mine
     ? useMine.isPending
@@ -576,12 +591,6 @@ function ListingCard({
             {formatFaisca(listing.price)}
           </span>
 
-          {actionFailed && !detailsOpen && (
-            <p role="alert" className="text-xs text-destructive">
-              {actionError}
-            </p>
-          )}
-
           <Button
             size="sm"
             className="w-full rounded-full"
@@ -599,7 +608,7 @@ function ListingCard({
         open={detailsOpen}
         onOpenChange={setDetailsOpen}
         buying={buy.isPending}
-        buyFailed={buy.isError}
+        buyError={buy.isError ? buyErrorMessage(buy.error) : undefined}
         onBuy={() => buy.mutate()}
         mine={mine}
         usingMine={useMine.isPending}
