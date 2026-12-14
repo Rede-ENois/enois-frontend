@@ -1,3 +1,5 @@
+import type { ModeratorVoteBlockedReason } from "./moderator-vote-blocked-reason";
+
 export type ModeratorPanelReportView = {
   reportId: string;
   targetType: string;
@@ -13,4 +15,6 @@ export type ModeratorPanelReportView = {
   dismissVotes: number;
   myVote: "PUNISH" | "DISMISS" | null;
   quorum: number;
+  /** Por que quem olha não pode votar nesta denúncia; `null` quando pode. */
+  voteBlockedReason: ModeratorVoteBlockedReason | null;
 };
