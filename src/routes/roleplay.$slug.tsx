@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { texts } from "@/texts";
 import type { Campaign } from "@/types/application/roleplay/campaign";
@@ -29,8 +29,14 @@ import type {
   RoleplayWorldPanelProps,
 } from "@rede-enois/design-system/domain";
 import { RoleplayCampaignPage } from "@rede-enois/design-system/domain";
-import { EmptyState, LoadingState, useToast } from "@rede-enois/design-system/ui";
-import { Dices } from "lucide-react";
+import {
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  LoadingState,
+  useToast,
+} from "@rede-enois/design-system/ui";
+import { Dices, Trash2 } from "lucide-react";
 
 import { callsApi, roleplayApi } from "@/lib/api";
 import { getCurrentUserId } from "@/lib/current-user";
@@ -53,7 +59,9 @@ function CampaignPage() {
   const { slug } = Route.useParams();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const navigate = useNavigate();
   const authenticated = useIsAuthenticated();
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const {
     data: campaign,
@@ -71,6 +79,17 @@ function CampaignPage() {
       void queryClient.invalidateQueries({ queryKey: ["roleplay"] });
     },
     onError: () => toast(texts.roleplay.joinError, "error"),
+  });
+
+  // O slug vai no DELETE: é o que a página tem, e o back responde 404 numa campanha já apagada.
+  const remove = useMutation({
+    mutationFn: (slugOrId: string) => roleplayApi.delete(slugOrId),
+    onSuccess: () => {
+      setConfirmingDelete(false);
+      toast(texts.roleplay.deleted);
+      void queryClient.invalidateQueries({ queryKey: ["roleplay"] });
+      navigate({ to: "/roleplay" });
+    },
   });
 
   if (isLoading) {
@@ -112,17 +131,50 @@ function CampaignPage() {
     onJoin: () => join.mutate(),
   };
 
+  // O mestre apaga daqui; a confirmação é a peça de toda ação destrutiva.
+  const deleteError = remove.isError ? texts.roleplay.deleteError : null;
+
+  const deleteDialog = (
+    <ConfirmDialog
+      open={confirmingDelete}
+      onOpenChange={(open) => {
+        setConfirmingDelete(open);
+        if (!open) remove.reset();
+      }}
+      title={texts.roleplay.deleteConfirmTitle}
+      description={texts.roleplay.deleteConfirm}
+      confirmLabel={texts.roleplay.confirmDelete}
+      destructive
+      pending={remove.isPending}
+      error={deleteError}
+      onConfirm={() => remove.mutate(campaign.slug)}
+    />
+  );
+
+  // A ação destrutiva da campanha ainda não tem variante no cabeçalho do design system: usa o
+  // estilo de botão do próprio sistema, sem markup novo no app.
+  const deleteButton = isMaster ? (
+    <Button variant="ghost" onClick={() => setConfirmingDelete(true)}>
+      <Trash2 aria-hidden />
+      {texts.roleplay.delete}
+    </Button>
+  ) : null;
+
   if (!isMember) {
     return (
       <AppContainer>
+        {deleteButton}
         <RoleplayCampaignPage header={header} memberOnlyMessage={texts.roleplay.subtitle} />
+        {deleteDialog}
       </AppContainer>
     );
   }
 
   return (
     <AppContainer>
+      {deleteButton}
       <MemberCampaign campaignId={campaign.id} isMaster={isMaster} header={header} />
+      {deleteDialog}
     </AppContainer>
   );
 }
