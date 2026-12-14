@@ -81,6 +81,16 @@ async function confirmar() {
   await clicar(botoes("Excluir campanha").at(-1));
 }
 
+/** A recusa é assíncrona: o aviso entra no diálogo depois que a mutação assenta. */
+async function waitForError() {
+  for (let tentativa = 0; tentativa < 50; tentativa++) {
+    if (document.body.textContent?.includes("Não foi possível excluir a campanha.")) return;
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+  }
+}
+
 describe("Campanha de RPG: excluir (#1338)", () => {
   let root: Root;
   let host: HTMLDivElement;
@@ -151,6 +161,7 @@ describe("Campanha de RPG: excluir (#1338)", () => {
 
     await clicar(botao("Excluir campanha"));
     await confirmar();
+    await waitForError();
 
     expect(mocks.navigate).not.toHaveBeenCalled();
     expect(document.body.textContent).toContain("Não foi possível excluir a campanha.");
