@@ -180,9 +180,7 @@ describe("detalhes da listagem no marketplace", () => {
     act(() => comprar!.click());
     await flush();
 
-    expect(dialogo()!.querySelector("[role='alert']")?.textContent).toContain(
-      "Não foi possível comprar",
-    );
+    expect(host.querySelector("[role='alert']")?.textContent).toContain("Não foi possível comprar");
   });
 
   it("mostra o motivo que o back deu (OWN_ITEM), não um erro genérico", async () => {
@@ -198,7 +196,7 @@ describe("detalhes da listagem no marketplace", () => {
     act(() => comprar!.click());
     await flush();
 
-    expect(dialogo()!.querySelector("[role='alert']")?.textContent).toContain("o seu próprio item");
+    expect(host.querySelector("[role='alert']")?.textContent).toContain("o seu próprio item");
   });
 
   it("no tema do próprio autor o card oferece usar, e nunca comprar", async () => {
