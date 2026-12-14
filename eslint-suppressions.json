@@ -598,7 +598,7 @@
   },
   "src/routes/moderacao.tsx": {
     "local/no-front-markup": {
-      "count": 128
+      "count": 107
     }
   },
   "src/routes/moderador.tsx": {
