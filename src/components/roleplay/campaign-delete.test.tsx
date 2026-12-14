@@ -9,9 +9,7 @@ import type { RoleplayCampaignPageProps } from "@rede-enois/design-system/domain
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { roleplayApi } from "@/lib/api";
-
-const mocks = vi.hoisted(() => ({ navigate: vi.fn(), toast: vi.fn() }));
+const mocks = vi.hoisted(() => ({ navigate: vi.fn(), toast: vi.fn(), excluir: vi.fn() }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: { component: () => ReactNode }) => ({
     options,
@@ -40,7 +38,7 @@ vi.mock("@rede-enois/design-system/domain", () => ({
 // Só o DELETE interessa aqui: a página do design system vira um stub e a campanha vem do cache.
 vi.mock("@/lib/api", () => ({
   callsApi: { join: vi.fn() },
-  roleplayApi: { delete: vi.fn() },
+  roleplayApi: { delete: mocks.excluir },
 }));
 
 const SLUG = "campanha-teste-997";
@@ -126,7 +124,7 @@ describe("Campanha de RPG: excluir (#1338)", () => {
     window.history.replaceState({}, "", "/");
     mocks.navigate.mockReset();
     mocks.toast.mockReset();
-    roleplayApi.delete.mockReset();
+    mocks.excluir.mockReset();
   });
 
   afterEach(async () => {
@@ -137,7 +135,7 @@ describe("Campanha de RPG: excluir (#1338)", () => {
   });
 
   it("o mestre confirma e a campanha some pelo slug, voltando para a lista", async () => {
-    roleplayApi.delete.mockResolvedValue({ id: SLUG, status: "DELETED" });
+    mocks.excluir.mockResolvedValue({ id: SLUG, status: "DELETED" });
     await montar(campaignCom());
 
     const abrir = botao("Excluir campanha");
@@ -145,7 +143,7 @@ describe("Campanha de RPG: excluir (#1338)", () => {
     await clicar(abrir);
     await confirmar();
 
-    expect(roleplayApi.delete).toHaveBeenCalledWith(SLUG);
+    expect(mocks.excluir).toHaveBeenCalledWith(SLUG);
     expect(mocks.navigate).toHaveBeenCalledWith({ to: "/roleplay" });
     expect(mocks.toast).toHaveBeenCalledWith("Campanha excluída.");
   });
@@ -156,7 +154,7 @@ describe("Campanha de RPG: excluir (#1338)", () => {
   });
 
   it("quando o back recusa, o diálogo continua aberto com o aviso", async () => {
-    roleplayApi.delete.mockRejectedValue(new Error("falhou"));
+    mocks.excluir.mockRejectedValue(new Error("falhou"));
     await montar(campaignCom());
 
     await clicar(botao("Excluir campanha"));
