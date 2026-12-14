@@ -55,8 +55,7 @@ export const roleplayApi = {
     api.post<StatusResponse>(`/roleplay/campaigns/${campaignId}/invite`, { userId }),
 
   /** Só o mestre exclui, e o slug serve: é o que a página da campanha já tem em mãos. */
-  delete: (slugOrId: string) =>
-    api.delete<StatusResponse>(`/roleplay/campaigns/${slugOrId}`),
+  delete: (slugOrId: string) => api.delete<StatusResponse>(`/roleplay/campaigns/${slugOrId}`),
 
   leave: (campaignId: string) =>
     api.delete<StatusResponse>(`/roleplay/campaigns/${campaignId}/members/me`),

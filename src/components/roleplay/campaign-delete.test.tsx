@@ -2,13 +2,14 @@
 import { type ReactNode, act } from "react";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { RoleplayCampaignPageProps } from "@rede-enois/design-system/domain";
 
-import { roleplayApi } from "@/lib/api";
 import { Route } from "@/routes/roleplay.$slug";
 import type { Campaign } from "@/types/application/roleplay/campaign";
+import type { RoleplayCampaignPageProps } from "@rede-enois/design-system/domain";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { roleplayApi } from "@/lib/api";
 
 const mocks = vi.hoisted(() => ({ navigate: vi.fn(), toast: vi.fn() }));
 vi.mock("@tanstack/react-router", () => ({
@@ -65,9 +66,7 @@ function campaignCom(patch: Partial<Campaign> = {}): Campaign {
 }
 
 const botoes = (texto: string) =>
-  [...document.querySelectorAll("button")].filter(
-    (node) => node.textContent?.trim() === texto,
-  );
+  [...document.querySelectorAll("button")].filter((node) => node.textContent?.trim() === texto);
 const botao = (texto: string) => botoes(texto)[0];
 
 async function clicar(botao: HTMLButtonElement | undefined) {
@@ -96,9 +95,9 @@ describe("Campanha de RPG: excluir (#1338)", () => {
     root = createRoot(host);
     client = new QueryClient({
       defaultOptions: {
-      queries: { staleTime: Infinity, retry: false },
-      mutations: { retry: false },
-    },
+        queries: { staleTime: Infinity, retry: false },
+        mutations: { retry: false },
+      },
     });
     client.setQueryData(["roleplay", "campaign", SLUG], campaign);
     client.setQueryData(["roleplay", "tables", CAMPAIGN_ID], { items: [], nextCursor: null });

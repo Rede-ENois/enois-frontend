@@ -29,7 +29,13 @@ import type {
   RoleplayWorldPanelProps,
 } from "@rede-enois/design-system/domain";
 import { RoleplayCampaignPage } from "@rede-enois/design-system/domain";
-import { Button, ConfirmDialog, EmptyState, LoadingState, useToast } from "@rede-enois/design-system/ui";
+import {
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  LoadingState,
+  useToast,
+} from "@rede-enois/design-system/ui";
 import { Dices, Trash2 } from "lucide-react";
 
 import { callsApi, roleplayApi } from "@/lib/api";
@@ -128,49 +134,47 @@ function CampaignPage() {
   // O mestre apaga daqui; a confirmação é a peça de toda ação destrutiva.
   const deleteError = remove.isError ? texts.roleplay.deleteError : null;
 
-  const deleteAction = isMaster ? (
-    <>
-      <div className="mx-auto flex w-full max-w-3xl justify-end pb-2">
-        <Button
-          variant="ghost"
-          className="gap-1.5 rounded-full text-destructive hover:text-destructive"
-          onClick={() => setConfirmingDelete(true)}
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-          {texts.roleplay.delete}
-        </Button>
-      </div>
+  const deleteDialog = (
+    <ConfirmDialog
+      open={confirmingDelete}
+      onOpenChange={(open) => {
+        setConfirmingDelete(open);
+        if (!open) remove.reset();
+      }}
+      title={texts.roleplay.deleteConfirmTitle}
+      description={texts.roleplay.deleteConfirm}
+      confirmLabel={texts.roleplay.confirmDelete}
+      destructive
+      pending={remove.isPending}
+      error={deleteError}
+      onConfirm={() => remove.mutate(campaign.slug)}
+    />
+  );
 
-      <ConfirmDialog
-        open={confirmingDelete}
-        onOpenChange={(open) => {
-          setConfirmingDelete(open);
-          if (!open) remove.reset();
-        }}
-        title={texts.roleplay.deleteConfirmTitle}
-        description={texts.roleplay.deleteConfirm}
-        confirmLabel={texts.roleplay.confirmDelete}
-        destructive
-        pending={remove.isPending}
-        error={deleteError}
-        onConfirm={() => remove.mutate(campaign.slug)}
-      />
-    </>
+  // A ação destrutiva da campanha ainda não tem variante no cabeçalho do design system: usa o
+  // estilo de botão do próprio sistema, sem markup novo no app.
+  const deleteButton = isMaster ? (
+    <Button variant="ghost" onClick={() => setConfirmingDelete(true)}>
+      <Trash2 aria-hidden />
+      {texts.roleplay.delete}
+    </Button>
   ) : null;
 
   if (!isMember) {
     return (
       <AppContainer>
-        {deleteAction}
+        {deleteButton}
         <RoleplayCampaignPage header={header} memberOnlyMessage={texts.roleplay.subtitle} />
+        {deleteDialog}
       </AppContainer>
     );
   }
 
   return (
     <AppContainer>
-      {deleteAction}
+      {deleteButton}
       <MemberCampaign campaignId={campaign.id} isMaster={isMaster} header={header} />
+      {deleteDialog}
     </AppContainer>
   );
 }

@@ -198,9 +198,7 @@ describe("detalhes da listagem no marketplace", () => {
     act(() => comprar!.click());
     await flush();
 
-    expect(dialogo()!.querySelector("[role='alert']")?.textContent).toContain(
-      "o seu próprio item",
-    );
+    expect(dialogo()!.querySelector("[role='alert']")?.textContent).toContain("o seu próprio item");
   });
 
   it("no tema do próprio autor o card oferece usar, e nunca comprar", async () => {
