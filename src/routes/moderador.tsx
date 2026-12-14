@@ -24,6 +24,7 @@ import {
   EmptyState,
   Input,
   LoadingState,
+  MetaLine,
   Pill,
   PillRow,
   Textarea,
@@ -767,7 +768,7 @@ function ReportsSection({ admin }: { admin: boolean }) {
                     </Button>
                   </div>
 
-                  {blockedMessage && <p className="text-xs text-text-subtle">{blockedMessage}</p>}
+                  {blockedMessage && <MetaLine>{blockedMessage}</MetaLine>}
 
                   {admin && (
                     <div className="flex flex-wrap items-center gap-2 border-t border-border-soft pt-2">

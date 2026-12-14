@@ -603,7 +603,7 @@
   },
   "src/routes/moderador.tsx": {
     "local/no-front-markup": {
-      "count": 325
+      "count": 323
     }
   },
   "src/routes/notificacoes.index.tsx": {
