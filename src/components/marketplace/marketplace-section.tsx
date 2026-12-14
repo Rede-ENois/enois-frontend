@@ -386,6 +386,7 @@ function ListingDetailsDialog({
   onBuy,
   mine,
   usingMine,
+  useMineFailed,
   onUseMine,
 }: {
   listing: MarketplaceListingView;
@@ -393,15 +394,19 @@ function ListingDetailsDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   buying: boolean;
-  /** Falha da ação do card, já traduzida (compra por code do back, ou aplicar o próprio tema). */
+  /** Mensagem da falha de compra (já traduzida do code do back). */
   buyError?: string;
   onBuy: () => void;
   /** O tema listado é meu: aplicar não passa por compra. */
   mine: boolean;
   usingMine?: boolean;
+  useMineFailed?: boolean;
   onUseMine?: () => void;
 }) {
   const description = listing.description?.trim();
+  const actionFailed = mine ? useMineFailed : !!buyError;
+  // `buy` guarda a última compra da listagem: a recusa antiga não pode cobrir a falha de aplicar.
+  const actionError = mine ? texts.marketplace.useMineError : buyError;
   const actionDisabled = mine ? usingMine : buying;
   const actionLabel = mine
     ? usingMine
@@ -457,6 +462,12 @@ function ListingDetailsDialog({
               {mine ? texts.marketplace.mineHint : texts.marketplace.escrowHint}
             </p>
 
+            {actionFailed && (
+              <p role="alert" className="mt-2 text-xs text-destructive">
+                {actionError}
+              </p>
+            )}
+
             <Button
               className="mt-3 w-full rounded-full"
               disabled={actionDisabled}
@@ -484,16 +495,12 @@ function ListingCard({
   const { user } = useAuth();
   const { toast } = useToast();
   const setThemeCollection = usePreferencesStore((state) => state.setThemeCollection);
-  // Falha da compra ou de aplicar o próprio tema: aparece no card e dentro dos detalhes.
-  const [actionError, setActionError] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   // A listagem é minha: comprar o próprio tema é barrado pela API, então o card oferece
   // aplicar o pacote direto (sem faíscas, sem escrow).
   const mine = !!user && user.id === listing.sellerId;
   const buy = useMutation({
     mutationFn: () => marketplaceApi.buy(listing.id),
-    onMutate: () => setActionError(null),
-    onError: (error) => setActionError(buyErrorMessage(error)),
     onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: ["marketplace"] });
       setDetailsOpen(false);
@@ -501,8 +508,6 @@ function ListingCard({
     },
   });
   const useMine = useMutation({
-    onMutate: () => setActionError(null),
-    onError: () => setActionError(texts.marketplace.useMineError),
     mutationFn: async () => {
       await marketplaceApi.ownerDownload(listing.id);
       return themesApi.get(listing.itemId);
@@ -573,12 +578,6 @@ function ListingCard({
         )}
 
         <div className="mt-auto space-y-2">
-          {actionError && (
-            <p role="alert" className="text-xs text-destructive">
-              {actionError}
-            </p>
-          )}
-
           <Button
             size="sm"
             variant="outline"
@@ -610,10 +609,11 @@ function ListingCard({
         open={detailsOpen}
         onOpenChange={setDetailsOpen}
         buying={buy.isPending}
-        buyError={actionError ?? undefined}
+        buyError={buy.isError ? buyErrorMessage(buy.error) : undefined}
         onBuy={() => buy.mutate()}
         mine={mine}
         usingMine={useMine.isPending}
+        useMineFailed={useMine.isError}
         onUseMine={() => useMine.mutate()}
       />
     </li>

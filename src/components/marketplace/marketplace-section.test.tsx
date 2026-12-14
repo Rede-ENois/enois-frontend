@@ -180,7 +180,9 @@ describe("detalhes da listagem no marketplace", () => {
     act(() => comprar!.click());
     await flush();
 
-    expect(host.querySelector("[role='alert']")?.textContent).toContain("Não foi possível comprar");
+    expect(dialogo()!.querySelector("[role='alert']")?.textContent).toContain(
+      "Não foi possível comprar",
+    );
   });
 
   it("mostra o motivo que o back deu (OWN_ITEM), não um erro genérico", async () => {
@@ -196,7 +198,7 @@ describe("detalhes da listagem no marketplace", () => {
     act(() => comprar!.click());
     await flush();
 
-    expect(host.querySelector("[role='alert']")?.textContent).toContain("o seu próprio item");
+    expect(dialogo()!.querySelector("[role='alert']")?.textContent).toContain("o seu próprio item");
   });
 
   it("no tema do próprio autor o card oferece usar, e nunca comprar", async () => {
@@ -247,9 +249,13 @@ describe("detalhes da listagem no marketplace", () => {
     mocks.catalog.mockResolvedValue([listagem({ itemKind: "THEME", itemId: "theme_1" })]);
     mocks.ownerDownload.mockRejectedValue(new Error("rede"));
     await montar();
-    act(() => botao("Usar meu tema")[0].click());
+    act(() => botao("Ver detalhes")[0].click());
+    const usar = [...dialogo()!.querySelectorAll("button")].find(
+      (b) => b.textContent?.trim() === "Usar meu tema",
+    );
+    act(() => usar!.click());
     await flush();
-    expect(host.querySelector("[role='alert']")?.textContent).toContain(
+    expect(dialogo()!.querySelector("[role='alert']")?.textContent).toContain(
       "Não foi possível aplicar o seu tema",
     );
   });
