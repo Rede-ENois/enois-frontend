@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 
 import { messagesApi } from "@/lib/api";
 
@@ -10,6 +10,28 @@ export const VIEWING_HEARTBEAT_MS = 20_000;
 /** Tag dos pushes de mensagem de uma conversa (o backend usa o grupo `conversation:{id}`). */
 export function conversationPushTag(conversationId: string) {
   return `conversation:${conversationId}`;
+}
+
+/**
+ * Aviso de mensagem no sino/menu de uma conversa.
+ *
+ * A leitura da conversa no back marca os avisos dela (o texto das notificações não aparece nas
+ * listas: `NEW_MESSAGE` está em `OWN_CHANNEL_KINDS`). Por isso a leitura pede de novo os resumos
+ * de aviso — o do menu e o do sino, todos sob `["notifications"]` —, e o sino (sem contexto, que é
+ * quem mostra os avisos de mensagem) deixa de contar o que a leitura acabou de marcar.
+ *
+ * `refetchQueries` (e não `invalidateQueries`): o resumo tem `staleTime` de 30s e a leitura não
+ * pode esperar a próxima revalidação para o contador cair.
+ */
+export function markConversationRead(queryClient: QueryClient, conversationId: string) {
+  return messagesApi
+    .markAsRead(conversationId)
+    .then(() =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["conversations"] }),
+        queryClient.refetchQueries({ queryKey: ["notifications"], type: "active" }),
+      ]),
+    );
 }
 
 /** Fecha, neste aparelho, os pushes da conversa que ainda estão na bandeja do sistema. */
@@ -78,10 +100,7 @@ export function useConversationOnScreen(
     const newIncoming = sameConversation && latestIncomingId !== last.incomingId;
     if (unread > 0 || newIncoming) {
       marked.current = { conversationId, incomingId: latestIncomingId };
-      void messagesApi
-        .markAsRead(conversationId)
-        .then(() => queryClient.invalidateQueries({ queryKey: ["conversations"] }))
-        .catch(() => undefined);
+      void markConversationRead(queryClient, conversationId).catch(() => undefined);
     } else if (!sameConversation) {
       marked.current = { conversationId, incomingId: latestIncomingId };
     }
