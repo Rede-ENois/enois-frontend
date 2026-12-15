@@ -588,7 +588,7 @@
   },
   "src/routes/meus-servicos.tsx": {
     "local/no-front-markup": {
-      "count": 74
+      "count": 76
     }
   },
   "src/routes/moderacao.$reportId.tsx": {

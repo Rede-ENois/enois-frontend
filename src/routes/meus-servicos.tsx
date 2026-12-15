@@ -422,6 +422,12 @@ function ServiceFormDialog({
             </div>
           </div>
 
+          {/* O que o prazo significa, para quem está criando a oferta (#515). */}
+          <p className="text-xs text-text-subtle">
+            Prazo é quantos dias corridos você tem para entregar depois de aceitar o pedido (1 a
+            365).
+          </p>
+
           <p className="text-xs text-text-subtle">
             {currency === "BRL"
               ? "Em reais o Énóis não cobra taxa: o pagamento é combinado direto com o cliente."
