@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 
+import { usePreferencesStore } from "@/stores/preferences.store";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -57,5 +58,15 @@ describe("KofFrame", () => {
         }),
       }),
     );
+  });
+
+  it("manda o tema do app para o quadro: o autor segue o app, não o sistema", async () => {
+    usePreferencesStore.setState({ theme: "dark" });
+    try {
+      await act(async () => root.render(<KofFrame html="<p>Olá</p>" title="Página" />));
+      expect(mocks.quadroKof).toHaveBeenCalledWith(expect.objectContaining({ theme: "dark" }));
+    } finally {
+      usePreferencesStore.setState({ theme: "light" });
+    }
   });
 });
