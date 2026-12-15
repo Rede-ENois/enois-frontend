@@ -48,6 +48,66 @@ vi.mock("@/components/app-container", () => ({
 const { Route } = await import("./mentoria");
 const Mentoria = (Route as unknown as { options: { component: ComponentType } }).options.component;
 
+it("o cartaz do mentor fica com a largura do card até a tela larga (#1383)", async () => {
+  const mentor = {
+    id: "mentor_1",
+    userId: "mentor_user",
+    expertise: [],
+    rating: 5,
+    sessions: 0,
+    price: "Mentoria",
+    banner: "cartaz.png",
+    sparksPrice: 300_000,
+    roomMode: "EPAPO_SESSION",
+    nextSlot: null,
+  };
+  const mentors = { items: [mentor], nextCursor: null };
+  mocks.list.mockResolvedValue(mentors);
+  mocks.getSlots.mockResolvedValue({ items: [], nextCursor: null });
+  mocks.getMySessions.mockResolvedValue([]);
+  mocks.wallet.mockResolvedValue({ balance: 0 });
+
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  });
+  client.setQueryData(["mentors"], mentors);
+  client.setQueryData(["profile", "by-id", "mentor_user"], { name: "Mentor" });
+  client.setQueryData(["my-mentor-sessions"], []);
+  client.setQueryData(["wallet"], { balance: 0 });
+
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+
+  try {
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <Mentoria />
+        </QueryClientProvider>,
+      ),
+    );
+
+    const image = host.querySelector<HTMLImageElement>('img[src="cartaz.png"]');
+    expect(image).not.toBeNull();
+    // A imagem inteira ocupa a largura do card; o card é que não pode ficar estreito antes de
+    // `lg` — em duas colunas a partir de `md`, o cartaz virava uma tira a 768px.
+    expect(image!.className).toMatch(/(^|\s)w-(full|\[calc\()/);
+    expect(image!.className).toContain("object-contain");
+    const grid = [...host.querySelectorAll<HTMLElement>("div[class*='grid-cols-1']")].find((node) =>
+      node.contains(image),
+    );
+    expect(grid?.className).toContain("lg:grid-cols-2");
+    expect(grid?.className).not.toContain("md:grid-cols-2");
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    client.clear();
+    vi.unstubAllGlobals();
+  }
+});
+
 it("atualiza sessões e saldo após uma reserva paga", async () => {
   const mentor = {
     id: "mentor_1",
