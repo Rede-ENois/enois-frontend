@@ -92,7 +92,7 @@ describe("sincronia da caixa de entrada", () => {
       }));
       const calls: (string | null)[] = [];
       const queryClient = new QueryClient();
-      const key = ["notifications", "SOCIAL", "unread-first"];
+      const key = ["notifications", "SOCIAL", "unread"];
       await queryClient.fetchInfiniteQuery({
         queryKey: key,
         queryFn: async ({ pageParam }): Promise<PageResponse<InboxSyncTestRow>> => {

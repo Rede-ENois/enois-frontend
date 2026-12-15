@@ -8,6 +8,8 @@ import type { MarketplaceListing } from "@/types/application/marketplace/marketp
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ApiError } from "@/lib/api";
+
 import { MarketplaceSection } from "./marketplace-section";
 
 /**
@@ -23,16 +25,21 @@ const mocks = vi.hoisted(() => ({
   user: { id: "user_VisITANTE" },
 }));
 
-vi.mock("@/lib/api", () => ({
-  marketplaceApi: {
-    catalog: mocks.catalog,
-    buy: mocks.buy,
-    ownerDownload: mocks.ownerDownload,
-    purchases: vi.fn().mockResolvedValue([]),
-    sales: vi.fn().mockResolvedValue([]),
-  },
-  themesApi: { get: mocks.theme },
-}));
+vi.mock("@/lib/api", async (importOriginal) => {
+  // O ApiError de verdade: o componente traduz o code do back (OWN_ITEM, INSUFFICIENT_SPARKS).
+  const original = await importOriginal<typeof import("@/lib/api")>();
+  return {
+    ApiError: original.ApiError,
+    marketplaceApi: {
+      catalog: mocks.catalog,
+      buy: mocks.buy,
+      ownerDownload: mocks.ownerDownload,
+      purchases: vi.fn().mockResolvedValue([]),
+      sales: vi.fn().mockResolvedValue([]),
+    },
+    themesApi: { get: mocks.theme },
+  };
+});
 vi.mock("@/lib/use-auth", () => ({
   useIsAuthenticated: () => true,
   useAuth: () => ({ user: mocks.user }),
@@ -178,6 +185,22 @@ describe("detalhes da listagem no marketplace", () => {
     );
   });
 
+  it("mostra o motivo que o back deu (OWN_ITEM), não um erro genérico", async () => {
+    mocks.buy.mockRejectedValue(
+      new ApiError(400, "OWN_ITEM", "Não dá para comprar o seu próprio item."),
+    );
+    await montar();
+    act(() => botao("Ver detalhes")[0].click());
+
+    const comprar = [...dialogo()!.querySelectorAll("button")].find(
+      (b) => b.textContent === "Comprar",
+    );
+    act(() => comprar!.click());
+    await flush();
+
+    expect(dialogo()!.querySelector("[role='alert']")?.textContent).toContain("o seu próprio item");
+  });
+
   it("no tema do próprio autor o card oferece usar, e nunca comprar", async () => {
     mocks.user.id = "user_1";
     await montar();
@@ -226,9 +249,13 @@ describe("detalhes da listagem no marketplace", () => {
     mocks.catalog.mockResolvedValue([listagem({ itemKind: "THEME", itemId: "theme_1" })]);
     mocks.ownerDownload.mockRejectedValue(new Error("rede"));
     await montar();
-    act(() => botao("Usar meu tema")[0].click());
+    act(() => botao("Ver detalhes")[0].click());
+    const usar = [...dialogo()!.querySelectorAll("button")].find(
+      (b) => b.textContent?.trim() === "Usar meu tema",
+    );
+    act(() => usar!.click());
     await flush();
-    expect(host.querySelector("[role='alert']")?.textContent).toContain(
+    expect(dialogo()!.querySelector("[role='alert']")?.textContent).toContain(
       "Não foi possível aplicar o seu tema",
     );
   });

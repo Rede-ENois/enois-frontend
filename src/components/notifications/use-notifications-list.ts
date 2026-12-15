@@ -9,18 +9,21 @@ import type { InterfaceContext, NotificationTab } from "@rede-enois/design-syste
 import { notificationsApi } from "@/lib/api";
 import { litePageSize } from "@/lib/lite-mode";
 import { useInboxPollInterval } from "@/lib/message-stream";
+import { OWN_CHANNEL_KINDS } from "@/lib/notification-own-channel";
 import { useLiteMode } from "@/lib/use-lite-mode";
 
 /**
  * The notices behind the bell and the full page come from two lists, one per tab of the panel:
- * - "Novas" is fed by the unread-first list (`unreadFirst=true`), so an unread notice is never
- *   stuck on a page nobody loads because newer read notices filled the first one (issue #1147);
- * - "Histórico" is fed by the recent list (arrival order), so someone with ten or more unread
- *   notices still sees the read ones.
- * The panel receives the union of both and splits the tabs by `read` itself. Each list has a
- * single query key, so whoever arrives second (the bell on desktop, the whole page on the phone)
- * reuses the cache instead of asking the server again. Both keys sit under ["notifications"], so
- * reading a row and the summary behind the menu signals invalidate together.
+ * - "Novas" is fed by the unread list (`read=false`), so an unread notice is never stuck on a page
+ *   nobody loads because newer read notices filled the first one (issue #1147);
+ * - "Histórico" is fed by the read list (`read=true`), so someone with ten or more unread notices
+ *   still sees the read ones.
+ * Both leave out, on the server, the kinds the panel never shows (`OWN_CHANNEL_KINDS`), so a page
+ * is not filled with rows the panel would hide. Each tab offers "Carregar mais" while its own list
+ * has a next page. The panel receives the union of both and splits the tabs by `read` itself. Each
+ * list has a single query key, so whoever arrives second (the bell on desktop, the whole page on
+ * the phone) reuses the cache instead of asking the server again. Both keys sit under
+ * ["notifications"], so reading a row and the summary behind the menu signals invalidate together.
  */
 export const PAGE_SIZE = 10;
 
@@ -58,28 +61,36 @@ export function useNotificationsList(context: InterfaceContext, enabled = true) 
     placeholderData: keepPreviousData,
   };
 
-  const recent = useInfiniteQuery({
+  const readList = useInfiniteQuery({
     ...shared,
-    queryKey: ["notifications", context, "recent"],
-    queryFn: ({ pageParam }) => notificationsApi.list(pageParam, pageSize, context),
+    queryKey: ["notifications", context, "read"],
+    queryFn: ({ pageParam }) =>
+      notificationsApi.list(pageParam, pageSize, context, {
+        read: true,
+        excludeKind: OWN_CHANNEL_KINDS,
+      }),
   });
 
-  const unreadFirst = useInfiniteQuery({
+  const unreadList = useInfiniteQuery({
     ...shared,
-    queryKey: ["notifications", context, "unread-first"],
-    queryFn: ({ pageParam }) => notificationsApi.list(pageParam, pageSize, context, true),
+    queryKey: ["notifications", context, "unread"],
+    queryFn: ({ pageParam }) =>
+      notificationsApi.list(pageParam, pageSize, context, {
+        read: false,
+        excludeKind: OWN_CHANNEL_KINDS,
+      }),
   });
 
-  const lists = [recent, unreadFirst];
+  const lists = [readList, unreadList];
 
   // Estável entre renders, como o `refetch` de cada query: a página usa esta função como
   // dependência do gesto de puxar para renovar, e uma função nova a cada render refazia os
   // listeners do gesto a cada toque.
-  const { refetch: refetchRecent } = recent;
-  const { refetch: refetchUnreadFirst } = unreadFirst;
+  const { refetch: refetchRead } = readList;
+  const { refetch: refetchUnread } = unreadList;
   const refetch = useCallback(
-    () => Promise.all([refetchRecent(), refetchUnreadFirst()]),
-    [refetchRecent, refetchUnreadFirst],
+    () => Promise.all([refetchRead(), refetchUnread()]),
+    [refetchRead, refetchUnread],
   );
 
   return {
@@ -96,15 +107,15 @@ export function useNotificationsList(context: InterfaceContext, enabled = true) 
       lists.map((list) => list.data?.pages[0]?.items.slice(0, PREVIEW_SIZE) ?? []),
     ),
     hasMoreByTab: {
-      novas: unreadFirst.hasNextPage && endsInUnread(unreadFirst.data?.pages),
-      historico: recent.hasNextPage,
+      novas: unreadList.hasNextPage,
+      historico: readList.hasNextPage,
     },
     isFetching: lists.some((list) => list.isFetching),
     // Cada clique avança uma lista só, então a união já é a lista da aba clicada. O painel tem um
     // único `loadingMore` e não conta qual aba está aberta.
     isFetchingNextPage: lists.some((list) => list.isFetchingNextPage),
     fetchNextPageOf: (tab: Exclude<NotificationTab, "solicitacoes">) =>
-      (tab === "novas" ? unreadFirst : recent).fetchNextPage(),
+      (tab === "novas" ? unreadList : readList).fetchNextPage(),
     refetch,
   };
 }
@@ -123,15 +134,6 @@ function mergeNotices(pages: Notification[][]): Notification[] {
     if (isFirstOrReadVersion(notice, byId.get(notice.id))) byId.set(notice.id, notice);
   }
   return [...byId.values()].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-}
-
-/**
- * Se o último aviso carregado da lista de não lidos primeiro ainda é não lido. O servidor manda os
- * não lidos antes dos lidos, então um lido no fim do que já veio quer dizer que não sobrou não lido
- * nas páginas seguintes. Sem páginas, ou com a última vazia, não há o que oferecer.
- */
-function endsInUnread(pages: PageResponse<Notification>[] | undefined): boolean {
-  return pages?.at(-1)?.items.at(-1)?.read === false;
 }
 
 function isFirstOrReadVersion(notice: Notification, known: Notification | undefined): boolean {

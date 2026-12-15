@@ -12,6 +12,7 @@ import { networkApi, notificationsApi } from "@/lib/api";
 import { formatarData, ingressoDeEvento } from "@/lib/date/format";
 import { refreshNotifications } from "@/lib/inbox-sync";
 import { isNotificationHidden } from "@/lib/notification-module";
+import { hasOwnChannel } from "@/lib/notification-own-channel";
 import { markReadInCache } from "@/lib/notification-read-cache";
 import { networkQueries } from "@/lib/query-options/network";
 import { useDisabledModules } from "@/lib/use-personalization";
@@ -102,14 +103,10 @@ export function useNotificationsPanel(
     (request) => request.status === "PENDING" && request.direction === "INCOMING" && request.peer,
   );
 
-  // Módulo desativado não volta pela porta do sino. Mensagens têm o próprio canal (dock e balão);
-  // convites de conexão vivem na aba Solicitações.
+  // Módulo desativado não volta pela porta do sino.
   const notifications = items.filter(
     (notification) =>
-      !isNotificationHidden(notification, disabledModules) &&
-      notification.kind.toLowerCase() !== "connection_request" &&
-      notification.kind.toLowerCase() !== "new_message" &&
-      notification.kind.toLowerCase() !== "new_work_message",
+      !isNotificationHidden(notification, disabledModules) && !hasOwnChannel(notification.kind),
   );
 
   return {

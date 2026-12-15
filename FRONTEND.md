@@ -401,12 +401,18 @@ Response: { "items": [{ "id": "...", "kind": "...", "actorId": "...", "title": "
                         "body": "...", "createdAt": "...", "read": false, "href": "...", "ctaLabel": "..." }] }
 ```
 
-Com `unreadFirst=true` (`GET /api/notifications?unreadFirst=true&limit=10`), os não lidos vêm
-primeiro, do mais novo ao mais velho, e depois os lidos. O `nextCursor` é opaco e, com
-`unreadFirst=true`, guarda o último aviso entregue: a página seguinte continua dele, então ler um
-aviso já carregado não desloca os outros, e a renovação pede só a primeira página, como nas outras
-listas. A aba "Novas" do painel usa essa lista; a aba "Histórico" usa a lista sem o
-parâmetro, em ordem de chegada.
+Filtros, aplicados pelo servidor antes de cortar a página:
+
+- `read=false` traz só os não lidos e `read=true`, só os lidos; sem o parâmetro, vêm os dois.
+- `excludeKind=A,B` tira esses tipos, em maiúsculas, como o servidor os guarda.
+
+A aba "Novas" do painel pede
+`read=false&excludeKind=CONNECTION_REQUEST,NEW_MESSAGE,NEW_WORK_MESSAGE`, e a aba "Histórico", o
+mesmo com `read=true`. Esses três tipos têm canal próprio (chat e aba "Solicitações"), e tirá-los no
+servidor evita página sem nada que o painel mostre. Cada aba oferece "Carregar mais" enquanto a
+lista dela tem `nextCursor`, que é opaco. A renovação pede só a primeira página, como nas outras
+listas. A API também aceita `unreadFirst=true`, que o front não usa: nesse modo os filtros só valem
+depois de cortar a página.
 
 ### Marcar como lida / Ler todas
 

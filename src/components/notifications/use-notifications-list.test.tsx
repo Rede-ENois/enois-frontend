@@ -52,10 +52,15 @@ const PAGE = {
   nextCursor: null,
 };
 
-function notice(id: string, read: boolean, createdAt: string, kind = "reaction"): Notification {
+// O que cada aba pede. Por extenso, para o teste não repetir um erro da lista de produção.
+const HIDDEN_KINDS = ["CONNECTION_REQUEST", "NEW_MESSAGE", "NEW_WORK_MESSAGE"];
+const NOVAS_FILTERS = { read: false, excludeKind: HIDDEN_KINDS };
+const HISTORICO_FILTERS = { read: true, excludeKind: HIDDEN_KINDS };
+
+function notice(id: string, read: boolean, createdAt: string): Notification {
   return {
     id,
-    kind,
+    kind: "reaction",
     read,
     createdAt,
     actorId: null,
@@ -75,18 +80,41 @@ function notice(id: string, read: boolean, createdAt: string, kind = "reaction")
  * React Query rejeita.
  */
 function serveLists(pages: {
-  unreadFirst: PageResponse<Notification>[];
-  recent: PageResponse<Notification>[];
+  unread: PageResponse<Notification>[];
+  read: PageResponse<Notification>[];
 }) {
-  const queues = { unreadFirst: [...pages.unreadFirst], recent: [...pages.recent] };
+  const queues = { unread: [...pages.unread], read: [...pages.read] };
   vi.mocked(notificationsApi.list).mockImplementation(
-    async (_cursor, _limit, _context, unreadFirst) => {
-      const queue = unreadFirst ? queues.unreadFirst : queues.recent;
+    async (_cursor, _limit, _context, filters) => {
+      const queue = filters?.read === false ? queues.unread : queues.read;
       const page = queue.length > 1 ? queue.shift() : queue[0];
       if (!page) throw new Error("serveLists: lista sem página");
       return page;
     },
   );
+}
+
+/**
+ * Servidor de não lidos com páginas de dois: `read=false` devolve só o que ainda não foi lido, e o
+ * cursor é a posição do próximo aviso. O Histórico vem vazio. `readOnServer` é a leitura que o
+ * servidor confirma.
+ */
+function serveUnreadPages(count: number) {
+  const unread = Array.from({ length: count }, (_, i) =>
+    notice(`u${i + 1}`, false, `2026-11-${String(20 - i).padStart(2, "0")}T10:00:00Z`),
+  );
+  const readIds = new Set<string>();
+  vi.mocked(notificationsApi.list).mockImplementation(async (cursor, _limit, _context, filters) => {
+    if (filters?.read !== false) return { items: [], nextCursor: null };
+    const pending = unread.filter((item) => !readIds.has(item.id));
+    const start = cursor ? Number(cursor) : 0;
+    const end = start + 2;
+    return {
+      items: pending.slice(start, end),
+      nextCursor: end < pending.length ? String(end) : null,
+    };
+  });
+  return { readOnServer: (id: string) => readIds.add(id) };
 }
 
 /** The bell (in the header) and the whole page (the dock's Avisos) mount side by side. */
@@ -155,11 +183,11 @@ describe("lista de avisos compartilhada", () => {
     await render();
 
     expect(mocks.list).toHaveBeenCalledTimes(2);
-    // Dez por página: a lista carrega aos poucos, como o feed e as mensagens. `unreadFirst` é o
-    // que faz a aba "Novas" encontrar o aviso não lido que o sino conta (#1147). A lista que
-    // alimenta o Histórico vai sem ele, exatamente como antes.
-    expect(mocks.list).toHaveBeenCalledWith(null, 10, "SOCIAL");
-    expect(mocks.list).toHaveBeenCalledWith(null, 10, "SOCIAL", true);
+    // Dez por página: a lista carrega aos poucos, como o feed e as mensagens. Cada aba pede ao
+    // servidor só o que mostra (Novas, os não lidos; Histórico, os lidos) e já sem os tipos que
+    // o painel esconde, para "Carregar mais" não trazer página sem nada visível.
+    expect(mocks.list).toHaveBeenCalledWith(null, 10, "SOCIAL", HISTORICO_FILTERS);
+    expect(mocks.list).toHaveBeenCalledWith(null, 10, "SOCIAL", NOVAS_FILTERS);
     expect(page.items).toHaveLength(1);
     expect(page.items[0].id).toBe("n1");
   });
@@ -168,10 +196,10 @@ describe("lista de avisos compartilhada", () => {
     lite.on = true;
     mocks.live.mockReturnValue(true);
     serveLists({
-      unreadFirst: [
+      unread: [
         { items: [notice("u1", false, "2026-11-02T09:00:00Z")], nextCursor: "proxima-de-novas" },
       ],
-      recent: [
+      read: [
         { items: [notice("r1", true, "2026-11-02T10:00:00Z")], nextCursor: "proxima-do-historico" },
       ],
     });
@@ -179,8 +207,8 @@ describe("lista de avisos compartilhada", () => {
       await render();
 
       expect(mocks.list).toHaveBeenCalledTimes(2);
-      expect(mocks.list).toHaveBeenCalledWith(null, 10, "SOCIAL");
-      expect(mocks.list).toHaveBeenCalledWith(null, 10, "SOCIAL", true);
+      expect(mocks.list).toHaveBeenCalledWith(null, 10, "SOCIAL", HISTORICO_FILTERS);
+      expect(mocks.list).toHaveBeenCalledWith(null, 10, "SOCIAL", NOVAS_FILTERS);
 
       mocks.list.mockClear();
       await act(async () => {
@@ -196,12 +224,13 @@ describe("lista de avisos compartilhada", () => {
         "proxima-de-novas",
         litePageSize(PAGE_SIZE, true),
         "SOCIAL",
-        true,
+        NOVAS_FILTERS,
       );
       expect(mocks.list).toHaveBeenCalledWith(
         "proxima-do-historico",
         litePageSize(PAGE_SIZE, true),
         "SOCIAL",
+        HISTORICO_FILTERS,
       );
     } finally {
       lite.on = false;
@@ -269,11 +298,11 @@ describe("lista de avisos compartilhada", () => {
       await page.refetch();
     });
 
-    const unreadFirstFlags = vi
+    const readFilters = vi
       .mocked(notificationsApi.list)
-      .mock.calls.map((call) => call[3] === true)
+      .mock.calls.map((call) => call[3]?.read)
       .sort();
-    expect(unreadFirstFlags).toEqual([false, true]);
+    expect(readFilters).toEqual([false, true]);
   });
 
   it("a ação de renovar não muda entre renders, para o gesto de puxar não refazer os listeners a cada toque", async () => {
@@ -312,26 +341,26 @@ describe("lista de avisos compartilhada", () => {
     });
     await flush();
 
-    // A recarga de Novas pede os não lidos primeiro.
-    expect(mocks.list).toHaveBeenCalledWith(null, 10, "SOCIAL", true);
-    // A recarga do Histórico pede a lista em ordem de chegada, sem opção.
-    expect(mocks.list).toHaveBeenCalledWith(null, 10, "SOCIAL");
+    // A recarga de Novas pede só os não lidos.
+    expect(mocks.list).toHaveBeenCalledWith(null, 10, "SOCIAL", NOVAS_FILTERS);
+    // A recarga do Histórico pede só os lidos.
+    expect(mocks.list).toHaveBeenCalledWith(null, 10, "SOCIAL", HISTORICO_FILTERS);
   });
 
-  it("traz o aviso não lido empurrado para a página seguinte pela lista que alimenta o Histórico", async () => {
-    // Issue #1147: dez mensagens lidas mais novas enchiam a página 1 da lista, em ordem de chegada,
-    // e a reação não lida ficava na página 2, nunca carregada: o sino contava 1 e "Novas" ficava
-    // vazia.
+  it("traz o aviso não lido mesmo com dez avisos lidos mais novos que ele", async () => {
+    // Issue #1147: com uma lista só, em ordem de chegada, dez avisos lidos mais novos enchiam a
+    // página 1 e a reação não lida ficava na página 2, nunca carregada: o sino contava 1 e "Novas"
+    // ficava vazia.
     mocks.live.mockReturnValue(true);
-    const readMessages = Array.from({ length: 10 }, (_, i) =>
-      notice(`m${i}`, true, `2026-11-02T10:${String(10 + i).padStart(2, "0")}:00Z`, "new_message"),
+    const readNotices = Array.from({ length: 10 }, (_, i) =>
+      notice(`m${i}`, true, `2026-11-02T10:${String(10 + i).padStart(2, "0")}:00Z`),
     );
     const reaction = notice("r1", false, "2026-11-02T09:00:00Z");
     vi.mocked(notificationsApi.list).mockImplementation(
-      async (_cursor, _limit, _context, unreadFirst) =>
-        unreadFirst
+      async (_cursor, _limit, _context, filters) =>
+        filters?.read === false
           ? { items: [reaction], nextCursor: null }
-          : { items: readMessages, nextCursor: "2026-11-02T10:10:00Z" },
+          : { items: readNotices, nextCursor: "2026-11-02T10:10:00Z" },
     );
 
     await render();
@@ -340,8 +369,8 @@ describe("lista de avisos compartilhada", () => {
   });
 
   it("com dez ou mais não lidos, o Histórico continua recebendo os lidos recentes", async () => {
-    // Trocar a lista inteira para `unreadFirst=true` deixaria a página 1 só com não lidos: o
-    // Histórico ficaria vazio e, sem linhas, o painel nem mostra "Carregar mais".
+    // Com uma lista só, os não lidos encheriam a página 1: o Histórico ficaria vazio
+    // e, sem linhas, o painel nem mostra "Carregar mais".
     mocks.live.mockReturnValue(true);
     const unread = Array.from({ length: 10 }, (_, i) =>
       notice(`u${i}`, false, `2026-11-03T10:${10 + i}:00Z`),
@@ -350,8 +379,8 @@ describe("lista de avisos compartilhada", () => {
       notice(`h${i}`, true, `2026-11-02T10:${10 + i}:00Z`),
     );
     serveLists({
-      unreadFirst: [{ items: unread, nextCursor: "proxima-de-novas" }],
-      recent: [{ items: read, nextCursor: "2026-11-02T10:10:00Z" }],
+      unread: [{ items: unread, nextCursor: "proxima-de-novas" }],
+      read: [{ items: read, nextCursor: "2026-11-02T10:10:00Z" }],
     });
 
     await render();
@@ -363,7 +392,7 @@ describe("lista de avisos compartilhada", () => {
   it("une as duas listas: um aviso por id, lido vence, do mais novo ao mais velho", async () => {
     mocks.live.mockReturnValue(true);
     serveLists({
-      unreadFirst: [
+      unread: [
         {
           items: [
             notice("a", false, "2026-11-02T12:00:00Z"),
@@ -373,7 +402,7 @@ describe("lista de avisos compartilhada", () => {
           nextCursor: null,
         },
       ],
-      recent: [
+      read: [
         {
           items: [
             notice("same", true, "2026-11-02T11:00:00Z"),
@@ -395,26 +424,43 @@ describe("lista de avisos compartilhada", () => {
     expect(page.latest.map((item) => item.id)).toEqual(["a", "same", "b", "c"]);
   });
 
-  it("lido vence também quando a lista que alimenta o Histórico ainda traz a versão não lida", async () => {
+  it("um aviso lido em outro aparelho sai de Novas quando o Histórico o traz lido", async () => {
+    // A renovação da primeira página guarda as linhas que não vieram na resposta, então Novas
+    // continua com a versão não lida. O Histórico traz a lida, e é ela que a pessoa deve ver.
     mocks.live.mockReturnValue(true);
-    serveLists({
-      unreadFirst: [{ items: [notice("same", true, "2026-11-02T11:00:00Z")], nextCursor: null }],
-      recent: [{ items: [notice("same", false, "2026-11-02T11:00:00Z")], nextCursor: null }],
-    });
-
+    const unreadNotice = notice("X", false, "2026-11-02T10:00:00Z");
+    let readElsewhere = false;
+    vi.mocked(notificationsApi.list).mockImplementation(
+      async (_cursor, _limit, _context, filters) => {
+        if (filters?.read === false) {
+          return { items: readElsewhere ? [] : [unreadNotice], nextCursor: null };
+        }
+        return {
+          items: readElsewhere ? [{ ...unreadNotice, read: true }] : [],
+          nextCursor: null,
+        };
+      },
+    );
     await render();
+    expect(page.items.map((item) => [item.id, item.read])).toEqual([["X", false]]);
 
-    expect(page.items.map((item) => [item.id, item.read])).toEqual([["same", true]]);
+    readElsewhere = true;
+    await act(async () => {
+      await refreshNotifications(client);
+    });
+    await flush();
+
+    expect(page.items.map((item) => [item.id, item.read])).toEqual([["X", true]]);
   });
 
-  it("carregar mais em Novas pede só a lista de não lidos primeiro, pelo cursor dela", async () => {
+  it("carregar mais em Novas pede só a lista de não lidos, pelo cursor dela", async () => {
     mocks.live.mockReturnValue(true);
     serveLists({
-      unreadFirst: [
+      unread: [
         { items: [notice("u1", false, "2026-11-02T09:00:00Z")], nextCursor: "proxima-de-novas" },
         { items: [notice("u2", false, "2026-11-01T09:00:00Z")], nextCursor: null },
       ],
-      recent: [
+      read: [
         { items: [notice("r1", true, "2026-11-02T10:00:00Z")], nextCursor: "proxima-do-historico" },
       ],
     });
@@ -428,7 +474,12 @@ describe("lista de avisos compartilhada", () => {
     });
     await flush();
 
-    expect(mocks.list).toHaveBeenCalledExactlyOnceWith("proxima-de-novas", 10, "SOCIAL", true);
+    expect(mocks.list).toHaveBeenCalledExactlyOnceWith(
+      "proxima-de-novas",
+      10,
+      "SOCIAL",
+      NOVAS_FILTERS,
+    );
     expect(page.items.map((item) => item.id)).toEqual(["r1", "u1", "u2"]);
     expect(page.hasMoreByTab).toEqual({ novas: false, historico: true });
   });
@@ -436,10 +487,10 @@ describe("lista de avisos compartilhada", () => {
   it("carregar mais no Histórico pede só a lista que o alimenta, pelo cursor dela", async () => {
     mocks.live.mockReturnValue(true);
     serveLists({
-      unreadFirst: [
+      unread: [
         { items: [notice("u1", false, "2026-11-02T09:00:00Z")], nextCursor: "proxima-de-novas" },
       ],
-      recent: [
+      read: [
         { items: [notice("r1", true, "2026-11-02T10:00:00Z")], nextCursor: "proxima-do-historico" },
         { items: [notice("r0", true, "2026-11-01T10:00:00Z")], nextCursor: null },
       ],
@@ -453,33 +504,63 @@ describe("lista de avisos compartilhada", () => {
     });
     await flush();
 
-    expect(mocks.list).toHaveBeenCalledExactlyOnceWith("proxima-do-historico", 10, "SOCIAL");
+    expect(mocks.list).toHaveBeenCalledExactlyOnceWith(
+      "proxima-do-historico",
+      10,
+      "SOCIAL",
+      HISTORICO_FILTERS,
+    );
     expect(page.items.map((item) => item.id)).toEqual(["r1", "u1", "r0"]);
+    expect(page.hasMoreByTab.historico).toBe(false);
   });
 
-  it("Novas só oferece mais enquanto o último aviso carregado da lista dela está não lido", async () => {
+  it.each(["u1", "u2"])(
+    "ler %s com só a primeira página de Novas carregada não tira o Carregar mais",
+    async (id) => {
+      mocks.live.mockReturnValue(true);
+      const server = serveUnreadPages(6);
+      await render();
+      expect(page.items.map((item) => item.id)).toEqual(["u1", "u2"]);
+      expect(page.hasMoreByTab.novas).toBe(true);
+
+      server.readOnServer(id);
+      await act(async () => {
+        markReadInCache(client, id);
+        await refreshNotifications(client);
+      });
+      await flush();
+
+      expect(page.items.some((item) => !item.read)).toBe(true);
+      expect(page.hasMoreByTab.novas).toBe(true);
+    },
+  );
+
+  it("ler o último aviso com duas páginas de Novas carregadas não tira o Carregar mais", async () => {
     mocks.live.mockReturnValue(true);
-    serveLists({
-      unreadFirst: [
-        {
-          items: [
-            notice("u1", false, "2026-11-02T09:00:00Z"),
-            notice("r1", true, "2026-11-02T10:00:00Z"),
-          ],
-          nextCursor: "proxima-de-novas",
-        },
-      ],
-      recent: [{ items: [], nextCursor: null }],
-    });
+    const server = serveUnreadPages(6);
     await render();
+    await act(async () => {
+      await page.fetchNextPageOf("novas");
+    });
+    await flush();
+    expect(page.items.map((item) => item.id)).toEqual(["u1", "u2", "u3", "u4"]);
+    expect(page.hasMoreByTab.novas).toBe(true);
 
-    expect(page.hasMoreByTab.novas).toBe(false);
+    server.readOnServer("u4");
+    await act(async () => {
+      markReadInCache(client, "u4");
+      await refreshNotifications(client);
+    });
+    await flush();
+
+    expect(page.items.some((item) => !item.read)).toBe(true);
+    expect(page.hasMoreByTab.novas).toBe(true);
   });
 
-  it("Novas oferece mais quando a lista dela termina num não lido e tem próxima página", async () => {
+  it("Novas oferece mais quando a lista dela tem próxima página", async () => {
     mocks.live.mockReturnValue(true);
     serveLists({
-      unreadFirst: [
+      unread: [
         {
           items: [
             notice("u1", false, "2026-11-02T09:00:00Z"),
@@ -488,7 +569,7 @@ describe("lista de avisos compartilhada", () => {
           nextCursor: "proxima-de-novas",
         },
       ],
-      recent: [{ items: [], nextCursor: null }],
+      read: [{ items: [], nextCursor: null }],
     });
     await render();
 
@@ -499,31 +580,30 @@ describe("lista de avisos compartilhada", () => {
     // Não pular aviso é garantia do backend (#1215), provada lá; aqui se prova o que o front faz com
     // o cursor opaco: renovar pede só o topo e não mexe nas páginas de baixo, então a pessoa
     // continua de onde parou. O servidor é um roteiro: cada cursor devolve a página que o backend
-    // mandaria pelo contrato dele, em que um aviso entregue não lido e lido depois volta uma vez
-    // entre os lidos. A união das listas e a regra do botão têm testes próprios.
+    // mandaria pelo contrato dele, em que um aviso lido não volta para a lista de não lidos. A
+    // união das listas e a regra do botão têm testes próprios.
     mocks.live.mockReturnValue(true);
     const [a, b, c, d, e] = ["A", "B", "C", "D", "E"].map((id, index) =>
       notice(id, false, `2026-11-0${9 - index}T10:00:00Z`),
     );
-    const readA = { ...a, read: true };
     const firstPages: PageResponse<Notification>[] = [
       { items: [a, b], nextCursor: "c1" },
       { items: [b, c], nextCursor: "c1-depois-da-leitura" },
     ];
     const pagesByCursor: Record<string, PageResponse<Notification>> = {
       c1: { items: [c, d], nextCursor: "c2" },
-      c2: { items: [e, readA], nextCursor: null },
+      c2: { items: [e], nextCursor: null },
     };
     vi.mocked(notificationsApi.list).mockImplementation(
-      async (cursor, _limit, _context, unreadFirst) => {
-        if (!unreadFirst) return { items: [], nextCursor: null };
+      async (cursor, _limit, _context, filters) => {
+        if (filters?.read !== false) return { items: [], nextCursor: null };
         const scripted = cursor ? pagesByCursor[cursor] : firstPages.shift();
         if (!scripted) throw new Error(`roteiro sem resposta para o cursor ${String(cursor)}`);
         return scripted;
       },
     );
     const novasCursors = () =>
-      mocks.list.mock.calls.filter((call) => call[3] === true).map((call) => call[0]);
+      mocks.list.mock.calls.filter((call) => call[3]?.read === false).map((call) => call[0]);
 
     await render();
     await act(async () => {

@@ -9,9 +9,11 @@ import {
   tabsOfActiveGroup,
   visiblePanelGroups,
 } from "@/routes/-moderador/panel-groups";
+import { reportVoteBlockedMessage, voteFailureReason } from "@/routes/-moderador/vote-blocked";
 import { texts } from "@/texts";
 import type { ModeratorApplicationView } from "@/types/application/moderation/moderator-application-view";
 import type { ModeratorMeView } from "@/types/application/moderation/moderator-me-view";
+import type { ModeratorVoteBlockedReason } from "@/types/application/moderation/moderator-vote-blocked-reason";
 import type { SanctionProposalDecision } from "@/types/application/moderation/sanction-proposal-decision";
 import type { SanctionProposalView } from "@/types/application/moderation/sanction-proposal-view";
 import type { ModeratorGroupId } from "@/types/routes/moderador/moderator-group-id";
@@ -22,6 +24,7 @@ import {
   EmptyState,
   Input,
   LoadingState,
+  MetaLine,
   Pill,
   PillRow,
   Textarea,
@@ -476,6 +479,10 @@ function ReportsSection({ admin }: { admin: boolean }) {
   const { toast } = useToast();
   const [filterReason, setFilterReason] = useState<string | null>(null);
   const [filterTarget, setFilterTarget] = useState<string | null>(null);
+  const [failedVote, setFailedVote] = useState<{
+    reportId: string;
+    reason: ModeratorVoteBlockedReason | null;
+  }>();
 
   const { data, isLoading } = useQuery({
     queryKey: ["moderator", "reports"],
@@ -487,12 +494,18 @@ function ReportsSection({ admin }: { admin: boolean }) {
     mutationFn: ({ reportId, vote }: { reportId: string; vote: "PUNISH" | "DISMISS" }) =>
       moderationApi.vote(reportId, vote),
     onSuccess: (result) => {
+      setFailedVote(undefined);
       toast(result.message, "success");
       void queryClient.invalidateQueries({
         queryKey: ["moderator", "reports"],
       });
     },
-    onError: () => toast(texts.moderator.reports.voteError, "error"),
+    onError: (error, variables) => {
+      setFailedVote({ reportId: variables.reportId, reason: voteFailureReason(error) });
+      // A recusa do back (denúnciou o próprio conteúdo, já revisada) aparece na linha da
+      // denúncia; o aviso genérico escondia justamente o motivo.
+      if (!voteFailureReason(error)) toast(texts.moderator.reports.voteError, "error");
+    },
   });
 
   const [removeTarget, setRemoveTarget] = useState<string | null>(null);
@@ -610,6 +623,7 @@ function ReportsSection({ admin }: { admin: boolean }) {
           <ul className="space-y-3">
             {filtered.map((report) => {
               const alreadyVoted = report.myVote !== null;
+              const blockedMessage = reportVoteBlockedMessage(report, failedVote);
               return (
                 <li
                   key={report.reportId}
@@ -719,7 +733,7 @@ function ReportsSection({ admin }: { admin: boolean }) {
                         report.myVote === "PUNISH" &&
                           "ring-2 ring-primary ring-offset-2 ring-offset-surface-card",
                       )}
-                      disabled={vote.isPending}
+                      disabled={vote.isPending || blockedMessage !== null}
                       onClick={() =>
                         vote.mutate({
                           reportId: report.reportId,
@@ -740,7 +754,7 @@ function ReportsSection({ admin }: { admin: boolean }) {
                         report.myVote === "DISMISS" &&
                           "ring-2 ring-primary ring-offset-2 ring-offset-surface-card",
                       )}
-                      disabled={vote.isPending}
+                      disabled={vote.isPending || blockedMessage !== null}
                       onClick={() =>
                         vote.mutate({
                           reportId: report.reportId,
@@ -753,6 +767,8 @@ function ReportsSection({ admin }: { admin: boolean }) {
                       <>{texts.moderator.reports.dismiss}</>
                     </Button>
                   </div>
+
+                  {blockedMessage && <MetaLine>{blockedMessage}</MetaLine>}
 
                   {admin && (
                     <div className="flex flex-wrap items-center gap-2 border-t border-border-soft pt-2">

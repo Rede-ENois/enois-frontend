@@ -779,6 +779,11 @@ export const texts = {
       /** Trava financeira: a integracao nao pode cobrar sem supervisao humana. */
       IDENTITY_BILLING_LOCKED:
         "A verificação está pausada enquanto confirmamos a capacidade. Voltamos assim que possível.",
+      /** Recusas do voto do moderador: o painel usa o código para explicar na própria linha. */
+      REPORT_IS_YOURS: "Você denunciou este conteúdo; outro moderador decide.",
+      AUTHOR_CANNOT_VOTE: "Você é o autor do conteúdo denunciado; outro moderador decide.",
+      ALREADY_REVIEWED: "Esta denúncia já foi revisada.",
+      INVALID_VOTE: "Escolha punir ou descartar.",
       /** O mesmo código de verificação chegou duas vezes (ex.: clique duplo); só o primeiro vale. */
       TWO_FACTOR_CHALLENGE_ALREADY_USED:
         "Este código já foi usado. Se você já entrou, recarregue a página; senão, comece o login de novo.",
@@ -2260,6 +2265,8 @@ export const texts = {
     buy: "Comprar",
     buying: "Retendo faíscas…",
     buyError: "Não foi possível comprar agora. Confira seu saldo e tente de novo.",
+    ownItem: "Não dá para comprar o seu próprio item.",
+    insufficientFunds: "Faíscas insuficientes para esta compra.",
     useMine: "Usar meu tema",
     usingMine: "Aplicando…",
     useMineError: "Não foi possível aplicar o seu tema agora. Tente de novo.",
@@ -5078,6 +5085,13 @@ export const texts = {
     archiveConfirm:
       "Arquivar encerra a campanha: ela sai da descoberta e recusa novas entradas. Continuar?",
     archived: "Campanha arquivada.",
+    delete: "Excluir campanha",
+    deleteConfirmTitle: "Excluir campanha?",
+    deleteConfirm:
+      "Isto apaga a campanha para sempre: mesas, fichas, chat e o mundo por aqui. Não tem como desfazer.",
+    confirmDelete: "Excluir campanha",
+    deleted: "Campanha excluída.",
+    deleteError: "Não foi possível excluir a campanha.",
     tabTable: "Mesa",
     tabSheet: "Ficha",
     tabDice: "Dados",
