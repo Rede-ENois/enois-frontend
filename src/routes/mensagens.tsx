@@ -297,9 +297,12 @@ function Mensagens() {
 
                 {!professional && !showSearch && (
                   <NewGroupButton
+                    open={showGroup}
                     onClick={() => {
+                      const abrir = !showGroup;
+                      // `closeNewConversation` zera o grupo; por isso a decisão vem antes.
                       closeNewConversation();
-                      setShowGroup(true);
+                      setShowGroup(abrir);
                     }}
                   />
                 )}

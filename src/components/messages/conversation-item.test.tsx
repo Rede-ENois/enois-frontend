@@ -19,8 +19,16 @@ vi.mock("@/lib/query-options/profiles", () => ({
 }));
 vi.mock("@/lib/e2e/key-manager", () => ({ hasLocalKeys: () => Promise.resolve(false) }));
 vi.mock("@rede-enois/design-system/domain", () => ({
-  ConversationItem: ({ conversation }: { conversation: { lastMessage: string } }) => (
-    <p>{conversation.lastMessage}</p>
+  ConversationItem: ({
+    conversation,
+    peer,
+  }: {
+    conversation: { lastMessage: string };
+    peer?: { name: string };
+  }) => (
+    <p>
+      {peer?.name}: {conversation.lastMessage}
+    </p>
   ),
 }));
 
@@ -41,6 +49,7 @@ describe("conversation preview", () => {
     lastMessageFrom: string,
     kind: "DIRECT" | "GROUP" = "DIRECT",
     e2e = false,
+    title: string | null = null,
   ) => {
     const client = new QueryClient();
     act(() =>
@@ -51,7 +60,7 @@ describe("conversation preview", () => {
               id: "conv_1",
               kind,
               participantIds: ["user_me", "user_peer"],
-              title: null,
+              title,
               time: null,
               lastMessage: "teste 2",
               unread: 0,
@@ -72,22 +81,28 @@ describe("conversation preview", () => {
   };
 
   it("marks the viewer's own last message", async () => {
-    expect(await render("user_me")).toBe("Você: teste 2");
-    expect(await render("user_me", "GROUP")).toBe("Você: teste 2");
+    expect(await render("user_me")).toBe("Mel Santos: Você: teste 2");
+    expect(await render("user_me", "GROUP")).toBe("Mel Santos: Você: teste 2");
   });
 
   it("shows the peer's last message as is in a direct conversation", async () => {
-    expect(await render("user_peer")).toBe("teste 2");
+    expect(await render("user_peer")).toBe("Mel Santos: teste 2");
   });
 
   it("names the sender by first name in a group", async () => {
-    expect(await render("user_ana", "GROUP")).toBe("Ana: teste 2");
+    expect(await render("user_ana", "GROUP")).toBe("Mel Santos: Ana: teste 2");
   });
 
   // Without the local key the preview is a placeholder, not anyone's text: "Você: 🔒" would read as
   // if the viewer had sent a lock, so the placeholder goes without an author.
   it("leaves the author out of an E2E preview this device cannot decrypt", async () => {
-    expect(await render("user_me", "DIRECT", true)).toBe("🔒");
-    expect(await render("user_bia", "GROUP", true)).toBe("🔒");
+    expect(await render("user_me", "DIRECT", true)).toBe("Mel Santos: 🔒");
+    expect(await render("user_bia", "GROUP", true)).toBe("Mel Santos: 🔒");
+  });
+
+  it("em grupo, o título da linha é o nome do grupo e o membro fica só na prévia (#524)", async () => {
+    expect(await render("user_ana", "GROUP", false, "Jogatina")).toBe("Jogatina: Ana: teste 2");
+    // Sem nome do grupo, a linha continua mostrando o membro.
+    expect(await render("user_ana", "GROUP", false, null)).toBe("Mel Santos: Ana: teste 2");
   });
 });
