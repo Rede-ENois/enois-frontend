@@ -5,9 +5,9 @@ import { isNetworkFailure, isProhibitedContent } from "@/lib/media-moderation";
 
 describe("classificação do erro de envio do anexo", () => {
   it("reconhece a queda de rede como falha de envio, não como imagem bloqueada", () => {
-    expect(isNetworkFailure(new ApiError(0, "NETWORK_ERROR", "sem conexão", "/media/uploads"))).toBe(
-      true,
-    );
+    expect(
+      isNetworkFailure(new ApiError(0, "NETWORK_ERROR", "sem conexão", "/media/uploads")),
+    ).toBe(true);
     expect(isNetworkFailure(new ApiError(0, "SESSION_CHECK_UNAVAILABLE", "sem conexão"))).toBe(
       true,
     );
