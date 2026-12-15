@@ -126,7 +126,7 @@ import {
   professionalProfileState,
   useInterfaceContext,
 } from "@/lib/interface-context";
-import { isProhibitedContent } from "@/lib/media-moderation";
+import { isNetworkFailure, isProhibitedContent } from "@/lib/media-moderation";
 import { mediaPreviewUrl } from "@/lib/media-preview-url";
 import { usePullToRefresh } from "@/lib/pull-to-refresh";
 import { requireAuth } from "@/lib/require-auth";
@@ -992,7 +992,13 @@ export function Home() {
                 entry.preview === preview
                   ? {
                       ...entry,
-                      moderationStatus: isProhibited ? "prohibited" : "blocked",
+                      // Falha de rede no envio volta para "tentar de novo" em vez de marcar a
+                      // imagem como bloqueada: o arquivo não foi barrado por nada (#1406).
+                      moderationStatus: isProhibited
+                        ? "prohibited"
+                        : isNetworkFailure(error)
+                          ? "error"
+                          : "blocked",
                       moderationError:
                         error instanceof Error
                           ? error.message
@@ -1407,6 +1413,11 @@ export function Home() {
                             {item.moderationStatus === "blocked" && (
                               <div className="absolute inset-x-2 bottom-2 rounded-lg bg-destructive/90 px-2 py-1 text-xs text-white">
                                 {item.moderationError ?? texts.feed.composer.imageCheckError}
+                              </div>
+                            )}
+                            {item.moderationStatus === "error" && (
+                              <div className="absolute inset-x-2 bottom-2 rounded-lg bg-surface-card/90 px-2 py-1 text-xs text-text-strong">
+                                {texts.feed.composer.imageUploadNetworkError}
                               </div>
                             )}
 

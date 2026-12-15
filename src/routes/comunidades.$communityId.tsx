@@ -59,7 +59,7 @@ import { randomUUID } from "@/lib/api-client";
 import { resolveCdnUrl } from "@/lib/api/media";
 import { normalizePollOptions } from "@/lib/feed/poll-options";
 import { refreshFeedFirstPage } from "@/lib/feed/post-query-cache";
-import { isProhibitedContent } from "@/lib/media-moderation";
+import { isNetworkFailure, isProhibitedContent } from "@/lib/media-moderation";
 import { mediaPreviewUrl } from "@/lib/media-preview-url";
 import { croppedFile } from "@/lib/media/cropped-file";
 import { buildShareTags } from "@/lib/open-graph";
@@ -356,7 +356,13 @@ function CommunityDetail() {
                 entry.preview === preview
                   ? {
                       ...entry,
-                      moderationStatus: isProhibited ? "prohibited" : "blocked",
+                      // Falha de rede no envio volta para "tentar de novo" em vez de marcar a
+                      // imagem como bloqueada: o arquivo não foi barrado por nada (#1406).
+                      moderationStatus: isProhibited
+                        ? "prohibited"
+                        : isNetworkFailure(error)
+                          ? "error"
+                          : "blocked",
                       moderationError:
                         error instanceof Error
                           ? error.message
@@ -840,6 +846,11 @@ function CommunityDetail() {
                       {item.moderationStatus === "blocked" && (
                         <div className="absolute inset-x-1 bottom-1 rounded bg-destructive/90 px-1 py-0.5 text-[9px] leading-tight text-white">
                           {item.moderationError ?? texts.feed.composer.imageCheckError}
+                        </div>
+                      )}
+                      {item.moderationStatus === "error" && (
+                        <div className="absolute inset-x-1 bottom-1 rounded bg-surface-card/90 px-1 py-0.5 text-[9px] leading-tight text-text-strong">
+                          {texts.feed.composer.imageUploadNetworkError}
                         </div>
                       )}
 
