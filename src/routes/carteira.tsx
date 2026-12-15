@@ -187,7 +187,10 @@ function Carteira() {
         </div>
 
         <Tabs value={activeTab} onValueChange={(value) => openTab(value as WalletTab)}>
-          <TabsList className="wallet-shop-tabs">
+          {/* `justify-start`: a lista de abas rola (`overflow-x-auto`), e o padrão do `TabsList` é
+            centralizar — com a barra de rolagem escondida, a aba ativa ficava cortada à esquerda
+            no celular (chamado da Loja, #1414). */}
+          <TabsList className="wallet-shop-tabs justify-start">
             <TabsTrigger value="carteira">
               <Zap className="h-4 w-4" aria-hidden="true" />
               {texts.frameShop.walletTab}
