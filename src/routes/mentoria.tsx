@@ -273,7 +273,9 @@ function Mentoria() {
             </div>
           )}
 
-          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+          {/* Uma coluna até `lg`: em duas, cada card ficava com ~300px a 640px e o cartaz do
+              mentor (imagem inteira, sem recorte) virava uma tira ilegível (#1383). */}
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
             {mentors.map((m) => (
               <MentorCard key={m.id} mentor={m} openSlots={slotsForMentorId === m.id} />
             ))}

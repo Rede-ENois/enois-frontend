@@ -22,7 +22,7 @@ import type { PostView } from "@/types/application/feed/post-view";
 import type { CommunityCropPurpose } from "@/types/routes/communities/community-crop-purpose";
 import type { EditCommunityFormProps } from "@/types/routes/communities/edit-community-form-props";
 import type { MediaItem } from "@/types/routes/feed/media-item";
-import { SpoilerPreview, StyledName, UserAvatar } from "@rede-enois/design-system/domain";
+import { StyledName, UserAvatar } from "@rede-enois/design-system/domain";
 import { CityStateField, ImageCropDialog, LocationLine } from "@rede-enois/design-system/patterns";
 import {
   Badge,
@@ -40,7 +40,6 @@ import {
   useToast,
 } from "@rede-enois/design-system/ui";
 import {
-  AlertTriangle,
   ArrowLeft,
   Camera,
   Crown,
@@ -59,7 +58,7 @@ import { randomUUID } from "@/lib/api-client";
 import { resolveCdnUrl } from "@/lib/api/media";
 import { normalizePollOptions } from "@/lib/feed/poll-options";
 import { refreshFeedFirstPage } from "@/lib/feed/post-query-cache";
-import { isProhibitedContent } from "@/lib/media-moderation";
+import { isNetworkFailure, isProhibitedContent } from "@/lib/media-moderation";
 import { mediaPreviewUrl } from "@/lib/media-preview-url";
 import { croppedFile } from "@/lib/media/cropped-file";
 import { buildShareTags } from "@/lib/open-graph";
@@ -68,12 +67,12 @@ import { uploadComposerMedia } from "@/lib/upload-composer-media";
 import { useAuth } from "@/lib/use-auth";
 import { cityStateErrorCode, useCityState } from "@/lib/use-city-state";
 import { useMediaUpload } from "@/lib/use-media-upload";
-import { cn } from "@/lib/utils";
 
 import { AdminEntityPanel } from "@/components/admin/admin-entity-panel";
 import { AppContainer } from "@/components/app-container";
 import { CommunityChannels } from "@/components/communities/community-channels";
 import { CommunityFavoriteButton } from "@/components/community-favorite-button";
+import { ComposerMediaPreview } from "@/components/design-system/composer-media-preview";
 import { PostTypePicker } from "@/components/feed/post-type-picker";
 import { HtmlEditor } from "@/components/html-editor";
 import { MentionTextarea } from "@/components/mention-textarea";
@@ -356,7 +355,13 @@ function CommunityDetail() {
                 entry.preview === preview
                   ? {
                       ...entry,
-                      moderationStatus: isProhibited ? "prohibited" : "blocked",
+                      // Falha de rede no envio volta para "tentar de novo" em vez de marcar a
+                      // imagem como bloqueada: o arquivo não foi barrado por nada (#1406).
+                      moderationStatus: isProhibited
+                        ? "prohibited"
+                        : isNetworkFailure(error)
+                          ? "error"
+                          : "blocked",
                       moderationError:
                         error instanceof Error
                           ? error.message
@@ -792,60 +797,14 @@ function CommunityDetail() {
                       key={index}
                       className="relative h-20 w-20 overflow-hidden rounded-xl border border-border-soft"
                     >
-                      <SpoilerPreview
-                        active={mediaSpoiler}
-                        label={texts.posts.mediaSpoiler.badge}
-                        className="h-full w-full"
-                      >
-                        <img
-                          src={previewUrl}
-                          alt=""
-                          className={`h-full w-full object-cover ${item.moderationStatus === "prohibited" ? "scale-110 blur-md" : ""}`}
-                        />
-                      </SpoilerPreview>
-                      {item.moderationStatus === "prohibited" && (
-                        <div
-                          className="absolute inset-0 grid place-items-center bg-surface-card/85 p-2 text-center backdrop-blur-md"
-                          title={`${texts.feed.composer.imageProhibitedTitle}: ${texts.feed.composer.imageProhibitedMessage}`}
-                        >
-                          <div className="flex flex-col items-center">
-                            <AlertTriangle
-                              aria-label={texts.feed.composer.imageProhibitedTitle}
-                              className={cn(
-                                "h-6 w-6 text-amber-500 animate-pulse dark:text-amber-400",
-                              )}
-                            />
-
-                            <button
-                              type="button"
-                              onClick={() => setConductLessonOpen(true)}
-                              className="mt-1 text-[10px] font-medium text-amber-700 dark:text-amber-300 underline hover:no-underline"
-                            >
-                              <>{texts.conductLesson.openShort}</>
-                            </button>
-                          </div>
-
-                          <span className="sr-only">
-                            {texts.feed.composer.imageProhibitedMessage}
-                          </span>
-                        </div>
-                      )}
-                      {item.moderationStatus === "checking" && (
-                        <div className="absolute inset-0 grid place-items-center bg-surface-card/70 backdrop-blur-sm">
-                          <span className="rounded-full bg-surface-card px-2 py-1 text-[10px] text-text-strong">
-                            {texts.feed.composer.imageChecking}
-                          </span>
-                        </div>
-                      )}
-                      {item.moderationStatus === "blocked" && (
-                        <div className="absolute inset-x-1 bottom-1 rounded bg-destructive/90 px-1 py-0.5 text-[9px] leading-tight text-white">
-                          {item.moderationError ?? texts.feed.composer.imageCheckError}
-                        </div>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={() =>
+                      <ComposerMediaPreview
+                        item={item}
+                        previewUrl={previewUrl}
+                        spoilerActive={mediaSpoiler}
+                        spoilerLabel={texts.posts.mediaSpoiler.badge}
+                        size="compact"
+                        removeLabel={texts.common.remove}
+                        onRemove={() =>
                           setMedia((current) => {
                             URL.revokeObjectURL(current[index].preview);
                             const next = current.filter((_, i) => i !== index);
@@ -853,12 +812,8 @@ function CommunityDetail() {
                             return next;
                           })
                         }
-                        aria-label={texts.common.remove}
-                        title={texts.common.remove}
-                        className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-surface-card/80 text-text-strong"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
+                        onOpenConductLesson={() => setConductLessonOpen(true)}
+                      />
                     </div>
                   );
                 })}
