@@ -3,6 +3,7 @@ import { act } from "react";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
+import type { Community } from "@/types/application/community/community";
 import type { PostView } from "@/types/application/feed/post-view";
 import type { PostCardProps } from "@rede-enois/design-system/domain";
 import { type Root, createRoot } from "react-dom/client";
@@ -19,7 +20,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/api", () => ({
-  communitiesApi: { follow: vi.fn(), unfollow: vi.fn() },
+  communitiesApi: { follow: vi.fn(), unfollow: vi.fn(), get: vi.fn() },
   feedApi: { get: mocks.get },
   mediaApi: { get: vi.fn() },
 }));
@@ -66,6 +67,18 @@ vi.mock("./post/media-grid", () => ({
     return null;
   },
 }));
+
+const communityFixture = (overrides: Partial<Community> = {}): Community => ({
+  id: "c1",
+  name: "Jardim",
+  description: null,
+  topic: null,
+  members: 3,
+  joined: false,
+  cover: null,
+  avatar: null,
+  ...overrides,
+});
 
 const post: PostView = {
   id: "post_1",
@@ -204,5 +217,35 @@ describe("PostCard container", () => {
 
     expect(mocks.get).toHaveBeenCalledExactlyOnceWith(post.id);
     expect(mocks.card?.mediaSpoiler).toBe(true);
+  });
+
+  // #521: o feed manda só `communityId`; sem a consulta da comunidade o cartão não dizia de onde
+  // o post é, e o post de comunidade aparecia no feed como post comum.
+  it("diz a comunidade do post no feed a partir do communityId", async () => {
+    const { communitiesApi } = await import("@/lib/api");
+    vi.mocked(communitiesApi.get).mockResolvedValue(
+      communityFixture({ id: "c1", name: "Jardim Secreto", joined: false }),
+    );
+
+    await render(<PostCard post={{ ...post, communityId: "c1" }} />);
+    await settle();
+
+    expect(communitiesApi.get).toHaveBeenCalledWith("c1");
+    expect(mocks.card?.post.community).toEqual({
+      id: "c1",
+      name: "Jardim Secreto",
+      joined: false,
+    });
+    expect(mocks.card?.hrefs?.community).toBe("/comunidades/c1");
+  });
+
+  it("não consulta comunidade em post de feed comum", async () => {
+    const { communitiesApi } = await import("@/lib/api");
+
+    await render(<PostCard post={post} />);
+    await settle();
+
+    expect(communitiesApi.get).not.toHaveBeenCalled();
+    expect(mocks.card?.post.community).toBeUndefined();
   });
 });

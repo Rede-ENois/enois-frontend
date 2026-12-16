@@ -210,6 +210,20 @@ function PostCardContainer({
     editPost.mutate();
   };
 
+  // O feed manda só `communityId`, sem nome nem "entrou": o nome e o "entrou" vêm da própria
+  // comunidade (a consulta que a página dela já alimenta). É o que faz o cartão dizer
+  // "publicou em X" no feed e no post único, e não só dentro da comunidade.
+  const { data: communityDetail } = useQuery({
+    queryKey: ["community", post.communityId],
+    queryFn: () => communitiesApi.get(post.communityId!),
+    enabled: post.communityId != null,
+    staleTime: 60_000,
+  });
+  const community =
+    post.communityId && communityDetail
+      ? { id: communityDetail.id, name: communityDetail.name, joined: communityDetail.joined }
+      : null;
+
   // Seguir a comunidade direto do post: atualiza a lista para esconder o botao e marcar como membro.
   const followCommunity = useMutation({
     mutationFn: (communityId: string) => communitiesApi.join(communityId),
@@ -225,8 +239,8 @@ function PostCardContainer({
 
   const handleFollowCommunity = () => {
     if (!requireAuth()) return;
-    if (!post.community) return;
-    followCommunity.mutate(post.community.id);
+    if (!community) return;
+    followCommunity.mutate(community.id);
   };
 
   // Os comentarios sao carregados pelo proprio PostComments quando a secao abre.
@@ -248,14 +262,15 @@ function PostCardContainer({
         repostedByUsername: post.repostedBy.username,
       }
     : post;
+  const dsPostWithCommunity = community ? { ...dsPost, community } : dsPost;
 
   return (
     <PostCardView
-      post={dsPost}
+      post={dsPostWithCommunity}
       hrefs={{
         author: authorHref,
         post: feedTab ? `/post/${post.id}?feedTab=${feedTab}` : `/post/${post.id}`,
-        community: post.community ? `/comunidades/${post.community.id}` : null,
+        community: community ? `/comunidades/${community.id}` : null,
         repostOf: post.repostOf ? `/post/${post.repostOf}` : null,
         repostedBy: post.repostedBy?.username ? `/perfil/${post.repostedBy.username}` : null,
         blog: `/blog/${post.authorUsername}/${post.id}`,
