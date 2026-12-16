@@ -25,8 +25,9 @@ const { GameDetail } = await import("./game-detail");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-// O módulo real fica: ApiError é classe e foiSemSaldo compara com instanceof.
-const { ApiError } = await import("@/lib/api-client");
+// O módulo real fica: ApiError é classe e foiSemSaldo compara com instanceof. importActual
+// fica de fora do hoist do vi.mock; import() dinâmico seria trocado pelo mock de @/lib/api.
+const { ApiError } = await vi.importActual<typeof import("@/lib/api-client")>("@/lib/api-client");
 
 const server = vi.hoisted(() => {
   const state = {
