@@ -49,6 +49,37 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/components/app-container", () => ({
   AppContainer: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
 }));
+// Sem o DS resolvido aqui, o avatar real (imagem + inicial) entra no teste: é ele quem decide
+// o que aparece quando a foto não carrega.
+vi.mock("@rede-enois/design-system/domain", async () => {
+  const React = await import("react");
+  return {
+    StyledName: ({ name }: { name: string }) => React.createElement("span", null, name),
+    UserAvatar: ({
+      src,
+      alt,
+      fallback,
+      className,
+    }: {
+      src?: string | null;
+      alt?: string | null;
+      fallback?: string;
+      className?: string;
+    }) => {
+      const [failed, setFailed] = React.useState(false);
+      React.useEffect(() => {
+        setFailed(false);
+      }, [src]);
+      if (!src || failed) return React.createElement("span", { className }, fallback ?? "?");
+      return React.createElement("img", {
+        src,
+        alt: alt ?? "",
+        className,
+        onError: () => setFailed(true),
+      });
+    },
+  };
+});
 vi.mock("@rede-enois/design-system/ui", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@rede-enois/design-system/ui")>();
   return { ...actual, useToast: () => ({ toast: vi.fn() }) };
@@ -116,5 +147,19 @@ describe("servicos: avatar do prestador", () => {
     const img = document.querySelector<HTMLImageElement>("li img");
     expect(img).not.toBeNull();
     expect(img!.getAttribute("src")).toBe("https://ik.imagekit.io/socialcoisa/avatar/ana.webp");
+  });
+
+  it("foto que não carrega (asset de outro ambiente) vira a inicial do nome, sem imagem quebrada", async () => {
+    root = await renderPage();
+
+    const img = document.querySelector<HTMLImageElement>("li img");
+    expect(img).not.toBeNull();
+    act(() => {
+      img!.dispatchEvent(new Event("error", { bubbles: false }));
+    });
+
+    expect(document.querySelector("li img")).toBeNull();
+    const initials = [...document.querySelectorAll("li span")].map((span) => span.textContent);
+    expect(initials).toContain("A");
   });
 });

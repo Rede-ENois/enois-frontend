@@ -7,7 +7,7 @@ import type { OfferForm } from "@/types/application/services/offer-form";
 import type { ServiceContract } from "@/types/application/services/service-contract";
 import type { ServiceListing } from "@/types/application/services/service-listing";
 import type { ServiceRequest } from "@/types/application/services/service-request";
-import { StyledName } from "@rede-enois/design-system/domain";
+import { StyledName, UserAvatar } from "@rede-enois/design-system/domain";
 import {
   Button,
   ConfirmDialog,
@@ -274,11 +274,13 @@ function OfferCard({ listing }: { listing: ServiceListing }) {
         <p className="mt-2 flex items-center gap-2 text-xs text-text-subtle">
           {listing.sellerAvatar ? (
             // O avatar chega como caminho relativo de mídia: sem resolver aqui, a src quebra no
-            // prod e a caixa de imagem quebrada aparece quadrada no lugar do rosto.
-            <img
+            // prod e a caixa de imagem quebrada aparece quadrada no lugar do rosto. E foto que
+            // não carrega (asset de outro ambiente) cai na inicial, como quando não há foto.
+            <UserAvatar
               src={resolveCdnUrl(listing.sellerAvatar)}
-              alt=""
-              className="h-6 w-6 shrink-0 rounded-full object-cover"
+              alt={listing.sellerName}
+              fallback={listing.sellerName.slice(0, 1).toUpperCase()}
+              className="h-6 w-6 shrink-0"
             />
           ) : (
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary-soft text-[10px] font-semibold text-primary-text">
