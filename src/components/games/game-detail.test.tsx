@@ -25,10 +25,6 @@ const { GameDetail } = await import("./game-detail");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-// O módulo real fica: ApiError é classe e foiSemSaldo compara com instanceof. importActual
-// fica de fora do hoist do vi.mock; import() dinâmico seria trocado pelo mock de @/lib/api.
-const { ApiError } = await vi.importActual<typeof import("@/lib/api-client")>("@/lib/api-client");
-
 const server = vi.hoisted(() => {
   const state = {
     games: {} as Record<string, { id: string; slug: string; url: string; title: string }>,
@@ -445,9 +441,9 @@ describe("resposta ao pedido de gasto (#1413)", () => {
   });
 
   it("sem faísca o pedido volta FAILED: o jogo não libera o item", async () => {
-    vi.mocked(gamesApi.spend).mockRejectedValueOnce(
-      new ApiError(400, "INSUFFICIENT_SPARKS", "Faíscas insuficientes."),
-    );
+    // O erro vem pelo mock de @/lib/api, que não exporta ApiError: é a forma que o componente
+    // recebe aqui, e o foiSemSaldo reconhece pelo código.
+    vi.mocked(gamesApi.spend).mockRejectedValueOnce({ code: "INSUFFICIENT_SPARKS" });
     await open("jogo-a");
     await startGame();
     const post = vi.spyOn(frame().contentWindow!, "postMessage");
