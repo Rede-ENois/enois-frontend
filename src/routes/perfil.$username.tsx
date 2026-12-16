@@ -985,7 +985,10 @@ function Profile() {
           </ProfileCard>
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-[minmax(0,1fr)_18rem] md:gap-5 xl:grid-cols-[minmax(0,1fr)_20rem] xl:gap-6">
-            <div className="space-y-6">
+            {/* No celular a lista desce: quem rola com o `InfiniteScroll` da "Publicações
+              recentes" não chegava a faíscas, comunidade, disponibilidade e recomendações
+              (#1449). O DOM fica igual; a ordem é do grid. */}
+            <div className="order-2 space-y-6 md:order-1">
               {isOwnProfile && <ProfileQuickComposer profile={user} />}
 
               {user.bioHtml ? (
@@ -1114,7 +1117,7 @@ function Profile() {
               </Section>
             </div>
 
-            <aside className="self-start space-y-5">
+            <aside className="order-1 self-start space-y-5 md:order-2">
               <ProfileGamificationPanel
                 profile={user}
                 isOwner={isOwnProfile}
