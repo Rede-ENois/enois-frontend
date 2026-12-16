@@ -97,7 +97,11 @@ vi.mock("@/lib/api", () => {
             });
           }),
       ),
-      spend: vi.fn(async () => ({ status: "DEBITED" })),
+      spend: vi.fn(
+        async (_gameId: string, _amount: number, _motivo: string, _requestId: string) => ({
+          status: "DEBITED",
+        }),
+      ),
       compartilhar: vi.fn(async () => ({ postId: "p1", status: "SHARED" })),
     },
     mediaApi: { requestUpload: vi.fn(), uploadToSignedUrl: vi.fn() },
@@ -393,6 +397,67 @@ describe("pedidos do jogo presos ao jogo que os fez", () => {
     await act(async () => server.state.pendingIdentity[0].resolve("tok_atrasado"));
     await flush();
     expect(post).not.toHaveBeenCalled();
+  });
+});
+
+describe("resposta ao pedido de gasto (#1413)", () => {
+  const resposta = (post: ReturnType<typeof vi.spyOn>) =>
+    post.mock.calls
+      .map(([dados]: unknown[]) => dados as { type?: string; requestId?: string; status?: string })
+      .filter((dados: { type?: string }) => dados.type === "enois:spend");
+
+  it("confirmar manda PAID ao jogo com o requestId do pedido", async () => {
+    await open("jogo-a");
+    await startGame();
+    const post = vi.spyOn(frame().contentWindow!, "postMessage");
+    await fromGame("jogo-a", { type: "enois:spend", amount: 5000, requestId: "r-a" });
+    await waitFor(() => expect(dialog()).not.toBeNull());
+
+    await act(async () => button(texts.games.game.spend.confirm)!.click());
+    await waitFor(() =>
+      expect(resposta(post)).toContainEqual(
+        expect.objectContaining({ requestId: "r-a", status: "PAID" }),
+      ),
+    );
+    expect(post).toHaveBeenCalledWith(expect.anything(), "https://jogo-a.exemplo.com");
+    // O quadro recebe a resposta só no formato do contrato: nada extra viaja no postMessage.
+    expect(Object.keys(resposta(post)[0]).sort()).toEqual(["requestId", "status", "type"]);
+  });
+
+  it("recusar manda DECLINED e não debita nada", async () => {
+    await open("jogo-a");
+    await startGame();
+    const post = vi.spyOn(frame().contentWindow!, "postMessage");
+    await fromGame("jogo-a", { type: "enois:spend", amount: 5000, requestId: "r-b" });
+    await waitFor(() => expect(dialog()).not.toBeNull());
+
+    await act(async () => button(texts.games.game.spend.refuse)!.click());
+    await waitFor(() =>
+      expect(resposta(post)).toContainEqual(
+        expect.objectContaining({ requestId: "r-b", status: "DECLINED" }),
+      ),
+    );
+    expect(gamesApi.spend).not.toHaveBeenCalled();
+  });
+
+  it("sem faísca o pedido volta FAILED: o jogo não libera o item", async () => {
+    const { ApiError } = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
+    vi.mocked(gamesApi.spend).mockRejectedValueOnce(
+      new ApiError(400, "INSUFFICIENT_SPARKS", "Faíscas insuficientes."),
+    );
+    await open("jogo-a");
+    await startGame();
+    const post = vi.spyOn(frame().contentWindow!, "postMessage");
+    await fromGame("jogo-a", { type: "enois:spend", amount: 5000, requestId: "r-c" });
+    await waitFor(() => expect(dialog()).not.toBeNull());
+
+    await act(async () => button(texts.games.game.spend.confirm)!.click());
+    await waitFor(() =>
+      expect(resposta(post)).toContainEqual(
+        expect.objectContaining({ requestId: "r-c", status: "FAILED" }),
+      ),
+    );
+    expect(document.body.textContent).toContain(texts.games.game.spend.insufficient);
   });
 });
 

@@ -7,6 +7,7 @@ import { texts } from "@/texts";
 import type { GameIdentityBinding } from "@/types/application/games/game-identity-binding";
 import type { GamePendingRequest } from "@/types/application/games/game-pending-request";
 import type { GameShareRequest } from "@/types/application/games/game-share-request";
+import type { GameSpendDecision } from "@/types/application/games/game-spend-decision";
 import type { GameSpendRequest } from "@/types/application/games/game-spend-request";
 import type { GameView } from "@/types/application/games/game-view";
 import {
@@ -19,6 +20,7 @@ import { useToast } from "@rede-enois/design-system/ui";
 import { gamesApi, mediaApi } from "@/lib/api";
 import { formatarData } from "@/lib/date/format";
 import { formatFaisca } from "@/lib/faisca";
+import { foiSemSaldo } from "@/lib/foi-sem-saldo";
 import { walletQueries } from "@/lib/query-options/wallet";
 import { getSessionKey, useSessionKey } from "@/lib/session-key";
 import { isAuthenticated, useAuth } from "@/lib/use-auth";
@@ -53,6 +55,10 @@ function GameDetailContent({ username, gameSlug }: { username: string; gameSlug:
   const [compartilhamento, setCompartilhamento] =
     useState<GamePendingRequest<GameShareRequest> | null>(null);
   const [gasto, setGasto] = useState<GamePendingRequest<GameSpendRequest> | null>(null);
+  // A resposta ao jogo, por pedido: o quadro lê o resultado depois que o diálogo já fechou (#1413).
+  const [decisaoDeGasto, setDecisaoDeGasto] = useState<
+    (GameSpendDecision & { session: number }) | null
+  >(null);
   const [editing, setEditing] = useState(false);
   const [newUpdate, setNewUpdate] = useState(false);
   const navigate = useNavigate();
@@ -93,10 +99,19 @@ function GameDetailContent({ username, gameSlug }: { username: string; gameSlug:
       gamesApi.spend(pedido.gameId, pedido.amount, pedido.motivo, pedido.requestId),
     onSuccess: (_resposta, pedido) => {
       setGasto((atual) => (atual?.requestId === pedido.requestId ? null : atual));
+      setDecisaoDeGasto({ requestId: pedido.requestId, status: "PAID", session: pedido.session });
       toast(t.spend.done, "success");
       void queryClient.invalidateQueries({ queryKey: walletQueries.wallet().queryKey });
     },
-    onError: () => toast(t.spend.error, "error"),
+    onError: (erro, pedido) => {
+      setDecisaoDeGasto({
+        requestId: pedido.requestId,
+        status: "FAILED",
+        reason: foiSemSaldo(erro) ? "insufficient" : "error",
+        session: pedido.session,
+      });
+      toast(foiSemSaldo(erro) ? t.spend.insufficient : t.spend.error, "error");
+    },
   });
 
   const favorite = useMutation({
@@ -165,6 +180,10 @@ function GameDetailContent({ username, gameSlug }: { username: string; gameSlug:
   const gastoAtivo = doQuadroAtual(gasto);
   const compartilhamentoAtivo = doQuadroAtual(compartilhamento);
   const identidadeAtiva = doQuadroAtual(identidade);
+  const decisaoAtiva =
+    g && decisaoDeGasto && decisaoDeGasto.session === sessao && !contaTrocou
+      ? decisaoDeGasto
+      : null;
 
   return (
     <GameDetailView
@@ -225,6 +244,7 @@ function GameDetailContent({ username, gameSlug }: { username: string; gameSlug:
               setContaDoQuadro(contaDaSessao);
               setIdentidade(null);
               setGasto(null);
+              setDecisaoDeGasto(null);
               setCompartilhamento(null);
               if (!retry) play.mutate(gameIdDaSessao);
               if (isAuthenticated()) {
@@ -245,12 +265,19 @@ function GameDetailContent({ username, gameSlug }: { username: string; gameSlug:
                   : { ...pedido, gameId: g.id, session },
               )
             }
-            onSpendRequest={(pedido, session) =>
+            onSpendRequest={(pedido, session) => {
               setGasto((atual) =>
                 atual?.gameId === g.id && atual.session === session
                   ? atual
                   : { ...pedido, gameId: g.id, session },
-              )
+              );
+              // Pedido novo apaga a resposta anterior: o quadro espera a decisão deste, não daquele.
+              setDecisaoDeGasto((atual) => (atual?.requestId === pedido.requestId ? atual : null));
+            }}
+            spendResult={
+              decisaoAtiva
+                ? { requestId: decisaoAtiva.requestId, status: decisaoAtiva.status }
+                : null
             }
           />
         )
@@ -261,7 +288,18 @@ function GameDetailContent({ username, gameSlug }: { username: string; gameSlug:
           : null
       }
       spendPending={confirmarGasto.isPending}
-      onSpendDismiss={() => setGasto(null)}
+      onSpendDismiss={() => {
+        // Recusar também é resposta: o jogo libera o item só com PAID (#1413). O DEBITED que a rota
+        // /despesas devolve é o estado do jogo, não o do quadro — o contrato aqui é PAID/DECLINED/FAILED.
+        if (gastoAtivo) {
+          setDecisaoDeGasto({
+            requestId: gastoAtivo.requestId,
+            status: "DECLINED",
+            session: sessao,
+          });
+        }
+        setGasto(null);
+      }}
       onSpendConfirm={() => {
         if (g && gastoAtivo?.gameId === g.id) confirmarGasto.mutate(gastoAtivo);
       }}

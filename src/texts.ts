@@ -2441,6 +2441,7 @@ export const texts = {
         confirming: "Confirmando…",
         done: "Gasto confirmado — as faíscas saíram da sua carteira.",
         error: "Não foi possível confirmar o gasto agora.",
+        insufficient: "Você não tem faíscas suficientes para este gasto.",
       },
       achievement: {
         title: "Compartilhar conquista",
