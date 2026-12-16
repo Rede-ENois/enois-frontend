@@ -25,13 +25,15 @@ const { GameDetail } = await import("./game-detail");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+// O módulo real fica: ApiError é classe e foiSemSaldo compara com instanceof.
+const { ApiError } = await import("@/lib/api-client");
+
 const server = vi.hoisted(() => {
   const state = {
     games: {} as Record<string, { id: string; slug: string; url: string; title: string }>,
     favorites: new Map<string, Set<string>>(),
     failFavorite: false,
     pendingIdentity: [] as { gameId: string; resolve: (token: string) => void }[],
-    apiError: undefined as unknown,
   };
   // The session lives in HttpOnly cookies the page cannot read; the fake server reads the identity
   // the "cookie" would carry from `test_identity`, and only while the app flags a session.
@@ -76,11 +78,6 @@ vi.mock("@/lib/api", () => {
     return { favorited: add, favorites: favoritesOf(gameId) };
   };
   return {
-    // ApiError é classe: foiSemSaldo compara com instanceof, e a cópia que o mock entrega precisa
-    // ser a real (a mesma que os testes usam para simular a recusa por saldo).
-    get ApiError() {
-      return state.apiError;
-    },
     gamesApi: {
       bySlug: vi.fn(async (_username: string, slug: string) => view(slug)),
       stats: vi.fn(async (gameId: string) => ({
@@ -120,8 +117,7 @@ vi.mock("@/lib/api", () => {
   };
 });
 
-const { ApiError, gamesApi } = await import("@/lib/api");
-server.state.apiError = ApiError;
+const { gamesApi } = await import("@/lib/api");
 
 let host: HTMLDivElement;
 let root: Root;
