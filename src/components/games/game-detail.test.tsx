@@ -31,6 +31,7 @@ const server = vi.hoisted(() => {
     favorites: new Map<string, Set<string>>(),
     failFavorite: false,
     pendingIdentity: [] as { gameId: string; resolve: (token: string) => void }[],
+    apiError: undefined as unknown,
   };
   // The session lives in HttpOnly cookies the page cannot read; the fake server reads the identity
   // the "cookie" would carry from `test_identity`, and only while the app flags a session.
@@ -75,6 +76,11 @@ vi.mock("@/lib/api", () => {
     return { favorited: add, favorites: favoritesOf(gameId) };
   };
   return {
+    // ApiError é classe: foiSemSaldo compara com instanceof, e a cópia que o mock entrega precisa
+    // ser a real (a mesma que os testes usam para simular a recusa por saldo).
+    get ApiError() {
+      return state.apiError;
+    },
     gamesApi: {
       bySlug: vi.fn(async (_username: string, slug: string) => view(slug)),
       stats: vi.fn(async (gameId: string) => ({
@@ -114,7 +120,8 @@ vi.mock("@/lib/api", () => {
   };
 });
 
-const { gamesApi } = await import("@/lib/api");
+const { ApiError, gamesApi } = await import("@/lib/api");
+server.state.apiError = ApiError;
 
 let host: HTMLDivElement;
 let root: Root;
@@ -441,7 +448,6 @@ describe("resposta ao pedido de gasto (#1413)", () => {
   });
 
   it("sem faísca o pedido volta FAILED: o jogo não libera o item", async () => {
-    const { ApiError } = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
     vi.mocked(gamesApi.spend).mockRejectedValueOnce(
       new ApiError(400, "INSUFFICIENT_SPARKS", "Faíscas insuficientes."),
     );
