@@ -221,3 +221,91 @@ describe("daily game responses keep their original challenge", () => {
     expect(mocks.words.state?.date).toBe(PREVIOUS);
   });
 });
+
+describe("palavra do dia: o desafio que não abre diz por quê", () => {
+  let client: QueryClient;
+  let root: Root;
+  let host: HTMLDivElement;
+
+  beforeEach(() => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    mocks.move.mockReset();
+    mocks.guess.mockReset();
+    mocks.start.mockReset();
+    localStorage.clear();
+    client = new QueryClient({
+      defaultOptions: {
+        queries: { staleTime: Infinity, retry: false },
+        mutations: { retry: false },
+      },
+    });
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+  });
+
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    host.remove();
+    client.clear();
+    localStorage.clear();
+    vi.unstubAllGlobals();
+  });
+
+  const render = async () => {
+    client.setQueryData(["daily-games", "words", "today"], {
+      ...wordState(TODAY),
+      status: "NOT_STARTED",
+    });
+    client.setQueryData(["daily-games", "words", "leaderboard"], { items: [] });
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <DailyWord />
+        </QueryClientProvider>,
+      ),
+    );
+  };
+
+  const type = async (word: string) => {
+    for (const letter of word) await act(async () => mocks.words.onKey(letter));
+  };
+
+  it("um start recusado mostra o erro do servidor em vez de ficar em ‘Iniciando…’", async () => {
+    mocks.start.mockRejectedValue(new Error("Desafio fora do prazo de retomada."));
+    await render();
+    await act(async () => mocks.words.onStart());
+    await settle();
+    expect(mocks.words.startError).toBe(true);
+    expect(mocks.words.localError).toBe("Desafio fora do prazo de retomada.");
+  });
+
+  it("palavra inexistente não fecha a sessão: o desafio só é aberto por uma palavra válida", async () => {
+    mocks.start.mockResolvedValue({ ...wordState(TODAY), status: "IN_PROGRESS" });
+    mocks.guess.mockRejectedValue(new Error("Palavra fora do vocabulario disponivel."));
+    await render();
+    await type("ABCDE");
+    await act(async () => mocks.words.onKey("ENTER"));
+    await settle();
+    expect(mocks.start).toHaveBeenCalledTimes(1);
+    expect(mocks.guess.mock.calls[0][0]).toBe("ABCDE");
+    expect(mocks.words.localError).toBe("Palavra não encontrada no dicionário.");
+  });
+
+  it("letra a menos não abre o desafio nem manda o palpite", async () => {
+    await render();
+    await type("ABC");
+    await act(async () => mocks.words.onKey("ENTER"));
+    await settle();
+    expect(mocks.start).not.toHaveBeenCalled();
+    expect(mocks.guess).not.toHaveBeenCalled();
+    expect(mocks.words.localError).toBe("A palavra precisa ter 5 letras.");
+  });
+
+  it("o botão de começar abre o desafio: quem só clica também consegue jogar", async () => {
+    await render();
+    await act(async () => mocks.words.onStart());
+    await settle();
+    expect(mocks.start).toHaveBeenCalledTimes(1);
+  });
+});
