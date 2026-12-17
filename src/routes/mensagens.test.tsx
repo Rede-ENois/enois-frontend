@@ -289,6 +289,23 @@ describe("/mensagens — criar grupo", () => {
     );
   });
 
+  it("ao abrir o formulário de grupo, o botão se chama Fechar e recolhe o formulário (#523)", async () => {
+    await act(async () => openGroup().click());
+    await settle();
+    expect(host.querySelectorAll("input").length, "o formulário deveria estar aberto").toBe(2);
+
+    await act(async () => openGroup().click());
+    await settle();
+
+    // O formulário some: só resta a busca da própria lista de conversas.
+    const labels = Array.from(host.querySelectorAll("input")).map((input) =>
+      input.getAttribute("aria-label"),
+    );
+    expect(labels, "tocar de novo no botão deveria recolher o formulário").toEqual([
+      "Buscar conversas",
+    ]);
+  });
+
   it("sem título ou sem ninguém marcado, o botão de criar não liga", async () => {
     await act(async () => openGroup().click());
     await settle();

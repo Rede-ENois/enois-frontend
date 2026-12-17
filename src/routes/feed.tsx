@@ -126,7 +126,7 @@ import {
   professionalProfileState,
   useInterfaceContext,
 } from "@/lib/interface-context";
-import { isProhibitedContent } from "@/lib/media-moderation";
+import { isNetworkFailure, isProhibitedContent } from "@/lib/media-moderation";
 import { mediaPreviewUrl } from "@/lib/media-preview-url";
 import { usePullToRefresh } from "@/lib/pull-to-refresh";
 import { requireAuth } from "@/lib/require-auth";
@@ -138,6 +138,7 @@ import { useMediaUpload } from "@/lib/use-media-upload";
 import { cn } from "@/lib/utils";
 
 import { AppContainer } from "@/components/app-container";
+import { ComposerMediaPreview } from "@/components/design-system/composer-media-preview";
 import {
   ScheduledPlanDialog,
   ScheduledPostList,
@@ -992,7 +993,13 @@ export function Home() {
                 entry.preview === preview
                   ? {
                       ...entry,
-                      moderationStatus: isProhibited ? "prohibited" : "blocked",
+                      // Falha de rede no envio volta para "tentar de novo" em vez de marcar a
+                      // imagem como bloqueada: o arquivo não foi barrado por nada (#1406).
+                      moderationStatus: isProhibited
+                        ? "prohibited"
+                        : isNetworkFailure(error)
+                          ? "error"
+                          : "blocked",
                       moderationError:
                         error instanceof Error
                           ? error.message
@@ -1346,79 +1353,29 @@ export function Home() {
                             key={i}
                             className="relative overflow-hidden rounded-xl border border-border-soft"
                           >
-                            <SpoilerPreview
-                              active={mediaSpoiler}
-                              label={texts.posts.mediaSpoiler.badge}
-                            >
-                              {item.file.type === "application/pdf" && previewUrl ? (
+                            {item.file.type === "application/pdf" && previewUrl ? (
+                              <SpoilerPreview
+                                active={mediaSpoiler}
+                                label={texts.posts.mediaSpoiler.badge}
+                              >
                                 <PdfAttachmentCard
                                   url={previewUrl}
                                   title={item.file.name}
                                   file={item.file}
                                 />
-                              ) : (
-                                <img
-                                  src={previewUrl}
-                                  alt=""
-                                  className={`h-48 w-full object-cover bg-surface-1 ${item.moderationStatus === "prohibited" ? "scale-105 blur-lg" : ""}`}
-                                />
-                              )}
-                            </SpoilerPreview>
-
-                            {item.moderationStatus === "prohibited" && (
-                              <div className="absolute inset-0 grid place-items-center bg-surface-card/85 p-3 text-center backdrop-blur-md">
-                                <div className="max-w-xs">
-                                  <AlertTriangle
-                                    aria-hidden
-                                    className={cn(
-                                      "mx-auto mb-1.5 h-7 w-7 text-amber-500 animate-pulse",
-                                      "dark:text-amber-400",
-                                    )}
-                                  />
-
-                                  <p className="text-sm font-semibold text-text-strong">
-                                    {texts.feed.composer.imageProhibitedTitle}
-                                  </p>
-
-                                  <p className="mt-1 text-xs text-text-subtle">
-                                    {texts.feed.composer.imageProhibitedMessage}
-                                  </p>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => setConductLessonOpen(true)}
-                                    className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-[11px] font-medium text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 transition-colors"
-                                  >
-                                    <GraduationCap className="h-3.5 w-3.5" aria-hidden />
-
-                                    <>{texts.conductLesson.open}</>
-                                  </button>
-                                </div>
-                              </div>
+                              </SpoilerPreview>
+                            ) : (
+                              <ComposerMediaPreview
+                                item={item}
+                                previewUrl={previewUrl}
+                                spoilerActive={mediaSpoiler}
+                                spoilerLabel={texts.posts.mediaSpoiler.badge}
+                                size="large"
+                                removeLabel={texts.feed.composer.removeMedia}
+                                onRemove={() => removeMedia(i)}
+                                onOpenConductLesson={() => setConductLessonOpen(true)}
+                              />
                             )}
-
-                            {item.moderationStatus === "checking" && (
-                              <div className="absolute inset-0 grid place-items-center bg-surface-card/70 backdrop-blur-sm">
-                                <span className="rounded-full bg-surface-card px-3 py-1 text-xs text-text-strong">
-                                  {texts.feed.composer.imageChecking}
-                                </span>
-                              </div>
-                            )}
-                            {item.moderationStatus === "blocked" && (
-                              <div className="absolute inset-x-2 bottom-2 rounded-lg bg-destructive/90 px-2 py-1 text-xs text-white">
-                                {item.moderationError ?? texts.feed.composer.imageCheckError}
-                              </div>
-                            )}
-
-                            <button
-                              type="button"
-                              onClick={() => removeMedia(i)}
-                              aria-label={texts.feed.composer.removeMedia}
-                              title={texts.feed.composer.removeMedia}
-                              className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-surface-card/80 text-text-strong shadow hover:bg-surface-card"
-                            >
-                              <X className="h-4 w-4" />
-                            </button>
                           </div>
                         );
                       })}

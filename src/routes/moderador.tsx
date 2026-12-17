@@ -517,11 +517,12 @@ function ReportsSection({ admin }: { admin: boolean }) {
       action,
     }: {
       reportId: string;
-      action: "remove" | "warn" | "remove-company";
+      action: "remove" | "warn" | "remove-company" | "penalize";
     }) => {
       if (action === "remove")
         return reportsAdminApi.deletePost(reportId, "Removido pelo painel de moderador");
       if (action === "remove-company") return reportsAdminApi.removeCompany(reportId);
+      if (action === "penalize") return reportsAdminApi.penalize(reportId);
       return reportsAdminApi.warn(reportId);
     },
     onSuccess: (_result, variables) => {
@@ -530,7 +531,9 @@ function ReportsSection({ admin }: { admin: boolean }) {
           ? texts.moderator.reports.removeDone
           : variables.action === "remove-company"
             ? texts.moderator.reports.removeCompanyDone
-            : texts.moderator.reports.warnDone,
+            : variables.action === "penalize"
+              ? texts.moderator.reports.penalizeDone
+              : texts.moderator.reports.warnDone,
         "success",
       );
       void queryClient.invalidateQueries({
@@ -797,6 +800,22 @@ function ReportsSection({ admin }: { admin: boolean }) {
                           onClick={() => setRemoveCompanyTarget(report.reportId)}
                         >
                           {texts.moderator.reports.removeCompany}
+                        </Button>
+                      )}
+
+                      {report.targetType !== "COMPANY" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={adminAction.isPending}
+                          onClick={() =>
+                            adminAction.mutate({
+                              reportId: report.reportId,
+                              action: "penalize",
+                            })
+                          }
+                        >
+                          {texts.moderator.reports.adminPenalize}
                         </Button>
                       )}
 

@@ -1734,6 +1734,7 @@ export const texts = {
       uploadProgress: (progress: number) => `Enviando… ${progress}%`,
       imageChecking: "Verificando imagem…",
       imageCheckError: "Não foi possível verificar a imagem. Remova e tente de novo.",
+      imageUploadNetworkError: "A conexão caiu no envio da imagem. Remova e anexe de novo.",
       imageProhibitedTitle: "Imagem ocultada",
       imageProhibitedMessage:
         "Este arquivo foi identificado como conteúdo sexual e não pode ser publicado. Se houve engano, fale com a moderação.",
@@ -2440,6 +2441,7 @@ export const texts = {
         confirming: "Confirmando…",
         done: "Gasto confirmado — as faíscas saíram da sua carteira.",
         error: "Não foi possível confirmar o gasto agora.",
+        insufficient: "Você não tem faíscas suficientes para este gasto.",
       },
       achievement: {
         title: "Compartilhar conquista",
@@ -3665,6 +3667,8 @@ export const texts = {
       removeBody:
         "A postagem sai do ar e a denúncia é marcada como resolvida. O autor não é banido por esta ação.",
       removeDone: "Postagem removida; denúncia resolvida.",
+      adminPenalize: "Punir agora",
+      penalizeDone: "Sanção aplicada ao autor; denúncia resolvida.",
       warnDone: "Aviso enviado ao autor; a postagem foi mantida.",
       removeCompany: "Remover página empresarial",
       removeCompanyTitle: "Remover a página empresarial denunciada",

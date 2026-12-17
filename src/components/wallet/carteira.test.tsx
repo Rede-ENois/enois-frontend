@@ -168,6 +168,13 @@ describe("Carteira, loja e meus itens", () => {
     expect(host.textContent).toContain(texts.wallet.history);
   });
 
+  it("a lista de abas começa na esquerda: a aba ativa não sai cortada quando a lista rola", () => {
+    // A lista rola (`overflow-x-auto`) e a barra de rolagem fica escondida: centralizada, a aba
+    // ativa saía cortada à esquerda no celular (chamado da Loja, #1414).
+    const lista = host.querySelector("[role=tablist]")!;
+    expect(lista.className.split(" ")).toContain("justify-start");
+  });
+
   it("mostra a sequência que vem com a carteira antes do histórico", async () => {
     await act(async () =>
       client.setQueryData(["carteira"], {

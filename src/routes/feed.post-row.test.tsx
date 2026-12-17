@@ -21,7 +21,7 @@ import { FeedPostRow } from "./feed";
 const mocks = vi.hoisted(() => ({ cards: new Map<string, PostCardProps>() }));
 
 vi.mock("@/lib/api", () => ({
-  communitiesApi: { follow: vi.fn(), unfollow: vi.fn() },
+  communitiesApi: { follow: vi.fn(), unfollow: vi.fn(), get: vi.fn() },
   feedApi: {},
   mediaApi: { get: vi.fn() },
 }));

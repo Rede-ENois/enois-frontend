@@ -97,6 +97,12 @@ export function ConversationItem({
   ]);
 
   const { peer, profileHref } = conversationPeer(conversation, otherId, otherUser);
+  // Em grupo, o título da linha é o nome do grupo (#524): o membro só aparece na prévia
+  // ("Ana: ..."). Sem nome do grupo, cai no membro como antes.
+  const groupPeer =
+    conversation.kind === "GROUP" && conversation.title
+      ? { name: conversation.title, avatar: null }
+      : peer;
 
   // Who wrote the preview: "Você" for the viewer; in a group, the sender's first name, since the
   // row shows the group and not the author.
@@ -119,7 +125,7 @@ export function ConversationItem({
   return (
     <ConversationItemView
       conversation={{ ...conversation, lastMessage }}
-      peer={peer}
+      peer={groupPeer}
       profileHref={profileHref}
       timeLabel={conversation.time ? formatTime(conversation.time) : ""}
       isActive={isActive}
