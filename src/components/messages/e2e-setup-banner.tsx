@@ -4,7 +4,12 @@ import { E2eSetupBanner as E2eSetupBannerView } from "@rede-enois/design-system/
 
 import { authApi } from "@/lib/api";
 import { ativarE2eComNovaSenha } from "@/lib/e2e/ativar-e2e";
-import { generateAndUpload, restoreFromBackup, serverHasKeypair } from "@/lib/e2e/key-manager";
+import {
+  generateAndUpload,
+  redefinirSenhaDaCriptografia,
+  restoreFromBackup,
+  serverHasKeypair,
+} from "@/lib/e2e/key-manager";
 
 /**
  * Banner no topo do chat quando E2E não está configurado.
@@ -18,6 +23,11 @@ import { generateAndUpload, restoreFromBackup, serverHasKeypair } from "@/lib/e2
  * "Esqueci minha senha": sem esse caminho o banner listava, como única saída, "redefinir não abre
  * as mensagens antigas" — quem esqueceu a senha ficava sem jeito de entrar. O formulário de
  * redefinição e o link moram no DS; aqui só entram o envio e a nota sobre o histórico.
+ *
+ * "Esqueceu a senha das mensagens?": redefinir a senha do login devolve só o histórico deste
+ * aparelho (a chave local não é recifrada por esse caminho); num aparelho novo as conversas
+ * antigas continuam fechadas. Esse link redefine a senha DA CRIPTOGRAFIA, sem a antiga, porque a
+ * privada deste aparelho está em claro aqui — o DS só desenha o formulário.
  */
 export function E2eSetupBanner({ hasPassword, onSetupComplete }: E2eSetupBannerProps) {
   const finish = () => {
@@ -51,6 +61,7 @@ export function E2eSetupBanner({ hasPassword, onSetupComplete }: E2eSetupBannerP
         )
       }
       passwordResetNote={texts.messages.forgotPasswordNote}
+      onResetEncryptionPassword={redefinirSenhaDaCriptografia}
     />
   );
 }

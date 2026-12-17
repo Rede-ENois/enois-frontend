@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   view: vi.fn(),
   forgotPassword: vi.fn(),
+  redefinirSenha: vi.fn(),
 }));
 
 vi.mock("@rede-enois/design-system/domain", () => ({
@@ -29,6 +30,7 @@ vi.mock("@/lib/e2e/key-manager", () => ({
   serverHasKeypair: vi.fn(),
   restoreFromBackup: vi.fn(),
   generateAndUpload: vi.fn(),
+  redefinirSenhaDaCriptografia: mocks.redefinirSenha,
 }));
 vi.mock("@/lib/e2e/ativar-e2e", () => ({ ativarE2eComNovaSenha: vi.fn() }));
 
@@ -50,6 +52,7 @@ describe("banner de chaves: esqueci minha senha", () => {
   beforeEach(() => {
     mocks.view.mockReset();
     mocks.forgotPassword.mockReset();
+    mocks.redefinirSenha.mockReset();
   });
 
   afterEach(() => {
@@ -85,5 +88,37 @@ describe("banner de chaves: esqueci minha senha", () => {
 
     const props = mocks.view.mock.calls[0]![0] as E2eSetupBannerViewProps;
     await expect(props.onRequestPasswordReset!("alguem@exemplo.com")).resolves.toBe(false);
+  });
+});
+
+describe("banner de chaves: esqueceu a senha das mensagens", () => {
+  beforeEach(() => {
+    mocks.view.mockReset();
+    mocks.redefinirSenha.mockReset();
+  });
+
+  afterEach(() => {
+    if (root) act(() => root!.unmount());
+    host?.remove();
+    root = null;
+    host = null;
+  });
+
+  it("entrega ao DS a redefinição da senha das mensagens sem pedir a antiga", async () => {
+    const { E2eSetupBanner } = await import("./e2e-setup-banner");
+    await montar(<E2eSetupBanner hasPassword onSetupComplete={() => {}} />);
+
+    const props = mocks.view.mock.calls[0]![0] as E2eSetupBannerViewProps;
+    expect(props.onResetEncryptionPassword).toBe(mocks.redefinirSenha);
+  });
+
+  it("a falha do recifrador volta como `false` para o DS mostrar o erro", async () => {
+    mocks.redefinirSenha.mockResolvedValueOnce(false);
+    const { E2eSetupBanner } = await import("./e2e-setup-banner");
+    await montar(<E2eSetupBanner hasPassword onSetupComplete={() => {}} />);
+
+    const props = mocks.view.mock.calls[0]![0] as E2eSetupBannerViewProps;
+    await expect(props.onResetEncryptionPassword!("outra1")).resolves.toBe(false);
+    expect(mocks.redefinirSenha).toHaveBeenCalledWith("outra1");
   });
 });

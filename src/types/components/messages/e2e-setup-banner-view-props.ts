@@ -5,4 +5,6 @@
 export type E2eSetupBannerViewProps = {
   onRequestPasswordReset?: (email: string) => Promise<boolean>;
   passwordResetNote?: string;
+  /** Redefine a senha que protege as mensagens sem pedir a antiga (o aparelho tem a privada). */
+  onResetEncryptionPassword?: (newPassword: string) => Promise<boolean>;
 };

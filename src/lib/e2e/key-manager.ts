@@ -480,6 +480,42 @@ export class RecifragemParcialError extends Error {
   }
 }
 
+/**
+ * Redefine a senha da criptografia — a que fecha a privada no servidor e neste aparelho — sem
+ * trocar a senha do login.
+ *
+ * A senha do login redefinida por e-mail não reabre a privada guardada com a senha da
+ * criptografia, e o banner só sabia reabrir com a senha ANTIGA (que é a mesma do login até a
+ * primeira troca). Quem deixou as duas diferentes e esqueceu a da criptografia ficava com o aviso
+ * na tela e sem saída a não ser criar um par novo, perdendo o histórico.
+ *
+ * A privada deste aparelho está em claro no IndexedDB (`getAllPrivateKeys`), então este aparelho
+ * não precisa da senha antiga: recifra a ativa e todas as gerações do histórico com a senha nova
+ * e reenvia. A verificação é a mesma da restauração: a ativa recifrada precisa abrir pela senha
+ * nova antes de qualquer envio — senha digitada e confirmada diferente não pode virar envelope
+ * que ninguém abre, porque neste ponto não há mais a senha antiga para refazer.
+ *
+ * `reencryptAllAndUpload` lê a privada de novo do IndexedDB; aqui a leitura serve também à prova.
+ */
+export async function redefinirSenhaDaCriptografia(novaSenha: string): Promise<boolean> {
+  const ativa = await readLocal(PRIVATE_KEY_ID);
+  // Aparelho sem chaves (outro celular, navegador limpo): aqui não há o que recifrar.
+  if (!ativa) return false;
+  try {
+    await reencryptAllAndUpload(novaSenha);
+    await importPrivateKey(
+      await decryptPrivateKey(await encryptPrivateKey(ativa, novaSenha), novaSenha),
+    );
+  } catch (err) {
+    console.warn("Senha da criptografia não redefinida", err);
+    return false;
+  }
+  const { marcarSenhaRedefinidaNaAba } =
+    await import("@/stores/senha-criptografia-redefinida.store");
+  marcarSenhaRedefinidaNaAba();
+  return true;
+}
+
 /** Limpa chaves locais (logout). */
 export async function clearLocalKeys(): Promise<void> {
   const db = await openDb();
