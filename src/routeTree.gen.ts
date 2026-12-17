@@ -42,6 +42,7 @@ import { Route as HumansDottxtRouteImport } from './routes/humans[.]txt'
 import { Route as JogosDiariosRouteImport } from './routes/jogos-diarios'
 import { Route as MarketplaceRouteImport } from './routes/marketplace'
 import { Route as MensagensRouteImport } from './routes/mensagens'
+import { Route as MensagensRedefinirSenhaRouteImport } from './routes/mensagens.redefinir-senha'
 import { Route as MentoriaRouteImport } from './routes/mentoria'
 import { Route as MeusServicosRouteImport } from './routes/meus-servicos'
 import { Route as MinhasInscricoesRouteImport } from './routes/minhas-inscricoes'
@@ -271,6 +272,11 @@ const JogosDiariosRoute = JogosDiariosRouteImport.update({
 const MarketplaceRoute = MarketplaceRouteImport.update({
   id: '/marketplace',
   path: '/marketplace',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MensagensRedefinirSenhaRoute = MensagensRedefinirSenhaRouteImport.update({
+  id: '/mensagens/redefinir-senha',
+  path: '/mensagens/redefinir-senha',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MensagensRoute = MensagensRouteImport.update({
@@ -667,6 +673,7 @@ export interface FileRoutesByFullPath {
   '/jogos-diarios': typeof JogosDiariosRoute
   '/marketplace': typeof MarketplaceRoute
   '/mensagens': typeof MensagensRoute
+  '/mensagens/redefinir-senha': typeof MensagensRedefinirSenhaRoute
   '/mentoria': typeof MentoriaRoute
   '/meus-servicos': typeof MeusServicosRoute
   '/minhas-inscricoes': typeof MinhasInscricoesRoute
@@ -772,6 +779,7 @@ export interface FileRoutesByTo {
   '/jogos-diarios': typeof JogosDiariosRoute
   '/marketplace': typeof MarketplaceRoute
   '/mensagens': typeof MensagensRoute
+  '/mensagens/redefinir-senha': typeof MensagensRedefinirSenhaRoute
   '/mentoria': typeof MentoriaRoute
   '/meus-servicos': typeof MeusServicosRoute
   '/minhas-inscricoes': typeof MinhasInscricoesRoute
@@ -878,6 +886,7 @@ export interface FileRoutesById {
   '/jogos-diarios': typeof JogosDiariosRoute
   '/marketplace': typeof MarketplaceRoute
   '/mensagens': typeof MensagensRoute
+  '/mensagens/redefinir-senha': typeof MensagensRedefinirSenhaRoute
   '/mentoria': typeof MentoriaRoute
   '/meus-servicos': typeof MeusServicosRoute
   '/minhas-inscricoes': typeof MinhasInscricoesRoute
@@ -985,6 +994,7 @@ export interface FileRouteTypes {
     | '/jogos-diarios'
     | '/marketplace'
     | '/mensagens'
+    | '/mensagens/redefinir-senha'
     | '/mentoria'
     | '/meus-servicos'
     | '/minhas-inscricoes'
@@ -1090,6 +1100,7 @@ export interface FileRouteTypes {
     | '/jogos-diarios'
     | '/marketplace'
     | '/mensagens'
+    | '/mensagens/redefinir-senha'
     | '/mentoria'
     | '/meus-servicos'
     | '/minhas-inscricoes'
@@ -1195,6 +1206,7 @@ export interface FileRouteTypes {
     | '/jogos-diarios'
     | '/marketplace'
     | '/mensagens'
+    | '/mensagens/redefinir-senha'
     | '/mentoria'
     | '/meus-servicos'
     | '/minhas-inscricoes'
@@ -1301,6 +1313,7 @@ export interface RootRouteChildren {
   JogosDiariosRoute: typeof JogosDiariosRoute
   MarketplaceRoute: typeof MarketplaceRoute
   MensagensRoute: typeof MensagensRoute
+  MensagensRedefinirSenhaRoute: typeof MensagensRedefinirSenhaRoute
   MentoriaRoute: typeof MentoriaRoute
   MeusServicosRoute: typeof MeusServicosRoute
   MinhasInscricoesRoute: typeof MinhasInscricoesRoute
@@ -1587,6 +1600,13 @@ declare module '@tanstack/react-router' {
       path: '/mensagens'
       fullPath: '/mensagens'
       preLoaderRoute: typeof MensagensRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mensagens/redefinir-senha': {
+      id: '/mensagens/redefinir-senha'
+      path: '/mensagens/redefinir-senha'
+      fullPath: '/mensagens/redefinir-senha'
+      preLoaderRoute: typeof MensagensRedefinirSenhaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mentoria': {
@@ -2294,6 +2314,7 @@ const rootRouteChildren: RootRouteChildren = {
   JogosDiariosRoute: JogosDiariosRoute,
   MarketplaceRoute: MarketplaceRoute,
   MensagensRoute: MensagensRoute,
+  MensagensRedefinirSenhaRoute: MensagensRedefinirSenhaRoute,
   MentoriaRoute: MentoriaRoute,
   MeusServicosRoute: MeusServicosRoute,
   MinhasInscricoesRoute: MinhasInscricoesRoute,

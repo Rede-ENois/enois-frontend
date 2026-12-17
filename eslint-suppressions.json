@@ -576,6 +576,11 @@
       "count": 338
     }
   },
+  "src/routes/mensagens.redefinir-senha.tsx": {
+    "local/no-front-markup": {
+      "count": 37
+    }
+  },
   "src/routes/mensagens.tsx": {
     "local/no-front-markup": {
       "count": 67

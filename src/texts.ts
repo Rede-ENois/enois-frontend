@@ -3259,7 +3259,38 @@ export const texts = {
     // que ela não resolve (o histórico deste aparelho, que só abre com a senha anterior).
     forgotPasswordNote:
       "Redefinir a senha do login te deixa entrar de novo, mas as conversas deste aparelho só " +
-      "abrem com a senha que você tinha antes.",
+      "abrem com a senha que você tinha antes. Esqueceu a senha das conversas? Redefina-a no " +
+      "diálogo do banner — ela é separada da senha do login e não precisa da antiga neste aparelho.",
+    // Redefinição da senha da criptografia (a que abre a privada no servidor). Não é a senha do login.
+    redefinirSenha: {
+      seoTitle: "Redefinir a senha das conversas · Énóis",
+      back: "Voltar para as mensagens",
+      title: "Redefinir a senha das conversas",
+      description:
+        "A senha das conversas é a que protege a chave das mensagens — pode ser diferente da senha " +
+        "do login. Neste aparelho a chave está guardada, então você pode escolher uma senha nova " +
+        "sem precisar lembrar da antiga.",
+      newLabel: "Nova senha das conversas",
+      newPlaceholder: "Pelo menos 8 caracteres",
+      confirmLabel: "Confirme a nova senha",
+      confirmPlaceholder: "Digite de novo",
+      notAccountPassword:
+        "Isto não muda a senha do login. Para trocar a senha do login, use a tela de segurança da conta.",
+      action: "Redefinir senha das conversas",
+      needSession: "Entre na sua conta para redefinir a senha das conversas.",
+      noKeysHere:
+        "Este aparelho não guarda a chave das conversas, então não tem o que redefinir aqui. Abra " +
+        "o app no aparelho onde você usa o chat — lá a chave está guardada e a senha nova vale " +
+        "para todos depois.",
+      tooShort: "A senha precisa ter pelo menos 8 caracteres.",
+      mismatch: "As duas senhas não são iguais.",
+      failed: "Não foi possível redefinir a senha das conversas agora. Tente de novo em instantes.",
+      doneTitle: "Senha das conversas redefinida",
+      doneDescription:
+        "As conversas deste aparelho já abrem com a senha nova. Guarde-a com cuidado: é ela que " +
+        "abre as mensagens num aparelho novo.",
+      backToMessages: "Voltar para as mensagens",
+    },
     back: "Voltar",
     new: "Nova",
     searchContacts: "Buscar contatos...",
