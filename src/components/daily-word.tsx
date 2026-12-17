@@ -15,6 +15,8 @@ import { dailyDateLabel, useDailyShare } from "@/lib/daily-share";
 // ─── Estatísticas e Persistência Local ─────────────────────────────────────────
 
 const STATS_STORAGE_KEY = "enois_wordle_stats_v1";
+const TODAY_KEY = ["daily-games", "words", "today"] as const;
+const WORD_PATTERN = /^[A-Z]{5}$/;
 
 function loadWordStats(): UserWordStats {
   try {
@@ -56,10 +58,40 @@ function recordWordGame(won: boolean, attempts: number, date: string): UserWordS
   return next;
 }
 
+function guessErrorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  if (message.includes("vocabulario") || message.includes("INVALID_GUESS")) {
+    return "Palavra não encontrada no dicionário.";
+  }
+  if (message.includes("GAME_FINISHED")) {
+    return "O desafio já foi encerrado.";
+  }
+  if (message.includes("GUESS_ALREADY_USED")) {
+    return "Você já usou essa palavra hoje.";
+  }
+  if (message.includes("INVALID_CHALLENGE_DATE")) {
+    return "O desafio de ontem já saiu da retomada.";
+  }
+  if (
+    message.toLowerCase().includes("failed to fetch") ||
+    message.includes("internal_error") ||
+    message.includes("HTTP 5")
+  ) {
+    return "Não foi possível falar com o servidor. Tente de novo em instantes.";
+  }
+  return message || "Não foi possível registrar o palpite.";
+}
+
+/**
+ * O jogo das palavras do dia. O "start" é só da tela (não envia palpite); quando ele falha — ou
+ * quando o palpite é recusado com o desafio ainda NOT_STARTED por outra aba — a tela mostra o
+ * motivo do servidor em vez de ficar presa, e o retomar com o mesmo lugar de antes não abre uma
+ * sessão nova.
+ */
 export function DailyWord() {
   const client = useQueryClient();
   const [showPrevious, setShowPrevious] = useState(false);
-  const [draft, setDraft] = useState(""); // letras digitadas na linha atual
+  const [draft, setDraft] = useState("");
   const [shakeRow, setShakeRow] = useState<number | null>(null);
   const [lastConfirmedRow, setLastConfirmedRow] = useState<number | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -68,7 +100,7 @@ export function DailyWord() {
   const requestIdRef = useRef<string>(randomUUID());
 
   const today = useQuery({
-    queryKey: ["daily-games", "words", "today"],
+    queryKey: TODAY_KEY,
     queryFn: () => dailyWordsApi.today(),
   });
   const previousDate = today.data ? previousChallengeDate(today.data.date) : undefined;
@@ -87,54 +119,10 @@ export function DailyWord() {
   const start = useMutation({
     mutationFn: dailyWordsApi.start,
     onSuccess: (data) => {
-      client.setQueryData(["daily-games", "words", "today"], data);
-      if (data.date === state?.date) {
-        setDraft("");
-        setLastConfirmedRow(null);
-      }
+      client.setQueryData(TODAY_KEY, data);
+      setLocalError(null);
     },
-    onError: () => void today.refetch(),
-  });
-
-  const guess = useMutation({
-    mutationFn: ({ word, requestId, date }: { word: string; requestId: string; date?: string }) =>
-      dailyWordsApi.guess(word, requestId, date),
-    onSuccess: (data, { date }) => {
-      client.setQueryData(
-        date ? ["daily-games", "words", "previous", date] : ["daily-games", "words", "today"],
-        data,
-      );
-      if (data.date === state?.date) {
-        setLastConfirmedRow(data.guesses.length - 1);
-        setDraft("");
-      }
-      requestIdRef.current = randomUUID();
-      if (data.status === "WON" || data.status === "LOST") {
-        void client.invalidateQueries({ queryKey: ["daily-games", "words", "leaderboard"] });
-        const updated = recordWordGame(data.status === "WON", data.guesses.length, data.date);
-        setStats(updated);
-        window.setTimeout(() => setStatsOpen(true), 1200);
-      }
-    },
-    onError: (error, { date }) => {
-      requestIdRef.current = randomUUID();
-      if (date !== (showPrevious ? previousDate : undefined)) return;
-      // Traduz erros do servidor para mensagens amigáveis
-      let msg = "Não foi possível registrar o palpite.";
-      if (error instanceof Error) {
-        if (error.message.includes("vocabulario") || error.message.includes("INVALID_GUESS")) {
-          msg = "Palavra não encontrada no dicionário.";
-        } else if (error.message.includes("GAME_FINISHED")) {
-          msg = "O desafio já foi encerrado.";
-        } else if (error.message.includes("GUESS_ALREADY_USED")) {
-          msg = "Você já usou essa palavra hoje.";
-        } else {
-          msg = error.message;
-        }
-      }
-      setLocalError(msg);
-      triggerShake(state?.guesses.length ?? 0);
-    },
+    onError: (error) => setLocalError(guessErrorMessage(error)),
   });
 
   function triggerShake(row: number) {
@@ -144,11 +132,52 @@ export function DailyWord() {
 
   function showError(msg: string) {
     setLocalError(msg);
-    window.setTimeout(() => setLocalError(null), 2000);
+    window.setTimeout(() => setLocalError(null), 4000);
   }
 
+  // Sem o "start" separado: um desafio NOT_STARTED já aceita o palpite, e é a recusa dele que
+  // diz por que o jogo não abre (dicionário, data fora do prazo, servidor).
+  const guess = useMutation({
+    mutationFn: ({ word, requestId, date }: { word: string; requestId: string; date?: string }) =>
+      dailyWordsApi.guess(word, requestId, date),
+    onSuccess: (data, { date }) => {
+      client.setQueryData(date ? ["daily-games", "words", "previous", date] : TODAY_KEY, data);
+      if (date && date !== previousDate) return;
+      if (date !== (showPrevious ? previousDate : undefined)) return;
+      if (data.guesses.length > 0) setLastConfirmedRow(data.guesses.length - 1);
+      setDraft("");
+      requestIdRef.current = randomUUID();
+      if (data.status === "WON" || data.status === "LOST") {
+        void client.invalidateQueries({ queryKey: ["daily-games", "words", "leaderboard"] });
+        const updated = recordWordGame(data.status === "WON", data.guesses.length, data.date);
+        setStats(updated);
+        window.setTimeout(() => setStatsOpen(true), 1200);
+      }
+    },
+    onError: (error, { date }) => {
+      if (date !== (showPrevious ? previousDate : undefined)) return;
+      setLocalError(guessErrorMessage(error));
+      triggerShake(state?.guesses.length ?? 0);
+    },
+  });
+
   const submit = useCallback(() => {
-    if (!state || state.status !== "IN_PROGRESS" || guess.isPending) return;
+    if (!state || state.status === "WON" || state.status === "LOST" || guess.isPending) return;
+    // Afinar uma palavra inexistente não pode fechar a sessão da pessoa: só o primeiro palpite
+    // válido abre o desafio (o `start`), e é o palpite que o segue.
+    if (state.status === "NOT_STARTED") {
+      if (!WORD_PATTERN.test(draft)) {
+        showError("A palavra precisa ter 5 letras.");
+        return;
+      }
+      setLocalError(null);
+      start.mutate(undefined, {
+        onSuccess: () => {
+          if (!showPrevious) guess.mutate({ word: draft, requestId: requestIdRef.current });
+        },
+      });
+      return;
+    }
     if (draft.length < WORD_LENGTH) {
       showError("A palavra precisa ter 5 letras.");
       triggerShake(state.guesses.length);
@@ -160,11 +189,11 @@ export function DailyWord() {
       requestId: requestIdRef.current,
       date: showPrevious ? previousDate : undefined,
     });
-  }, [state, guess, draft, showPrevious, previousDate]);
+  }, [state, guess, start, draft, showPrevious, previousDate]);
 
   const handleKey = useCallback(
     (key: string) => {
-      if (!state || state.status !== "IN_PROGRESS" || guess.isPending) return;
+      if (!state || state.status === "WON" || state.status === "LOST" || guess.isPending) return;
       setLocalError(null);
       if (key === "ENTER") {
         submit();
@@ -192,9 +221,9 @@ export function DailyWord() {
 
   return (
     <DailyWordView
-      loading={today.isPending}
-      loadError={today.isError}
-      onRetryLoad={() => void today.refetch()}
+      loading={showPrevious ? previous.isPending : today.isPending}
+      loadError={showPrevious ? previous.isError : today.isError}
+      onRetryLoad={() => void (showPrevious ? previous.refetch() : today.refetch())}
       canTogglePrevious={previous.data?.status === "IN_PROGRESS" || showPrevious}
       showPrevious={showPrevious}
       onTogglePrevious={() => {
