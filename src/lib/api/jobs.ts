@@ -11,6 +11,9 @@ import type { JobApplicationInput } from "@/types/application/job/job-applicatio
 import type { JobInterview } from "@/types/application/job/job-interview";
 import type { ListJobsParams } from "@/types/application/job/list-jobs-params";
 import type { MyApplication } from "@/types/application/job/my-application";
+import type { SalarySurveyInput } from "@/types/application/job/salary-survey-input";
+import type { SalarySurveyReport } from "@/types/application/job/salary-survey-report";
+import type { SalarySurveyState } from "@/types/application/job/salary-survey-state";
 import type { ScheduleInterviewInput } from "@/types/application/job/schedule-interview-input";
 
 import { api, buildQuery } from "../api-client";
@@ -131,4 +134,15 @@ export const jobsApi = {
   save: (jobId: string) => api.post<StatusResponse>(`/jobs/${jobId}/saves`),
 
   removeSave: (jobId: string) => api.delete<StatusResponse>(`/jobs/${jobId}/saves`),
+
+  /** Régua contínua de cargos e salários: a própria resposta, o tamanho da régua e o relatório. */
+  salarySurvey: () => api.get<SalarySurveyState>("/jobs/salary-survey"),
+
+  answerSalarySurvey: (data: SalarySurveyInput) =>
+    api.put<SalarySurveyState>("/jobs/salary-survey", data),
+
+  salarySurveyReport: (year?: number, month?: number) =>
+    api.get<SalarySurveyReport>(
+      `/jobs/salary-survey/relatorio${year && month ? buildQuery({ ano: year, mes: month }) : ""}`,
+    ),
 };

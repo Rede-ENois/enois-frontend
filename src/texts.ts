@@ -2773,6 +2773,46 @@ export const texts = {
 
   jobs: {
     visit: "Visitar vaga",
+    /** Régua contínua de cargos e salários (#1402): questionário aberto + relatório do mês. */
+    salarySurvey: {
+      tab: "Cargos e salários",
+      title: "Régua de cargos e salários",
+      description:
+        "Quem trabalha informa o cargo, a senioridade, o salário mensal e a data de referência desse salário. A régua fica aberta sempre, e o relatório do mês mostra como os valores se distribuem por cargo e senioridade.",
+      formTitle: "Sua resposta",
+      formHint:
+        "Uma resposta por pessoa: responder de novo atualiza a anterior. Só aparece no relatório por faixas.",
+      role: "Cargo",
+      rolePlaceholder: "Ex.: Pessoa desenvolvedora backend",
+      level: "Senioridade",
+      salary: "Salário mensal (faíscas)",
+      salaryHint:
+        "O valor bruto do mês, em faíscas. O relatório mostra o mínimo, a mediana e o máximo.",
+      referenceAt: "Data de referência do salário",
+      referenceHint: "O dia em que esse salário valia — hoje, se é o salário atual.",
+      submit: "Enviar resposta",
+      update: "Atualizar resposta",
+      saved: "Resposta registrada.",
+      saveError: "Não foi possível registrar a resposta agora.",
+      answered: (role: string, level: string) => `Você respondeu: ${role} · ${level}.`,
+      total: (n: number) =>
+        n === 1 ? "1 pessoa já respondeu a régua." : `${n} pessoas já responderam a régua.`,
+      needsProfile:
+        "Responder a régua exige o perfil profissional ativo — é quem se apresenta como profissional que informa salário.",
+      loginToAnswer: "Entre na sua conta para responder a régua.",
+      reportTitle: "Relatório do mês",
+      reportPeriod: (month: number, year: number) => `${String(month).padStart(2, "0")}/${year}`,
+      reportEmpty: "Ainda não há respostas suficientes neste mês.",
+      reportHidden:
+        "Recortes com menos de três respostas não aparecem, para nenhum salário ficar identificável.",
+      reportResponses: (n: number) => (n === 1 ? "1 resposta" : `${n} respostas`),
+      reportAllLevels: "Todas as senioridades",
+      reportMin: "Mínimo",
+      reportMedian: "Mediana",
+      reportMax: "Máximo",
+      reportRole: "Cargo",
+      reportLevel: "Senioridade",
+    },
     loadingMore: "Carregando mais vagas…",
     applyByEmail: {
       resumeHint: "Currículo baixado: anexe no e-mail que acabou de abrir.",
