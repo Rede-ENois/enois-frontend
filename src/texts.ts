@@ -3667,6 +3667,8 @@ export const texts = {
       removeBody:
         "A postagem sai do ar e a denúncia é marcada como resolvida. O autor não é banido por esta ação.",
       removeDone: "Postagem removida; denúncia resolvida.",
+      adminPenalize: "Punir agora",
+      penalizeDone: "Sanção aplicada ao autor; denúncia resolvida.",
       warnDone: "Aviso enviado ao autor; a postagem foi mantida.",
       removeCompany: "Remover página empresarial",
       removeCompanyTitle: "Remover a página empresarial denunciada",
