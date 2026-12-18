@@ -3,7 +3,13 @@ import { QueryClient } from "@tanstack/react-query";
 import type { Notification } from "@/types/application/notification/notification";
 import { describe, expect, it } from "vitest";
 
-import { markReadInCache } from "./notification-read-cache";
+import {
+  holdRead,
+  markReadInCache,
+  mergeWithPendingReads,
+  pendingReadIds,
+  settleRead,
+} from "./notification-read-cache";
 
 const notification = (id: string): Notification =>
   ({ id, kind: "NEW_REACTION", read: false }) as Notification;
@@ -154,5 +160,56 @@ describe("markReadInCache", () => {
       pageParams: [null, "older"],
     });
     client.clear();
+  });
+});
+
+describe("leitura que volta na renovação (#1470)", () => {
+  /**
+   * O relato: ler a 2 logo depois da 1, e a renovação disparada pela 1 termina antes de o servidor
+   * processar a leitura da 2 — a resposta velha traz a 2 não lida e ela reaparecia na tela.
+   */
+  it("a renovação não desfaz a leitura que ainda não chegou ao servidor", () => {
+    const client = new QueryClient();
+    const list = ["notifications", "SOCIAL", "unread"];
+    client.setQueryData(list, {
+      pages: [{ items: [notification("1"), notification("2")], nextCursor: null }],
+      pageParams: [null],
+    });
+
+    markReadInCache(client, "1");
+    markReadInCache(client, "2");
+
+    // Resposta servida antes de o servidor aplicar a leitura da 2.
+    const fresh = [notification("1"), notification("2")];
+    const current = client.getQueryData<{ pages: { items: Notification[] }[] }>(list);
+    const merged = mergeWithPendingReads(fresh, current!.pages[0].items);
+
+    expect(merged.map((item) => [item.id, item.read])).toEqual([
+      ["1", true],
+      ["2", true],
+    ]);
+  });
+
+  it("quando o servidor confirma a leitura, a linha sai da janela e a resposta manda", () => {
+    settleRead("all");
+    holdRead("9");
+    expect(pendingReadIds()).toContain("9");
+
+    const confirmed = mergeWithPendingReads([{ id: "9", read: true }], []);
+
+    expect(confirmed).toEqual([{ id: "9", read: true }]);
+    expect(pendingReadIds()).not.toContain("9");
+    settleRead("all");
+  });
+
+  it("leitura desfeita (falha) não fica na janela", () => {
+    settleRead("all");
+    const client = new QueryClient();
+    const rollback = markReadInCache(client, "x");
+    expect(pendingReadIds()).toContain("x");
+
+    rollback();
+
+    expect(pendingReadIds()).not.toContain("x");
   });
 });
