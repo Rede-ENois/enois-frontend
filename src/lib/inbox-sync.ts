@@ -2,6 +2,7 @@ import type { Query, QueryClient } from "@tanstack/react-query";
 
 import type { Paged } from "@/types/lib/inbox-sync";
 
+import { mergeWithPendingReads } from "./notification-read-cache";
 import { fetchFirstPage, mergeRows } from "./query-first-page";
 
 /**
@@ -37,6 +38,10 @@ function pagedQueries(queryClient: QueryClient, queryKey: readonly unknown[]): Q
  * As páginas seguintes ficam como estão: quem rolou até o fim não perde o lugar porque chegou uma
  * mensagem, e o cursor da cauda continua sendo o que a tela carregou.
  */
+function isNotifications(queryKey: readonly unknown[]): boolean {
+  return queryKey[0] === NOTIFICATIONS_KEY;
+}
+
 async function refreshFirstPage(queryClient: QueryClient, query: Query): Promise<void> {
   const fresh = await fetchFirstPage<{ id: string }>(queryClient, query);
   if (!fresh) return;
@@ -46,7 +51,10 @@ async function refreshFirstPage(queryClient: QueryClient, query: Query): Promise
     const [first, ...older] = current.pages;
     // Campos mudados com os mesmos ids (prévia editada, leitura acesa) PRECISAM chegar:
     // comparar quantidades deixava a resposta fresca de fora justamente nesse caso.
-    const items = mergeRows(fresh.items, first.items);
+    // Avisos: a leitura que a pessoa fez depois que a renovação começou vence a resposta velha.
+    const items = isNotifications(query.queryKey)
+      ? mergeWithPendingReads(fresh.items, first.items)
+      : mergeRows(fresh.items, first.items);
     return { ...current, pages: [{ ...first, items }, ...older] };
   });
 }
