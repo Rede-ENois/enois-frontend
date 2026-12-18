@@ -205,11 +205,52 @@ describe("leitura que volta na renovação (#1470)", () => {
   it("leitura desfeita (falha) não fica na janela", () => {
     settleRead("all");
     const client = new QueryClient();
+    client.setQueryData(["notifications", "SOCIAL", "unread"], {
+      pages: [{ items: [notification("x")], nextCursor: null }],
+      pageParams: [null],
+    });
     const rollback = markReadInCache(client, "x");
     expect(pendingReadIds()).toContain("x");
 
     rollback();
 
     expect(pendingReadIds()).not.toContain("x");
+  });
+
+  it("o 'ler tudo' põe os ids lidos na janela, e não a palavra all", () => {
+    settleRead("all");
+    const client = new QueryClient();
+    const list = ["notifications", "SOCIAL", "unread"];
+    client.setQueryData(list, {
+      pages: [{ items: [notification("1"), notification("2")], nextCursor: null }],
+      pageParams: [null],
+    });
+
+    markReadInCache(client, "all");
+    expect(pendingReadIds()).not.toContain("all");
+    expect(pendingReadIds()).toEqual(expect.arrayContaining(["1", "2"]));
+
+    const fresh = [notification("1"), notification("2")];
+    const merged = mergeWithPendingReads(fresh, []);
+    expect(merged.map((item) => [item.id, item.read])).toEqual([
+      ["1", true],
+      ["2", true],
+    ]);
+    settleRead("all");
+  });
+
+  it("o 'ler tudo' que falha tira da janela os ids que ele marcou", () => {
+    settleRead("all");
+    const client = new QueryClient();
+    const list = ["notifications", "SOCIAL", "unread"];
+    client.setQueryData(list, {
+      pages: [{ items: [notification("1"), notification("2")], nextCursor: null }],
+      pageParams: [null],
+    });
+
+    const rollback = markReadInCache(client, "all");
+    rollback();
+
+    expect(pendingReadIds()).toEqual([]);
   });
 });

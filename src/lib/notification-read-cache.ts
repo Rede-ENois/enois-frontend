@@ -96,7 +96,17 @@ export function markReadInCache(queryClient: QueryClient, id: string | "all") {
     PageResponse<Notification> | InfiniteData<PageResponse<Notification>> | UnreadSummary
   >({ queryKey: ["notifications"] });
 
-  holdRead(id);
+  // Quem entrou na janela: no "ler tudo" são os ids das linhas que o cache acabou de ler, não a
+  // palavra "all" (que nunca casa com o id de uma linha).
+  const marked = new Set<string>();
+  const mark = (page: PageResponse<Notification>) => ({
+    ...page,
+    items: page.items.map((item) => {
+      if (!isTarget(item)) return item;
+      marked.add(item.id);
+      return { ...item, read: true };
+    }),
+  });
 
   queryClient.setQueriesData<
     PageResponse<Notification> | InfiniteData<PageResponse<Notification>> | UnreadSummary
@@ -107,14 +117,14 @@ export function markReadInCache(queryClient: QueryClient, id: string | "all") {
     if (isSummary(data)) {
       return id === "all" ? emptySummary() : data;
     }
-    if ("pages" in data)
-      return { ...data, pages: data.pages.map((page) => markPage(page, isTarget)) };
-    if ("items" in data) return markPage(data, isTarget);
+    if ("pages" in data) return { ...data, pages: data.pages.map(mark) };
+    if ("items" in data) return mark(data);
     return data;
   });
+  for (const markedId of marked) holdRead(markedId);
 
   return () => {
-    if (id !== "all") settleRead(id);
+    for (const markedId of marked) settleRead(markedId);
     for (const [queryKey, data] of previous) {
       if (!data) continue;
       // O resumo anterior volta na reversão também: sem isto, um "ler tudo" que falha deixaria
