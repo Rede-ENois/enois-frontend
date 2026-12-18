@@ -64,15 +64,13 @@ function pendingIds(): Set<string> {
  * que a renovação começou volta lido, porque o servidor ainda não sabia da leitura; quem vier da
  * resposta já lido confirma e sai da janela.
  */
-export function mergeWithPendingReads<T extends { id: string; read: boolean }>(
-  fresh: T[],
-  kept: T[],
-): T[] {
+export function mergeWithPendingReads<T extends { id: string }>(fresh: T[], kept: T[]): T[] {
   const pending = pendingIds();
-  for (const row of fresh) if (row.read) pendingReads.delete(row.id);
-  const readNow = (row: T) => (pending.has(row.id) ? { ...row, read: true } : row);
-  const merged = mergeRows(fresh, kept);
-  return merged.map(readNow);
+  const read = (row: T): unknown => (row as { read?: unknown }).read;
+  for (const row of fresh) if (read(row) === true) pendingReads.delete(row.id);
+  return mergeRows(fresh, kept).map((row) =>
+    pending.has(row.id) ? ({ ...row, read: true } as T) : row,
+  );
 }
 
 /** Para o teste medir a janela (e o teste limpar o estado do módulo entre casos). */
