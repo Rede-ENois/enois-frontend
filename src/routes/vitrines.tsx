@@ -52,6 +52,10 @@ export const Route = createFileRoute("/vitrines")({
  * Ela filtra sobre o que já foi carregado (título e nome de quem publicou) — o servidor pagina por
  * cursor e não tem termo —, e "Carregar mais vitrines" continua trazendo o resto do catálogo.
  *
+ * No celular o destaque sai do cartão do título (`destaque` do PageHeader): o card da própria
+ * vitrine, maior que os demais e com o compartilhar, espremia a busca lá dentro — lá ele vem logo
+ * depois, como primeiro item da lista, e o cartão fica só com o título, o resumo e a busca.
+ *
  * Cada leitura falha sozinha: se a própria falha, o aviso com tentar de novo fica no lugar dela e
  * a lista segue; se só a lista falha, a própria continua e o erro vira o estado da lista.
  */
@@ -74,6 +78,23 @@ function VitrinesPage() {
         ? { kind: "empty", searched: term.length > 0 }
         : { kind: "ready", showcases: visible };
 
+  const minhaCard = mine.isError ? (
+    <PortfolioExploreError
+      message={texts.portfolio.loadError}
+      retryLabel={texts.portfolio.retry}
+      onRetry={() => void mine.refetch()}
+    />
+  ) : mine.isPending ? (
+    <LoadingState />
+  ) : (
+    <PortfolioCard card={mine.data.card} editorHref={EDITOR_HREF} mine />
+  );
+
+  // O mesmo card aparece duas vezes no código e uma só na tela: o cabeçalho guarda a cópia dele
+  // para o cartão do título e a esconde no celular (`destaque`); a que aparece no celular é esta,
+  // como primeiro item da lista, porque dentro do cartão ele espremia a busca.
+  const minhaMobile = minhaCard;
+
   return (
     <AppContainer>
       <PageHeader
@@ -90,18 +111,9 @@ function VitrinesPage() {
             <>{texts.portfolio.editMine}</>
           </Button>
         }
+        destaque
       >
-        {mine.isError ? (
-          <PortfolioExploreError
-            message={texts.portfolio.loadError}
-            retryLabel={texts.portfolio.retry}
-            onRetry={() => void mine.refetch()}
-          />
-        ) : mine.isPending ? (
-          <LoadingState />
-        ) : (
-          <PortfolioCard card={mine.data.card} editorHref={EDITOR_HREF} mine />
-        )}
+        {minhaCard}
 
         <SearchField
           id={SEARCH_ID}
@@ -112,6 +124,8 @@ function VitrinesPage() {
           placeholder={texts.portfolio.searchPlaceholder}
         />
       </PageHeader>
+
+      {minhaMobile}
 
       {results.kind === "loading" && <LoadingState />}
 
