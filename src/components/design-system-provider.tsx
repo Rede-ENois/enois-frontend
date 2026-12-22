@@ -47,7 +47,10 @@ export function DesignSystemProvider({ children, resolveMediaUrl }: DesignSystem
   const revealSensitiveMedia = usePreferencesStore((state) => state.revealSensitiveMedia);
   return (
     <EnoisProvider
-      messages={{ wrapped: mensagensDaCasca() }}
+      messages={{
+        wrapped: mensagensDaCasca(),
+        reportDialog: { reasons: { WRONG_CATEGORY: "Não concordo com a categoria do post" } },
+      }}
       Link={RouterLink}
       resolveMediaUrl={resolveMediaUrl ?? resolveCdnUrl}
       resolveMediaOriginalUrl={withImageKitOriginal}
