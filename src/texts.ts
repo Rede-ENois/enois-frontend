@@ -2180,6 +2180,7 @@ export const texts = {
     searchEmpty: "Nenhuma vitrine carregada bate com essa busca.",
     emptyDirectory: "Ainda não há vitrines publicadas.",
     editMine: "Editar minha vitrine",
+    visitorCta: "Crie a sua vitrine",
   },
   blog: {
     readingTime: (minutes: number) => `${minutes} min de leitura estimada`,
