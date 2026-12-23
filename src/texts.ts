@@ -1329,6 +1329,9 @@ export const texts = {
         SOCIAL: "Perfil Social ativo. O menu agora mostra comunidades, grupos e eventos.",
         PROFESSIONAL: "Perfil Profissional ativo. O menu agora mostra vagas, serviços e mentoria.",
       },
+      /** Escolheu Profissional sem perfil ativo: o menu leva ao cadastro em vez de dizer "ativo" (#1411). */
+      professionalNotReady:
+        "Você escolheu a interface Profissional. Crie ou ative seu perfil profissional para usá-la por inteiro.",
       pushDenied: "Permissão de notificação negada. Libere nas configurações do navegador.",
       /** Pedido fechado sem escolha: não é negado, dá para tentar de novo. */
       pushDismissed: "O pedido de permissão ficou sem resposta. Toque em ligar de novo.",
