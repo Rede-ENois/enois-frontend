@@ -9,5 +9,6 @@ export const REPORT_REASONS = [
   "SPAM",
   "VIOLENCE",
   "COPYRIGHT",
+  "WRONG_CATEGORY",
   "OTHER",
 ] as const;
