@@ -21,6 +21,7 @@ import { logout } from "@/lib/logout";
 import { walletQueries } from "@/lib/query-options/wallet";
 import { hasSessionFlag } from "@/lib/session";
 
+import { AccountMenuProfessionalLink } from "@/components/design-system/account-menu-professional-link";
 import { ThemeSwitch } from "@/components/theme-toggle";
 
 const ACCOUNT_MENU_HREFS = {
@@ -141,6 +142,11 @@ export function AccountMenu({ profile }: AccountMenuProps) {
                 {texts.account.menu.activeIdentity[context]}
               </p>
             </div>
+          ) : corporateState === "NOT_READY" ? (
+            // Quem ainda não criou o perfil profissional (issue #1411): sem este caminho, a
+            // interface profissional — vagas, serviços, mentoria — só aparece depois que a
+            // pessoa acha a rota /profissional sozinha. Não é a alternância: é o convite.
+            <AccountMenuProfessionalLink onNavigate={() => setMenuOpen(false)} />
           ) : corporateState === "ERROR" ? (
             // A failed request is not "no professional profile": say so and let the person retry.
             <div className="flex items-center justify-between gap-2 px-2 text-[13px] text-text-subtle">

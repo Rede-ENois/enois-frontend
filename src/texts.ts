@@ -3546,6 +3546,7 @@ export const texts = {
       SPAM: "Spam",
       VIOLENCE: "Violência",
       COPYRIGHT: "Direitos autorais",
+      WRONG_CATEGORY: "Não concordo com a categoria do post",
       OTHER: "Outro",
     } as Record<string, string>,
     viewPost: "Ver publicação",
@@ -3728,6 +3729,7 @@ export const texts = {
         SPAM: "Spam",
         VIOLENCE: "Violência",
         COPYRIGHT: "Direitos autorais",
+        WRONG_CATEGORY: "Categoria errada",
         OTHER: "Outro",
       } as Record<string, string>,
       targets: {
