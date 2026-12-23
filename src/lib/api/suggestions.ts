@@ -1,3 +1,4 @@
+import type { PrefilledIssue } from "@/types/application/suggestion/prefilled-issue";
 import type { SuggestionAdminView } from "@/types/application/suggestion/suggestion-admin-view";
 import type { SuggestionInput } from "@/types/application/suggestion/suggestion-input";
 import type { SuggestionStatus } from "@/types/application/suggestion/suggestion-status";
@@ -19,6 +20,13 @@ export const suggestionsApi = {
   /** Aprova e abre a issue pública no repositório do destino. */
   approve: (id: string) =>
     api.post<SuggestionAdminView>(`/admin/suggestions/${encodeURIComponent(id)}/approve`, {}),
+
+  /**
+   * Destino privado (`SUPPORT`): aprova sem publicar pela API e devolve o link do formulário de
+   * issue nova já preenchido, para o moderador abrir com o próprio login.
+   */
+  approvePrefilled: (id: string) =>
+    api.post<PrefilledIssue>(`/admin/suggestions/${encodeURIComponent(id)}/approve-prefilled`, {}),
 
   reject: (id: string) =>
     api.post<SuggestionAdminView>(`/admin/suggestions/${encodeURIComponent(id)}/reject`, {}),

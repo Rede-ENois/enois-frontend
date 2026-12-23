@@ -45,6 +45,19 @@ export function SuggestionsSection() {
       toast(err instanceof ApiError ? err.message : texts.suggestions.admin.actionError, "error"),
   });
 
+  // Destino privado (SUPPORT): a API devolve o formulário já preenchido, que o moderador abre com
+  // o próprio login. Nunca publica pela API — o texto tem dado de acesso e não vai para repo público.
+  const prefilled = useMutation({
+    mutationFn: (id: string) => suggestionsApi.approvePrefilled(id),
+    onSuccess: (result) => {
+      toast(texts.suggestions.admin.approvePrefilledOpened, "success");
+      void queryClient.invalidateQueries({ queryKey: ["moderator", "suggestions"] });
+      window.open(result.issueUrl, "_blank", "noopener,noreferrer");
+    },
+    onError: (err) =>
+      toast(err instanceof ApiError ? err.message : texts.suggestions.admin.actionError, "error"),
+  });
+
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap gap-2">
@@ -104,16 +117,27 @@ export function SuggestionsSection() {
 
             {suggestion.status === "PENDING" && (
               <div className="flex flex-wrap gap-2 pt-1">
-                <Button
-                  size="sm"
-                  className="rounded-full"
-                  disabled={review.isPending}
-                  onClick={() => review.mutate({ id: suggestion.id, approve: true })}
-                >
-                  <Check className="h-4 w-4" />
+                {suggestion.target === "SUPPORT" ? (
+                  <Button
+                    size="sm"
+                    disabled={prefilled.isPending}
+                    onClick={() => prefilled.mutate(suggestion.id)}
+                  >
+                    <ExternalLink className="h-4 w-4" />
 
-                  <>{texts.suggestions.admin.approve}</>
-                </Button>
+                    <>{texts.suggestions.admin.approvePrefilled}</>
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    disabled={review.isPending}
+                    onClick={() => review.mutate({ id: suggestion.id, approve: true })}
+                  >
+                    <Check className="h-4 w-4" />
+
+                    <>{texts.suggestions.admin.approve}</>
+                  </Button>
+                )}
 
                 <Button
                   size="sm"

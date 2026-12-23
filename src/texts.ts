@@ -3530,6 +3530,7 @@ export const texts = {
       BACKEND: "Servidor e regras (backend)",
       FRONTEND: "Telas e navegação (frontend)",
       DESIGN_SYSTEM: "Visual e componentes (design system)",
+      SUPPORT: "Suporte ao acesso (senha, e-mail, 2FA)",
     } as Record<string, string>,
     titleLabel: "Título",
     titlePlaceholder: "Resuma a ideia em uma frase",
@@ -3560,6 +3561,10 @@ export const texts = {
       empty: "Nenhuma sugestão nesta fila.",
       error: "Não foi possível carregar as sugestões.",
       approve: "Aprovar e publicar",
+      approvePrefilled: "Abrir formulário privado",
+      approvePrefilledOpened:
+        "Sugestão aprovada. Abra o formulário já preenchido e envie a issue com o seu login.",
+      openPrefilled: "Abrir formulário",
       reject: "Rejeitar",
       approved: "Sugestão aprovada e issue aberta.",
       rejected: "Sugestão rejeitada.",
