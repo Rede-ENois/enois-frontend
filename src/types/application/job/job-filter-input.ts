@@ -1,6 +1,6 @@
 /** O que a tela de vagas tem selecionado, antes de virar parâmetro de busca. */
 export type JobFilterInput = {
-  aba: "enois" | "externas" | "salvas";
+  aba: "enois" | "externas" | "salvas" | "regua";
   query: string;
   level: string;
   location: string;

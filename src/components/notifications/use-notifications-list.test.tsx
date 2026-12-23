@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { notificationsApi } from "@/lib/api";
 import { refreshNotifications } from "@/lib/inbox-sync";
 import { litePageSize } from "@/lib/lite-mode";
-import { markReadInCache } from "@/lib/notification-read-cache";
+import { markReadInCache, settleRead } from "@/lib/notification-read-cache";
 
 import { PAGE_SIZE, useNotificationsList } from "./use-notifications-list";
 
@@ -140,6 +140,7 @@ describe("lista de avisos compartilhada", () => {
   let page: ReturnType<typeof useNotificationsList>;
 
   beforeEach(() => {
+    settleRead("all");
     mocks.list.mockReset().mockResolvedValue(PAGE);
     mocks.live.mockReset().mockReturnValue(false);
     host = document.createElement("div");
@@ -625,6 +626,55 @@ describe("lista de avisos compartilhada", () => {
     });
     await flush();
     expect(novasCursors()).toEqual(["c2"]);
+  });
+
+  it("a notificação lida não reaparece quando a renovação traz a resposta velha (#1470)", async () => {
+    // O relato: ler a 2 logo depois da 1; a renovação disparada pela 1 volta do servidor com a 2
+    // ainda não lida e ela reaparecia na tela. O servidor aqui confirma só a leitura da 1.
+    mocks.live.mockReturnValue(true);
+    const serverRead = new Set<string>();
+    vi.mocked(notificationsApi.list).mockImplementation(
+      async (_cursor, _limit, _context, filters) => {
+        if (filters?.read !== false) return { items: [], nextCursor: null };
+        return {
+          items: [
+            notice("1", serverRead.has("1"), "2026-11-02T12:00:00Z"),
+            notice("2", serverRead.has("2"), "2026-11-02T11:00:00Z"),
+          ],
+          nextCursor: null,
+        };
+      },
+    );
+    await render();
+    expect(page.items.map((item) => [item.id, item.read])).toEqual([
+      ["1", false],
+      ["2", false],
+    ]);
+
+    await act(async () => {
+      markReadInCache(client, "1");
+      markReadInCache(client, "2");
+      await refreshNotifications(client);
+    });
+    await flush();
+
+    expect(page.items.map((item) => [item.id, item.read])).toEqual([
+      ["1", true],
+      ["2", true],
+    ]);
+
+    // O servidor processa depois: a próxima renovação já traz as duas lidas e a tela segue igual.
+    serverRead.add("1");
+    serverRead.add("2");
+    await act(async () => {
+      await refreshNotifications(client);
+    });
+    await flush();
+    expect(page.items.map((item) => [item.id, item.read])).toEqual([
+      ["1", true],
+      ["2", true],
+    ]);
+    settleRead("all");
   });
 
   it("não consulta enquanto o stream entrega os avisos", async () => {

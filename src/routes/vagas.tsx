@@ -80,6 +80,7 @@ import { cn } from "@/lib/utils";
 import { AppContainer } from "@/components/app-container";
 import { CreateExternalJobDialog } from "@/components/create-external-job-dialog";
 import { SaciSpot } from "@/components/events/saci-spot";
+import { SalarySurveyTab } from "@/components/jobs/salary-survey-tab";
 
 const MAX_CARD_SKILLS = 8;
 
@@ -147,7 +148,7 @@ export function JobsListPage({
   const [skills, setSkills] = useState("");
   const [cursor, setCursor] = useState<string | null>(null);
   // As abas (pedido da Mel): Énóis primeiro, sem misturar; externas e salvas têm as suas.
-  const [aba, setAba] = useState<"enois" | "externas" | "salvas">("enois");
+  const [aba, setAba] = useState<"enois" | "externas" | "salvas" | "regua">("enois");
   // A lista que a tela mostra: as páginas já buscadas com os filtros atuais. Antes ela era um
   // espelho de `jobsData` refeito a cada render por efeito (e o preset do react-hooks reprovava o
   // `setState` ali); agora o efeito só dispara com uma resposta nova.
@@ -198,7 +199,7 @@ export function JobsListPage({
     staleTime: 60_000,
     placeholderData: (previous) => previous,
     // Na vaga (ou em "Minhas vagas") esta lista não aparece: não vale gastar a requisição.
-    enabled: !isChildRoute && aba !== "salvas",
+    enabled: !isChildRoute && aba !== "salvas" && aba !== "regua",
   });
   // A resposta é um objeto novo a cada requisição: é ela que marca a página que chegou. O efeito
   // só roda com a resposta nova (nunca a cada render), e é o lugar em que a busca pode mudar a
@@ -462,6 +463,7 @@ export function JobsListPage({
               ["enois", "Vagas do Énóis"],
               ["externas", "Plataformas externas"],
               ["salvas", "Salvas"],
+              ["regua", texts.jobs.salarySurvey.tab],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -536,6 +538,8 @@ export function JobsListPage({
 
         {aba === "salvas" ? (
           <SalvasTab />
+        ) : aba === "regua" ? (
+          <SalarySurveyTab authenticated={authenticated} />
         ) : (
           <>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
