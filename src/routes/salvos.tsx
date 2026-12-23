@@ -2,13 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 
 import { texts } from "@/texts";
-import { EmptyState, PageHeader } from "@rede-enois/design-system/ui";
+import { EmptyState, LoadingState, PageHeader } from "@rede-enois/design-system/ui";
 import { ArrowLeft, Bookmark } from "lucide-react";
 
 import { savedPostsQueryOptions } from "@/lib/feed/saved-posts";
 import { requireAuth } from "@/lib/require-auth";
 
 import { AppContainer } from "@/components/app-container";
+import { ListLoadError } from "@/components/list-load-error";
 import { PostCard } from "@/components/post-card";
 
 export const Route = createFileRoute("/salvos")({
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/salvos")({
 });
 
 function SavedPosts() {
-  const { data: savedData } = useQuery(savedPostsQueryOptions());
+  const { data: savedData, isPending, isError, refetch } = useQuery(savedPostsQueryOptions());
 
   const savedPosts = savedData?.items ?? [];
 
@@ -40,9 +41,20 @@ function SavedPosts() {
           description={texts.saved.count(savedPosts.length)}
         />
 
-        {savedPosts.length === 0 ? (
+        {isPending ? (
+          <LoadingState />
+        ) : savedPosts.length === 0 ? (
           <div className="surface-card">
-            <EmptyState icon={Bookmark} title={texts.saved.empty} />
+            {isError ? (
+              // Lista que falhou não é lista vazia: "nenhum salvo" mentiria (§7).
+              <ListLoadError
+                message={texts.saved.loadError}
+                retryLabel={texts.saved.retry}
+                onRetry={() => void refetch()}
+              />
+            ) : (
+              <EmptyState icon={Bookmark} title={texts.saved.empty} />
+            )}
           </div>
         ) : (
           <div className="space-y-4">

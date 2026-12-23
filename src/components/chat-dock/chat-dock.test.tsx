@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   context: "SOCIAL" as "SOCIAL" | "PROFESSIONAL",
   unread: { SOCIAL: 0, PROFESSIONAL: 1 } as Record<string, number>,
   keys: true,
+  failInbox: false,
 }));
 
 vi.mock("@/lib/interface-context", () => ({ useInterfaceContext: () => mocks.context }));
@@ -23,7 +24,10 @@ vi.mock("@/lib/e2e/key-manager", () => ({ isE2eReady: () => Promise.resolve(mock
 vi.mock("@/lib/api", () => ({
   authApi: { me: () => Promise.resolve({ hasPassword: true }) },
   messagesApi: {
-    listConversations: () => Promise.resolve({ items: [], nextCursor: null }),
+    listConversations: () =>
+      mocks.failInbox
+        ? Promise.reject(new Error("sem rede"))
+        : Promise.resolve({ items: [], nextCursor: null }),
     unreadCount: (context: string) => Promise.resolve({ count: mocks.unread[context] }),
     markAsRead: vi.fn(),
   },
@@ -59,6 +63,7 @@ describe("dock de mensagens", () => {
     mocks.context = "SOCIAL";
     mocks.unread = { SOCIAL: 0, PROFESSIONAL: 1 };
     mocks.keys = true;
+    mocks.failInbox = false;
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     host = document.createElement("div");
     document.body.appendChild(host);
@@ -104,6 +109,17 @@ describe("dock de mensagens", () => {
     expect(host.textContent).toContain("Configure as chaves");
     expect(host.textContent).not.toContain("Nenhuma conversa ainda.");
     expect(dock()?.getAttribute("data-label")).toBe("Social");
+  });
+
+  it("caixa que não carregou oferece tentar de novo, não diz que não há conversas", async () => {
+    mocks.failInbox = true;
+    await render();
+
+    expect(host.textContent).toContain("A conexão falhou, não a caixa de entrada");
+    expect(host.textContent).not.toContain("Nenhuma conversa ainda.");
+    expect(
+      [...host.querySelectorAll("button")].some((b) => b.textContent === "Tentar de novo"),
+    ).toBe(true);
   });
 
   it("mensagem nova na mesma interface abre o dock", async () => {

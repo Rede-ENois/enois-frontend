@@ -1687,6 +1687,8 @@ export const texts = {
     refreshing: "Atualizando publicações…",
     loadingMore: "Carregando mais publicações…",
     endOfFeed: "Você viu tudo por enquanto.",
+    loadError: "Não foi possível carregar as publicações. A conexão falhou, não o feed.",
+    retry: "Tentar de novo",
     loadMore: "Carregar mais",
     scrollToTop: "Voltar ao topo",
     newPosts: "Novos posts",
@@ -2549,6 +2551,8 @@ export const texts = {
     topicsLabel: "Categorias",
     searchPlaceholder: "Pesquisar comunidades",
     empty: "Nenhuma comunidade encontrada.",
+    loadError: "Não foi possível carregar as comunidades.",
+    retry: "Tentar de novo",
     createCommunity: "Criar comunidade",
     created: "Comunidade criada.",
     joined: "Você entrou na comunidade.",
@@ -3365,6 +3369,10 @@ export const texts = {
     noContact: "Nenhum contato encontrado",
     searchConversations: "Buscar conversas",
     noConversations: "Nenhuma conversa ainda",
+    // Dock: falha de leitura não pode se vestir de caixa de entrada vazia.
+    dockLoadError:
+      "Não foi possível carregar as conversas. A conexão falhou, não a caixa de entrada.",
+    dockRetry: "Tentar de novo",
     noArchived: 'Nada arquivado. O que você apagar "para mim" aparece aqui.',
     restoreSelected: (count: number) => `Restaurar ${count}`,
     restored: "Conversas de volta na caixa de entrada.",
@@ -4691,6 +4699,8 @@ export const texts = {
     back: "Voltar",
     backToCommunity: "Voltar para a comunidade",
     notFound: "Publicação não encontrada.",
+    loadError: "Não foi possível carregar a publicação.",
+    retry: "Tentar de novo",
   },
 
   notificationPreferences: {
@@ -4722,6 +4732,8 @@ export const texts = {
     seoTitle: "Posts salvos · Énóis",
     back: "Voltar",
     title: "Posts salvos",
+    loadError: "Não foi possível carregar seus posts salvos.",
+    retry: "Tentar de novo",
     count: (count: number) =>
       `${count} post${count === 1 ? "" : "s"} salvo${count === 1 ? "" : "s"}`,
     empty: "Nenhum post salvo ainda. Salve posts para encontrá-los facilmente depois.",
