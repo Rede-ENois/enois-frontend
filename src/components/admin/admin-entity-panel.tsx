@@ -99,20 +99,22 @@ export function AdminEntityPanel({
   return (
     <AdminEntityPanelLayout
       actions={
-        /* O DS ganha `transfer`/`onTransfer` no PR #543 (ainda não promovido): até o bump, o cast
-           evita o erro de prop desconhecida sem mudar o contrato do componente. */
         <AdminEntityActionsSection
-          {...({
-            transfer: ownerInactive
+          transfer={
+            ownerInactive
               ? { label: labels.transfer.action, hint: labels.transfer.hint }
-              : undefined,
-            onTransfer: ownerInactive
+              : undefined
+          }
+          /* A seção do DS fecha o diálogo de confirmação dela quando `onTransfer` resolve `true`.
+             Aqui o botão só abre o diálogo de escolha do novo dono: a confirmação será feita lá. */
+          onTransfer={
+            ownerInactive
               ? async () => {
                   setTransferOpen(true);
                   return false;
                 }
-              : undefined,
-          } as Record<string, unknown>)}
+              : undefined
+          }
           kind={kind}
           entityName={entityName}
           title={labels.title}

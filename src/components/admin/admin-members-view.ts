@@ -1,5 +1,5 @@
 import type { AdminMemberPage } from "@/types/application/admin-entity/admin-member-page";
-import type { AdminMemberRowWithLogin } from "@/types/application/admin-entity/admin-member-row-with-login";
+import type { AdminMemberRowData } from "@rede-enois/design-system/domain";
 
 import { dataHora } from "@/lib/date/format";
 
@@ -12,7 +12,7 @@ import { dataHora } from "@/lib/date/format";
 export function adminMemberRows(
   page: AdminMemberPage | undefined,
   roles: Record<string, string>,
-): AdminMemberRowWithLogin[] {
+): AdminMemberRowData[] {
   return (page?.items ?? []).map((row) => ({
     userId: row.userId,
     username: row.username,
