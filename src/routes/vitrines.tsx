@@ -21,6 +21,7 @@ import { requireAuth } from "@/lib/require-auth";
 import { ogMetas } from "@/lib/seo";
 
 import { AppContainer } from "@/components/app-container";
+import { OwnVitrineMobile } from "@/components/design-system/own-vitrine-mobile";
 
 const EDITOR_HREF = "/portfolio/editar";
 const SEARCH_ID = "vitrines-busca";
@@ -52,6 +53,10 @@ export const Route = createFileRoute("/vitrines")({
  * Ela filtra sobre o que já foi carregado (título e nome de quem publicou) — o servidor pagina por
  * cursor e não tem termo —, e "Carregar mais vitrines" continua trazendo o resto do catálogo.
  *
+ * No celular o card da própria vitrine sai do cartão do título (`destaque` do PageHeader esconde
+ * o conteúdo extra abaixo de `md`): lá ele aparece como primeiro item da lista
+ * (`OwnVitrineMobile`), e a busca fica fora do cabeçalho, visível nos dois tamanhos.
+ *
  * Cada leitura falha sozinha: se a própria falha, o aviso com tentar de novo fica no lugar dela e
  * a lista segue; se só a lista falha, a própria continua e o erro vira o estado da lista.
  */
@@ -74,6 +79,18 @@ function VitrinesPage() {
         ? { kind: "empty", searched: term.length > 0 }
         : { kind: "ready", showcases: visible };
 
+  const minha = mine.isError ? (
+    <PortfolioExploreError
+      message={texts.portfolio.loadError}
+      retryLabel={texts.portfolio.retry}
+      onRetry={() => void mine.refetch()}
+    />
+  ) : mine.isPending ? (
+    <LoadingState />
+  ) : (
+    <PortfolioCard card={mine.data.card} editorHref={EDITOR_HREF} mine />
+  );
+
   return (
     <AppContainer>
       <PageHeader
@@ -90,28 +107,21 @@ function VitrinesPage() {
             <>{texts.portfolio.editMine}</>
           </Button>
         }
+        destaque
       >
-        {mine.isError ? (
-          <PortfolioExploreError
-            message={texts.portfolio.loadError}
-            retryLabel={texts.portfolio.retry}
-            onRetry={() => void mine.refetch()}
-          />
-        ) : mine.isPending ? (
-          <LoadingState />
-        ) : (
-          <PortfolioCard card={mine.data.card} editorHref={EDITOR_HREF} mine />
-        )}
-
-        <SearchField
-          id={SEARCH_ID}
-          value={query}
-          onChange={(value) =>
-            void navigate({ search: { q: value.trim() ? value : undefined }, replace: true })
-          }
-          placeholder={texts.portfolio.searchPlaceholder}
-        />
+        {minha}
       </PageHeader>
+
+      <SearchField
+        id={SEARCH_ID}
+        value={query}
+        onChange={(value) =>
+          void navigate({ search: { q: value.trim() ? value : undefined }, replace: true })
+        }
+        placeholder={texts.portfolio.searchPlaceholder}
+      />
+
+      <OwnVitrineMobile>{minha}</OwnVitrineMobile>
 
       {results.kind === "loading" && <LoadingState />}
 
