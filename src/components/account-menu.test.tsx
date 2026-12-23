@@ -33,6 +33,20 @@ vi.mock("@/components/theme-toggle", () => ({ ThemeSwitch: () => <span>tema</spa
 vi.mock("@/lib/logout", () => ({ logout: vi.fn() }));
 vi.mock("@rede-enois/design-system/ui", () => ({
   useToast: () => ({ toast: mocks.toast }),
+  AppLink: ({
+    href,
+    onClick,
+    children,
+    ...props
+  }: {
+    href: string;
+    onClick?: () => void;
+    children?: React.ReactNode;
+  }) => (
+    <a href={href} onClick={onClick} {...props}>
+      {children}
+    </a>
+  ),
 }));
 
 // The DS menu is replaced by a probe: under test is the contract the app feeds into it.
@@ -208,6 +222,14 @@ describe("menu da conta", () => {
 
     expect(botao("Profissional")).toBeUndefined();
     expect(host.textContent).not.toContain(texts.account.menu.identityLoadError);
+  });
+
+  it("sem perfil profissional oferece o caminho para criar a conta profissional (#1411)", async () => {
+    await montar();
+
+    expect(host.querySelector('a[href="/profissional"]')?.textContent).toContain(
+      texts.navigation.items.professionalProfile,
+    );
   });
 
   it("quando a consulta do perfil profissional falha avisa e deixa tentar de novo", async () => {
