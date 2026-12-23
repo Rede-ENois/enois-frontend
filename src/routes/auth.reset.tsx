@@ -183,7 +183,7 @@ function ResetPassword() {
 
               <p className="mt-1 text-sm text-muted-foreground">{texts.auth.reset.description}</p>
 
-              <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
+              <form method="post" onSubmit={submit} className="mt-6 space-y-4" noValidate>
                 <div className="space-y-1.5">
                   <Label className="text-sm font-medium">{texts.auth.fields.newPassword}</Label>
 
