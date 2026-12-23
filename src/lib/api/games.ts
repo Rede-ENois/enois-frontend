@@ -4,6 +4,7 @@ import type { GameAnalytics } from "@/types/application/games/game-analytics";
 import type { GameCatalogQuery } from "@/types/application/games/game-catalog-query";
 import type { GameComment } from "@/types/application/games/game-comment";
 import type { GameComments } from "@/types/application/games/game-comments";
+import type { GameLinkedItem } from "@/types/application/games/game-linked-item";
 import type { GamePage } from "@/types/application/games/game-page";
 import type { GameRatingSummary } from "@/types/application/games/game-rating-summary";
 import type { GameReview } from "@/types/application/games/game-review";
@@ -164,6 +165,21 @@ export const gamesApi = {
   /** Impulsiona o PRÓPRIO jogo: 5 faíscas por 7 dias no topo do catálogo (G2). */
   boost: (gameId: string) =>
     api.post<{ id: string; boosted: boolean }>(`/games/${encodeURIComponent(gameId)}/boost`, {}),
+  /**
+   * Vínculo do progresso do jogo à conta (#514): aceitar o `enois:link` (consentimento) e
+   * desfazer. O vínculo é o que libera identidade e PUT de progresso.
+   */
+  link: (gameId: string) =>
+    api.put<{ gameId: string; vinculado: boolean }>(
+      `/games/${encodeURIComponent(gameId)}/vinculo`,
+      {},
+    ),
+  unlink: (gameId: string) =>
+    api.delete<{ gameId: string; vinculado: boolean }>(
+      `/games/${encodeURIComponent(gameId)}/vinculo`,
+    ),
+  /** Jogos com o progresso vinculado à conta, do mais recente para o mais antigo. */
+  linked: () => api.get<GameLinkedItem[]>("/games/vinculados"),
   /** Identidade DO JOGO: token opaco (15 min, uso único) + pseudônimo — nunca a sessão. */
   identity: (gameId: string) =>
     api.post<{ token: string; expiresAt: string; playerRef: string }>(

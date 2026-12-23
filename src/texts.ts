@@ -1242,6 +1242,19 @@ export const texts = {
     },
   },
   account: {
+    linkedGames: {
+      seoTitle: "Jogos vinculados · Énóis",
+      back: "Conta e segurança",
+      title: "Jogos vinculados",
+      description:
+        "Jogos que guardam o seu progresso na sua conta do Énóis. Desvincular apaga o progresso guardado aqui e o jogo deixa de reconhecer você.",
+      empty: "Você ainda não vinculou o progresso de nenhum jogo.",
+      loadError: "Não foi possível carregar os jogos vinculados agora.",
+      retry: "Tentar de novo",
+      open: (title: string) => `Abrir ${title}`,
+      unlinkConfirm: (title: string) =>
+        `Desvincular ${title}? O progresso guardado na sua conta será apagado.`,
+    },
     identity: {
       saved: "Identidade salva.",
       badgesFull: "Você já tem 5 emblemas.",
@@ -2497,6 +2510,16 @@ export const texts = {
       commentError: "Não foi possível publicar o comentário.",
       commentLogin: "Entre para comentar.",
       commentDelete: "Apagar",
+      link: {
+        done: "Progresso vinculado à sua conta.",
+        error: "Não foi possível vincular o progresso agora. O jogo continua sem o vínculo.",
+      },
+      linkedGames: {
+        unlinking: "Desvinculando…",
+        unlink: (title: string) => `Desvincular ${title}`,
+        unlinked: "Jogo desvinculado. O progresso guardado aqui foi apagado.",
+        unlinkError: "Não foi possível desvincular agora. Tente de novo.",
+      },
     },
   },
 
