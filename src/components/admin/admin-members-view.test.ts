@@ -18,6 +18,7 @@ const page: AdminMemberPage = {
       avatar: null,
       role: "OWNER",
       joinedAt: "2026-10-18T13:00:00Z",
+      lastLoginAt: "2026-12-20T09:30:00Z",
     },
     {
       userId: "u2",
@@ -26,6 +27,7 @@ const page: AdminMemberPage = {
       avatar: "/media/a.png",
       role: "MEMBER",
       joinedAt: null as unknown as string,
+      lastLoginAt: null,
     },
     {
       userId: "u3",
@@ -57,8 +59,13 @@ describe("adminMemberRows", () => {
       avatar: null,
       roleLabel: "Dono",
       joinedAtLabel: expect.stringContaining("2026"),
+      lastLoginLabel: expect.stringContaining("2026"),
     });
     expect(rows[1].joinedAtLabel).toBe("");
+  });
+
+  it("leaves the last login empty for a member who never signed in", () => {
+    expect(adminMemberRows(page, groupRoles)[1].lastLoginLabel).toBeNull();
   });
 
   it("keeps an unknown role visible instead of hiding the member", () => {
