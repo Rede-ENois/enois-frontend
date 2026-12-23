@@ -5,6 +5,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { useAppShellStore } from "@/stores/app-shell.store";
 import { texts } from "@/texts";
+import type { Profile } from "@/types/application/profile/profile";
 import type { InboxTab } from "@/types/routes/messages/inbox-tab";
 import { ConversationListSkeletons, UserAvatar } from "@rede-enois/design-system/domain";
 import {
@@ -25,7 +26,9 @@ import { isE2eReady } from "@/lib/e2e/key-manager";
 import { useInterfaceContext, writeStoredContext } from "@/lib/interface-context";
 import { litePageSize } from "@/lib/lite-mode";
 import { useInboxPollInterval } from "@/lib/message-stream";
+import { conversationMatchesQuery } from "@/lib/messages/conversation-search";
 import { usePullToRefresh } from "@/lib/pull-to-refresh";
+import { profileQueries } from "@/lib/query-options/profiles";
 import { requireAuth } from "@/lib/require-auth";
 import { useLiteMode } from "@/lib/use-lite-mode";
 import { cn } from "@/lib/utils";
@@ -80,6 +83,7 @@ function Mensagens() {
   const { toast } = useToast();
   const [activeId, setActiveId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [buscaConversas, setBuscaConversas] = useState("");
   const [showSearch, setShowSearch] = useState(false);
   const [showGroup, setShowGroup] = useState(false);
   // Cada interface tem a sua caixa: a social é de pessoas e grupos; a profissional separa
@@ -89,7 +93,11 @@ function Mensagens() {
   const professional = context === "PROFESSIONAL";
   const inboxTabs = professional ? PROFESSIONAL_TABS : SOCIAL_TABS;
   const [inboxTab, setInboxTab] = useState<InboxTab>("all");
-  useEffect(() => setInboxTab("all"), [context]);
+  // Cada caixa é um mundo: ao trocar de interface, a aba volta para "todas" e a busca não carry-over.
+  useEffect(() => {
+    setInboxTab("all");
+    setBuscaConversas("");
+  }, [context]);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -134,9 +142,15 @@ function Mensagens() {
     (a, b) => (b.time ? Date.parse(b.time) : 0) - (a.time ? Date.parse(a.time) : 0),
   );
   // Arquivadas não separa por tipo: é a lista de quem foi apagado "para mim", e ali a pessoa quer
-  // reencontrar o que sumiu, não filtrar.
+  // reencontrar o que sumiu, não filtrar. Com a busca de conversas ativa, o filtro de aba é
+  // suspenso (a pessoa procura em toda a caixa atual, não só nesta aba).
+  const nameOf = (id: string) =>
+    queryClient.getQueryData<Profile>(profileQueries.byId(id).queryKey)?.name;
+  const busca = buscaConversas.trim();
   const visibleConversations = conversations.filter(
-    (c) => inboxTab === "all" || inboxTab === "archived" || c.kind === TAB_KIND[inboxTab],
+    (c) =>
+      (busca || inboxTab === "all" || inboxTab === "archived" || c.kind === TAB_KIND[inboxTab]) &&
+      conversationMatchesQuery(c, busca, nameOf, currentUserId),
   );
   // A conversa aberta por link (notificação, perfil) pode não estar na primeira página nem nesta
   // caixa: ela é buscada direto, e a interface vai para a caixa a que a conversa pertence.
@@ -374,6 +388,8 @@ function Mensagens() {
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   aria-label={texts.messages.searchConversations}
+                  value={buscaConversas}
+                  onChange={(e) => setBuscaConversas(e.target.value)}
                   placeholder={texts.messages.searchConversations}
                   className="h-9 rounded-full bg-muted pl-9"
                 />
@@ -475,9 +491,11 @@ function Mensagens() {
               </li>
             ) : visibleConversations.length === 0 ? (
               <li className="p-4 text-center text-sm text-muted-foreground">
-                {inboxTab === "archived"
-                  ? texts.messages.noArchived
-                  : texts.messages.noConversations}
+                {busca
+                  ? texts.messages.noConversationMatch
+                  : inboxTab === "archived"
+                    ? texts.messages.noArchived
+                    : texts.messages.noConversations}
               </li>
             ) : (
               visibleConversations.map((c) => (
