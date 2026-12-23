@@ -112,8 +112,9 @@ export function EnvioDeFigurinha({
   // A checagem não pode tomar a tela antes de responder (L-P2 da revisão de 23/12): enquanto voa,
   // o formulário aparece e só o botão de enviar espera, com a dica "verificando". O aviso
   // substitui o formulário apenas quando a resposta chegou — negando, ou quando a consulta
-  // falhou, caso em que o botão "recarregar" é o caminho honesto.
-  const permissaoResolvida = !logado || !consultaDaPermissao.isPending;
+  // falhou (isPending já saiu de cena; o erro é `!permissao.pode` com `reputacaoMinima` 0), caso
+  // em que o botão "recarregar" é o caminho honesto.
+  const checando = logado && consultaDaPermissao.isPending;
 
   // A URL do recorte vive enquanto ele está aberto; trocar ou fechar solta o objeto.
   useEffect(() => {
@@ -182,14 +183,14 @@ export function EnvioDeFigurinha({
           acao: texts.figurinhas.envio.escolherOutra,
           onAcao: () => setImagem(null),
         }
-      : permissaoResolvida && !permissao.pode
+      : !checando && !permissao.pode
         ? {
             titulo: texts.figurinhas.envio.envioSemReputacao,
             // Sem a resposta do servidor não há número para mostrar: "Você tem 0" seria mentira.
             texto:
               permissao.reputacaoMinima > 0
                 ? `${motivoDoEnvio(permissao)} ${texts.figurinhas.envio.reputacaoAjuda}`
-                : texts.figurinhas.envio.reputacaoVerificando,
+                : texts.figurinhas.envio.reputacaoIndisponivel,
             acao:
               permissao.reputacaoMinima > 0
                 ? texts.figurinhas.envio.diretrizes
@@ -216,9 +217,7 @@ export function EnvioDeFigurinha({
         onArquivo={(escolhido) => void escolher(escolhido)}
         arquivoReset={seletor}
         enviando={enviando}
-        podeEnviar={
-          !!imagem && CODIGO_COMUNIDADE.test(codigoLimpo) && !!nome.trim() && permissaoResolvida
-        }
+        podeEnviar={!!imagem && CODIGO_COMUNIDADE.test(codigoLimpo) && !!nome.trim() && !checando}
         onEnviar={() => void enviar()}
         erro={erro}
         avisoArquivo={
@@ -239,10 +238,9 @@ export function EnvioDeFigurinha({
           codigoReservado: texts.figurinhas.envio.codigoReservado,
           nome: texts.figurinhas.envio.nome,
           nomeAjuda: texts.figurinhas.envio.nomeAjuda,
-          dica:
-            logado && !permissaoResolvida
-              ? texts.figurinhas.envio.reputacaoVerificando
-              : texts.figurinhas.envio.dica,
+          dica: checando
+            ? texts.figurinhas.envio.reputacaoVerificando
+            : texts.figurinhas.envio.dica,
           enviar: texts.figurinhas.envio.enviar,
           enviando: texts.figurinhas.envio.enviando,
           diretrizes: texts.figurinhas.envio.diretrizes,
