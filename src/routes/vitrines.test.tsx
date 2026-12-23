@@ -7,6 +7,7 @@ import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api-client";
+import { SESSION_FLAG_KEY } from "@/lib/session-key";
 
 /**
  * A lista de vitrines: a própria em destaque com o editor, as outras publicadas, a busca (que mora
@@ -90,6 +91,8 @@ describe("lista de vitrines", () => {
 
   beforeEach(() => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    localStorage.clear();
+    localStorage.setItem(SESSION_FLAG_KEY, "1");
     mocks.me.mockReset();
     mocks.byUsername.mockReset();
     mocks.list.mockReset();
@@ -180,14 +183,44 @@ describe("lista de vitrines", () => {
     expect(mocks.navigate).toHaveBeenCalledWith({ search: { q: "ceramica" }, replace: true });
   });
 
-  it("com o termo no endereço, só as vitrines que batem aparecem", async () => {
+  it("com o termo no endereço, só as vitrines que batem aparecem — inclusive a própria", async () => {
     mocks.search = { q: "kotlin" };
     await render();
 
     expect(document.body.textContent).toContain("Backend em Kotlin");
     expect(document.body.textContent).not.toContain("Ilustração e cerâmica");
-    // A própria continua em destaque, fora da busca: a lista é das outras.
+    // "Interfaces" não bate com "kotlin": a própria sai de cena — a busca não pode dizer
+    // "nenhuma encontrada" com o cartão dela na tela.
+    expect(document.body.textContent).not.toContain("Sua vitrine");
+  });
+
+  it("termo que bate com a própria vitrine mantém o cartão dela", async () => {
+    mocks.search = { q: "interfaces" };
+    await render();
+
     expect(document.body.textContent).toContain("Sua vitrine");
+    expect(document.body.textContent).not.toContain("Nenhuma vitrine carregada bate");
+  });
+
+  it("visitante abre o diretório, busca, e não vê nada da própria vitrine", async () => {
+    localStorage.removeItem(SESSION_FLAG_KEY);
+    mocks.search = { q: "kotlin" };
+    await render();
+
+    expect(document.body.textContent).toContain("Backend em Kotlin");
+    expect(document.body.textContent).not.toContain("Sua vitrine");
+    expect(document.body.textContent).not.toContain("Editar minha vitrine");
+    expect(document.body.textContent).toContain("Crie a sua vitrine");
+    // Sem sessão, a leitura da própria nem é tentada: nada de 401 em série no /api/me.
+    expect(mocks.me).not.toHaveBeenCalled();
+  });
+
+  it("catálogo vazio sem termo diz que ainda não há vitrines, não silencia", async () => {
+    localStorage.removeItem(SESSION_FLAG_KEY);
+    mocks.list.mockResolvedValue({ items: [], nextCursor: null });
+    await render();
+
+    expect(document.body.textContent).toContain("Ainda não há vitrines publicadas.");
   });
 
   it("termo sem resultado, com vitrines carregadas, explica que a busca é entre as carregadas", async () => {

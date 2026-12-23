@@ -17,8 +17,8 @@ import { showcaseTeaserOf } from "@/lib/portfolio/portfolio-teaser";
 import { useMyPortfolioEntry } from "@/lib/portfolio/use-my-portfolio-entry";
 import { useShowcaseCatalog } from "@/lib/portfolio/use-showcase-catalog";
 import { filterVitrines } from "@/lib/portfolio/vitrine-search";
-import { requireAuth } from "@/lib/require-auth";
 import { ogMetas } from "@/lib/seo";
+import { hasSessionFlag } from "@/lib/session";
 
 import { AppContainer } from "@/components/app-container";
 import { OwnVitrineMobile } from "@/components/design-system/own-vitrine-mobile";
@@ -32,7 +32,9 @@ const searchSchema = z.object({
 });
 
 export const Route = createFileRoute("/vitrines")({
-  beforeLoad: requireAuth,
+  // Diretório público: `GET /api/portfolio` responde 200 sem sessão, e o guard aqui derrubava o
+  // visitante para o login no primeiro caractere da busca (P0 da revisão de 23/12). A parte
+  // privada — o bloco "minha vitrine" e o botão do editor — é decidida no componente.
   validateSearch: searchSchema,
   head: () => ({
     meta: [
@@ -45,13 +47,18 @@ export const Route = createFileRoute("/vitrines")({
 });
 
 /**
- * A lista de vitrines: o que o Explorar mostrava como grade solta mora aqui, atrás da sala
- * "Vitrines" do hub. A própria vitrine fica em destaque com o editor no botão do cabeçalho;
- * abaixo, as demais publicadas, filtradas pela busca e paginadas pelo cursor do servidor.
+ * A lista de vitrines: o catálogo publicado pela rede, filtrado pela busca e paginado pelo cursor
+ * do servidor. O diretório é **público** — a API de vitrines responde 200 sem sessão; o bloco
+ * "minha vitrine" e o botão do editor só existem para quem tem sessão (era `requireAuth` aqui, e o
+ * visitante caía no login ao digitar o primeiro caractere).
  *
  * A busca mora no endereço (`?q=`): voltar para a lista devolve o termo e o link pode ser mandado.
  * Ela filtra sobre o que já foi carregado (título e nome de quem publicou) — o servidor pagina por
  * cursor e não tem termo —, e "Carregar mais vitrines" continua trazendo o resto do catálogo.
+ * Com termo, a própria vitrine obedece à mesma regra que as outras: sem match, sai de cena — nada
+ * de "nenhuma encontrada" com o cartão dela na tela. Enquanto a própria vitrine ainda está em
+ * leitura (logado), a grade espera: sem saber o username a excluir, o cartão aparecería duas vezes
+ * e depois mudaria de lugar (o flash da revisão).
  *
  * No celular o card da própria vitrine sai do cartão do título (`destaque` do PageHeader esconde
  * o conteúdo extra abaixo de `md`): lá ele aparece como primeiro item da lista
@@ -63,23 +70,30 @@ export const Route = createFileRoute("/vitrines")({
 function VitrinesPage() {
   const navigate = Route.useNavigate();
   const query = Route.useSearch().q ?? "";
-  const mine = useMyPortfolioEntry();
+  const temSessao = hasSessionFlag();
+  const mine = useMyPortfolioEntry(temSessao);
   const catalog = useShowcaseCatalog();
   const ownUsername = mine.data?.kind === "published" ? mine.data.card.username : undefined;
 
   const term = query.trim();
   const others = catalog.showcases.filter((showcase) => showcase.username !== ownUsername);
   const visible = filterVitrines(others, term);
+  const minhaNoTermo =
+    mine.data?.kind === "published" && filterVitrines([mine.data.card], term).length > 0;
+  // O que a grade e o empty state precisam saber: existe um cartão da própria em cena agora?
+  const minhaVisivel = temSessao && !!mine.data && (term.length === 0 || minhaNoTermo);
 
   const results: VitrineResultsState = catalog.isPending
     ? { kind: "loading" }
     : catalog.isError && catalog.showcases.length === 0
       ? { kind: "error", onRetry: () => void catalog.refetch() }
-      : term.length > 0 && visible.length === 0
-        ? { kind: "empty", searched: term.length > 0 }
-        : { kind: "ready", showcases: visible };
+      : temSessao && mine.isPending
+        ? { kind: "loading" }
+        : visible.length === 0 && !minhaVisivel
+          ? { kind: "empty", searched: term.length > 0 }
+          : { kind: "ready", showcases: visible };
 
-  const minha = mine.isError ? (
+  const minha = !temSessao ? null : mine.isError ? (
     <PortfolioExploreError
       message={texts.portfolio.loadError}
       retryLabel={texts.portfolio.retry}
@@ -87,7 +101,7 @@ function VitrinesPage() {
     />
   ) : mine.isPending ? (
     <LoadingState />
-  ) : (
+  ) : !mine.data ? null : term.length > 0 && !minhaNoTermo ? null : (
     <PortfolioCard card={mine.data.card} editorHref={EDITOR_HREF} mine />
   );
 
@@ -98,14 +112,19 @@ function VitrinesPage() {
         title={texts.portfolio.directoryTitle}
         description={texts.portfolio.directoryDescription}
         actions={
-          <Button
-            size="sm"
-            onClick={() => {
-              window.location.assign(EDITOR_HREF);
-            }}
-          >
-            <>{texts.portfolio.editMine}</>
-          </Button>
+          temSessao ? (
+            <Button size="sm" onClick={() => void navigate({ to: EDITOR_HREF })}>
+              <>{texts.portfolio.editMine}</>
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void navigate({ to: "/entrar", search: { tab: "signup" } })}
+            >
+              <>{texts.portfolio.visitorCta}</>
+            </Button>
+          )
         }
         destaque
       >
