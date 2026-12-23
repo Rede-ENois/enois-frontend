@@ -15,6 +15,7 @@ import {
 import { adminEntitiesApi } from "@/lib/api/admin-entities";
 
 import { adminMemberRows } from "./admin-members-view";
+import { AdminTransferOwnerDialog } from "./admin-transfer-owner-dialog";
 
 const PAGE_SIZE = 25;
 
@@ -43,8 +44,21 @@ export function AdminEntityPanel({
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [membersOpen, setMembersOpen] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
 
   const labels = kind === "community" ? texts.communities.admin : texts.groups.admin;
+  // O overview diz se o dono está sem login há mais de 7 dias (backend #1392). Sem essa confirmação
+  // a ação de passar a administração nem aparece: o backend recusaria com 409 OWNER_ACTIVE.
+  const overview = useQuery({
+    queryKey: ["admin-entity-overview", kind, entityId],
+    queryFn: () =>
+      kind === "community"
+        ? adminEntitiesApi.community(entityId)
+        : adminEntitiesApi.group(entityId),
+    retry: false,
+  });
+  const ownerInactive = Boolean(overview.data?.ownerInactive);
+  const ownerId = overview.data?.ownerId ?? "";
   // Só o grupo tem "encerrar": a comunidade não tem esse desfecho, e o tipo de `labels` é a união
   // dos dois — sem a guarda, a chave que só existe em um deles some no TypeScript.
   const closeError =
@@ -85,7 +99,20 @@ export function AdminEntityPanel({
   return (
     <AdminEntityPanelLayout
       actions={
+        /* O DS ganha `transfer`/`onTransfer` no PR #543 (ainda não promovido): até o bump, o cast
+           evita o erro de prop desconhecida sem mudar o contrato do componente. */
         <AdminEntityActionsSection
+          {...({
+            transfer: ownerInactive
+              ? { label: labels.transfer.action, hint: labels.transfer.hint }
+              : undefined,
+            onTransfer: ownerInactive
+              ? async () => {
+                  setTransferOpen(true);
+                  return false;
+                }
+              : undefined,
+          } as Record<string, unknown>)}
           kind={kind}
           entityName={entityName}
           title={labels.title}
@@ -120,12 +147,26 @@ export function AdminEntityPanel({
       membersLabel={labels.open}
       onOpenMembers={() => setMembersOpen(true)}
       members={
-        <AdminMembersList
-          kind={kind}
-          entityId={entityId}
-          entityName={entityName}
-          onClose={() => setMembersOpen(false)}
-        />
+        <>
+          <AdminMembersList
+            kind={kind}
+            entityId={entityId}
+            entityName={entityName}
+            onClose={() => setMembersOpen(false)}
+          />
+
+          {ownerId && (
+            <AdminTransferOwnerDialog
+              open={transferOpen}
+              onOpenChange={setTransferOpen}
+              kind={kind}
+              entityId={entityId}
+              entityName={entityName}
+              ownerId={ownerId}
+              onTransferred={refresh}
+            />
+          )}
+        </>
       }
     />
   );

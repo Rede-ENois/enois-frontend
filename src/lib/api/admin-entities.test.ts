@@ -50,6 +50,21 @@ describe("adminEntitiesApi", () => {
     });
   });
 
+  it("transfers a community and a group ownership with the new owner and the reason", async () => {
+    const reason = "Dono sem login há mais de uma semana.";
+    await adminEntitiesApi.transferCommunity("com_1", "user_2", reason);
+    expect(post).toHaveBeenCalledWith("/admin/moderation/communities/com_1/transfer", {
+      newOwnerId: "user_2",
+      reason,
+    });
+
+    await adminEntitiesApi.transferGroup("grp 1", "user/2", reason);
+    expect(post).toHaveBeenCalledWith("/admin/moderation/groups/grp%201/transfer", {
+      newOwnerId: "user/2",
+      reason,
+    });
+  });
+
   it("removes a member with the reason, escaping the identifiers", async () => {
     await adminEntitiesApi.removeGroupMember("grp 1", "user/2", "Remoção administrativa do grupo.");
     expect(post).toHaveBeenCalledWith("/admin/moderation/groups/grp%201/members/user%2F2/remove", {
