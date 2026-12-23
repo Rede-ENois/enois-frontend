@@ -109,7 +109,8 @@ export const texts = {
       reputacaoBaixa: (atual: number, minima: number) =>
         `Para enviar figurinhas a conta precisa de ${minima} de reputação. ` +
         `A sua tem ${atual} hoje: faltam ${minima - atual}.`,
-      reputacaoVerificando: "Não deu para conferir a sua reputação agora.",
+      reputacaoVerificando: "Conferindo sua reputação...",
+      reputacaoIndisponivel: "Não deu para conferir a sua reputação agora.",
       reputacaoRecarregar: "Tentar de novo",
       reputacaoAjuda: "A reputação cresce com a sua participação na rede.",
       codigo: "Código",
