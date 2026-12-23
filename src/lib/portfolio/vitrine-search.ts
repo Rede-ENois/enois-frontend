@@ -1,4 +1,4 @@
-import type { PortfolioShowcaseSummary } from "@/types/application/portfolio/portfolio-showcase-summary";
+import type { VitrineBuscavel } from "@/types/application/portfolio/vitrine-buscavel";
 
 import { headlineOf } from "./portfolio-teaser";
 
@@ -13,12 +13,6 @@ export function normalizeTerm(value: string): string {
     .toLowerCase()
     .trim();
 }
-
-/**
- * O que a busca lê de uma vitrine. Os dois candidatos — o resumo do catálogo e o card da própria —
- * têm esses campos; exigir o `version` do resumo deixaria o card de fora por engano.
- */
-export type VitrineBuscavel = Pick<PortfolioShowcaseSummary, "username" | "name" | "title">;
 
 /**
  * Uma vitrine bate com o termo quando ele aparece no título da página publicada ou no nome de quem
