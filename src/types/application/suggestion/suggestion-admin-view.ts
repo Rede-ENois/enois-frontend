@@ -10,6 +10,8 @@ export type SuggestionAdminView = {
   status: SuggestionStatus;
   githubIssueNumber: string | null;
   githubIssueUrl: string | null;
+  /** Preenchido quando o texto foi entregue ao formulário privado (sem issue no app). */
+  handedOffAt: string | null;
   reviewedBy: string | null;
   reviewedAt: string | null;
   createdAt: string;
