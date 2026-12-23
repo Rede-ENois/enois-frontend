@@ -7,4 +7,6 @@ export type AdminMemberRow = {
   /** ADMIN | MEMBER numa comunidade; OWNER | ADMIN | MODERATOR | MEMBER num grupo. */
   role: string;
   joinedAt: string;
+  /** Último login (ISO); nulo para quem nunca entrou. */
+  lastLoginAt?: string | null;
 };
