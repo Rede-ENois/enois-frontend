@@ -132,8 +132,8 @@ describe("lista de vitrines", () => {
     expect(document.body.textContent).toContain("Sua vitrine");
     expect(document.body.textContent).toContain("Ilustração e cerâmica");
     expect(document.body.textContent).toContain("Backend em Kotlin");
-    // A própria aparece em destaque e não se repete na lista.
-    expect(document.body.querySelectorAll('a[href="/portfolio/eu"]')).toHaveLength(1);
+    // A própria aparece em destaque (cabeçalho e cópia do celular) e não se repete na lista.
+    expect(document.body.querySelectorAll('a[href="/portfolio/eu"]')).toHaveLength(2);
     expect(document.body.textContent).toContain("Editar minha vitrine");
   });
 
@@ -152,6 +152,25 @@ describe("lista de vitrines", () => {
     expect(document.body.querySelector('a[href="/portfolio/editar"]')).not.toBeNull();
     expect(document.body.textContent).toContain("Editar minha vitrine");
     expect(document.body.textContent).toContain("Ilustração e cerâmica");
+  });
+
+  it("a busca e o card da própria vitrine ficam fora do cabeçalho, visíveis no celular", async () => {
+    await render();
+
+    const header = document.body.querySelector("header");
+    const search = document.body.querySelector("input");
+    if (!header || !search) throw new Error("cabeçalho ou busca não renderizados");
+
+    // A busca não mora dentro do conteúdo extra que o `destaque` esconde abaixo de `md`.
+    expect(header.contains(search)).toBe(false);
+
+    // O card da própria tem duas cópias: a do cabeçalho (escondida no celular) e a da lista.
+    const own = [...document.body.querySelectorAll('a[href="/portfolio/eu"]')];
+    expect(own).toHaveLength(2);
+
+    const orphan = own.find((link) => !header.contains(link));
+    expect(orphan).not.toBeUndefined();
+    expect(orphan?.closest(".md\\:hidden")).not.toBeNull();
   });
 
   it("a busca vai para o endereço e filtra por título, sem acento", async () => {
