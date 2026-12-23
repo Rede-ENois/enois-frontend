@@ -31,7 +31,7 @@ vi.mock("@/lib/seo", () => ({ ogMetas: () => [] }));
 vi.mock("@/components/auth-hero", () => ({ AuthHero: () => null }));
 vi.mock("@/lib/use-auth-config", () => ({ useAuthConfig: () => ({ data: undefined }) }));
 vi.mock(import("@/lib/session"), async (importOriginal) => ({
-  ...(await importOriginal<object>()),
+  ...(await importOriginal<typeof import("@/lib/session")>()),
   storeSession: vi.fn(),
 }));
 
