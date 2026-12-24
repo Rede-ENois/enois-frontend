@@ -4737,6 +4737,7 @@ export const texts = {
     title: "Posts salvos",
     loadError: "Não foi possível carregar seus posts salvos.",
     retry: "Tentar de novo",
+    loadingMore: "Carregando mais salvos...",
     count: (count: number) =>
       `${count} post${count === 1 ? "" : "s"} salvo${count === 1 ? "" : "s"}`,
     empty: "Nenhum post salvo ainda. Salve posts para encontrá-los facilmente depois.",

@@ -1,7 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 
 import { texts } from "@/texts";
+import { InfiniteScroll } from "@rede-enois/design-system/patterns";
 import { EmptyState, LoadingState, PageHeader } from "@rede-enois/design-system/ui";
 import { ArrowLeft, Bookmark } from "lucide-react";
 
@@ -19,9 +20,18 @@ export const Route = createFileRoute("/salvos")({
 });
 
 function SavedPosts() {
-  const { data: savedData, isPending, isError, refetch } = useQuery(savedPostsQueryOptions());
+  const {
+    data: savedData,
+    isPending,
+    isError,
+    refetch,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery(savedPostsQueryOptions());
 
-  const savedPosts = savedData?.items ?? [];
+  // Cursor paginado: todas as páginas carregadas formam a lista; sem isso /salvos parava em 20 (§7).
+  const savedPosts = savedData?.pages.flatMap((page) => page.items) ?? [];
 
   return (
     <AppContainer>
@@ -57,11 +67,20 @@ function SavedPosts() {
             )}
           </div>
         ) : (
-          <div className="space-y-4">
-            {savedPosts.map((p) => (
-              <PostCard key={p.id} post={p} />
-            ))}
-          </div>
+          <>
+            <div className="space-y-4">
+              {savedPosts.map((p) => (
+                <PostCard key={p.id} post={p} />
+              ))}
+            </div>
+
+            <InfiniteScroll
+              hasMore={Boolean(hasNextPage)}
+              loading={isFetchingNextPage}
+              onLoadMore={() => void fetchNextPage()}
+              loadingLabel={texts.saved.loadingMore}
+            />
+          </>
         )}
       </div>
     </AppContainer>

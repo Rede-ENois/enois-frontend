@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
 import { REACTION_PICKER_EMOJIS } from "@/constants/reaction-emojis";
@@ -81,11 +81,12 @@ export function PostActions({ post, onComments, shareUrl, children }: PostAction
   const [saved, setSaved] = useState(false);
 
   // Sem sessão não há "salvos" para perguntar — a resposta seria 401 numa página que abre para
-  // quem recebeu o link (o post do blog, o post compartilhado).
-  const { data: savedData } = useQuery({
+  // quem recebeu o link (o post do blog, o post compartilhado). A consulta é paginada: o botão
+  // marca "salvo" se o post está em QUALQUER página carregada (a página 1 cobre o caso comum).
+  const { data: savedData } = useInfiniteQuery({
     ...savedPostsQueryOptions(),
     enabled: !!user,
-    select: (data) => data.items.some((p) => p.id === post.id),
+    select: (data) => data.pages.some((page) => page.items.some((p) => p.id === post.id)),
   });
 
   useEffect(() => {

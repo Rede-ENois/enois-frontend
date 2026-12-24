@@ -34,7 +34,11 @@ vi.mock("@/lib/use-lite-mode", () => ({ useLiteMode: () => false }));
 vi.mock("@/lib/feed/video-autoplay", () => ({ autoplayVideoRef: vi.fn() }));
 vi.mock("@/lib/feed-scroll-restoration", () => ({ saveFeedScroll: vi.fn() }));
 vi.mock("@/lib/feed/saved-posts", () => ({
-  savedPostsQueryOptions: () => ({ queryKey: [], queryFn: vi.fn() }),
+  savedPostsQueryOptions: () => ({
+    queryKey: [],
+    queryFn: vi.fn(),
+    initialPageParam: null as string | null,
+  }),
 }));
 vi.mock("@rede-enois/design-system/ui", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@rede-enois/design-system/ui")>();

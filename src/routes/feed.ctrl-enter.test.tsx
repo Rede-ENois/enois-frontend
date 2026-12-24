@@ -53,7 +53,11 @@ vi.mock("@/lib/feed-scroll-restoration", () => ({
   canReachScroll: vi.fn(() => false),
 }));
 vi.mock("@/lib/feed/saved-posts", () => ({
-  savedPostsQueryOptions: () => ({ queryKey: [], queryFn: vi.fn() }),
+  savedPostsQueryOptions: () => ({
+    queryKey: [],
+    queryFn: vi.fn(),
+    initialPageParam: null as string | null,
+  }),
 }));
 vi.mock("@/lib/feed/feed-live", () => ({ useFeedLiveRefresh: vi.fn() }));
 vi.mock("@/lib/use-media-upload", () => ({
