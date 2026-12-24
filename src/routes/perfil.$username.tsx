@@ -1,7 +1,7 @@
 import { type ChangeEvent, useCallback, useRef, useState } from "react";
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
+import { Link, createFileRoute, notFound, useNavigate, useRouter } from "@tanstack/react-router";
 
 import { usePreferencesStore } from "@/stores/preferences.store";
 import { texts } from "@/texts";
@@ -142,8 +142,12 @@ export const Route = createFileRoute("/perfil/$username")({
     try {
       const user = await profileApi.get(params.username);
       return { user };
-    } catch {
-      throw notFound();
+    } catch (error) {
+      // Só o 404 é "este perfil não existe": a API responde isso para usuário inexistente ou
+      // banido. Rede caída, timeout ou 5xx caem aqui também; dizer "não encontrado" neles manda a
+      // pessoa procurar um problema que não é dela — o `errorComponent` oferece tentar de novo.
+      if (error instanceof ApiError && error.status === 404) throw notFound();
+      throw error;
     }
   },
   head: ({ loaderData, params }) => {
@@ -171,15 +175,24 @@ export const Route = createFileRoute("/perfil/$username")({
       </div>
     </AppContainer>
   ),
-  errorComponent: () => (
+  errorComponent: () => <ProfileLoadError />,
+  component: Profile,
+});
+
+function ProfileLoadError() {
+  const router = useRouter();
+  return (
     <AppContainer>
       <div className="rounded-2xl border border-border-soft bg-surface-card p-10 text-center">
         <p className="text-sm font-normal text-text-subtle">{texts.profile.loadError}</p>
+
+        <Button size="sm" variant="outline" onClick={() => void router.invalidate()}>
+          <>{texts.profile.retry}</>
+        </Button>
       </div>
     </AppContainer>
-  ),
-  component: Profile,
-});
+  );
+}
 
 /** A lista do perfil: o selo vai no card cujo id é o do fixado, e só o dono vê o botão. */
 export function ListaDePublicacoesDoPerfil({

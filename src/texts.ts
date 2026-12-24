@@ -2004,6 +2004,7 @@ export const texts = {
     notFound: "Pessoa não encontrada",
     backHome: "Voltar para o início",
     loadError: "Não foi possível carregar este perfil.",
+    retry: "Tentar de novo",
     editProfile: "Editar perfil",
     /** Own profile: the way to the professional side, which the social interface does not list. */
     professionalProfile: "Perfil profissional",
@@ -2171,6 +2172,7 @@ export const texts = {
     seoDescription: (name: string) =>
       `A vitrine profissional de ${name} no Énóis: projetos, textos, imagens e documentos publicados pela própria pessoa.`,
     notFound: "Esta vitrine não existe ou não está no ar.",
+    publicLoadError: "Não foi possível abrir a vitrine agora.",
     blockMissing: "Esta peça não está mais no portfólio.",
     backToProfile: "Ir para o perfil",
     editorTitle: "Publicar no portfólio",
