@@ -14,6 +14,7 @@ import { MySessionsSection } from "./my-sessions-section";
 const mocks = vi.hoisted(() => ({
   getMySessions: vi.fn(),
   cancelSession: vi.fn(),
+  rateSession: vi.fn(),
   getSessions: vi.fn(),
   joinSession: vi.fn(),
   openDirect: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock("@/lib/api", () => ({
   mentorsApi: {
     getMySessions: mocks.getMySessions,
     cancelSession: mocks.cancelSession,
+    rateSession: mocks.rateSession,
     getSessions: mocks.getSessions,
     joinSession: mocks.joinSession,
   },
@@ -48,6 +50,9 @@ const paid: MySession = {
   roomUrl: "https://meet.google.com/xyz",
   roomMode: "CUSTOM",
   createdAt: "2026-10-30T12:00:00Z",
+  rating: null,
+  ratedAt: null,
+  ratingComment: null,
 };
 
 const free: MySession = {
@@ -66,6 +71,7 @@ beforeEach(() => {
   root = createRoot(container);
   mocks.getMySessions.mockReset();
   mocks.cancelSession.mockReset();
+  mocks.rateSession.mockReset();
   mocks.getSessions.mockReset();
   mocks.joinSession.mockReset();
   mocks.openDirect.mockReset();
@@ -265,5 +271,81 @@ describe("MySessionsSection", () => {
     await render([paid]);
 
     expect(container.textContent).toBe("");
+  });
+
+  it("mostra o botão de avaliar numa sessão concluída ainda sem nota", async () => {
+    await render([free]);
+
+    expect(container.textContent).toContain("Concluída");
+    expect(buttonByText("Avaliar sessão")).toBeDefined();
+  });
+
+  it("mostra a nota quando a sessão já foi avaliada, sem oferecer avaliar de novo", async () => {
+    const rated: MySession = {
+      ...free,
+      id: "session_rated",
+      rating: 4,
+      ratedAt: "2026-11-03T12:00:00Z",
+      ratingComment: "Muito boa",
+    };
+    await render([rated]);
+
+    expect(container.textContent).toContain("Você avaliou com 4 de 5");
+    expect(buttonByText("Avaliar sessão")).toBeUndefined();
+  });
+
+  it("abre o diálogo de avaliação, escolhe a nota e envia com o comentário", async () => {
+    mocks.rateSession.mockResolvedValue({
+      sessionId: "session_free",
+      score: 5,
+      comment: "Excelente",
+      createdAt: "2026-11-03T12:00:00Z",
+    });
+    await render([free]);
+
+    await act(async () => {
+      buttonByText("Avaliar sessão")?.click();
+      await Promise.resolve();
+    });
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+      if (document.querySelector('[role="dialog"]')) break;
+    }
+
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog).not.toBeNull();
+    // A nota que vai no POST é a do último estrela clicado.
+    const star = dialog?.querySelector<HTMLButtonElement>('button[aria-label="5 de 5"]');
+    expect(star).toBeDefined();
+    await act(async () => {
+      star?.click();
+      await Promise.resolve();
+    });
+
+    const comment = dialog?.querySelector<HTMLTextAreaElement>("textarea");
+    expect(comment).not.toBeNull();
+    await act(async () => {
+      if (comment) {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+          comment,
+          "Excelente",
+        );
+        comment.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      await Promise.resolve();
+    });
+
+    const submit = Array.from(dialog?.querySelectorAll("button") ?? []).find((item) =>
+      item.textContent?.includes("Enviar avaliação"),
+    );
+    expect(submit).toBeDefined();
+    await act(async () => {
+      submit?.click();
+      await Promise.resolve();
+    });
+
+    expect(mocks.rateSession).toHaveBeenCalledWith("session_free", 5, "Excelente");
   });
 });

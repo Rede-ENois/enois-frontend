@@ -19,4 +19,10 @@ export type MySession = {
   /** Como a sala foi escolhida quando a sessão foi marcada. */
   roomMode: MentorRoomMode | null;
   createdAt: string;
+  /** Nota da sessão (1 a 5) dada por quem agendou; `null` enquanto não avaliada. */
+  rating: number | null;
+  /** Quando a avaliação foi gravada (ISO-8601); `null` enquanto não avaliada. */
+  ratedAt: string | null;
+  /** Comentário opcional da avaliação; `null` quando não houve ou ficou em branco. */
+  ratingComment: string | null;
 };

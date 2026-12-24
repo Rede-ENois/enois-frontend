@@ -9,6 +9,7 @@ import type { Mentor } from "@/types/application/mentor/mentor";
 import type { MentorRoom } from "@/types/application/mentor/mentor-room";
 import type { MySession } from "@/types/application/mentor/my-session";
 import type { SessionAccess } from "@/types/application/mentor/session-access";
+import type { SessionRating } from "@/types/application/mentor/session-rating";
 import type { TimeSlot } from "@/types/application/mentor/time-slot";
 import type { UpdateMentorInput } from "@/types/application/mentor/update-mentor-input";
 
@@ -73,6 +74,16 @@ export const mentorsApi = {
   /** Cancela a sessão: o valor retido volta integral para quem pagou. */
   cancelSession: (mentorId: string, sessionId: string) =>
     api.post<StatusResponse>(`/mentors/${mentorId}/sessions/${sessionId}/cancel`, {}),
+
+  /**
+   * Avalia a sessão concluída (nota 1 a 5 + comentário opcional). Uma vez só: a segunda tentativa
+   * volta 409, porque a primeira nota é a que vale.
+   */
+  rateSession: (sessionId: string, score: number, comment?: string) =>
+    api.post<SessionRating>(`/mentors/sessions/${sessionId}/rating`, {
+      score,
+      comment: comment?.trim() || undefined,
+    }),
 
   getAvailability: (mentorId: string) =>
     api.get<AvailabilityRule[]>(`/mentors/${mentorId}/availability`),

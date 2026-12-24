@@ -24,6 +24,11 @@ import { useCurrentUser } from "@/lib/current-user";
 import { formatarData } from "@/lib/date/format";
 import { formatFaisca } from "@/lib/faisca";
 
+import {
+  SessionRateButton,
+  SessionRatingDialog,
+  SessionRatingSummary,
+} from "@/components/design-system/session-rating-dialog";
 import { MentorSessionsList } from "@/components/mentoring/mentor-sessions-list";
 import { SessionRoom } from "@/components/mentoring/session-room";
 
@@ -55,12 +60,38 @@ export function MySessionsSection({ mentorId }: { mentorId?: string | null }) {
   const { toast } = useToast();
   const { data: me } = useCurrentUser();
   const [pending, setPending] = useState<MySession | null>(null);
+  const [ratingFor, setRatingFor] = useState<MySession | null>(null);
   const [tab, setTab] = useState<"mentorado" | "mentor">("mentorado");
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["my-mentor-sessions"],
     queryFn: () => mentorsApi.getMySessions(),
     enabled: me != null,
+  });
+
+  const rate = useMutation({
+    mutationFn: ({
+      session,
+      score,
+      comment,
+    }: {
+      session: MySession;
+      score: number;
+      comment: string;
+    }) => mentorsApi.rateSession(session.id, score, comment),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["my-mentor-sessions"] });
+      queryClient.invalidateQueries({ queryKey: ["mentors"] });
+      toast(texts.mentoring.rateSuccess, "success");
+      setRatingFor(null);
+    },
+    onError: (error) => {
+      toast(
+        error instanceof Error && error.message ? error.message : texts.mentoring.rateError,
+        "error",
+      );
+      setRatingFor(null);
+    },
   });
 
   const cancel = useMutation({
@@ -148,7 +179,11 @@ export function MySessionsSection({ mentorId }: { mentorId?: string | null }) {
               />
 
               {others.length > 0 && (
-                <SessionList title={texts.mentoring.agendaHistory} sessions={others} />
+                <SessionList
+                  title={texts.mentoring.agendaHistory}
+                  sessions={others}
+                  onRate={setRatingFor}
+                />
               )}
             </div>
           )}
@@ -161,6 +196,17 @@ export function MySessionsSection({ mentorId }: { mentorId?: string | null }) {
         )}
       </Tabs>
 
+      <SessionRatingDialog
+        key={ratingFor?.id ?? "closed"}
+        open={ratingFor != null}
+        onOpenChange={(next) => {
+          if (!next) setRatingFor(null);
+        }}
+        pending={rate.isPending}
+        onRate={(score, comment) => {
+          if (ratingFor) rate.mutate({ session: ratingFor, score, comment });
+        }}
+      />
       <ConfirmDialog
         open={pending != null}
         onOpenChange={(next) => {
@@ -185,11 +231,13 @@ function SessionList({
   sessions,
   emptyLabel,
   onCancel,
+  onRate,
 }: {
   title: string;
   sessions: MySession[];
   emptyLabel?: string;
   onCancel?: (session: MySession) => void;
+  onRate?: (session: MySession) => void;
 }) {
   return (
     <div className="space-y-2">
@@ -258,6 +306,14 @@ function SessionList({
                   <X className="mr-1 h-3.5 w-3.5" />
                   {texts.mentoring.cancelSession}
                 </Button>
+              )}
+
+              {session.status === "COMPLETED" && session.rating != null && (
+                <SessionRatingSummary score={session.rating} />
+              )}
+
+              {session.status === "COMPLETED" && session.rating == null && onRate && (
+                <SessionRateButton onClick={() => onRate(session)} />
               )}
             </li>
           ))}
