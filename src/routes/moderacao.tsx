@@ -382,11 +382,15 @@ function AdminSection() {
           <ul className="space-y-1.5">
             {bloqueados!.map((b) => (
               <li key={b.id} className="flex items-center justify-between gap-2 text-sm">
-                <span className="min-w-0">
+                <span className="min-w-0 flex-1">
                   <span className="break-all font-mono text-xs">{b.ip}</span>
 
+                  {/* O truncate só corta dentro de um bloco com largura limitada: dentro de um
+                      `span` inline o texto inteiro vira a largura do filho e estoura a linha. */}
                   {b.reason && (
-                    <span className="ml-2 truncate text-xs text-text-subtle">{b.reason}</span>
+                    <span className="ml-2 inline-block max-w-full truncate align-bottom text-xs text-text-subtle">
+                      {b.reason}
+                    </span>
                   )}
                 </span>
 
