@@ -3252,6 +3252,20 @@ export const texts = {
     cancelSuccess:
       "Sessão cancelada. Se houve pagamento em faíscas, o valor voltou integral para quem pagou.",
     cancelError: "Não foi possível cancelar a sessão agora.",
+    /** Avaliação da sessão (o mentorado avalia a sessão concluída). */
+    rateSession: "Avaliar sessão",
+    rateSessionTitle: "Avaliar a sessão",
+    rateSessionHint:
+      "Sua nota ajuda quem vem depois a escolher a mentoria. Só quem agendou avalia, e é uma vez só.",
+    rateScoreLabel: "Nota",
+    rateStarLabel: (star: number) => `${star} de 5`,
+    rateCommentLabel: "Comentário (opcional)",
+    rateCommentPlaceholder: "Conte o que foi bom ou o que poderia melhorar.",
+    rateSubmit: "Enviar avaliação",
+    rateSubmitting: "Enviando...",
+    rateSuccess: "Avaliação enviada. Obrigado!",
+    rateError: "Não foi possível enviar a avaliação agora.",
+    ratedLabel: (score: number) => `Você avaliou com ${score} de 5`,
     mySessionsTitle: "Minhas sessões",
     mySessionsHint: "As mentorias que você agendou e em que pé estão.",
     mySessionsLoading: "Carregando suas sessões...",
