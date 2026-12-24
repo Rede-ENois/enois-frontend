@@ -33,7 +33,8 @@ export function savedPostsQueryOptions() {
     queryFn: ({ pageParam }: { pageParam: string | null }) =>
       feedApi.listSaved(pageParam, SAVED_POSTS_PAGE_SIZE),
     initialPageParam: null as string | null,
-    getNextPageParam: (last: PageResponse<PostView>) => last.nextCursor ?? undefined,
+    // Tolerante a página ausente: quem escreve a chave no formato antigo não pode derrubar a leitura.
+    getNextPageParam: (last: PageResponse<PostView> | undefined) => last?.nextCursor ?? undefined,
     staleTime: SAVED_POSTS_STALE_MS,
   };
 }
