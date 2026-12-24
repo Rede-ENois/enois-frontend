@@ -24,6 +24,14 @@ function manifest(): Record<string, unknown> {
   return JSON.parse(readFileSync(MANIFEST_PATH, "utf8")) as Record<string, unknown>;
 }
 
+const ASSET_LINKS_PATH = fileURLToPath(
+  new URL("../public/.well-known/assetlinks.json", import.meta.url),
+);
+
+function assetLinks(): Record<string, unknown>[] {
+  return JSON.parse(readFileSync(ASSET_LINKS_PATH, "utf8")) as Record<string, unknown>[];
+}
+
 describe("manifesto do PWA", () => {
   it("e um JSON valido", () => {
     expect(() => manifest()).not.toThrow();
@@ -65,5 +73,28 @@ describe("manifesto do PWA", () => {
     const fundo = estilo.match(/--background:\s*(#[0-9a-f]{6})/i)?.[1];
     expect(fundo).toBeTruthy();
     expect(String(manifest().background_color).toLowerCase()).toBe(fundo?.toLowerCase());
+  });
+});
+
+/**
+ * O TWA (app Android) só abre sem a barra do Chrome quando o Digital Asset Links do domínio
+ * aponta para o pacote e para a chave que assina o app. O arquivo precisa existir, ser JSON e ter
+ * a forma que a verificação do Android espera; o fingerprint real é trocado antes do envio à loja.
+ */
+describe("asset links do TWA", () => {
+  it("declara o pacote e a permissão de abrir todas as URLs do domínio", () => {
+    const links = assetLinks();
+    expect(links.length).toBeGreaterThan(0);
+    const link = links[0];
+    const target = link.target as {
+      namespace: string;
+      package_name: string;
+      sha256_cert_fingerprints: unknown;
+    };
+    expect(link.relation).toContain("delegate_permission/common.handle_all_urls");
+    expect(target.namespace).toBe("android_app");
+    expect(target.package_name).toMatch(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/);
+    expect(Array.isArray(target.sha256_cert_fingerprints)).toBe(true);
+    expect((target.sha256_cert_fingerprints as unknown[]).length).toBeGreaterThan(0);
   });
 });
