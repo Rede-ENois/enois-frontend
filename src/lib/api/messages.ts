@@ -47,7 +47,7 @@ export const messagesApi = {
 
   /** Reage a uma mensagem (o backend alterna: mesmo emoji remove). */
   react: (conversationId: string, messageId: string, type: string) =>
-    api.post<{ added: boolean }>(
+    api.post<{ status: "REACTED" | "REMOVED" }>(
       `/conversations/${conversationId}/messages/${messageId}/reactions`,
       { type },
     ),
