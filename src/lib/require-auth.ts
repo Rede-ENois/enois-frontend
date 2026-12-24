@@ -29,9 +29,21 @@ const PROTECTED_ROUTES = [
   "/mensagens",
   "/suporte",
   "/bloqueados",
+  // Silenciados e a lista irmã dos bloqueados: nasce no menu do usuário e exige a mesma conta.
+  "/silenciados",
   "/seguranca",
   "/conta",
+  // Denúncias, penalidades e supervisão parental abrem do hub de conta/admin: sem sessão vão
+  // para o login em vez de mostrar a tela de quem está logado.
+  "/denuncias",
+  "/penalidades",
+  // `/responsavel` fica de fora: o convite chega por e-mail com `?token=` e a tela já mostra o
+  // próprio estado de "entre para aceitar" (guarda o token em sessionStorage para retomar).
   "/notificacoes",
+  // Painéis do time: a API recusa (401/403) quem não tem papel; o deep link pede a conta antes.
+  "/moderador",
+  "/moderacao",
+  "/admin",
   "/explorar",
   "/wrapped",
   // A Colagem pede sessão na leitura (espaço de convivência): deep link também cai no login.

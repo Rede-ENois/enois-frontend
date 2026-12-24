@@ -6,7 +6,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { texts } from "@/texts";
 import type { SectionProps } from "@/types/routes/security/section-props";
 import { Button, Input, Label } from "@rede-enois/design-system/ui";
-import { AlertTriangle, CheckCircle2, Copy, Loader2, ShieldCheck } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, Copy, Loader2, ShieldCheck } from "lucide-react";
 
 import { ApiError, authApi } from "@/lib/api";
 import { requireAuth } from "@/lib/require-auth";
@@ -54,6 +54,15 @@ function Seguranca() {
   return (
     <AppContainer>
       <div className="mx-auto w-full max-w-2xl space-y-5">
+        <Link
+          to="/conta"
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" />
+
+          <>{texts.account.back}</>
+        </Link>
+
         <div>
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-primary" />

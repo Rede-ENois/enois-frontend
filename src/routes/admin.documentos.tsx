@@ -4,16 +4,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { texts } from "@/texts";
-import {
-  DocumentoLegalAdmin,
-  DocumentoLegalPublicarConfirmacao,
-} from "@rede-enois/design-system/domain";
 
-import { useIsPlatformAdmin } from "@/lib/admin/use-is-platform-admin";
+import { moderationApi } from "@/lib/api";
 import { TIPOS_DE_DOCUMENTO, documentosAdminApi, documentosApi } from "@/lib/documentos";
 import { requireAuth } from "@/lib/require-auth";
 
 import { AppContainer } from "@/components/app-container";
+import { AdminDocumentosPage } from "@/components/design-system/admin-documentos-page";
 
 export const Route = createFileRoute("/admin/documentos")({
   beforeLoad: requireAuth,
@@ -58,7 +55,16 @@ const ROTULOS = {
  * sozinho: sem o clique de publicar, o texto não entra em vigor para ninguém.
  */
 function AdminDocumentos() {
-  const admin = useIsPlatformAdmin();
+  // A resposta de "é admin?" chega depois do primeiro render: enquanto ela não volta, a tela
+  // mostra o carregamento em vez de dizer que a página é só de admin (ou de abrir o formulário).
+  const me = useQuery({
+    queryKey: ["moderator", "me"],
+    queryFn: () => moderationApi.me(),
+    retry: false,
+    staleTime: 60_000,
+  });
+  const admin = me.data?.admin === true;
+  const decidindo = me.isLoading;
   const client = useQueryClient();
   const [tipo, setTipo] = useState<string>(TIPOS_DE_DOCUMENTO[0]);
   const [titulo, setTitulo] = useState("");
@@ -77,6 +83,7 @@ function AdminDocumentos() {
       ),
     enabled: admin,
   });
+  const versoesPublicadas = historico.data ?? [];
 
   const criar = useMutation({
     mutationFn: () =>
@@ -112,7 +119,8 @@ function AdminDocumentos() {
 
   return (
     <AppContainer>
-      <DocumentoLegalAdmin
+      <AdminDocumentosPage
+        admin={decidindo ? null : admin}
         labels={ROTULOS}
         tipo={tipo}
         opcoesTipo={TIPOS_DE_DOCUMENTO.map((item) => ({
@@ -131,16 +139,13 @@ function AdminDocumentos() {
         idRascunho={idRascunho}
         publicando={publicar.isPending}
         onPublicar={() => setConfirmando(true)}
-        publicados={historico.data ?? []}
-      >
-        <DocumentoLegalPublicarConfirmacao
-          labels={ROTULOS}
-          aberta={confirmando}
-          publicando={publicar.isPending}
-          onConfirmar={() => idRascunho && publicar.mutate(idRascunho)}
-          onCancelar={() => setConfirmando(false)}
-        />
-      </DocumentoLegalAdmin>
+        confirmando={confirmando}
+        onConfirmar={() => idRascunho && publicar.mutate(idRascunho)}
+        onCancelar={() => setConfirmando(false)}
+        publicados={versoesPublicadas}
+        historicoCarregando={historico.isLoading}
+        historicoErro={historico.isError}
+      />
     </AppContainer>
   );
 }

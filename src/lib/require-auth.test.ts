@@ -50,4 +50,18 @@ describe("isProtectedPath", () => {
   it("não confunde o catálogo com outro caminho que começa igual", () => {
     expect(isProtectedPath("/figurinhas-antigas")).toBe(false);
   });
+
+  it("cobre as listas e os painéis que só existem com conta", () => {
+    expect(isProtectedPath("/silenciados")).toBe(true);
+    expect(isProtectedPath("/denuncias")).toBe(true);
+    expect(isProtectedPath("/penalidades")).toBe(true);
+    expect(isProtectedPath("/moderador")).toBe(true);
+    expect(isProtectedPath("/moderacao")).toBe(true);
+    expect(isProtectedPath("/moderacao/report_1")).toBe(true);
+    expect(isProtectedPath("/admin/documentos")).toBe(true);
+  });
+
+  it("deixa o convite de supervisão parental abrir para o responsável logar depois", () => {
+    expect(isProtectedPath("/responsavel")).toBe(false);
+  });
 });
