@@ -132,13 +132,20 @@ describe("PostActions: salvos", () => {
 
   const updateSavedFeed = async (items: PostView[]) => {
     await act(async () => {
-      client.setQueryData(["saved-posts"], { items, nextCursor: null });
+      // O cache é lido por `useInfiniteQuery`: a entrada é `InfiniteData`, não a página solta.
+      client.setQueryData(["saved-posts"], {
+        pages: [{ items, nextCursor: null }],
+        pageParams: [null],
+      });
     });
     await flush();
   };
 
   it("renderiza somente os cards cujo estado de salvo mudou", async () => {
-    client.setQueryData(["saved-posts"], { items: [], nextCursor: null });
+    client.setQueryData(["saved-posts"], {
+      pages: [{ items: [], nextCursor: null }],
+      pageParams: [null],
+    });
     await render();
 
     const firstBefore = mocks.renders.get(firstComments) ?? 0;

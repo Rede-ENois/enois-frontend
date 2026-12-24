@@ -2685,6 +2685,7 @@ export const texts = {
       feed: "Feed",
       emptyMember: "Nenhum post ainda. Seja o primeiro!",
       emptyGuest: "Entre na comunidade para ver o feed.",
+      loadingMoreFeed: "Carregando mais posts...",
       membersTitle: (count: number) => `Membros (${count})`,
       admin: "ADMIN",
       cover: "Capa",
@@ -4740,6 +4741,7 @@ export const texts = {
     title: "Posts salvos",
     loadError: "Não foi possível carregar seus posts salvos.",
     retry: "Tentar de novo",
+    loadingMore: "Carregando mais salvos...",
     count: (count: number) =>
       `${count} post${count === 1 ? "" : "s"} salvo${count === 1 ? "" : "s"}`,
     empty: "Nenhum post salvo ainda. Salve posts para encontrá-los facilmente depois.",
