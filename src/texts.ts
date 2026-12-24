@@ -2685,6 +2685,7 @@ export const texts = {
       feed: "Feed",
       emptyMember: "Nenhum post ainda. Seja o primeiro!",
       emptyGuest: "Entre na comunidade para ver o feed.",
+      loadingMoreFeed: "Carregando mais posts...",
       membersTitle: (count: number) => `Membros (${count})`,
       admin: "ADMIN",
       cover: "Capa",
