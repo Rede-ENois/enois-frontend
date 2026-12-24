@@ -6,8 +6,18 @@ import type { FigurinhaImagemEnviada } from "@/types/application/figurinhas/figu
 import type { FigurinhaPublicada } from "@/types/application/figurinhas/figurinha-publicada";
 
 import { ApiError, api, apiUrl, buildQuery, sessionHeaders } from "@/lib/api-client";
+import { emoteImageUrl } from "@/lib/emotes/api";
 
 import { FIGURINHA_MAX_BYTES, FIGURINHA_MAX_LADO } from "./limites";
+
+/**
+ * O backend grava a imagem como caminho relativo ao dele (`/storage/uploads/media_x/file.png`).
+ * Solto, esse caminho é desenhado contra o host do site e dá 404: quem serve o arquivo é a API.
+ * Absolutiza-se uma vez, aqui na borda — nenhum consumidor precisa conhecer o host.
+ */
+function figurinhaAbsoluta<T extends { imagem: string }>(figurinha: T): T {
+  return { ...figurinha, imagem: emoteImageUrl(figurinha.imagem) };
+}
 
 // Os limites moram num módulo sem dependências: quem os importa não herda o cliente da API.
 export { FIGURINHA_MAX_BYTES, FIGURINHA_MAX_LADO } from "./limites";
@@ -30,10 +40,12 @@ export const FIGURINHA_REPUTACAO_MINIMA = 100;
  * volta com as medidas que o servidor leu do arquivo.
  */
 export const figurinhasApi = {
-  pagina: (page: number, limit: number, query?: string) =>
-    api.get<FigurinhaComunidadePagina>(
+  pagina: async (page: number, limit: number, query?: string) => {
+    const pagina = await api.get<FigurinhaComunidadePagina>(
       `/figurinhas${buildQuery({ page, limit, q: query || undefined })}`,
-    ),
+    );
+    return { ...pagina, items: pagina.items.map(figurinhaAbsoluta) };
+  },
 
   /** `codigos` sem os dois-pontos: `["nomedacomunidade"]` → `{ ":nomedacomunidade:": "https://..." }`. */
   index: (codigos: readonly string[]) => {
@@ -90,7 +102,7 @@ export const figurinhasApi = {
     });
     return {
       ...publicada,
-      figurinha: { ...publicada.figurinha, origem: "COMUNIDADE" },
+      figurinha: figurinhaAbsoluta({ ...publicada.figurinha, origem: "COMUNIDADE" }),
     } satisfies FigurinhaPublicada;
   },
 

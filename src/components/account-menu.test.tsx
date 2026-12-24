@@ -211,25 +211,38 @@ describe("menu da conta", () => {
     expect(mocks.toast).not.toHaveBeenCalled();
   });
 
-  it("sem perfil profissional não anuncia perfil social: não há o que alternar", async () => {
+  it("sem perfil profissional ativo a escolha de identidade continua à vista (#1411)", async () => {
     await montar();
 
-    expect(host.textContent).not.toContain(texts.account.menu.activeIdentity.SOCIAL);
-  });
-
-  it("sem perfil profissional não mostra identidade nem erro", async () => {
-    await montar();
-
-    expect(botao("Profissional")).toBeUndefined();
+    expect(botao("Profissional")).toBeDefined();
+    expect(botao("Social")).toBeDefined();
     expect(host.textContent).not.toContain(texts.account.menu.identityLoadError);
   });
 
-  it("sem perfil profissional oferece o caminho para criar a conta profissional (#1411)", async () => {
+  it("sem perfil profissional escolher Profissional leva ao cadastro, não diz que está ativo (#1411)", async () => {
     await montar();
 
-    expect(host.querySelector('a[href="/profissional"]')?.textContent).toContain(
-      texts.navigation.items.professionalProfile,
-    );
+    act(() => botao("Profissional")?.click());
+
+    expect(mocks.writeStoredContext).toHaveBeenCalledWith("PROFESSIONAL");
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: "/profissional" });
+    expect(mocks.toast).toHaveBeenCalledWith(texts.account.menu.professionalNotReady);
+    expect(mocks.toast).not.toHaveBeenCalledWith(texts.account.menu.switchedTo.PROFESSIONAL);
+  });
+
+  it("sem perfil profissional, numa página exclusiva do Social, escolher Profissional vai para a página destino", async () => {
+    mocks.destination = "/feed";
+    await montar();
+
+    act(() => botao("Profissional")?.click());
+
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: "/feed" });
+  });
+
+  it("sem perfil profissional não há erro de consulta", async () => {
+    await montar();
+
+    expect(host.textContent).not.toContain(texts.account.menu.identityLoadError);
   });
 
   it("quando a consulta do perfil profissional falha avisa e deixa tentar de novo", async () => {

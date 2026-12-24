@@ -158,6 +158,7 @@ import {
 import { TodayGamesCard } from "@/components/games/today-games-card";
 import { HtmlEditor } from "@/components/html-editor";
 import { LinkedInSyncPrompt } from "@/components/linkedin-sync-prompt";
+import { ListLoadError } from "@/components/list-load-error";
 import { MentionTextarea } from "@/components/mention-textarea";
 import { ConductLessonDialog } from "@/components/moderation/conduct-lesson-dialog";
 import { NightRestReminder } from "@/components/night-rest-reminder";
@@ -432,6 +433,8 @@ export function Home() {
     data: feedData,
     isLoading: feedQueryLoading,
     isFetching: feedFetching,
+    isError: feedFailed,
+    refetch: refetchFeed,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
@@ -1815,11 +1818,22 @@ export function Home() {
                   );
                 })}
 
-              {!feedLoading && feedPosts.length === 0 && (
-                <EmptyState
-                  title={tab === "INTERACTED" ? texts.feed.emptyInteracted : texts.feed.empty}
-                />
-              )}
+              {!feedLoading &&
+                feedPosts.length === 0 &&
+                (feedFailed ? (
+                  // A lista que falhou não é uma lista vazia: aviso + tentar de novo, senão a
+                  // pessoa jura que o feed esvaziou (revisão do front, §7).
+                  <ListLoadError
+                    message={texts.feed.loadError}
+                    retryLabel={texts.feed.retry}
+                    onRetry={() => void refetchFeed()}
+                    retrying={feedFetching}
+                  />
+                ) : (
+                  <EmptyState
+                    title={tab === "INTERACTED" ? texts.feed.emptyInteracted : texts.feed.empty}
+                  />
+                ))}
 
               <InfiniteScroll
                 hasMore={Boolean(hasNextPage)}

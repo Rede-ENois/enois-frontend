@@ -10,10 +10,12 @@ import { PostCardSkeletons } from "@rede-enois/design-system/domain";
 import { ArrowLeft } from "lucide-react";
 
 import { feedApi, mediaApi } from "@/lib/api";
+import { ApiError } from "@/lib/api-client";
 import { buildPostShareMeta } from "@/lib/open-graph";
 import { backTargetOf } from "@/lib/post-back-target";
 
 import { AppContainer } from "@/components/app-container";
+import { ListLoadError } from "@/components/list-load-error";
 import { PostCard } from "@/components/post-card";
 import { RichText } from "@/components/post/rich-text";
 
@@ -129,10 +131,15 @@ function PostDetail() {
     data: post,
     isLoading,
     isError,
+    error,
+    isFetching,
+    refetch,
   } = useQuery({
     queryKey: ["post", postId],
     queryFn: () => feedApi.get(postId),
   });
+  // 404 é "não existe"; o resto (rede, 5xx) é carga que falhou — merecem telas diferentes (§7).
+  const naoExiste = error instanceof ApiError && error.status === 404;
 
   const backTarget = backTargetOf(post, feedTab);
 
@@ -186,10 +193,17 @@ function PostDetail() {
 
         {isLoading ? (
           <PostCardSkeletons count={1} />
-        ) : isError || !post ? (
+        ) : naoExiste || (!isError && !post) ? (
           <div className="surface-card p-8 text-center">
             <p className="text-sm text-muted-foreground">{texts.post.notFound}</p>
           </div>
+        ) : isError || !post ? (
+          <ListLoadError
+            message={texts.post.loadError}
+            retryLabel={texts.post.retry}
+            onRetry={() => void refetch()}
+            retrying={isFetching}
+          />
         ) : (
           <>
             {/* Keyed by post: going from one post to another (a notification while reading) gets a

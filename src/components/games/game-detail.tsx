@@ -5,6 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 
 import { texts } from "@/texts";
 import type { GameIdentityBinding } from "@/types/application/games/game-identity-binding";
+import type { GameLinkDecision } from "@/types/application/games/game-link-decision";
 import type { GamePendingRequest } from "@/types/application/games/game-pending-request";
 import type { GameShareRequest } from "@/types/application/games/game-share-request";
 import type { GameSpendDecision } from "@/types/application/games/game-spend-decision";
@@ -12,6 +13,7 @@ import type { GameSpendRequest } from "@/types/application/games/game-spend-requ
 import type { GameView } from "@/types/application/games/game-view";
 import {
   GameDetail as GameDetailView,
+  type GameLinkResult,
   GamePlayer,
   GameStatsLine,
 } from "@rede-enois/design-system/domain";
@@ -59,6 +61,10 @@ function GameDetailContent({ username, gameSlug }: { username: string; gameSlug:
   const [decisaoDeGasto, setDecisaoDeGasto] = useState<
     (GameSpendDecision & { session: number }) | null
   >(null);
+  // O pedido de vínculo (`enois:link`, #514) preso ao jogo e à sessão do quadro que o fez, e a
+  // decisão da pessoa para o quadro responder uma vez por sessão.
+  const [vinculo, setVinculo] = useState<{ gameId: string; session: number } | null>(null);
+  const [decisaoDeVinculo, setDecisaoDeVinculo] = useState<GameLinkDecision | null>(null);
   const [editing, setEditing] = useState(false);
   const [newUpdate, setNewUpdate] = useState(false);
   const navigate = useNavigate();
@@ -82,6 +88,40 @@ function GameDetailContent({ username, gameSlug }: { username: string; gameSlug:
     queryKey: ["games", "updates", gameId],
     queryFn: () => gamesApi.updates(gameId!),
     enabled: Boolean(gameId),
+  });
+
+  const vinculoDoJogo = useQuery({
+    queryKey: ["games", "vinculo", gameId],
+    queryFn: () => gamesApi.linked(),
+    enabled: Boolean(gameId) && isAuthenticated(),
+  });
+  const vinculado =
+    Boolean(gameId) && (vinculoDoJogo.data ?? []).some((item) => item.id === gameId);
+
+  const aceitarVinculo = useMutation({
+    mutationFn: (pedido: { gameId: string; session: number }) => gamesApi.link(pedido.gameId),
+    onSuccess: (_resposta, pedido) => {
+      setVinculo((atual) =>
+        atual && atual.gameId === pedido.gameId && atual.session === pedido.session ? null : atual,
+      );
+      setDecisaoDeVinculo({ session: pedido.session, linked: true });
+      toast(t.link.done, "success");
+      void queryClient.invalidateQueries({ queryKey: ["games", "vinculo"] });
+    },
+    onError: (_erro, pedido) => {
+      setVinculo(null);
+      setDecisaoDeVinculo({ session: pedido.session, linked: false });
+      toast(t.link.error, "error");
+    },
+  });
+
+  const desvincular = useMutation({
+    mutationFn: (id: string) => gamesApi.unlink(id),
+    onSuccess: () => {
+      toast(t.linkedGames.unlinked, "success");
+      void queryClient.invalidateQueries({ queryKey: ["games", "vinculo"] });
+    },
+    onError: () => toast(t.linkedGames.unlinkError, "error"),
   });
 
   const play = useMutation({
@@ -184,6 +224,18 @@ function GameDetailContent({ username, gameSlug }: { username: string; gameSlug:
     g && decisaoDeGasto && decisaoDeGasto.session === sessao && !contaTrocou
       ? decisaoDeGasto
       : null;
+  const vinculoAtivo =
+    g && vinculo && vinculo.gameId === g.id && vinculo.session === sessao && !contaTrocou
+      ? vinculo
+      : null;
+  // A decisão vale só para a sessão atual do quadro (e a conta que o abriu).
+  const decisaoDeVinculoAtiva =
+    g && decisaoDeVinculo && decisaoDeVinculo.session === sessao && !contaTrocou
+      ? decisaoDeVinculo
+      : null;
+  const respostaDeVinculo: GameLinkResult | null = decisaoDeVinculoAtiva
+    ? { session: decisaoDeVinculoAtiva.session, linked: decisaoDeVinculoAtiva.linked }
+    : null;
 
   return (
     <GameDetailView
@@ -246,6 +298,8 @@ function GameDetailContent({ username, gameSlug }: { username: string; gameSlug:
               setGasto(null);
               setDecisaoDeGasto(null);
               setCompartilhamento(null);
+              setVinculo(null);
+              setDecisaoDeVinculo(null);
               if (!retry) play.mutate(gameIdDaSessao);
               if (isAuthenticated()) {
                 emitirIdentidade.mutate(gameIdDaSessao, {
@@ -258,6 +312,16 @@ function GameDetailContent({ username, gameSlug }: { username: string; gameSlug:
                 });
               }
             }}
+            onLinkRequest={(session) => {
+              setVinculo((atual) =>
+                atual && atual.gameId === g.id && atual.session === session
+                  ? atual
+                  : { gameId: g.id, session },
+              );
+              // Pedido novo apaga a decisão anterior: o quadro espera a desta sessão.
+              setDecisaoDeVinculo((atual) => (atual?.session === session ? atual : null));
+            }}
+            linkResult={respostaDeVinculo}
             onShareRequest={(pedido, session) =>
               setCompartilhamento((atual) =>
                 atual?.gameId === g.id && atual.session === session
@@ -311,6 +375,25 @@ function GameDetailContent({ username, gameSlug }: { username: string; gameSlug:
           compartilhar.mutate(compartilhamentoAtivo);
         }
       }}
+      linkPrompt={vinculoAtivo !== null}
+      linkPending={aceitarVinculo.isPending}
+      onLinkAccept={() => {
+        if (g && vinculoAtivo) aceitarVinculo.mutate(vinculoAtivo);
+      }}
+      onLinkDismiss={() => {
+        // Recusar também é resposta: o jogo só usa a identidade com vinculado: true.
+        if (vinculoAtivo) {
+          setDecisaoDeVinculo({ session: vinculoAtivo.session, linked: false });
+        }
+        setVinculo(null);
+      }}
+      linkedGames={
+        playable && vinculado
+          ? (vinculoDoJogo.data ?? []).filter((item) => item.id === g?.id)
+          : undefined
+      }
+      linkedGamesBusy={desvincular.isPending}
+      onUnlinkGame={(id) => desvincular.mutate(id)}
       reviews={g && <GameReviewsSection gameId={g.id} ownerId={g.userId} />}
       comments={g && <GameCommentsSection gameId={g.id} ownerId={g.userId} />}
       updates={(updates.data ?? []).map((update) => ({

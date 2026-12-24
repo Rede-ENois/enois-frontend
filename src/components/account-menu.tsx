@@ -21,7 +21,6 @@ import { logout } from "@/lib/logout";
 import { walletQueries } from "@/lib/query-options/wallet";
 import { hasSessionFlag } from "@/lib/session";
 
-import { AccountMenuProfessionalLink } from "@/components/design-system/account-menu-professional-link";
 import { ThemeSwitch } from "@/components/theme-toggle";
 
 const ACCOUNT_MENU_HREFS = {
@@ -62,7 +61,11 @@ export function AccountMenu({ profile }: AccountMenuProps) {
     retry: false,
     staleTime: 600_000,
   });
-  const showSwitch = corporateState === "ACTIVE";
+  // A escolha Social / Profissional existe mesmo antes de o perfil profissional estar ativo
+  // (#1411): quem ainda não tem o perfil escolhe Profissional e cai no cadastro (/profissional),
+  // em vez de só descobrir a interface profissional depois de achar a rota sozinha.
+  const showSwitch = corporateState === "ACTIVE" || corporateState === "NOT_READY";
+  const hasProfessionalProfile = corporateState === "ACTIVE";
 
   // The side menu swaps its items with the interface: the toast says so, or the old items look
   // gone (#560). Client-side navigation keeps the toast, which a full page load would drop.
@@ -71,6 +74,13 @@ export function AccountMenu({ profile }: AccountMenuProps) {
     writeStoredContext(next);
     setMenuOpen(false);
     const destination = destinationAfterSwitch(window.location.pathname, next);
+    if (next === "PROFESSIONAL" && !hasProfessionalProfile) {
+      // Sem perfil ativo ainda não há vitrine profissional para abrir: a interface profissional
+      // começa pelo cadastro, que é o primeiro passo dela (#1411).
+      void navigate({ to: destination ?? "/profissional" });
+      toast(texts.account.menu.professionalNotReady);
+      return;
+    }
     if (destination) void navigate({ to: destination });
     toast(texts.account.menu.switchedTo[next]);
   };
@@ -142,11 +152,6 @@ export function AccountMenu({ profile }: AccountMenuProps) {
                 {texts.account.menu.activeIdentity[context]}
               </p>
             </div>
-          ) : corporateState === "NOT_READY" ? (
-            // Quem ainda não criou o perfil profissional (issue #1411): sem este caminho, a
-            // interface profissional — vagas, serviços, mentoria — só aparece depois que a
-            // pessoa acha a rota /profissional sozinha. Não é a alternância: é o convite.
-            <AccountMenuProfessionalLink onNavigate={() => setMenuOpen(false)} />
           ) : corporateState === "ERROR" ? (
             // A failed request is not "no professional profile": say so and let the person retry.
             <div className="flex items-center justify-between gap-2 px-2 text-[13px] text-text-subtle">

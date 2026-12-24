@@ -20,6 +20,7 @@ export function adminMemberRows(
     avatar: row.avatar,
     roleLabel: roleLabel(row.role, roles),
     joinedAtLabel: row.joinedAt ? dataHora(row.joinedAt) : "",
+    lastLoginLabel: row.lastLoginAt ? dataHora(row.lastLoginAt) : null,
   }));
 }
 

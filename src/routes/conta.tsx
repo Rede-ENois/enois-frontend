@@ -45,6 +45,7 @@ function AccountSettingsPage() {
           guardian: "/responsavel",
           mutedUsers: "/silenciados",
           notificationPreferences: "/notificacoes/preferencias",
+          linkedGames: "/conta/jogos",
           supportUs: "/apoiar",
         }}
         onChangeEmail={() => setDialog("email")}

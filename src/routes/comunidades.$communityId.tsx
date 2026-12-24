@@ -1,6 +1,6 @@
 import { type ChangeEvent, type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Link,
   Outlet,
@@ -23,7 +23,12 @@ import type { CommunityCropPurpose } from "@/types/routes/communities/community-
 import type { EditCommunityFormProps } from "@/types/routes/communities/edit-community-form-props";
 import type { MediaItem } from "@/types/routes/feed/media-item";
 import { StyledName, UserAvatar } from "@rede-enois/design-system/domain";
-import { CityStateField, ImageCropDialog, LocationLine } from "@rede-enois/design-system/patterns";
+import {
+  CityStateField,
+  ImageCropDialog,
+  InfiniteScroll,
+  LocationLine,
+} from "@rede-enois/design-system/patterns";
 import {
   Badge,
   Button,
@@ -196,9 +201,17 @@ function CommunityDetail() {
     enabled: Boolean(currentUser) && !isCommunityAdmin,
   });
 
-  const { data: feedData } = useQuery({
+  // Feed paginado por cursor: a página mostrava só os 20 primeiros posts da comunidade (§7).
+  const {
+    data: feedData,
+    fetchNextPage: carregarMaisFeed,
+    hasNextPage: temMaisFeed,
+    isFetchingNextPage: buscandoMaisFeed,
+  } = useInfiniteQuery({
     queryKey: ["community", community.id, "feed"],
-    queryFn: () => communitiesApi.getFeed(community.id),
+    queryFn: ({ pageParam }) => communitiesApi.getFeed(community.id, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
 
   // O fixado é um estado da comunidade (não do post), então vem de um endpoint próprio e pode
@@ -208,7 +221,7 @@ function CommunityDetail() {
     queryFn: () => communitiesApi.pinned(community.id).catch(() => null),
   });
 
-  const posts = feedData?.items ?? [];
+  const posts = feedData?.pages.flatMap((page) => page.items) ?? [];
   const orderedPosts = pinnedPost
     ? [pinnedPost, ...posts.filter((p) => p.id !== pinnedPost.id)]
     : posts;
@@ -838,15 +851,23 @@ function CommunityDetail() {
                   : texts.communities.detail.emptyGuest}
               </p>
             ) : (
-              orderedPosts.map((p) => (
-                <PostCard
-                  key={p.id}
-                  post={p}
-                  pinned={p.id === pinnedPost?.id}
-                  onTogglePin={isAdmin ? () => togglePin.mutate(p) : undefined}
-                  pinPending={togglePin.isPending}
+              <>
+                {orderedPosts.map((p) => (
+                  <PostCard
+                    key={p.id}
+                    post={p}
+                    pinned={p.id === pinnedPost?.id}
+                    onTogglePin={isAdmin ? () => togglePin.mutate(p) : undefined}
+                    pinPending={togglePin.isPending}
+                  />
+                ))}
+                <InfiniteScroll
+                  hasMore={temMaisFeed}
+                  loading={buscandoMaisFeed}
+                  onLoadMore={() => void carregarMaisFeed()}
+                  loadingLabel={texts.communities.detail.loadingMoreFeed}
                 />
-              ))
+              </>
             )}
           </div>
 

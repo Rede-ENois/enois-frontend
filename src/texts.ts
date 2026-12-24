@@ -109,7 +109,8 @@ export const texts = {
       reputacaoBaixa: (atual: number, minima: number) =>
         `Para enviar figurinhas a conta precisa de ${minima} de reputação. ` +
         `A sua tem ${atual} hoje: faltam ${minima - atual}.`,
-      reputacaoVerificando: "Não deu para conferir a sua reputação agora.",
+      reputacaoVerificando: "Conferindo sua reputação...",
+      reputacaoIndisponivel: "Não deu para conferir a sua reputação agora.",
       reputacaoRecarregar: "Tentar de novo",
       reputacaoAjuda: "A reputação cresce com a sua participação na rede.",
       codigo: "Código",
@@ -730,6 +731,23 @@ export const texts = {
       removed: "Membro removido do grupo.",
       removeError: "Não foi possível remover o membro.",
       removedOwner: "Dono removido; o grupo passou para o membro mais antigo que ficou.",
+      transfer: {
+        action: "Passar administração",
+        hint: "O dono atual está sem login há mais de 7 dias. Escolha um membro que entrou recentemente para administrar o grupo.",
+        title: "Passar administração do grupo",
+        description: (name: string) =>
+          `Escolha o membro ativo que passa a administrar “${name}”. O dono atual continua no grupo como administrador.`,
+        reasonLabel: "Motivo (mínimo 10 caracteres)",
+        reasonPlaceholder: "Explique por que a administração está sendo passada",
+        reasonTooShort: "O motivo precisa de pelo menos 10 caracteres.",
+        confirm: "Passar administração",
+        empty: "Nenhum outro membro ativo para receber a administração.",
+        inactive: "Sem login recente",
+        lastLogin: "Último login",
+        neverLoggedIn: "Nunca entrou",
+        done: (name: string) => `Grupo “${name}” passou para a nova administração.`,
+        error: "Não foi possível passar a administração do grupo.",
+      },
       roles: {
         OWNER: "Dono",
         ADMIN: "Administrador",
@@ -1242,6 +1260,19 @@ export const texts = {
     },
   },
   account: {
+    linkedGames: {
+      seoTitle: "Jogos vinculados · Énóis",
+      back: "Conta e segurança",
+      title: "Jogos vinculados",
+      description:
+        "Jogos que guardam o seu progresso na sua conta do Énóis. Desvincular apaga o progresso guardado aqui e o jogo deixa de reconhecer você.",
+      empty: "Você ainda não vinculou o progresso de nenhum jogo.",
+      loadError: "Não foi possível carregar os jogos vinculados agora.",
+      retry: "Tentar de novo",
+      open: (title: string) => `Abrir ${title}`,
+      unlinkConfirm: (title: string) =>
+        `Desvincular ${title}? O progresso guardado na sua conta será apagado.`,
+    },
     identity: {
       saved: "Identidade salva.",
       badgesFull: "Você já tem 5 emblemas.",
@@ -1298,6 +1329,9 @@ export const texts = {
         SOCIAL: "Perfil Social ativo. O menu agora mostra comunidades, grupos e eventos.",
         PROFESSIONAL: "Perfil Profissional ativo. O menu agora mostra vagas, serviços e mentoria.",
       },
+      /** Escolheu Profissional sem perfil ativo: o menu leva ao cadastro em vez de dizer "ativo" (#1411). */
+      professionalNotReady:
+        "Você escolheu a interface Profissional. Crie ou ative seu perfil profissional para usá-la por inteiro.",
       pushDenied: "Permissão de notificação negada. Libere nas configurações do navegador.",
       /** Pedido fechado sem escolha: não é negado, dá para tentar de novo. */
       pushDismissed: "O pedido de permissão ficou sem resposta. Toque em ligar de novo.",
@@ -1656,6 +1690,8 @@ export const texts = {
     refreshing: "Atualizando publicações…",
     loadingMore: "Carregando mais publicações…",
     endOfFeed: "Você viu tudo por enquanto.",
+    loadError: "Não foi possível carregar as publicações. A conexão falhou, não o feed.",
+    retry: "Tentar de novo",
     loadMore: "Carregar mais",
     scrollToTop: "Voltar ao topo",
     newPosts: "Novos posts",
@@ -2167,6 +2203,7 @@ export const texts = {
     searchEmpty: "Nenhuma vitrine carregada bate com essa busca.",
     emptyDirectory: "Ainda não há vitrines publicadas.",
     editMine: "Editar minha vitrine",
+    visitorCta: "Crie a sua vitrine",
   },
   blog: {
     readingTime: (minutes: number) => `${minutes} min de leitura estimada`,
@@ -2497,6 +2534,16 @@ export const texts = {
       commentError: "Não foi possível publicar o comentário.",
       commentLogin: "Entre para comentar.",
       commentDelete: "Apagar",
+      link: {
+        done: "Progresso vinculado à sua conta.",
+        error: "Não foi possível vincular o progresso agora. O jogo continua sem o vínculo.",
+      },
+      linkedGames: {
+        unlinking: "Desvinculando…",
+        unlink: (title: string) => `Desvincular ${title}`,
+        unlinked: "Jogo desvinculado. O progresso guardado aqui foi apagado.",
+        unlinkError: "Não foi possível desvincular agora. Tente de novo.",
+      },
     },
   },
 
@@ -2507,6 +2554,8 @@ export const texts = {
     topicsLabel: "Categorias",
     searchPlaceholder: "Pesquisar comunidades",
     empty: "Nenhuma comunidade encontrada.",
+    loadError: "Não foi possível carregar as comunidades.",
+    retry: "Tentar de novo",
     createCommunity: "Criar comunidade",
     created: "Comunidade criada.",
     joined: "Você entrou na comunidade.",
@@ -2600,6 +2649,23 @@ export const texts = {
       deleteError: "Não foi possível excluir a comunidade.",
       removed: "Membro removido da comunidade.",
       removeError: "Não foi possível remover o membro.",
+      transfer: {
+        action: "Passar administração",
+        hint: "O dono atual está sem login há mais de 7 dias. Escolha um membro que entrou recentemente para administrar a comunidade.",
+        title: "Passar administração da comunidade",
+        description: (name: string) =>
+          `Escolha o membro ativo que passa a administrar “${name}”. O dono atual continua na comunidade como membro.`,
+        reasonLabel: "Motivo (mínimo 10 caracteres)",
+        reasonPlaceholder: "Explique por que a administração está sendo passada",
+        reasonTooShort: "O motivo precisa de pelo menos 10 caracteres.",
+        confirm: "Passar administração",
+        empty: "Nenhum outro membro ativo para receber a administração.",
+        inactive: "Sem login recente",
+        lastLogin: "Último login",
+        neverLoggedIn: "Nunca entrou",
+        done: (name: string) => `Comunidade “${name}” passou para a nova administração.`,
+        error: "Não foi possível passar a administração da comunidade.",
+      },
       roles: { ADMIN: "Administrador", MEMBER: "Membro" },
       loadError: "Não foi possível carregar os membros.",
     },
@@ -2619,6 +2685,7 @@ export const texts = {
       feed: "Feed",
       emptyMember: "Nenhum post ainda. Seja o primeiro!",
       emptyGuest: "Entre na comunidade para ver o feed.",
+      loadingMoreFeed: "Carregando mais posts...",
       membersTitle: (count: number) => `Membros (${count})`,
       admin: "ADMIN",
       cover: "Capa",
@@ -3185,6 +3252,20 @@ export const texts = {
     cancelSuccess:
       "Sessão cancelada. Se houve pagamento em faíscas, o valor voltou integral para quem pagou.",
     cancelError: "Não foi possível cancelar a sessão agora.",
+    /** Avaliação da sessão (o mentorado avalia a sessão concluída). */
+    rateSession: "Avaliar sessão",
+    rateSessionTitle: "Avaliar a sessão",
+    rateSessionHint:
+      "Sua nota ajuda quem vem depois a escolher a mentoria. Só quem agendou avalia, e é uma vez só.",
+    rateScoreLabel: "Nota",
+    rateStarLabel: (star: number) => `${star} de 5`,
+    rateCommentLabel: "Comentário (opcional)",
+    rateCommentPlaceholder: "Conte o que foi bom ou o que poderia melhorar.",
+    rateSubmit: "Enviar avaliação",
+    rateSubmitting: "Enviando...",
+    rateSuccess: "Avaliação enviada. Obrigado!",
+    rateError: "Não foi possível enviar a avaliação agora.",
+    ratedLabel: (score: number) => `Você avaliou com ${score} de 5`,
     mySessionsTitle: "Minhas sessões",
     mySessionsHint: "As mentorias que você agendou e em que pé estão.",
     mySessionsLoading: "Carregando suas sessões...",
@@ -3306,11 +3387,18 @@ export const texts = {
     noContact: "Nenhum contato encontrado",
     searchConversations: "Buscar conversas",
     noConversations: "Nenhuma conversa ainda",
+    // Dock: falha de leitura não pode se vestir de caixa de entrada vazia.
+    dockLoadError:
+      "Não foi possível carregar as conversas. A conexão falhou, não a caixa de entrada.",
+    dockRetry: "Tentar de novo",
+    noConversationMatch:
+      "Nenhuma conversa com esse nome nesta caixa. A busca olha o nome das pessoas e dos grupos.",
     noArchived: 'Nada arquivado. O que você apagar "para mim" aparece aqui.',
     restoreSelected: (count: number) => `Restaurar ${count}`,
     restored: "Conversas de volta na caixa de entrada.",
     messagesDeleted: "Mensagens apagadas para você. O outro participante continua vendo.",
     messagesDeleteError: "Não foi possível apagar. Tente novamente.",
+    reactError: "Não foi possível reagir. Tente de novo.",
     restoreError: "Não foi possível restaurar. Tente novamente.",
     /** Menor de idade só conversa com quem tem conexão aceita (regra do backend). */
     minorRestricted:
@@ -3471,6 +3559,7 @@ export const texts = {
       BACKEND: "Servidor e regras (backend)",
       FRONTEND: "Telas e navegação (frontend)",
       DESIGN_SYSTEM: "Visual e componentes (design system)",
+      SUPPORT: "Suporte ao acesso (senha, e-mail, 2FA)",
     } as Record<string, string>,
     titleLabel: "Título",
     titlePlaceholder: "Resuma a ideia em uma frase",
@@ -3501,6 +3590,10 @@ export const texts = {
       empty: "Nenhuma sugestão nesta fila.",
       error: "Não foi possível carregar as sugestões.",
       approve: "Aprovar e publicar",
+      approvePrefilled: "Abrir formulário privado",
+      approvePrefilledOpened:
+        "Sugestão aprovada. Abra o formulário já preenchido e envie a issue com o seu login.",
+      openPrefilled: "Abrir formulário",
       reject: "Rejeitar",
       approved: "Sugestão aprovada e issue aberta.",
       rejected: "Sugestão rejeitada.",
@@ -4627,6 +4720,8 @@ export const texts = {
     back: "Voltar",
     backToCommunity: "Voltar para a comunidade",
     notFound: "Publicação não encontrada.",
+    loadError: "Não foi possível carregar a publicação.",
+    retry: "Tentar de novo",
   },
 
   notificationPreferences: {
@@ -4658,6 +4753,9 @@ export const texts = {
     seoTitle: "Posts salvos · Énóis",
     back: "Voltar",
     title: "Posts salvos",
+    loadError: "Não foi possível carregar seus posts salvos.",
+    retry: "Tentar de novo",
+    loadingMore: "Carregando mais salvos...",
     count: (count: number) =>
       `${count} post${count === 1 ? "" : "s"} salvo${count === 1 ? "" : "s"}`,
     empty: "Nenhum post salvo ainda. Salve posts para encontrá-los facilmente depois.",

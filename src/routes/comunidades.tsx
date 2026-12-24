@@ -46,6 +46,7 @@ import { useLiteMode } from "@/lib/use-lite-mode";
 import { AppContainer } from "@/components/app-container";
 import { CommunityCard } from "@/components/community-card";
 import { SaciSpot } from "@/components/events/saci-spot";
+import { ListLoadError } from "@/components/list-load-error";
 import { ProfileCityDialog } from "@/components/profile/profile-city-dialog";
 
 export const Route = createFileRoute("/comunidades")({
@@ -92,6 +93,9 @@ function Comunidades() {
     hasNextPage,
     isFetchingNextPage,
     isLoading: communitiesLoading,
+    isError: communitiesFailed,
+    isFetching: communitiesFetching,
+    refetch: refetchCommunities,
   } = useInfiniteQuery({
     queryKey: ["communities", topic, query, uf, cidade],
     queryFn: ({ pageParam }) =>
@@ -338,9 +342,18 @@ function Comunidades() {
             que não existia comunidade nenhuma. */}
         {communitiesLoading && <CommunityCardSkeletons />}
 
-        {!communitiesLoading && allItems.length === 0 && (
-          <EmptyState title={uf ? texts.communities.emptyFiltered : texts.communities.empty} />
-        )}
+        {!communitiesLoading &&
+          allItems.length === 0 &&
+          (communitiesFailed ? (
+            <ListLoadError
+              message={texts.communities.loadError}
+              retryLabel={texts.communities.retry}
+              onRetry={() => void refetchCommunities()}
+              retrying={communitiesFetching}
+            />
+          ) : (
+            <EmptyState title={uf ? texts.communities.emptyFiltered : texts.communities.empty} />
+          ))}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {gridItems.map((c) => (

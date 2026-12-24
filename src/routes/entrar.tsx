@@ -445,7 +445,7 @@ function SignupForm(_props: AuthFormProps) {
         <Divider />
       </div>
 
-      <form onSubmit={submit} className="space-y-4" noValidate>
+      <form method="post" onSubmit={submit} className="space-y-4" noValidate>
         {/* Honeypot: campo invisível que bots preenchem e humanos não veem */}
         <input
           name="website"
@@ -774,7 +774,14 @@ function LoginForm({ onDone, onForgot }: LoginFormProps) {
         <Divider />
       </div>
 
-      <form onSubmit={submit} className="space-y-4" noValidate>
+      {/*
+        `method="post"` não é decorativo: antes de o React hidratar — ou com o bundle lento sob o
+        burst de 429 do config — o Enter no campo dispara o submit NATIVO do `<form>`, que sem JS
+        serializa `email` e `password` na query string do GET. A senha então vai para histórico do
+        navegador, log de CDN e `Referer`. Com POST nada disso aparece na URL em qualquer caminho.
+        O mesmo vale para os formulários abaixo e para `/auth/reset`.
+      */}
+      <form method="post" onSubmit={submit} className="space-y-4" noValidate>
         <Field label={texts.auth.fields.email} error={errors.email}>
           <Input
             aria-label={texts.auth.fields.email}
@@ -904,7 +911,7 @@ function TwoFactorForm({
         {byEmail ? texts.auth.twoFactor.emailHint : texts.auth.twoFactor.totpHint}
       </p>
 
-      <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
+      <form method="post" onSubmit={submit} className="mt-6 space-y-4" noValidate>
         <Field label={texts.auth.twoFactor.code}>
           <Input
             aria-label={texts.auth.twoFactor.code}
@@ -1039,7 +1046,7 @@ function PasswordExpiredForm({ resetToken, onDone }: { resetToken: string; onDon
 
       <p className="mt-2 text-sm text-muted-foreground">{t.description}</p>
 
-      <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
+      <form method="post" onSubmit={submit} className="mt-6 space-y-4" noValidate>
         <Field label={t.newPassword}>
           <Input
             aria-label={t.newPassword}

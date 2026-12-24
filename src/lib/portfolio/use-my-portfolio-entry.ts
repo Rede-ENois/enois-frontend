@@ -8,8 +8,9 @@ import { portfolioEntryOf } from "@/lib/portfolio/portfolio-teaser";
  * a mesma chave para que publicar no editor atualize as duas. Só o 404 (ainda não publicada) vira
  * `unpublished`; as demais falhas continuam erro, para a tela mostrar o "tentar de novo".
  */
-export function useMyPortfolioEntry() {
+export function useMyPortfolioEntry(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ["portfolio-entry"],
     queryFn: async () => {
       const profile = await profileApi.me();

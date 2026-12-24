@@ -33,7 +33,11 @@ vi.mock("@/lib/use-auth", () => ({
   useAuth: () => ({ requireAuth: () => true, user: { id: "u1" } }),
 }));
 vi.mock("@/lib/feed/saved-posts", () => ({
-  savedPostsQueryOptions: () => ({ queryKey: ["saved"], queryFn: () => ({ items: [] }) }),
+  savedPostsQueryOptions: () => ({
+    queryKey: ["saved"],
+    queryFn: () => ({ pages: [{ items: [], nextCursor: null }], pageParams: [null] }),
+    initialPageParam: null as string | null,
+  }),
   savedStateFromAction: () => false,
   syncSavedPostsCache: () => {},
 }));

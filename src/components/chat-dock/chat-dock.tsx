@@ -15,6 +15,7 @@ import { useMessageStreamLive } from "@/lib/message-stream";
 import { hasSession } from "@/lib/require-auth";
 import { useIsAuthenticated } from "@/lib/use-auth";
 
+import { ListLoadError } from "@/components/list-load-error";
 import { ConversationItem } from "@/components/messages/conversation-item";
 import { E2eSetupBanner } from "@/components/messages/e2e-setup-banner";
 
@@ -67,6 +68,9 @@ function ChatDockInner() {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isError: conversasFalharam,
+    isFetching: dockRecarregando,
+    refetch: refetchConversas,
   } = useInfiniteQuery({
     // The dock follows the active interface: work conversations never pop up in the social one.
     queryKey: ["conversations", "inbox", context],
@@ -151,6 +155,10 @@ function ChatDockInner() {
     );
   }
 
+  // Primeira página falhou e nada em cache: o aviso com "tentar de novo" substitui a lista —
+  // "Nenhuma conversa ainda" mentiria sobre uma caixa de entrada que só não abriu (§7).
+  const erroDeLeitura = conversasFalharam && conversations.length === 0;
+
   return (
     <ChatDockView
       expanded={expanded}
@@ -160,19 +168,28 @@ function ChatDockInner() {
       windows={janelasVisiveis.map((id) => (
         <ChatDockWindow key={id} conversationId={id} />
       ))}
-      empty={conversations.length === 0}
+      empty={conversations.length === 0 && !erroDeLeitura}
       hasMore={hasNextPage}
       loadingMore={isFetchingNextPage}
       onLoadMore={() => fetchNextPage()}
     >
-      {conversations.map((c) => (
-        <ConversationItem
-          key={c.id}
-          conversation={c}
-          isActive={openChats.includes(c.id)}
-          onSelect={() => handleSelectConversation(c.id)}
+      {erroDeLeitura ? (
+        <ListLoadError
+          message={texts.messages.dockLoadError}
+          retryLabel={texts.messages.dockRetry}
+          onRetry={() => void refetchConversas()}
+          retrying={dockRecarregando}
         />
-      ))}
+      ) : (
+        conversations.map((c) => (
+          <ConversationItem
+            key={c.id}
+            conversation={c}
+            isActive={openChats.includes(c.id)}
+            onSelect={() => handleSelectConversation(c.id)}
+          />
+        ))
+      )}
     </ChatDockView>
   );
 }

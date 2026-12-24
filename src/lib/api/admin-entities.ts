@@ -3,6 +3,7 @@ import type { AdminEntityDeletion } from "@/types/application/admin-entity/admin
 import type { AdminGroupOverview } from "@/types/application/admin-entity/admin-group-overview";
 import type { AdminMemberPage } from "@/types/application/admin-entity/admin-member-page";
 import type { AdminMemberRemoval } from "@/types/application/admin-entity/admin-member-removal";
+import type { AdminOwnershipTransfer } from "@/types/application/admin-entity/admin-ownership-transfer";
 
 import { api, buildQuery } from "../api-client";
 
@@ -29,6 +30,16 @@ export const adminEntitiesApi = {
     api.post<AdminEntityDeletion>(
       `/admin/moderation/communities/${encodeURIComponent(communityId)}/delete`,
       { reason },
+    ),
+
+  /**
+   * Passa a administração da comunidade para um membro ativo quando o dono está sem login há mais
+   * de uma semana (issue #1392). O backend recusa dono ativo, alvo inativo e não-membro.
+   */
+  transferCommunity: (communityId: string, newOwnerId: string, reason: string) =>
+    api.post<AdminOwnershipTransfer>(
+      `/admin/moderation/communities/${encodeURIComponent(communityId)}/transfer`,
+      { newOwnerId, reason },
     ),
 
   removeCommunityMember: (communityId: string, userId: string, reason: string) =>
@@ -59,6 +70,13 @@ export const adminEntitiesApi = {
     api.post<AdminEntityDeletion>(`/admin/moderation/groups/${encodeURIComponent(groupId)}/close`, {
       reason,
     }),
+
+  /** Passa a propriedade do grupo para um membro ativo quando o dono está inativo há mais de 7 dias. */
+  transferGroup: (groupId: string, newOwnerId: string, reason: string) =>
+    api.post<AdminOwnershipTransfer>(
+      `/admin/moderation/groups/${encodeURIComponent(groupId)}/transfer`,
+      { newOwnerId, reason },
+    ),
 
   removeGroupMember: (groupId: string, userId: string, reason: string) =>
     api.post<AdminMemberRemoval>(

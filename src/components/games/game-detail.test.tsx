@@ -31,6 +31,8 @@ const server = vi.hoisted(() => {
     favorites: new Map<string, Set<string>>(),
     failFavorite: false,
     pendingIdentity: [] as { gameId: string; resolve: (token: string) => void }[],
+    linked: new Map<string, Set<string>>(),
+    failLink: false,
   };
   // The session lives in HttpOnly cookies the page cannot read; the fake server reads the identity
   // the "cookie" would carry from `test_identity`, and only while the app flags a session.
@@ -103,6 +105,29 @@ vi.mock("@/lib/api", () => {
         }),
       ),
       compartilhar: vi.fn(async () => ({ postId: "p1", status: "SHARED" })),
+      link: vi.fn(async (gameId: string) => {
+        if (server.state.failLink) throw new Error("falhou");
+        const mine = server.state.linked.get(token()!) ?? new Set<string>();
+        mine.add(gameId);
+        server.state.linked.set(token()!, mine);
+        return { gameId, vinculado: true };
+      }),
+      unlink: vi.fn(async (gameId: string) => {
+        server.state.linked.get(token()!)?.delete(gameId);
+        return { gameId, vinculado: false };
+      }),
+      linked: vi.fn(async () =>
+        [...(server.state.linked.get(token()!) ?? new Set<string>())].map((id) => {
+          const game = Object.values(server.state.games).find((item) => item.id === id)!;
+          return {
+            id: game.id,
+            slug: game.slug,
+            title: game.title,
+            cover: null,
+            url: game.url,
+          };
+        }),
+      ),
     },
     mediaApi: { requestUpload: vi.fn(), uploadToSignedUrl: vi.fn() },
     profileApi: {
@@ -238,6 +263,8 @@ beforeEach(() => {
   server.state.favorites = new Map([["tok_ana", new Set(["game_a"])]]);
   server.state.failFavorite = false;
   server.state.pendingIdentity = [];
+  server.state.linked = new Map();
+  server.state.failLink = false;
   vi.clearAllMocks();
   queryClient = new QueryClientImpl({
     defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
@@ -687,6 +714,91 @@ describe("ferramentas do dono na página do jogo", () => {
     });
     await waitFor(() => expect(button(texts.games.panel.edit)).toBeUndefined());
     expect(button(texts.games.panel.newUpdate)).toBeUndefined();
+  });
+});
+
+describe("vínculo do progresso do jogo (#514)", () => {
+  const respostasDeVinculo = (post: ReturnType<typeof vi.spyOn>) =>
+    post.mock.calls
+      .map(([dados]: unknown[]) => dados as { type?: string; vinculado?: boolean })
+      .filter((dados: { type?: string }) => dados.type === "enois:link");
+
+  it("o pedido do jogo abre o consentimento; aceitar chama PUT /vinculo e responde vinculado true", async () => {
+    signIn("tok_ana");
+    await open("jogo-a");
+    await startGame();
+    const post = vi.spyOn(frame().contentWindow!, "postMessage");
+    await fromGame("jogo-a", { type: "enois:link" });
+    await waitFor(() =>
+      expect(dialog()?.textContent).toContain("Vincular o progresso à sua conta"),
+    );
+
+    expect(gamesApi.link).not.toHaveBeenCalled();
+    await act(async () => button("Vincular progresso")!.click());
+    await waitFor(() => expect(gamesApi.link).toHaveBeenCalledWith("game_a"));
+    await waitFor(() =>
+      expect(respostasDeVinculo(post)).toContainEqual(expect.objectContaining({ vinculado: true })),
+    );
+    expect(post).toHaveBeenCalledWith(
+      { type: "enois:link", vinculado: true },
+      "https://jogo-a.exemplo.com",
+    );
+    expect(dialog()).toBeNull();
+  });
+
+  it("recusar responde vinculado false e não chama o endpoint", async () => {
+    signIn("tok_ana");
+    await open("jogo-a");
+    await startGame();
+    const post = vi.spyOn(frame().contentWindow!, "postMessage");
+    await fromGame("jogo-a", { type: "enois:link" });
+    await waitFor(() => expect(dialog()).not.toBeNull());
+
+    await act(async () => button("Agora não")!.click());
+    await waitFor(() =>
+      expect(respostasDeVinculo(post)).toContainEqual(
+        expect.objectContaining({ vinculado: false }),
+      ),
+    );
+    expect(gamesApi.link).not.toHaveBeenCalled();
+    expect(dialog()).toBeNull();
+  });
+
+  it("falha no vínculo responde vinculado false e avisa", async () => {
+    signIn("tok_ana");
+    server.state.failLink = true;
+    await open("jogo-a");
+    await startGame();
+    const post = vi.spyOn(frame().contentWindow!, "postMessage");
+    await fromGame("jogo-a", { type: "enois:link" });
+    await waitFor(() => expect(dialog()).not.toBeNull());
+
+    await act(async () => button("Vincular progresso")!.click());
+    await waitFor(() =>
+      expect(respostasDeVinculo(post)).toContainEqual(
+        expect.objectContaining({ vinculado: false }),
+      ),
+    );
+    expect(document.body.textContent).toContain(texts.games.game.link.error);
+    expect(dialog()).toBeNull();
+  });
+
+  it("jogo já vinculado mostra a seção com o desvincular", async () => {
+    signIn("tok_ana");
+    server.state.linked.set("tok_ana", new Set(["game_a"]));
+    await open("jogo-a");
+    await waitFor(() => expect(document.body.textContent).toContain("Jogos vinculados"));
+
+    await act(async () => button("Desvincular Jogo A")!.click());
+    await waitFor(() => expect(gamesApi.unlink).toHaveBeenCalledWith("game_a"));
+    await waitFor(() => expect(document.body.textContent).not.toContain("Jogos vinculados"));
+  });
+
+  it("sem vínculo não mostra a seção", async () => {
+    signIn("tok_ana");
+    await open("jogo-a");
+    await flush();
+    expect(document.body.textContent).not.toContain("Jogos vinculados");
   });
 });
 
