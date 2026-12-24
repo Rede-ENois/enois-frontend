@@ -3376,11 +3376,14 @@ export const texts = {
     dockLoadError:
       "Não foi possível carregar as conversas. A conexão falhou, não a caixa de entrada.",
     dockRetry: "Tentar de novo",
+    noConversationMatch:
+      "Nenhuma conversa com esse nome nesta caixa. A busca olha o nome das pessoas e dos grupos.",
     noArchived: 'Nada arquivado. O que você apagar "para mim" aparece aqui.',
     restoreSelected: (count: number) => `Restaurar ${count}`,
     restored: "Conversas de volta na caixa de entrada.",
     messagesDeleted: "Mensagens apagadas para você. O outro participante continua vendo.",
     messagesDeleteError: "Não foi possível apagar. Tente novamente.",
+    reactError: "Não foi possível reagir. Tente de novo.",
     restoreError: "Não foi possível restaurar. Tente novamente.",
     /** Menor de idade só conversa com quem tem conexão aceita (regra do backend). */
     minorRestricted:

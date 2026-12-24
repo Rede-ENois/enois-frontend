@@ -29,6 +29,7 @@ import { useDecryptedMessages } from "@/lib/e2e/use-decrypted-messages";
 import { refreshConversation } from "@/lib/inbox-sync";
 import { litePageSize } from "@/lib/lite-mode";
 import { useInboxPollInterval } from "@/lib/message-stream";
+import { applyReactionToggle } from "@/lib/messages/message-reactions";
 import { profileQueries } from "@/lib/query-options/profiles";
 import { useConversationOnScreen } from "@/lib/use-conversation-on-screen";
 import { useLiteMode } from "@/lib/use-lite-mode";
@@ -184,19 +185,57 @@ export function ConversationThread({
   const reactToMessage = useMutation({
     mutationFn: ({ messageId, type }: { messageId: string; type: string }) =>
       messagesApi.react(conversation.id, messageId, type),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["messages", conversation.id] }),
+    // A reação aparece no toque, não depois da volta do servidor: o back alterna o mesmo emoji, e
+    // o cache repete o alternar. Um invalidate em ["messages"] refazia TODAS as páginas roladas do
+    // histórico por causa de um emoji (§7 — cache do thread); otimista dispensa a recarga.
+    onMutate: async ({ messageId, type }) => {
+      const queryKey = ["messages", conversation.id] as const;
+      const snapshot = queryClient.getQueryData<InfiniteData<PageResponse<Message>>>(queryKey);
+      queryClient.setQueryData<InfiniteData<PageResponse<Message>>>(
+        queryKey,
+        (data) =>
+          data && {
+            ...data,
+            pages: data.pages.map((page) => ({
+              ...page,
+              items: page.items.map((m) => (m.id === messageId ? applyReactionToggle(m, type) : m)),
+            })),
+          },
+      );
+      return { snapshot };
+    },
+    onError: (_error, _vars, ctx) => {
+      if (ctx?.snapshot) queryClient.setQueryData(["messages", conversation.id], ctx.snapshot);
+      toast(texts.messages.reactError, "error");
+    },
   });
 
   // Apagar MENSAGEM para mim: some só para quem apagou (o outro continua vendo na conversa dele).
   const hideMessages = useMutation({
     mutationFn: () => messagesApi.hideMessages(conversation.id, Array.from(selectedMessages)),
-    onSuccess: () => {
+    onSuccess: (_res, _vars, ids) => {
       setSelectedMessages(new Set());
       setSelectingMessages(false);
-      queryClient.invalidateQueries({ queryKey: ["messages", conversation.id] });
+      // Some as apagadas de TODAS as páginas já carregadas (a mensagem pode estar rolada pra
+      // trás) e renova a prévia da caixa. Um invalidate em ["messages"] recarregava o histórico
+      // inteiro por causa de um "apagar para mim" (§7 — cache do thread).
+      queryClient.setQueryData<InfiniteData<PageResponse<Message>>>(
+        ["messages", conversation.id],
+        (data) =>
+          data && {
+            ...data,
+            pages: data.pages.map((page) => ({
+              ...page,
+              items: page.items.filter((m) => !ids?.has(m.id)),
+            })),
+          },
+      );
+      void refreshConversation(queryClient, conversation.id);
       toast(texts.messages.messagesDeleted);
     },
     onError: () => toast(texts.messages.messagesDeleteError, "error"),
+    // Snapshot do seleção no momento do toque: onSuccess roda depois de limpar o estado.
+    onMutate: () => selectedMessages,
   });
 
   const reportMessage = async (messageId: string, conversationId: string) => {
