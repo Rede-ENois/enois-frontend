@@ -1,6 +1,27 @@
 import { describe, expect, it } from "vitest";
 
-import { isProtectedPath, shouldLeaveLanding } from "./require-auth";
+import { isProtectedPath, shouldLeaveAuth, shouldLeaveLanding } from "./require-auth";
+
+describe("shouldLeaveAuth", () => {
+  it("manda quem tem sessão de /entrar para o feed", () => {
+    expect(shouldLeaveAuth("/entrar", true, undefined)).toBe(true);
+    expect(shouldLeaveAuth("/entrar", true, {})).toBe(true);
+  });
+
+  it("deixa o visitante ver o login e o cadastro", () => {
+    expect(shouldLeaveAuth("/entrar", false, undefined)).toBe(false);
+  });
+
+  it("deixa passar o aviso de sessão encerrada e o de chaves pós-troca de senha", () => {
+    expect(shouldLeaveAuth("/entrar", true, { sessao: "encerrada" })).toBe(false);
+    expect(shouldLeaveAuth("/entrar", true, { aviso: "chaves" })).toBe(false);
+  });
+
+  it("não mexe em nenhuma outra rota", () => {
+    expect(shouldLeaveAuth("/feed", true, undefined)).toBe(false);
+    expect(shouldLeaveAuth("/auth/reset", true, undefined)).toBe(false);
+  });
+});
 
 describe("shouldLeaveLanding", () => {
   it("manda quem tem sessão da landing para o feed", () => {

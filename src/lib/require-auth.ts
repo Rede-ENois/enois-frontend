@@ -70,6 +70,22 @@ export function shouldLeaveLanding(
   return pathname === "/" && authenticated && !hasPushTarget;
 }
 
+/**
+ * A tela de entrar (aba de cadastro/login) não faz sentido para quem já tem sessão: quem abre
+ * `/entrar` logado (link velho, aba restaurada, "criar conta" num aparelho que já está dentro)
+ * cai no feed. O aviso de troca de senha (`?aviso=`) e o de sessão encerrada (`?sessao=`) chegam
+ * só para quem está fora — não há sessão para "pular" nesses casos, mas a regra os deixa passar
+ * de propósito: são mensagens que a tela precisa mostrar.
+ */
+export function shouldLeaveAuth(
+  pathname: string,
+  authenticated: boolean,
+  search: { sessao?: string; aviso?: string } | undefined,
+): boolean {
+  if (pathname !== "/entrar" || !authenticated) return false;
+  return !search?.sessao && !search?.aviso;
+}
+
 /** Usado no `beforeLoad` das rotas: redireciona para o login quando nao ha sessao no cliente. */
 export function requireAuth() {
   if (typeof window === "undefined") return;

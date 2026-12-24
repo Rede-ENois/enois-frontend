@@ -30,7 +30,12 @@ import {
 } from "@/lib/push-navigation";
 import { registerServiceWorker } from "@/lib/pwa";
 import { useReactionPicker } from "@/lib/reactions/reaction-picker";
-import { hasSession, isProtectedPath, shouldLeaveLanding } from "@/lib/require-auth";
+import {
+  hasSession,
+  isProtectedPath,
+  shouldLeaveAuth,
+  shouldLeaveLanding,
+} from "@/lib/require-auth";
 import { THEME_BOOTSTRAP_SCRIPT } from "@/lib/theme-bootstrap";
 import { useThemeSync } from "@/lib/theme/use-theme-sync";
 import { useScrollDirection } from "@/lib/use-scroll-direction";
@@ -216,6 +221,7 @@ function RootInsideProvider() {
   const router = useRouter();
   const markPushRead = useMarkPushRead();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const searchStr = useRouterState({ select: (state) => state.location.searchStr });
   // Lido uma vez, na montagem: o efeito de push apaga a query antes de navegar, e um segundo
   // passe (StrictMode) nao pode confundir "sem push" com "home de quem tem sessao".
   const [pushTargetAtLoad] = useState(() =>
@@ -238,6 +244,20 @@ function RootInsideProvider() {
       void router.navigate({ to: "/feed", replace: true });
     }
   }, [pathname, router, pushTargetAtLoad]);
+
+  useEffect(() => {
+    // Quem já tem sessão não precisa (nem deve) ver a tela de entrar/cadastro: link velho, aba
+    // restaurada ou "criar conta" num aparelho logado caem no feed. Os avisos pós-logout
+    // (`?sessao=encerrada`, `?aviso=chaves`) passam, porque só aparecem sem sessão.
+    const params = new URLSearchParams(searchStr);
+    const search = {
+      sessao: params.get("sessao") ?? undefined,
+      aviso: params.get("aviso") ?? undefined,
+    };
+    if (shouldLeaveAuth(pathname, hasSession(), search)) {
+      void router.navigate({ to: "/feed", replace: true });
+    }
+  }, [pathname, router, searchStr]);
 
   useEffect(() => {
     // Clique na notificacao PUSH: o service worker nao conhece as rotas do app (a tabela esta em
