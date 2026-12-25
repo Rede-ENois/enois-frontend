@@ -15,6 +15,8 @@ import { formatFaisca } from "@/lib/faisca";
 import { requireAuth } from "@/lib/require-auth";
 
 import { AppContainer } from "@/components/app-container";
+import { InlineErrorNotice } from "@/components/design-system/inline-error-notice";
+import { ModerationRoleNotice } from "@/components/design-system/moderation-role-notice";
 import { DisputesSection } from "@/components/moderation/disputes-section";
 import { SuspiciousPostsSection } from "@/components/moderation/suspicious-posts-section";
 
@@ -33,13 +35,30 @@ function Moderacao() {
   const { toast } = useToast();
   const matchRoute = useMatchRoute();
 
+  // Quem é quem: só admin decide os recursos e as seções administrativas desta tela. Quem é do
+  // time de moderação sem ser admin vê o aviso e o caminho para o painel dele; um usuário comum
+  // que digitou a URL não fica com a fila "do dia" rendendo formulários que a API recusa.
+  const {
+    data: me,
+    isLoading: meLoading,
+    error: meError,
+  } = useQuery({
+    queryKey: ["moderator", "me"],
+    queryFn: () => moderationApi.me(),
+    retry: false,
+    staleTime: 60_000,
+  });
+  const isAdmin = me?.admin === true;
+  const canModerate = me?.moderator === true || isAdmin;
+
   const { data, isLoading, error } = useQuery({
     queryKey: ["pending-appeals"],
     queryFn: () => sanctionsApi.pendingAppeals(),
     retry: false,
     // A decisão de um recurso é filha desta fila: quando é ela que está na tela, a fila não precisa
-    // ser buscada (e o roteador só renderiza o filho se a fila devolver o Outlet).
-    enabled: !matchRoute({ to: "/moderacao/$reportId" }),
+    // ser buscada (e o roteador só renderiza o filho se a fila devolver o Outlet). Sem admin
+    // também não vale chamar: a API responderia 403 e a fila não aparece para decidir.
+    enabled: !matchRoute({ to: "/moderacao/$reportId" }) && isAdmin,
   });
 
   const decide = useMutation({
@@ -72,31 +91,49 @@ function Moderacao() {
 
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight">
-            {texts.sanctions.moderationTitle}
+            {isAdmin || meLoading
+              ? texts.sanctions.moderationTitle
+              : texts.sanctions.moderationQueueTitle}
           </h1>
 
-          <p className="text-sm text-muted-foreground">{texts.sanctions.moderationDescription}</p>
+          <p className="text-sm text-muted-foreground">
+            {isAdmin || meLoading
+              ? texts.sanctions.moderationDescription
+              : texts.sanctions.moderationQueueDescription}
+          </p>
         </div>
 
-        {/* Mesma seção do painel: a decisão exige nota e passa pela investigação. */}
-        <DisputesSection />
-        <SuspiciousPostsSection />
-        <JogosSection />
-        <AdminSection />
-
-        {isLoading ? (
+        {meLoading ? (
           <LoadingState />
-        ) : error ? (
+        ) : meError || !me ? (
+          <InlineErrorNotice message={texts.moderator.error} />
+        ) : isAdmin ? null : (
+          <ModerationRoleNotice canModerate={canModerate} />
+        )}
+
+        {isAdmin && (
+          <>
+            {/* Mesma seção do painel: a decisão exige nota e passa pela investigação. */}
+            <DisputesSection />
+            <SuspiciousPostsSection />
+            <JogosSection />
+            <AdminSection />
+          </>
+        )}
+
+        {isAdmin && isLoading ? (
+          <LoadingState />
+        ) : isAdmin && error ? (
           <div className="rounded-2xl border border-border-soft bg-surface-card p-6 text-sm text-text-subtle">
             {texts.sanctions.moderationError}
           </div>
-        ) : (data?.length ?? 0) === 0 ? (
+        ) : isAdmin && (data?.length ?? 0) === 0 ? (
           <div className="rounded-2xl border border-border-soft bg-surface-card">
             <EmptyState icon={Gavel} title={texts.sanctions.moderationEmpty} />
           </div>
-        ) : (
+        ) : isAdmin ? (
           <ul className="space-y-3">
-            {data!.map((item) => (
+            {(data ?? []).map((item) => (
               <li
                 key={item.id}
                 className="space-y-2 rounded-2xl border border-border-soft bg-surface-card p-4"
@@ -128,7 +165,7 @@ function Moderacao() {
               </li>
             ))}
           </ul>
-        )}
+        ) : null}
       </div>
     </AppContainer>
   );

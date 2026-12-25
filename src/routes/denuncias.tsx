@@ -44,7 +44,7 @@ function MinhasDenuncias() {
     <AppContainer>
       <div className="mx-auto w-full max-w-2xl space-y-6">
         <Link
-          to="/feed"
+          to="/conta"
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />

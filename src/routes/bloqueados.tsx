@@ -10,8 +10,10 @@ import { networkApi } from "@/lib/api";
 import { requireAuth } from "@/lib/require-auth";
 
 import { AppContainer } from "@/components/app-container";
+import { AccountBackLink } from "@/components/design-system/account-back-link";
 
 export const Route = createFileRoute("/bloqueados")({
+  beforeLoad: requireAuth,
   head: () => ({ meta: [{ title: texts.profile.blockedSeoTitle }] }),
   component: BlockedUsers,
 });
@@ -35,7 +37,9 @@ function BlockedUsers() {
 
   return (
     <AppContainer>
-      <div className="space-y-4">
+      <div className="mx-auto w-full max-w-2xl space-y-4">
+        <AccountBackLink>{texts.account.back}</AccountBackLink>
+
         <div>
           <h1 className="text-xl font-normal tracking-tight text-text-strong">
             {texts.profile.blockedTitle}

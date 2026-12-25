@@ -1260,6 +1260,8 @@ export const texts = {
     },
   },
   account: {
+    /** Link de volta das subpáginas de conta (o mesmo rótulo do item do hub). */
+    back: "Conta e segurança",
     linkedGames: {
       seoTitle: "Jogos vinculados · Énóis",
       back: "Conta e segurança",
@@ -3610,7 +3612,7 @@ export const texts = {
 
   myReports: {
     seoTitle: "Minhas denúncias · Énóis",
-    back: "Voltar",
+    back: "Conta e segurança",
     title: "Minhas denúncias",
     description:
       "Acompanhe o estado das denúncias que você fez. Cada denúncia também foi enviada ao nosso time de suporte.",
@@ -3650,7 +3652,7 @@ export const texts = {
 
   sanctions: {
     seoTitle: "Penalidades · Énóis",
-    back: "Voltar",
+    back: "Conta e segurança",
     title: "Penalidades",
     description:
       "Restrições ativas na sua conta e o andamento dos seus recursos. A decisão final é sempre de uma pessoa do time.",
@@ -3692,6 +3694,12 @@ export const texts = {
     moderationTitle: "Moderação · recursos",
     moderationDescription:
       "Fila de recursos de penalidade automática. Aprovar remove a restrição; negar converte em banimento (sessões revogadas).",
+    moderationQueueTitle: "Recursos de penalidade",
+    moderationQueueDescription:
+      "Pedidos de revisão de penalidade automática. Decidir um recurso é de administradores; os demais veem a fila e vão ao painel do moderador para as demais tarefas.",
+    moderationQueueOnly:
+      "Esta fila é decidida por administradores. Você pode acompanhar o que está pendente; para agir nas demais filas, use o painel de moderador.",
+    moderationOpenPanel: "Abrir o painel de moderador",
     approve: "Aceitar recurso",
     deny: "Negar (banir)",
     moderationEmpty: "Nenhum recurso pendente.",
@@ -3758,6 +3766,7 @@ export const texts = {
       "Analise as denúncias e vote: punir remove o conteúdo e restringe o autor; descartar arquiva a denúncia. A votação fecha quando um lado atinge o quórum.",
     adminBadge: "Admin",
     moderatorBadge: "Moderador",
+    adminDocsLink: "Documentos legais (publicar versão)",
     error: "Não foi possível carregar o painel.",
     eligibility: {
       title: "Seja moderador",
@@ -4796,6 +4805,15 @@ export const texts = {
     admin: {
       seoTitle: "Documentos legais · Admin",
       title: "Documentos legais",
+      description:
+        "Crie o rascunho de uma versão nova e publique com confirmação. Publicar muda o texto em vigor para todo mundo.",
+      accessDenied: "Esta página é só para administradores da plataforma.",
+      accessDeniedHint:
+        "Se você é do time de moderação, o painel do moderador tem as filas e as ações do seu papel.",
+      accessDeniedLink: "Ir para o painel de moderação",
+      back: "Painel de moderador",
+      historicoLoading: "Carregando as versões publicadas...",
+      historicoErro: "Não foi possível carregar as versões publicadas agora.",
       intro:
         "Criar o rascunho de uma versão nova não muda o que está em vigor. Só a publicação explícita põe o texto no ar e passa a pedir o aceite de quem ainda não aceitou aquela versão.",
       tipo: "Documento",
