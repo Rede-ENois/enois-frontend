@@ -51,19 +51,19 @@ describe("modo lite", () => {
     expect(avisos).toBe(2);
   });
 
-  it("o efeito 3D do cartão vem ligado e só desliga por escolha do aparelho", () => {
+  it("o efeito 3D do cartão vem desligado e só liga por escolha do aparelho", () => {
     let avisos = 0;
     const stop = subscribeLiteFlags(() => {
       avisos += 1;
     });
 
-    expect(readCardTilt()).toBe(true);
-    writeCardTilt(false);
     expect(readCardTilt()).toBe(false);
-    expect(avisos).toBe(1);
-
     writeCardTilt(true);
     expect(readCardTilt()).toBe(true);
+    expect(avisos).toBe(1);
+
+    writeCardTilt(false);
+    expect(readCardTilt()).toBe(false);
     stop();
   });
 

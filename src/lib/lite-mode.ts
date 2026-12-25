@@ -73,11 +73,11 @@ export function writeForceMotion(on: boolean): boolean {
 }
 
 /**
- * Efeito 3D do cartão de perfil (inclinação e brilho ao passar o mouse). Ligado por padrão;
- * quem desliga guarda "0". É escolha do aparelho, então fica só nele.
+ * Efeito 3D do cartão de perfil (inclinação e brilho ao passar o mouse). Desligado por padrão:
+ * quem quer o cartão inclinando guarda "1". É escolha do aparelho, então fica só nele.
  */
 export function readCardTilt(): boolean {
-  return readDeviceFlag(CARD_TILT_STORAGE_KEY, true);
+  return readDeviceFlag(CARD_TILT_STORAGE_KEY, false);
 }
 
 export function writeCardTilt(on: boolean): boolean {

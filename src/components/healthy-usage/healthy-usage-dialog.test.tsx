@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   setPersonalization: vi.fn(),
   toast: vi.fn(),
   onOpenChange: vi.fn(),
+  writeCardTilt: vi.fn(),
 }));
 
 const PERSONALIZATION: Personalization = {
@@ -40,9 +41,9 @@ vi.mock("@/lib/healthy-usage", async (importOriginal) => ({
 }));
 vi.mock("@/lib/lite-mode", () => ({
   prefersReducedMotion: () => false,
-  readCardTilt: () => true,
+  readCardTilt: () => false,
   readForceMotion: () => false,
-  writeCardTilt: vi.fn(),
+  writeCardTilt: mocks.writeCardTilt,
   writeForceMotion: vi.fn(),
   writeLiteMode: vi.fn(),
 }));
@@ -91,6 +92,7 @@ describe("uso saudável", () => {
     mocks.setPersonalization.mockResolvedValue(undefined);
     mocks.toast.mockReset();
     mocks.onOpenChange.mockReset();
+    mocks.writeCardTilt.mockReset();
     montar();
     await flush();
   });
@@ -129,6 +131,22 @@ describe("uso saudável", () => {
     });
     expect(mocks.onOpenChange).toHaveBeenCalledWith(false);
     expect(mocks.toast).toHaveBeenCalledWith(texts.personalization.saved, "success");
+  });
+
+  it("o 3D do cartão abre desligado e só liga quando a pessoa liga", async () => {
+    const switches = document.querySelectorAll<HTMLButtonElement>('button[role="switch"]');
+    const tiltSwitch = [...switches].find((button) =>
+      button.parentElement?.textContent?.includes("3D"),
+    );
+    expect(tiltSwitch).toBeDefined();
+    expect(tiltSwitch!.getAttribute("aria-checked")).toBe("false");
+
+    await act(async () => tiltSwitch!.click());
+    expect(tiltSwitch!.getAttribute("aria-checked")).toBe("true");
+    await act(async () => botao("Salvar")!.click());
+    await flush();
+
+    expect(mocks.writeCardTilt).toHaveBeenCalledWith(true);
   });
 
   it("um assunto marcado como preferido sai do lado que não gosto", async () => {

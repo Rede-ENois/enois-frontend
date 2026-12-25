@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 
-import { writeLiteMode } from "@/lib/lite-mode";
+import { writeCardTilt, writeLiteMode } from "@/lib/lite-mode";
 import { WEB_FONT_LINK_ID } from "@/lib/web-fonts";
 
 import { LiteModeEffects } from "./lite-mode-effects";
@@ -100,5 +100,34 @@ describe("LiteModeEffects", () => {
     });
 
     expect(document.getElementById(WEB_FONT_LINK_ID)).not.toBeNull();
+  });
+
+  it("deixa data-no-tilt no html até alguém pedir o 3D do cartão", async () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    localStorage.setItem("connect-grow-lite-mode", "0");
+    localStorage.setItem("connect-grow-batata-mode", "0");
+    localStorage.removeItem("connect-grow-card-tilt");
+    const root = document.documentElement;
+
+    const host = document.createElement("div");
+    await act(async () => {
+      createRoot(host).render(
+        <QueryClientProvider client={new QueryClient()}>
+          <LiteModeEffects />
+        </QueryClientProvider>,
+      );
+    });
+    await Promise.resolve();
+    expect(root.hasAttribute("data-no-tilt")).toBe(true);
+
+    await act(async () => {
+      writeCardTilt(true);
+    });
+    expect(root.hasAttribute("data-no-tilt")).toBe(false);
+
+    await act(async () => {
+      writeCardTilt(false);
+    });
+    expect(root.hasAttribute("data-no-tilt")).toBe(true);
   });
 });

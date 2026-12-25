@@ -34,7 +34,10 @@ vi.mock("@/lib/api", () => ({
     setProfileAppearance: (...args: unknown[]) => setProfileAppearance(...args),
   },
 }));
-vi.mock("@rede-enois/design-system/ui", () => ({ useToast: () => ({ toast: vi.fn() }) }));
+vi.mock("@rede-enois/design-system/ui", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@rede-enois/design-system/ui")>()),
+  useToast: () => ({ toast: vi.fn() }),
+}));
 
 /**
  * O diálogo do design system só repassa o conteúdo: aqui os separadores viram botões com o
@@ -100,6 +103,7 @@ describe("ProfileLookDialog: identidade e itens na aparência do perfil (#1356)"
     act(() => root.unmount());
     host.remove();
     document.body.innerHTML = "";
+    localStorage.clear();
     navigate.mockReset();
     setNameStyle.mockReset();
     setContributorTagColor.mockReset();
@@ -159,5 +163,34 @@ describe("ProfileLookDialog: identidade e itens na aparência do perfil (#1356)"
       toProfileAppearance({ social: { theme: "arcade-8bit" } } as never),
     );
     expect(setNameStyle).not.toHaveBeenCalled();
+  });
+
+  it("o 3D do cartão mora na identidade, vem desligado e grava neste aparelho na hora", () => {
+    render();
+
+    const switchDo3d = () =>
+      [...host.querySelectorAll<HTMLButtonElement>('button[role="switch"]')].find((button) =>
+        button.parentElement?.textContent?.includes("3D"),
+      );
+
+    expect(host.textContent).toContain("Efeito 3D no cartão de perfil");
+    expect(switchDo3d()?.getAttribute("aria-checked")).toBe("false");
+
+    act(() => switchDo3d()!.click());
+
+    expect(switchDo3d()?.getAttribute("aria-checked")).toBe("true");
+    expect(localStorage.getItem("connect-grow-card-tilt")).toBe("1");
+    // Escolha do aparelho, não do perfil: não sai como escrita de vitrine no "salvar".
+    expect(setProfileAppearance).not.toHaveBeenCalled();
+  });
+
+  it("o 3D já ligado neste aparelho aparece ligado ao reabrir", () => {
+    localStorage.setItem("connect-grow-card-tilt", "1");
+    render();
+
+    const switchDo3d = [...host.querySelectorAll<HTMLButtonElement>('button[role="switch"]')].find(
+      (button) => button.parentElement?.textContent?.includes("3D"),
+    );
+    expect(switchDo3d?.getAttribute("aria-checked")).toBe("true");
   });
 });
