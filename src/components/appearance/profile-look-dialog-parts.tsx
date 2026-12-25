@@ -12,8 +12,11 @@ import {
 } from "@rede-enois/design-system/domain";
 
 import { cosmeticsApi } from "@/lib/api";
+import { readCardTilt, writeCardTilt } from "@/lib/lite-mode";
 import { useIsAuthenticated } from "@/lib/use-auth";
 
+import { ProfileCardTiltControl } from "@/components/design-system/profile-card-tilt-control";
+import { useDeviceSwitch } from "@/components/design-system/use-device-switch";
 import { OwnedItems } from "@/components/wallet/owned-items";
 
 /**
@@ -48,6 +51,8 @@ export function ProfileIdentityTab({
   const displayNameTheme = usePreferencesStore((state) => state.displayNameTheme);
   const setDisplayNameTheme = usePreferencesStore((state) => state.setDisplayNameTheme);
   const [tagColor, setTagColor] = useState<string | null>(contributorTagColor);
+  // O 3D do cartão é escolha deste aparelho (não do perfil): grava na hora, como a cor da tag.
+  const [cardTilt, setCardTilt] = useDeviceSwitch(readCardTilt);
 
   useEffect(() => {
     setTagColor(contributorTagColor);
@@ -75,27 +80,36 @@ export function ProfileIdentityTab({
   };
 
   return (
-    <ProfileIdentitySection
-      messages={messages}
-      profileName={profileName}
-      nameStyle={nameStyle}
-      onNameStyleChange={(next) => {
-        setDisplayNameTheme(next.theme);
-        setDisplayNameFont(next.font);
-        setDisplayNameColor(next.color);
-        // O DS deixa "sem escolha" (null) para o padrão; o servidor guarda sempre um tema.
-        nameStyleMutation.mutate({ ...next, theme: next.theme ?? "DEFAULT" });
-      }}
-      contributorTagColor={tagColor}
-      onContributorTagColorChange={
-        contributor
-          ? (color) => {
-              setTagColor(color);
-              contributorTagMutation.mutate({ color });
-            }
-          : undefined
-      }
-    />
+    <>
+      <ProfileIdentitySection
+        messages={messages}
+        profileName={profileName}
+        nameStyle={nameStyle}
+        onNameStyleChange={(next) => {
+          setDisplayNameTheme(next.theme);
+          setDisplayNameFont(next.font);
+          setDisplayNameColor(next.color);
+          // O DS deixa "sem escolha" (null) para o padrão; o servidor guarda sempre um tema.
+          nameStyleMutation.mutate({ ...next, theme: next.theme ?? "DEFAULT" });
+        }}
+        contributorTagColor={tagColor}
+        onContributorTagColorChange={
+          contributor
+            ? (color) => {
+                setTagColor(color);
+                contributorTagMutation.mutate({ color });
+              }
+            : undefined
+        }
+      />
+      <ProfileCardTiltControl
+        checked={cardTilt}
+        onChange={(on) => {
+          setCardTilt(on);
+          writeCardTilt(on);
+        }}
+      />
+    </>
   );
 }
 

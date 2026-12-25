@@ -776,6 +776,8 @@ export const texts = {
 
   appearance: {
     action: "Aparência",
+    description:
+      "Escolha o tema e as cores do app. O tema acompanha a sua conta entre dispositivos; as cores finas valem neste aparelho.",
     purchasedThemeApplied: "Tema aplicado.",
     purchasedThemeError: "Não foi possível aplicar o tema agora.",
     // Separadores que o design system ainda não traz no vocabulário padrão da "Aparência do
@@ -2104,6 +2106,19 @@ export const texts = {
     avatarUnknown: "?",
     /** Botão que abre a aparência da vitrine (o visual que quem visita vê). */
     lookAction: "Aparência do perfil",
+    /** Textos do menu "Editar perfil" (todos os ajustes do perfil atrás de um botão só). */
+    editMenu: {
+      infoHint: "Nome, bio, foto, capa, status, experiências e formação",
+      appearance: "Cores e tema do app",
+      appearanceHint: "Cores finas valem só neste aparelho",
+      lookHint: "Tema, nome e o cartão em 3D (este aparelho)",
+    },
+    /** Efeito 3D do cartão de perfil (desligado por padrão; escolha do aparelho). */
+    cardTilt: {
+      title: "Efeito 3D no cartão de perfil",
+      description:
+        "O cartão se inclina e ganha um brilho conforme o mouse passa por cima. Desligado por padrão; ligue se quiser o cartão em 3D.",
+    },
     bannerHtml: {
       action: "Mudar capa",
       frameTitle: "Capa em HTML do perfil",

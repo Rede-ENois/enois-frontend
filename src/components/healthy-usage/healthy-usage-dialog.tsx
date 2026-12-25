@@ -101,7 +101,8 @@ export function HealthyUsageDialog({
   const [liteMode, setLiteMode] = useState(false);
   const [batataMode, setBatataMode] = useState(false);
   const [forceMotion, setForceMotion] = useState(false);
-  const [cardTilt, setCardTilt] = useState(true);
+  // O 3D do cartão nasce desligado; o efeito do diálogo abre já com o valor do aparelho.
+  const [cardTilt, setCardTilt] = useState(false);
   // Só aparece para quem o sistema está pedindo menos movimento: nas outras pessoas a chave
   // não teria efeito nenhum e só faria volume.
   const [reducedMotionDevice, setReducedMotionDevice] = useState(false);
