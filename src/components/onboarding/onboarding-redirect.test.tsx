@@ -16,6 +16,7 @@ vi.mock("@tanstack/react-router", () => ({
     select({ location: { pathname: "/feed" } }),
 }));
 vi.mock("@/lib/api", () => ({ authApi: { me: mocks.me } }));
+vi.mock("@/lib/api/auth", () => ({ authApi: { me: mocks.me } }));
 vi.mock("@/lib/require-auth", () => ({ hasSession: () => true }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

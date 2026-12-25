@@ -29,14 +29,12 @@ import { ReportDialog } from "@/components/post/report-dialog";
  * acolhidas) vive no design system; aqui ficam os dados: queries do feed e as mutações de
  * publicar, apoiar, acolher e remover. Reação é contada, nunca nominada; sem gamificação.
  */
-const searchSchema = z.object({
-  /** Deep link de notificação: abre as acolhidas do desabafo avisado direto. */
-  post: z.string().optional(),
-});
-
 export const Route = createFileRoute("/desabafos")({
   beforeLoad: requireAuth,
-  validateSearch: searchSchema,
+  validateSearch: (search: Record<string, unknown>): { post?: string } => ({
+    /** Deep link de notificação: abre as acolhidas do desabafo avisado direto. */
+    post: typeof search.post === "string" ? search.post : undefined,
+  }),
   head: () => ({ meta: [{ title: texts.desabafos.seoTitle }] }),
   component: DesabafosPage,
 });

@@ -7,7 +7,8 @@ import { type AgeGateMode, AgeGate as AgeGateView } from "@rede-enois/design-sys
 import { useToast } from "@rede-enois/design-system/ui";
 
 import { BIRTH_DATE_REQUIRED_EVENT, PARENTAL_CONSENT_REQUIRED_EVENT } from "@/lib/age-required";
-import { parentalApi, profileApi } from "@/lib/api";
+import { parentalApi } from "@/lib/api/age";
+import { profileApi } from "@/lib/api/profile";
 import { anoAtual } from "@/lib/date/format";
 import { hasSession } from "@/lib/require-auth";
 

@@ -15,7 +15,7 @@ import { EditProfileDialog } from "./edit-profile-dialog";
 
 const mocks = vi.hoisted(() => ({ me: vi.fn(), update: vi.fn() }));
 
-vi.mock("@/lib/api", () => {
+const apisDoPerfil = vi.hoisted(() => {
   const lista = { list: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() };
   return {
     ApiError: class extends Error {},
@@ -30,6 +30,9 @@ vi.mock("@/lib/api", () => {
     },
   };
 });
+vi.mock("@/lib/api", () => apisDoPerfil);
+vi.mock("@/lib/api/profile", () => ({ profileApi: apisDoPerfil.profileApi }));
+vi.mock("@/lib/api/preferences", () => ({ preferencesApi: apisDoPerfil.preferencesApi }));
 vi.mock("@/lib/session", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/session")>()),
   hasSessionFlag: () => true,

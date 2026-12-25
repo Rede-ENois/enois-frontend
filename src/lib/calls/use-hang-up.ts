@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import type { CallView } from "@/types/application/call/call-view";
 
-import { callsApi } from "@/lib/api";
+import { callsApi } from "@/lib/api/calls";
 
 import { callSessionStore, getCallSession } from "./call-session";
 

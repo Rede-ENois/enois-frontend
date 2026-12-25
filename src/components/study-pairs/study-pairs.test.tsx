@@ -52,11 +52,15 @@ vi.mock("@rede-enois/design-system/ui", () => ({
   ),
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
-vi.mock("@/lib/api", () => ({
+const api = vi.hoisted(() => ({
   studyPairsApi: mocks.api,
   preferencesApi: mocks.prefs,
   messagesApi: { openDirect: mocks.openDirect },
 }));
+vi.mock("@/lib/api", () => api);
+vi.mock("@/lib/api/study-pairs", () => ({ studyPairsApi: mocks.api }));
+vi.mock("@/lib/api/preferences", () => ({ preferencesApi: mocks.prefs }));
+vi.mock("@/lib/api/messages", () => ({ messagesApi: { openDirect: mocks.openDirect } }));
 
 const me: MyStudyPairs = {
   openRequest: null,

@@ -23,11 +23,15 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
 
-vi.mock("@/lib/api", () => ({
-  corporateApi: { me: mocks.me },
-  moderationApi: { me: mocks.moderatorMe },
-  walletApi: { wallet: mocks.wallet },
+const apisDaConta = vi.hoisted(() => ({
+  corporateApi: { me: () => mocks.me() },
+  moderationApi: { me: () => mocks.moderatorMe() },
+  walletApi: { wallet: () => mocks.wallet() },
 }));
+vi.mock("@/lib/api", () => apisDaConta);
+vi.mock("@/lib/api/corporate", () => ({ corporateApi: apisDaConta.corporateApi }));
+vi.mock("@/lib/api/moderation", () => ({ moderationApi: apisDaConta.moderationApi }));
+vi.mock("@/lib/api/wallet", () => ({ walletApi: apisDaConta.walletApi }));
 vi.mock("@/components/theme-toggle", () => ({ ThemeSwitch: () => <span>tema</span> }));
 
 vi.mock("@/lib/logout", () => ({ logout: vi.fn() }));

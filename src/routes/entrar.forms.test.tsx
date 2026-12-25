@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { type ComponentType, act } from "react";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 
-import { Auth } from "./entrar";
+import { Route } from "./entrar";
+
+// O componente deixou de ser exportado para o TanStack dividir a rota em chunk próprio;
+// o teste continua montando o mesmo componente pela rota.
+const Auth = (Route as unknown as { options: { component: ComponentType } }).options.component;
 
 /**
  * L-P0: com o bundle ainda sem hidratar (ou sob o burst de 429 do config), o Enter no campo

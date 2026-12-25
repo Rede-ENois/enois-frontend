@@ -17,13 +17,13 @@ const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
 }));
 
-vi.mock("@/lib/api", () => ({
-  notificationsApi: {
-    markAsRead: mocks.markAsRead,
-    markAllAsRead: mocks.markAllAsRead,
-  },
-  networkApi: {},
+const apiDeAvisos = vi.hoisted(() => ({
+  markAsRead: mocks.markAsRead,
+  markAllAsRead: mocks.markAllAsRead,
 }));
+vi.mock("@/lib/api", () => ({ notificationsApi: apiDeAvisos, networkApi: {} }));
+vi.mock("@/lib/api/notifications", () => ({ notificationsApi: apiDeAvisos }));
+vi.mock("@/lib/api/network", () => ({ networkApi: {} }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => () => {} }));
 vi.mock("@/lib/use-personalization", () => ({
   useDisabledModules: () => new Set(),

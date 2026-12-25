@@ -21,8 +21,8 @@ import type { CallView } from "@/types/application/call/call-view";
 import type { CallsContextValue } from "@/types/application/call/calls-context-value";
 import { isTerminalState } from "@/types/application/call/is-terminal-state";
 
-import { callsApi } from "@/lib/api";
 import { ApiError, apiUrl } from "@/lib/api-client";
+import { callsApi } from "@/lib/api/calls";
 import { shouldAutoEnter } from "@/lib/calls/call-entry";
 import { requestCallMedia } from "@/lib/calls/call-media-permission";
 import { startPresencePing } from "@/lib/calls/call-presence";

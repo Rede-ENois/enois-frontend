@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { preferencesApi } from "@/lib/api";
+import { preferencesApi } from "@/lib/api/preferences";
 import { useIsAuthenticated } from "@/lib/use-auth";
 
 /** Os três controles de personalização, da mesma fonte única do backend. */

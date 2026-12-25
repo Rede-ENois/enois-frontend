@@ -14,7 +14,9 @@ import { RecruiterModeSwitch } from "./recruiter-mode-switch";
 
 const mocks = vi.hoisted(() => ({ me: vi.fn(), update: vi.fn(), toast: vi.fn() }));
 
-vi.mock("@/lib/api", () => ({ profileApi: { me: mocks.me, update: mocks.update } }));
+const perfilFalso = vi.hoisted(() => ({ me: mocks.me, update: mocks.update }));
+vi.mock("@/lib/api", () => ({ profileApi: perfilFalso }));
+vi.mock("@/lib/api/profile", () => ({ profileApi: perfilFalso }));
 vi.mock("@/lib/session", () => ({ hasSessionFlag: () => true }));
 vi.mock("@rede-enois/design-system/ui", () => ({ useToast: () => ({ toast: mocks.toast }) }));
 

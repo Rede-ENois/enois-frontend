@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import { networkApi } from "@/lib/api";
+import { networkApi } from "@/lib/api/network";
 
 export const networkQueries = {
   all: ["network"] as const,

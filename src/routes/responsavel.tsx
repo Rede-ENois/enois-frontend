@@ -18,12 +18,10 @@ import { AppContainer } from "@/components/app-container";
 
 const TOKEN_KEY = "enois:guardian-token";
 
-const searchSchema = z.object({
-  token: z.string().optional(),
-});
-
 export const Route = createFileRoute("/responsavel")({
-  validateSearch: searchSchema,
+  validateSearch: (search: Record<string, unknown>): { token?: string } => ({
+    token: typeof search.token === "string" ? search.token : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Supervisão parental · Énóis" },

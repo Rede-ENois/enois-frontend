@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { type ComponentType, act } from "react";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -7,7 +7,11 @@ import { type Root, createRoot, hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Home } from "./feed";
+import { Route } from "./feed";
+
+// O componente deixou de ser exportado para o TanStack dividir a rota em chunk próprio;
+// o teste continua montando o mesmo componente pela rota.
+const Home = (Route as unknown as { options: { component: ComponentType } }).options.component;
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -123,6 +127,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
     useRouterState: () => ({ location: { pathname: "/feed" } }),
     useMatch: () => ({}),
     createFileRoute: () => (options: Record<string, unknown>) => ({
+      options,
       ...options,
       useSearch: () => ({ aba: undefined, compor: "POST" }),
       useNavigate: () => vi.fn(),

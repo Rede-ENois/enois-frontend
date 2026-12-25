@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 
-import { authApi } from "@/lib/api";
+import { authApi } from "@/lib/api/auth";
 import { ONBOARDING_PATH, shouldRedirectToOnboarding } from "@/lib/onboarding";
 import { hasSession } from "@/lib/require-auth";
 

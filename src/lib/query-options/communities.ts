@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import { communitiesApi } from "@/lib/api";
+import { communitiesApi } from "@/lib/api/communities";
 
 export const communityQueries = {
   all: ["communities"] as const,

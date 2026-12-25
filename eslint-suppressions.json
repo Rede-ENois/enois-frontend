@@ -96,6 +96,11 @@
       "count": 2
     }
   },
+  "src/components/feed/feed-post-row.tsx": {
+    "local/no-front-markup": {
+      "count": 1
+    }
+  },
   "src/components/feed/post-type-picker.tsx": {
     "local/no-front-markup": {
       "count": 10

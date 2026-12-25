@@ -1,4 +1,5 @@
-import { ApiError, authApi, clearSession } from "./api";
+import { ApiError, clearSession } from "./api-client";
+import { authApi } from "./api/auth";
 
 /**
  * Ends the session: the API revokes it and clears the HttpOnly cookies, then the local state is

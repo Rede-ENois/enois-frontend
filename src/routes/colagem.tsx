@@ -36,14 +36,12 @@ import { AppContainer } from "@/components/app-container";
  * ficam os dados: queries do mural, upload dos anexos e as mutações de publicar, reagir,
  * contribuir e remover.
  */
-const searchSchema = z.object({
-  /** Deep link de notificação: abre a foto do aviso direto. */
-  foto: z.string().optional(),
-});
-
 export const Route = createFileRoute("/colagem")({
   beforeLoad: requireAuth,
-  validateSearch: searchSchema,
+  validateSearch: (search: Record<string, unknown>): { foto?: string } => ({
+    /** Deep link de notificação: abre a foto do aviso direto. */
+    foto: typeof search.foto === "string" ? search.foto : undefined,
+  }),
   head: () => ({ meta: [{ title: texts.colagem.seoTitle }] }),
   component: ColagemPage,
 });

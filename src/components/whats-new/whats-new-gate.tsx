@@ -5,7 +5,8 @@ import { useRouterState } from "@tanstack/react-router";
 
 import { WhatsNewDialog } from "@rede-enois/design-system/domain";
 
-import { authApi, releaseNotesApi } from "@/lib/api";
+import { authApi } from "@/lib/api/auth";
+import { releaseNotesApi } from "@/lib/api/release-notes";
 import { isNoticeDismissed, noticeShowsModal } from "@/lib/notice-dismissal";
 import { hasSession } from "@/lib/require-auth";
 import { markWhatsNewSeen, shouldShowWhatsNew } from "@/lib/whats-new";

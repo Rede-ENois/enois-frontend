@@ -5,7 +5,8 @@ import { COMMUNITY_FAVORITES_KEY } from "@/constants/community-favorites";
 import type { NavigationLinksProps } from "@/types/components/navigation/navigation-links-props";
 import type { InterfaceContext, NavigationCommunityData } from "@rede-enois/design-system/domain";
 
-import { communitiesApi, corporateApi } from "@/lib/api";
+import { communitiesApi } from "@/lib/api/communities";
+import { corporateApi } from "@/lib/api/corporate";
 import {
   destinationAfterSwitch,
   professionalReady,

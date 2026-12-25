@@ -33,14 +33,12 @@ import { ReportDialog } from "@/components/post/report-dialog";
  * dele: nada aparece no feed Tudo, no perfil ou na busca. O desenho (compositor, linha do
  * tempo, cards e mural) vive no design system; aqui ficam os dados.
  */
-const searchSchema = z.object({
-  /** Deep link de notificação: abre o mural do desafio avisado direto. */
-  desafio: z.string().optional(),
-});
-
 export const Route = createFileRoute("/desafios")({
   beforeLoad: requireAuth,
-  validateSearch: searchSchema,
+  validateSearch: (search: Record<string, unknown>): { desafio?: string } => ({
+    /** Deep link de notificação: abre o mural do desafio avisado direto. */
+    desafio: typeof search.desafio === "string" ? search.desafio : undefined,
+  }),
   head: () => ({ meta: [{ title: texts.desafios.seoTitle }] }),
   component: DesafiosPage,
 });

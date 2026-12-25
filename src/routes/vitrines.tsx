@@ -26,16 +26,14 @@ import { OwnVitrineMobile } from "@/components/design-system/own-vitrine-mobile"
 const EDITOR_HREF = "/portfolio/editar";
 const SEARCH_ID = "vitrines-busca";
 
-const searchSchema = z.object({
-  /** A busca fica no endereço: voltar para a lista devolve o termo, e o link pode ser mandado. */
-  q: z.string().optional(),
-});
-
 export const Route = createFileRoute("/vitrines")({
   // Diretório público: `GET /api/portfolio` responde 200 sem sessão, e o guard aqui derrubava o
   // visitante para o login no primeiro caractere da busca (P0 da revisão de 23/12). A parte
   // privada — o bloco "minha vitrine" e o botão do editor — é decidida no componente.
-  validateSearch: searchSchema,
+  validateSearch: (search: Record<string, unknown>): { q?: string } => ({
+    /** A busca fica no endereço: voltar para a lista devolve o termo, e o link pode ser mandado. */
+    q: typeof search.q === "string" ? search.q : undefined,
+  }),
   head: () => ({
     meta: [
       { title: texts.portfolio.directoryTitle },

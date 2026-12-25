@@ -2,7 +2,6 @@ import {
   type ChangeEvent,
   type FormEvent,
   Fragment,
-  memo,
   useCallback,
   useEffect,
   useRef,
@@ -147,6 +146,7 @@ import {
 import { SaciDuelBanner } from "@/components/events/saci-duel-banner";
 import { SaciSpot } from "@/components/events/saci-spot";
 import { CompanyPromptCard } from "@/components/feed/company-prompt-card";
+import { FeedPostRow } from "@/components/feed/feed-post-row";
 import { PostTypePicker } from "@/components/feed/post-type-picker";
 import { ProfessionalComposerNotice } from "@/components/feed/professional-composer-notice";
 import {
@@ -163,7 +163,6 @@ import { MentionTextarea } from "@/components/mention-textarea";
 import { ConductLessonDialog } from "@/components/moderation/conduct-lesson-dialog";
 import { NightRestReminder } from "@/components/night-rest-reminder";
 import { PortfolioFeedEntry } from "@/components/portfolio/portfolio-feed-entry";
-import { PostCard } from "@/components/post-card";
 import { PdfAttachmentCard } from "@/components/post/pdf-attachment-card";
 import { PollComposer } from "@/components/post/poll-composer";
 import { ProfilePeek } from "@/components/profile/profile-peek";
@@ -365,32 +364,9 @@ function useEvents(enabled: boolean) {
   });
 }
 
-/**
- * A fileira de um post no feed. O wrapper existe sempre, no mesmo índice da árvore, porque o
- * `ref` (observer de "visto") só é condicional ao índice 0 — se o wrapper some quando o post sai
- * do topo, o React vê um tipo de elemento diferente ali e remonta o `PostCard`, perdendo estado
- * local (comentários abertos) sempre que uma publicação nova chega (issue #743).
- */
-export const FeedPostRow = memo(function FeedPostRow({
-  post,
-  index,
-  feedTab,
-  firstPostRef,
-}: {
-  post: PostView;
-  index: number;
-  feedTab: HomeTab;
-  firstPostRef: (element: HTMLElement | null) => void;
-}) {
-  return (
-    <div ref={index === 0 ? firstPostRef : undefined}>
-      <PostCard post={post} feedTab={feedTab} />
-    </div>
-  );
-});
-
-// Exportada para o teste da guarda de duplo envio; a rota continua montando pelo Route.
-export function Home() {
+// Não exportada: o TanStack só divide a rota (`component`) em chunk próprio quando o componente
+// não é exportado; exportar arrastaria os posts, o editor e as reações para o chunk de entrada.
+function Home() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const authenticated = useIsAuthenticated();

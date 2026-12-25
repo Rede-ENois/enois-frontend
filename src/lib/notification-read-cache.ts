@@ -6,7 +6,7 @@ import type { PageResponse } from "@/types/application/api/page-response";
 import type { Notification } from "@/types/application/notification/notification";
 import type { UnreadSummary } from "@/types/application/notification/unread-summary";
 
-import { notificationsApi } from "@/lib/api";
+import { notificationsApi } from "@/lib/api/notifications";
 import { refreshNotifications } from "@/lib/inbox-sync";
 import { mergeRows } from "@/lib/query-first-page";
 
