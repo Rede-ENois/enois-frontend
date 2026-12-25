@@ -88,8 +88,6 @@ vi.mock("@/components/app-container", () => ({
 // Componentes fora do gesto em teste: stub de uma linha cada, para a rota montar enxuta.
 const Stub = ({ children }: { children?: React.ReactNode }) => <>{children ?? null}</>;
 const PerfilStub = ({ user }: { user: { name: string } }) => <h2>{user.name}</h2>;
-vi.mock("@/components/appearance/appearance-dialog", () => ({ AppearanceDialog: Stub }));
-vi.mock("@/components/appearance/profile-look-dialog", () => ({ ProfileLookDialog: Stub }));
 vi.mock("@/components/banner-html-frame", () => ({ BannerHtmlFrame: Stub }));
 vi.mock("@/components/block-user-dialog", () => ({ BlockUserDialog: Stub }));
 vi.mock("@/components/edit-profile-dialog", () => ({ EditProfileDialog: Stub }));
