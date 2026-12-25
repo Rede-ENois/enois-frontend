@@ -233,6 +233,21 @@ export const texts = {
       roleplay: "Éroleplay",
     },
     context: { social: "Social", professional: "Profissional" },
+    /** Section headings of the main menu; "you"/"explore" have no heading, they lead the menu. */
+    sections: { community: "Comunidade", work: "Trabalho", account: "Conta" },
+    favoriteCommunities: "Favoritas",
+    myCommunities: "Suas comunidades",
+    showCommunityList: (section: string, count: number) => `${section} (${count}): mostrar`,
+    hideCommunityList: (section: string) => `${section}: recolher`,
+    /** Account shortcuts at the foot of the menus (desktop rail and phone drawer). */
+    account: {
+      wallet: "Carteira",
+      account: "Conta e segurança",
+      moderation: "Painel de moderador",
+      support: "Ajuda e suporte",
+    },
+    /** Row that opens the person's own profile straight from the menu. */
+    ownProfile: "Meu perfil",
   },
 
   notificationsPage: {
