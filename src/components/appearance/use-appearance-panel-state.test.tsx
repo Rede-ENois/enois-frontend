@@ -5,7 +5,7 @@ import { usePreferencesStore } from "@/stores/preferences.store";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AppearanceDialog } from "./appearance-dialog";
+import { useAppearancePanelState } from "./use-appearance-panel-state";
 
 const navigate = vi.fn();
 
@@ -23,44 +23,12 @@ vi.mock("@/lib/api", () => ({
   themesApi: { get: vi.fn() },
 }));
 vi.mock("@rede-enois/design-system/ui", () => ({ useToast: () => ({ toast: vi.fn() }) }));
-vi.mock("@rede-enois/design-system/domain", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@rede-enois/design-system/domain")>()),
-  AppearanceDialog: ({
-    onOpenChange,
-    onCollectionPreview,
-    onSell,
-  }: {
-    onOpenChange: (open: boolean) => void;
-    onCollectionPreview: (id: string | null) => void;
-    onSell: () => void;
-  }) => (
-    <div>
-      <button type="button" onClick={() => onOpenChange(false)}>
-        fechar
-      </button>
-
-      <button type="button" onClick={() => onCollectionPreview("tema-experimentado")}>
-        experimentar
-      </button>
-
-      <button type="button" onClick={onSell}>
-        vender tema
-      </button>
-    </div>
-  ),
-}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const preview = () => usePreferencesStore.getState().previewThemeCollection;
 
-const click = (host: HTMLElement, label: string) => {
-  const button = [...host.querySelectorAll("button")].find((item) => item.textContent === label);
-  if (!button) throw new Error(`botão não encontrado: ${label}`);
-  act(() => button.click());
-};
-
-describe("prévia de tema da galeria", () => {
+describe("useAppearancePanelState: prévia de tema da galeria na página única", () => {
   let root: Root;
   let host: HTMLDivElement;
 
@@ -78,27 +46,38 @@ describe("prévia de tema da galeria", () => {
     navigate.mockReset();
   });
 
-  const render = (onOpenChange = vi.fn()) =>
-    act(() => root.render(<AppearanceDialog open onOpenChange={onOpenChange} />));
+  const render = () => {
+    let state: ReturnType<typeof useAppearancePanelState> | undefined;
+    const Probe = () => {
+      state = useAppearancePanelState();
+      return null;
+    };
+    act(() => root.render(<Probe />));
+    return {
+      get panel() {
+        return state!.panel;
+      },
+      clearPreview: () => state!.clearPreview(),
+      reset: () => state!.reset(),
+    };
+  };
 
-  it("fechar o diálogo encerra a prévia pendente", () => {
-    const onOpenChange = vi.fn();
-    render(onOpenChange);
-    click(host, "experimentar");
+  it("experimentar pré-visualiza sem gravar e limpar encerra a prévia pendente", () => {
+    const view = render();
+    act(() => view.panel.onCollectionPreview?.("tema-experimentado"));
     expect(preview()).toBe("tema-experimentado");
 
-    click(host, "fechar");
+    act(() => view.clearPreview());
 
     expect(preview()).toBeNull();
-    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it("vender o tema leva para a loja e também encerra a prévia", () => {
-    render();
-    click(host, "experimentar");
+    const view = render();
+    act(() => view.panel.onCollectionPreview?.("tema-experimentado"));
     expect(preview()).toBe("tema-experimentado");
 
-    click(host, "vender tema");
+    act(() => view.panel.onSell?.());
 
     expect(preview()).toBeNull();
     expect(navigate).toHaveBeenCalledWith({ to: "/carteira", search: { tab: "loja" } });

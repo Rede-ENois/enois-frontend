@@ -97,8 +97,6 @@ vi.mock("@/lib/api/auth", () => ({ authApi: apis.authApi }));
 vi.mock("@/components/events/saci-spot", () => ({ SaciSpot: () => null }));
 vi.mock("@/components/edit-profile-dialog", () => ({ EditProfileDialog: () => null }));
 const Stub = ({ children }: { children?: React.ReactNode }) => <>{children ?? null}</>;
-vi.mock("@/components/appearance/appearance-dialog", () => ({ AppearanceDialog: Stub }));
-vi.mock("@/components/appearance/profile-look-dialog", () => ({ ProfileLookDialog: Stub }));
 vi.mock("@/components/banner-html-frame", () => ({ BannerHtmlFrame: Stub }));
 vi.mock("@/components/block-user-dialog", () => ({ BlockUserDialog: Stub }));
 vi.mock("@/components/mute-user-dialog", () => ({ MuteUserDialog: Stub }));

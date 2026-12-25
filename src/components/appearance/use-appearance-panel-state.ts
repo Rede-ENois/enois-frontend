@@ -17,9 +17,8 @@ import { THEME_FILE_EXTENSION, buildThemeFile, parseThemeFile } from "@/lib/them
 import { useIsAuthenticated } from "@/lib/use-auth";
 
 /**
- * Estado do tema do app (o mesmo para o `AppearanceDialog` e para a página única de
- * "Aparência e personalização"): liga a store persistida, as compras da loja, a prévia e o
- * arquivo `.enois-theme`.
+ * Estado do tema do app, usado pela página única de "Aparência e personalização": liga a store
+ * persistida, as compras da loja, a prévia e o arquivo `.enois-theme`.
  *
  * As mudanças valem na hora — a tela é o próprio preview, com uma amostra do app ao lado e um
  * aviso de contraste que avisa quando a combinação fica difícil de ler. Não há "salvar" porque

@@ -19,9 +19,9 @@ import { NotificationPreferencesPanel } from "@/components/notifications/notific
  * do outro. Mora em `components/design-system` porque desenha a rota e a regra
  * `no-front-markup` não deixa markup na app.
  *
- * O tema e a vitrine são os mesmos painéis dos diálogos (`useAppearancePanelState`,
- * `useProfileLookPanelState`); o uso saudável reusa o `HealthyUsagePanel` do diálogo de Conta,
- * incluindo a aba de avisos. Nada aqui inventa estado uma segunda vez.
+ * O tema e a vitrine usam os hooks `useAppearancePanelState` e `useProfileLookPanelState`; o uso
+ * saudável reusa o `HealthyUsagePanel`, incluindo a aba de avisos. Nada aqui inventa estado uma
+ * segunda vez.
  */
 export function AccountAppearancePage() {
   const { data: profile } = useCurrentUser();
@@ -44,10 +44,10 @@ export function AccountAppearancePage() {
     reset: resetAppearance,
   } = useAppearancePanelState();
   const { panel: lookPanel } = useProfileLookPanelState({
-    open: true,
     value: profile?.profileAppearance ?? emptyProfileAppearance(),
-    onPreview: () => {},
-    onLeave: clearPreview,
+    onPreview: (next) => {
+      if (!next) clearPreview();
+    },
     profile: {
       name: profile?.name,
       nameFont: profile?.nameFont ?? undefined,
