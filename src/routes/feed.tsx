@@ -138,6 +138,7 @@ import { cn } from "@/lib/utils";
 
 import { AppContainer } from "@/components/app-container";
 import { ComposerMediaPreview } from "@/components/design-system/composer-media-preview";
+import { FeedPostRow } from "@/components/design-system/feed-post-row";
 import {
   ScheduledPlanDialog,
   ScheduledPostList,
@@ -146,7 +147,6 @@ import {
 import { SaciDuelBanner } from "@/components/events/saci-duel-banner";
 import { SaciSpot } from "@/components/events/saci-spot";
 import { CompanyPromptCard } from "@/components/feed/company-prompt-card";
-import { FeedPostRow } from "@/components/feed/feed-post-row";
 import { PostTypePicker } from "@/components/feed/post-type-picker";
 import { ProfessionalComposerNotice } from "@/components/feed/professional-composer-notice";
 import {
