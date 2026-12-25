@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -15,8 +15,8 @@ import { OwnedItemsTab, ProfileIdentityTab } from "./profile-look-dialog-parts";
 
 /**
  * Estado da "Aparência da vitrine" (os dois lados do perfil, com tema e ajustes finos de cada
- * um, mais os separadores Identidade e Itens): o mesmo para o `ProfileLookDialog` e para a
- * página única de "Aparência e personalização".
+ * um, mais os separadores Identidade e Itens), usado pela página única de "Aparência e
+ * personalização".
  *
  * Diferente do tema do app: aquela escolha é de QUEM OLHA e vale neste dispositivo (e na
  * conta, como preferência); esta é de QUEM É OLHADO e acompanha o perfil, então é uma escrita
@@ -24,43 +24,28 @@ import { OwnedItemsTab, ProfileIdentityTab } from "./profile-look-dialog-parts";
  * identidade grava na hora de cada escolha, como já era.
  *
  * `onPreview` recebe o documento em edição para a página do perfil se vestir com ele antes de
- * salvar. Fechar sem salvar devolve o que estava gravado (o chamador limpa a prévia).
+ * salvar. Sair para a loja ou salvar limpa a prévia (o chamador decide o que mais fazer).
  */
 export function useProfileLookPanelState({
-  open,
   value,
   onPreview,
-  onLeave,
   profile,
-  onSaved,
 }: {
-  /** Quando os campos são semeados de novo (a abertura do diálogo; a página fica sempre). */
-  open: boolean;
   value: ProfileAppearance;
   onPreview: (next: ProfileAppearance | null) => void;
-  /** Chamado quando a pessoa sai para a loja pelos Itens: o diálogo fecha; a página só limpa a prévia. */
-  onLeave?: () => void;
   profile: ProfileLookOwner;
-  /** Chamado depois de um "Salvar" bem-sucedido (o diálogo fecha; a página só avisa). */
-  onSaved?: () => void;
 }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const authenticated = useIsAuthenticated();
   const [draft, setDraft] = useState<ProfileAppearance>(() => toProfileAppearance(value));
-  const wasOpen = useRef(false);
 
-  // Só reabastece o rascunho na ABERTURA: refazer a consulta não pode apagar o que a pessoa
-  // acabou de escolher (no diálogo e na página). Enquanto fechado, o rascunho acompanha o
-  // valor gravado para o diálogo abrir já com o que está salvo.
+  // Refazer a consulta não pode apagar o que a pessoa acabou de escolher: o rascunho só
+  // acompanha o valor gravado enquanto ninguém mexeu aqui. O documento salvo é o mesmo que a
+  // mutação põe no cache, que é o que chega em `value` depois do "Salvar".
   useEffect(() => {
-    if (open && !wasOpen.current) {
-      setDraft(toProfileAppearance(value));
-    } else if (!open) {
-      setDraft(toProfileAppearance(value));
-    }
-    wasOpen.current = open;
-  }, [open, value]);
+    setDraft(toProfileAppearance(value));
+  }, [value]);
 
   const save = useMutation({
     mutationFn: (next: ProfileAppearance) => profileApi.setProfileAppearance(next),
@@ -74,7 +59,6 @@ export function useProfileLookPanelState({
       );
       queryClient.invalidateQueries({ queryKey: ["profile"] });
       onPreview(null);
-      onSaved?.();
     },
     onError: () => {
       // O rascunho fica na tela: erro de servidor não pode apagar o que a pessoa escolheu.
@@ -113,7 +97,6 @@ export function useProfileLookPanelState({
       <OwnedItemsTab
         onLeave={() => {
           onPreview(null);
-          onLeave?.();
         }}
       />
     ) : undefined,

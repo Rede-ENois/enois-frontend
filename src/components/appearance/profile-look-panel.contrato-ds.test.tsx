@@ -3,7 +3,7 @@ import { act } from "react";
 
 import { toProfileAppearance } from "@/types/application/profile/profile-appearance";
 import { defaultMessages } from "@rede-enois/design-system";
-import { ProfileLookDialog as ProfileLookDialogView } from "@rede-enois/design-system/domain";
+import { ProfileLookPanel } from "@rede-enois/design-system/domain";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -23,10 +23,10 @@ vi.mock("@/components/wallet/owned-items", () => ({
 }));
 
 /**
- * Contrato com o pacote instalado do design system, sem mock do DS: o `ProfileLookDialog` real
- * tem de aceitar os slots e os rótulos, e o `ProfileIdentityTab` (que usa o
- * `ProfileIdentitySection` real) tem de virar o separador. Um export que o pacote não traga
- * quebra este arquivo, não só o `tsc`.
+ * Contrato com o pacote instalado do design system, sem mock do DS: o `ProfileLookPanel` real
+ * (o miolo que a página única desenha) tem de aceitar os slots e os rótulos, e o
+ * `ProfileIdentityTab` (que usa o `ProfileIdentitySection` real) tem de virar o separador. Um
+ * export que o pacote não traga quebra este arquivo, não só o `tsc`.
  */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -60,9 +60,7 @@ describe("contrato do front com a Aparência do perfil do design system", () => 
   it("os separadores Identidade e Itens entram pelo slot, com o conteúdo real", () => {
     act(() =>
       root.render(
-        <ProfileLookDialogView
-          open
-          onOpenChange={() => {}}
+        <ProfileLookPanel
           value={toProfileAppearance(null)}
           onDraftChange={() => {}}
           onSave={() => {}}
@@ -100,12 +98,10 @@ describe("contrato do front com a Aparência do perfil do design system", () => 
     expect(document.body.textContent).toContain("vitrine de itens");
   });
 
-  it("sem o conteúdo o diálogo fica como antes: só a vitrine", () => {
+  it("sem o conteúdo o painel fica como antes: só a vitrine", () => {
     act(() =>
       root.render(
-        <ProfileLookDialogView
-          open
-          onOpenChange={() => {}}
+        <ProfileLookPanel
           value={toProfileAppearance(null)}
           onDraftChange={() => {}}
           onSave={() => {}}

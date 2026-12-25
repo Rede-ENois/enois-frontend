@@ -8,7 +8,6 @@ import { texts } from "@/texts";
 import type { PostMedia } from "@/types/application/feed/post-media";
 import type { PostView } from "@/types/application/feed/post-view";
 import type { ProfileReplyView } from "@/types/application/feed/profile-reply-view";
-import type { ProfileAppearance } from "@/types/application/profile/profile-appearance";
 import type { UpdateProfileRequest } from "@/types/application/profile/update-profile-request";
 import type { ProfileCropPurpose } from "@/types/routes/profile/profile-crop-purpose";
 import type { ProfilePostsListProps } from "@/types/routes/profile/profile-posts-list-props";
@@ -19,7 +18,6 @@ import {
   BirthdaySeal,
   ContributorTag,
   DiarioLinhaTempo,
-  EMPTY_PROFILE_LOOK,
   HumanitySeal,
   PostCardSkeletons,
   ProfileCard,
@@ -105,8 +103,6 @@ import { useProfessionalIdentity } from "@/lib/use-professional-identity";
 
 import { AdminProfilePanel } from "@/components/admin/admin-profile-panel";
 import { AppContainer } from "@/components/app-container";
-import { AppearanceDialog } from "@/components/appearance/appearance-dialog";
-import { ProfileLookDialog } from "@/components/appearance/profile-look-dialog";
 import { BannerHtmlFrame } from "@/components/banner-html-frame";
 import { BlockUserDialog } from "@/components/block-user-dialog";
 import { EditProfileDialog } from "@/components/edit-profile-dialog";
@@ -256,10 +252,6 @@ function Profile() {
   const [recommendOpen, setRecommendOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [recommendComment, setRecommendComment] = useState("");
-  const [appearanceOpen, setAppearanceOpen] = useState(false);
-  const [lookOpen, setLookOpen] = useState(false);
-  // Prévia da aparência do perfil: o rascunho do diálogo veste a página antes de salvar.
-  const [lookPreview, setLookPreview] = useState<ProfileAppearance | null>(null);
   const [statusOpen, setStatusOpen] = useState(false);
   // A capa tem duas formas (foto ou HTML/CSS): o dialogo escolhe, e o clique na capa abre ele.
   const [bannerOpen, setBannerOpen] = useState(false);
@@ -562,10 +554,10 @@ function Profile() {
     setCropPurpose(null);
   }, [cropImageSrc]);
 
-  // Quem visita vê o visual que o DONO escolheu; a prévia do diálogo vence enquanto está aberta.
+  // Quem visita vê o visual que o DONO escolheu (a edição mora na página única /conta/aparencia).
   const socialLook = resolveProfileLook({
     isOwnProfile,
-    preview: lookPreview,
+    preview: null,
     ownAppearance: myProfile?.profileAppearance,
     publicLook: user.profileLook,
   });
@@ -728,8 +720,10 @@ function Profile() {
                       onEditStatus={() => setStatusOpen(true)}
                       onEditResume={() => setResumeOpen(true)}
                       onEditBioHtml={() => setBioOpen(true)}
-                      onEditAppearance={() => setAppearanceOpen(true)}
-                      onEditLook={() => setLookOpen(true)}
+                      onEditAppearance={() => void navigate({ to: "/conta/aparencia" })}
+                      onEditLook={() => void navigate({ to: "/conta/aparencia" })}
+                      appearanceHref="/conta/aparencia"
+                      lookHref="/conta/aparencia"
                       portfolio={myPortfolio.isSuccess ? { href: "/portfolio/editar" } : null}
                       photoBusy={avatarUpload.status === "uploading"}
                       coverBusy={bannerUpload.status === "uploading"}
@@ -1291,32 +1285,6 @@ function Profile() {
           queryClient.invalidateQueries({ queryKey: ["auth-me"] });
         }}
       />
-      <AppearanceDialog open={appearanceOpen} onOpenChange={setAppearanceOpen} />
-      {isOwnProfile && (
-        <ProfileLookDialog
-          open={lookOpen}
-          onOpenChange={setLookOpen}
-          value={
-            myProfile?.profileAppearance ?? {
-              social: socialLook ?? EMPTY_PROFILE_LOOK,
-              professional: EMPTY_PROFILE_LOOK,
-            }
-          }
-          onPreview={setLookPreview}
-          profile={{
-            name: user.name,
-            nameFont: user.nameFont ?? undefined,
-            nameColor: user.nameColor,
-            nameTheme: user.nameTheme ?? undefined,
-            contributor: isContributor,
-            contributorTagColor: user.contributorTagColor ?? null,
-            messages: {
-              tabIdentity: texts.appearance.profileLookTabIdentity,
-              tabItems: texts.appearance.profileLookTabItems,
-            },
-          }}
-        />
-      )}
       {isOwnProfile && (
         <ProfileStatusDialog
           open={statusOpen}
