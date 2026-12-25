@@ -9,6 +9,7 @@ import {
 import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { compressResponse } from "./lib/server-compress";
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 
@@ -114,16 +115,22 @@ export default {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response), request, nonce);
+      return compressResponse(
+        withSecurityHeaders(await normalizeCatastrophicSsrResponse(response), request, nonce),
+        request.headers.get("accept-encoding"),
+      );
     } catch (error) {
       console.error(error);
-      return withSecurityHeaders(
-        new Response(renderErrorPage(), {
-          status: 500,
-          headers: { "content-type": "text/html; charset=utf-8" },
-        }),
-        request,
-        nonce,
+      return compressResponse(
+        withSecurityHeaders(
+          new Response(renderErrorPage(), {
+            status: 500,
+            headers: { "content-type": "text/html; charset=utf-8" },
+          }),
+          request,
+          nonce,
+        ),
+        request.headers.get("accept-encoding"),
       );
     }
   },
