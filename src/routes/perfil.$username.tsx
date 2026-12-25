@@ -98,6 +98,7 @@ import { useMyPortfolioEntry } from "@/lib/portfolio/use-my-portfolio-entry";
 import { authorNameStyle } from "@/lib/profile-name-style";
 import { resolveProfileLook } from "@/lib/profile/profile-look";
 import { profileQueries } from "@/lib/query-options/profiles";
+import { canonicalLink, canonicalUrl, jsonLd, profileJsonLd } from "@/lib/seo";
 import { isApprovedSoundCloudEmbed } from "@/lib/soundcloud-embed";
 import { useAuth } from "@/lib/use-auth";
 import { useMediaUpload } from "@/lib/use-media-upload";
@@ -153,15 +154,22 @@ export const Route = createFileRoute("/perfil/$username")({
   head: ({ loaderData, params }) => {
     const user = loaderData?.user;
     const title = texts.profile.seoTitle(user?.name ?? texts.profile.seoFallbackTitle);
+    const path = `/perfil/${encodeURIComponent(params.username)}`;
+    const url = canonicalUrl(path, texts.siteUrl);
     return {
-      meta: buildShareTags({
-        title,
-        description: user?.headline || texts.profile.seoFallbackDescription,
-        url: `${texts.siteUrl}/perfil/${encodeURIComponent(params.username)}`,
-        imageUrl:
-          resolveCdnUrl(user?.banner || user?.avatar) || `${texts.siteUrl}/icons/icon-512.png`,
-        imageAlt: user?.name ? `Perfil de ${user.name} no Énóis` : title,
-      }),
+      meta: [
+        ...buildShareTags({
+          title,
+          description: user?.headline || texts.profile.seoFallbackDescription,
+          url,
+          imageUrl:
+            resolveCdnUrl(user?.banner || user?.avatar) || `${texts.siteUrl}/icons/icon-512.png`,
+          imageAlt: user?.name ? `Perfil de ${user.name} no Énóis` : title,
+        }),
+        { name: "robots", content: "index, follow, max-image-preview:large" },
+        ...(user ? [jsonLd(profileJsonLd({ profile: user, url, siteUrl: texts.siteUrl }))] : []),
+      ],
+      links: [canonicalLink(path, texts.siteUrl)],
     };
   },
   notFoundComponent: () => (

@@ -13,6 +13,7 @@ import { feedApi, mediaApi } from "@/lib/api";
 import { ApiError } from "@/lib/api-client";
 import { buildPostShareMeta } from "@/lib/open-graph";
 import { backTargetOf } from "@/lib/post-back-target";
+import { canonicalLink, canonicalUrl, jsonLd, postJsonLd, publicPostPath } from "@/lib/seo";
 
 import { AppContainer } from "@/components/app-container";
 import { ListLoadError } from "@/components/list-load-error";
@@ -73,6 +74,9 @@ export const Route = createFileRoute("/post/$postId")({
   },
   head: ({ loaderData, params }) => {
     const post = loaderData?.post;
+    // O caminho limpo é o canônico: o post aberto pelo feed carrega `?feedTab=…` e
+    // `?comentario=…`, e cada variação de query aponta para a mesma página.
+    const path = publicPostPath(params.postId);
     if (!post) {
       return {
         meta: [
@@ -82,9 +86,10 @@ export const Route = createFileRoute("/post/$postId")({
       };
     }
 
+    const postUrl = canonicalUrl(path, texts.siteUrl);
     const share = buildPostShareMeta({
       post,
-      postUrl: `${texts.siteUrl}/post/${params.postId}`,
+      postUrl,
       fallbackImageUrl: `${texts.siteUrl}/icons/icon-512.png`,
       media: loaderData?.media ?? null,
       // O cartão é gerado pelo backend a partir do texto da página (ver PagePreviewCardService).
@@ -114,7 +119,10 @@ export const Route = createFileRoute("/post/$postId")({
         { name: "twitter:title", content: share.title },
         { name: "twitter:description", content: share.description },
         { name: "twitter:image", content: share.imageUrl },
+        { name: "robots", content: "index, follow, max-image-preview:large" },
+        jsonLd(postJsonLd({ post, url: postUrl, siteUrl: texts.siteUrl })),
       ],
+      links: [canonicalLink(path, texts.siteUrl)],
     };
   },
   component: PostDetail,
@@ -125,6 +133,7 @@ function PostDetail() {
   const { feedTab, reacoes, comentario } = Route.useSearch();
   const navigate = useNavigate();
   const router = useRouter();
+  const loaderData = Route.useLoaderData();
   const setShowReactions = usePostCardStore((state) => state.setShowReactions);
 
   const {
@@ -137,6 +146,10 @@ function PostDetail() {
   } = useQuery({
     queryKey: ["post", postId],
     queryFn: () => feedApi.get(postId),
+    // O post que o loader já trouxe no SSR é o conteúdo do primeiro HTML: sem isto o rastreador
+    // (e quem abre o link) recebia só o esqueleto de carregamento até o JS hidratar. `null` (post
+    // inexistente) fica de fora: aí a tela de "não existe" é o resultado certo.
+    ...(loaderData?.post ? { initialData: loaderData.post } : {}),
   });
   // 404 é "não existe"; o resto (rede, 5xx) é carga que falhou — merecem telas diferentes (§7).
   const naoExiste = error instanceof ApiError && error.status === 404;

@@ -15,6 +15,7 @@ import { blogReadingMinutes } from "@/lib/blog-reading-time";
 import { formatarData } from "@/lib/date/format";
 import { refreshFeedFirstPage } from "@/lib/feed/post-query-cache";
 import { buildShareTags } from "@/lib/open-graph";
+import { blogPostJsonLd, canonicalLink, canonicalUrl, jsonLd } from "@/lib/seo";
 
 import { AppContainer } from "@/components/app-container";
 import { MediaGrid } from "@/components/post/media-grid";
@@ -48,22 +49,42 @@ export const Route = createFileRoute("/blog/$username_/$postId")({
       throw notFound();
     }
   },
-  head: ({ loaderData, params }) => ({
-    meta: buildShareTags({
-      title: loaderData
-        ? `${loaderData.post.title} · ${loaderData.blog.title}`
-        : texts.blog.seoFallbackTitle,
-      description:
-        loaderData?.blog.description ||
-        texts.blog.seoDescription(loaderData?.blog.authorName ?? params.username),
-      url: `${texts.siteUrl}/blog/${encodeURIComponent(params.username)}/${encodeURIComponent(params.postId)}`,
-      imageUrl:
-        resolveCdnUrl(loaderData?.blog.authorAvatar) || `${texts.siteUrl}/icons/icon-512.png`,
-      imageAlt: loaderData
-        ? `${loaderData.post.title} · blog ${loaderData.blog.title}`
-        : texts.blog.seoFallbackTitle,
-    }),
-  }),
+  head: ({ loaderData, params }) => {
+    const path = `/blog/${encodeURIComponent(params.username)}/${encodeURIComponent(params.postId)}`;
+    const url = canonicalUrl(path, texts.siteUrl);
+    return {
+      meta: [
+        ...buildShareTags({
+          title: loaderData
+            ? `${loaderData.post.title} · ${loaderData.blog.title}`
+            : texts.blog.seoFallbackTitle,
+          description:
+            loaderData?.blog.description ||
+            texts.blog.seoDescription(loaderData?.blog.authorName ?? params.username),
+          url,
+          imageUrl:
+            resolveCdnUrl(loaderData?.blog.authorAvatar) || `${texts.siteUrl}/icons/icon-512.png`,
+          imageAlt: loaderData
+            ? `${loaderData.post.title} · blog ${loaderData.blog.title}`
+            : texts.blog.seoFallbackTitle,
+        }),
+        { name: "robots", content: "index, follow, max-image-preview:large" },
+        ...(loaderData
+          ? [
+              jsonLd(
+                blogPostJsonLd({
+                  blog: loaderData.blog,
+                  post: loaderData.post,
+                  url,
+                  siteUrl: texts.siteUrl,
+                }),
+              ),
+            ]
+          : []),
+      ],
+      links: [canonicalLink(path, texts.siteUrl)],
+    };
+  },
   notFoundComponent: () => (
     <AppContainer>
       <div className="surface-card p-10 text-center">
