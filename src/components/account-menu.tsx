@@ -10,7 +10,8 @@ import { AccountMenu as AccountMenuView } from "@rede-enois/design-system/domain
 import { useToast } from "@rede-enois/design-system/ui";
 import { Briefcase, UsersRound } from "lucide-react";
 
-import { corporateApi, moderationApi } from "@/lib/api";
+import { corporateApi } from "@/lib/api/corporate";
+import { moderationApi } from "@/lib/api/moderation";
 import {
   destinationAfterSwitch,
   professionalProfileState,

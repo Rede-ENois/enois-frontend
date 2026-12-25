@@ -406,7 +406,7 @@ function SuggestedGroupCard({
             disabled={isJoining}
             onClick={() => {
               if (!authenticated) {
-                void navigate({ to: "/entrar" });
+                void navigate({ to: "/entrar", search: { tab: "login" } });
                 return;
               }
               onJoin(group.id);

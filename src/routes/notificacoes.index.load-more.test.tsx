@@ -28,10 +28,17 @@ vi.mock("@/lib/interface-context", () => ({ useInterfaceContext: () => "SOCIAL" 
 vi.mock("@/lib/use-personalization", () => ({ useDisabledModules: () => [] }));
 vi.mock("@/lib/use-lite-mode", () => ({ useLiteMode: () => false }));
 vi.mock("@/lib/message-stream", () => ({ useInboxPollInterval: () => false }));
-vi.mock("@/lib/api", () => ({
+const notificacoesApiFalsa = {
   notificationsApi: { list: mocks.list, markAsRead: vi.fn(), markAllAsRead: vi.fn() },
   networkApi: { accept: vi.fn(), remove: vi.fn() },
+};
+// A casca importa cada módulo de API direto (`@/lib/api/<mod>`) para não puxar o barrel
+// inteiro no bundle inicial; o mock do barrel continua para os módulos que ainda o usam.
+vi.mock("@/lib/api", () => notificacoesApiFalsa);
+vi.mock("@/lib/api/notifications", () => ({
+  notificationsApi: notificacoesApiFalsa.notificationsApi,
 }));
+vi.mock("@/lib/api/network", () => ({ networkApi: notificacoesApiFalsa.networkApi }));
 vi.mock("@/lib/query-options/network", () => ({
   networkQueries: {
     all: ["network"],

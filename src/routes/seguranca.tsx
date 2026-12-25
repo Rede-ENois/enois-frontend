@@ -12,6 +12,7 @@ import { ApiError, authApi } from "@/lib/api";
 import { requireAuth } from "@/lib/require-auth";
 
 import { AppContainer } from "@/components/app-container";
+import { AccountBackLink } from "@/components/design-system/account-back-link";
 import { GitHubLinkCard } from "@/components/security/github-link-card";
 import { IdentitySection } from "@/components/security/identity-display-section";
 import { IdentityVerificationSection } from "@/components/security/identity-verification-section";
@@ -54,6 +55,8 @@ function Seguranca() {
   return (
     <AppContainer>
       <div className="mx-auto w-full max-w-2xl space-y-5">
+        <AccountBackLink>{texts.account.back}</AccountBackLink>
+
         <div>
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-primary" />

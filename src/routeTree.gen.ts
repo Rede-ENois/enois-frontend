@@ -83,6 +83,7 @@ import { Route as BlogUsernameRouteImport } from './routes/blog.$username'
 import { Route as CallCallIdRouteImport } from './routes/call.$callId'
 import { Route as ColecoesColecaoIdRouteImport } from './routes/colecoes.$colecaoId'
 import { Route as ComunidadesCommunityIdRouteImport } from './routes/comunidades.$communityId'
+import { Route as ContaAparenciaRouteImport } from './routes/conta_.aparencia'
 import { Route as ContaJogosRouteImport } from './routes/conta_.jogos'
 import { Route as EmpresaSlugRouteImport } from './routes/empresa.$slug'
 import { Route as GamesUsernameRouteImport } from './routes/games.$username'
@@ -484,6 +485,11 @@ const ComunidadesCommunityIdRoute = ComunidadesCommunityIdRouteImport.update({
   path: '/$communityId',
   getParentRoute: () => ComunidadesRoute,
 } as any)
+const ContaAparenciaRoute = ContaAparenciaRouteImport.update({
+  id: '/conta_/aparencia',
+  path: '/conta/aparencia',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ContaJogosRoute = ContaJogosRouteImport.update({
   id: '/conta_/jogos',
   path: '/conta/jogos',
@@ -714,6 +720,7 @@ export interface FileRoutesByFullPath {
   '/call/$callId': typeof CallCallIdRoute
   '/colecoes/$colecaoId': typeof ColecoesColecaoIdRoute
   '/comunidades/$communityId': typeof ComunidadesCommunityIdRouteWithChildren
+  '/conta/aparencia': typeof ContaAparenciaRoute
   '/conta/jogos': typeof ContaJogosRoute
   '/empresa/$slug': typeof EmpresaSlugRoute
   '/games/$username': typeof GamesUsernameRouteWithChildren
@@ -820,6 +827,7 @@ export interface FileRoutesByTo {
   '/call/$callId': typeof CallCallIdRoute
   '/colecoes/$colecaoId': typeof ColecoesColecaoIdRoute
   '/comunidades/$communityId': typeof ComunidadesCommunityIdRouteWithChildren
+  '/conta/aparencia': typeof ContaAparenciaRoute
   '/conta/jogos': typeof ContaJogosRoute
   '/empresa/$slug': typeof EmpresaSlugRoute
   '/games/$username': typeof GamesUsernameRouteWithChildren
@@ -927,6 +935,7 @@ export interface FileRoutesById {
   '/call/$callId': typeof CallCallIdRoute
   '/colecoes/$colecaoId': typeof ColecoesColecaoIdRoute
   '/comunidades/$communityId': typeof ComunidadesCommunityIdRouteWithChildren
+  '/conta_/aparencia': typeof ContaAparenciaRoute
   '/conta_/jogos': typeof ContaJogosRoute
   '/empresa/$slug': typeof EmpresaSlugRoute
   '/games/$username': typeof GamesUsernameRouteWithChildren
@@ -1035,6 +1044,7 @@ export interface FileRouteTypes {
     | '/call/$callId'
     | '/colecoes/$colecaoId'
     | '/comunidades/$communityId'
+    | '/conta/aparencia'
     | '/conta/jogos'
     | '/empresa/$slug'
     | '/games/$username'
@@ -1141,6 +1151,7 @@ export interface FileRouteTypes {
     | '/call/$callId'
     | '/colecoes/$colecaoId'
     | '/comunidades/$communityId'
+    | '/conta/aparencia'
     | '/conta/jogos'
     | '/empresa/$slug'
     | '/games/$username'
@@ -1247,6 +1258,7 @@ export interface FileRouteTypes {
     | '/call/$callId'
     | '/colecoes/$colecaoId'
     | '/comunidades/$communityId'
+    | '/conta_/aparencia'
     | '/conta_/jogos'
     | '/empresa/$slug'
     | '/games/$username'
@@ -1350,6 +1362,7 @@ export interface RootRouteChildren {
   AuthVerifyRoute: typeof AuthVerifyRoute
   BlogUsernameRoute: typeof BlogUsernameRoute
   CallCallIdRoute: typeof CallCallIdRoute
+  ContaAparenciaRoute: typeof ContaAparenciaRoute
   ContaJogosRoute: typeof ContaJogosRoute
   EmpresaSlugRoute: typeof EmpresaSlugRoute
   NotificacoesPreferenciasRoute: typeof NotificacoesPreferenciasRoute
@@ -1889,6 +1902,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ComunidadesCommunityIdRouteImport
       parentRoute: typeof ComunidadesRoute
     }
+    '/conta_/aparencia': {
+      id: '/conta_/aparencia'
+      path: '/conta/aparencia'
+      fullPath: '/conta/aparencia'
+      preLoaderRoute: typeof ContaAparenciaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/conta_/jogos': {
       id: '/conta_/jogos'
       path: '/conta/jogos'
@@ -2351,6 +2371,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthVerifyRoute: AuthVerifyRoute,
   BlogUsernameRoute: BlogUsernameRoute,
   CallCallIdRoute: CallCallIdRoute,
+  ContaAparenciaRoute: ContaAparenciaRoute,
   ContaJogosRoute: ContaJogosRoute,
   EmpresaSlugRoute: EmpresaSlugRoute,
   NotificacoesPreferenciasRoute: NotificacoesPreferenciasRoute,

@@ -62,7 +62,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
   createFileRoute: () => (opts: Record<string, unknown>) => ({
-    ...opts,
+    options: opts,
     useSearch: () => ({ tab: "login" }),
   }),
   useNavigate: () => vi.fn(),
@@ -70,7 +70,11 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const { Auth } = await import("@/routes/entrar");
+const { Route } = await import("@/routes/entrar");
+// O componente deixou de ser exportado para o TanStack dividir a rota em chunk próprio;
+// o teste continua montando o mesmo componente pela rota.
+const Auth = (Route as unknown as { options: { component: React.ComponentType } }).options
+  .component;
 
 const flush = () =>
   act(async () => {

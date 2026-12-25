@@ -9,6 +9,7 @@ import {
 import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { compressResponse } from "./lib/server-compress";
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 
@@ -71,6 +72,8 @@ const NO_REFERRER_PATHS = ["/auth/callback", "/auth/reset", "/auth/verify"];
 function cacheControlFor(pathname: string, contentType: string): string | null {
   if (contentType.includes("text/html")) return "no-store";
   if (pathname === "/sw.js" || pathname === "/service-worker.js") return "no-cache";
+  // A verificação do TWA lê o assetlinks.json e precisa enxergar a troca de fingerprint rápido.
+  if (pathname === "/.well-known/assetlinks.json") return "public, max-age=300";
   if (pathname.startsWith("/emojis/enois/")) return "public, max-age=604800, immutable";
   return null;
 }
@@ -114,16 +117,22 @@ export default {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response), request, nonce);
+      return compressResponse(
+        withSecurityHeaders(await normalizeCatastrophicSsrResponse(response), request, nonce),
+        request.headers.get("accept-encoding"),
+      );
     } catch (error) {
       console.error(error);
-      return withSecurityHeaders(
-        new Response(renderErrorPage(), {
-          status: 500,
-          headers: { "content-type": "text/html; charset=utf-8" },
-        }),
-        request,
-        nonce,
+      return compressResponse(
+        withSecurityHeaders(
+          new Response(renderErrorPage(), {
+            status: 500,
+            headers: { "content-type": "text/html; charset=utf-8" },
+          }),
+          request,
+          nonce,
+        ),
+        request.headers.get("accept-encoding"),
       );
     }
   },

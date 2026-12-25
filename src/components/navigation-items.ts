@@ -1,6 +1,6 @@
 import { texts } from "@/texts";
-import type { NotificationModule } from "@/types/application/notification/notification-module";
-import type { InterfaceContext, NavigationSection } from "@rede-enois/design-system/domain";
+import type { NavigationEntry } from "@/types/components/navigation/navigation-entry";
+import type { InterfaceContext } from "@rede-enois/design-system/domain";
 import {
   BookOpen,
   Bookmark,
@@ -27,16 +27,12 @@ import {
  * route classification in `lib/interface-context` must agree with it (tested). `section` groups
  * the entry; `notifies` is the notification area whose unread count lights its signal. Rooms that
  * are not used daily (games, projects, marketplace) live in Explore (`explore-items`).
+ *
+ * Both interfaces share the same reading order: the "you" group first (feed and messages are
+ * shared), then the rooms of the interface (Comunidade or Trabalho), then Explorar. The community
+ * lists and the account block at the foot are composed by `NavigationMenu`, not listed here.
  */
-export const navigationItems: {
-  to: string;
-  label: string;
-  icon: typeof Home;
-  module: string | null;
-  context: InterfaceContext | null;
-  section: NavigationSection;
-  notifies?: NotificationModule;
-}[] = [
+export const navigationItems: NavigationEntry[] = [
   {
     to: "/feed",
     label: texts.navigation.items.feed,

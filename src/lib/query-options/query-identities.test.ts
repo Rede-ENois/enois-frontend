@@ -19,7 +19,7 @@ import { profileQueries } from "./profiles";
 import { projectQueries } from "./projects";
 import { walletQueries } from "./wallet";
 
-vi.mock("@/lib/api", () => ({
+const apisDeIdentidade = vi.hoisted(() => ({
   communitiesApi: { mine: vi.fn() },
   communityProjectsApi: { mine: vi.fn() },
   companiesApi: { mine: vi.fn(), bySlug: vi.fn(), directory: vi.fn() },
@@ -28,6 +28,10 @@ vi.mock("@/lib/api", () => ({
   projectsApi: { mine: vi.fn() },
   walletApi: { wallet: vi.fn() },
 }));
+vi.mock("@/lib/api", () => apisDeIdentidade);
+vi.mock("@/lib/api/communities", () => ({ communitiesApi: apisDeIdentidade.communitiesApi }));
+vi.mock("@/lib/api/network", () => ({ networkApi: apisDeIdentidade.networkApi }));
+vi.mock("@/lib/api/wallet", () => ({ walletApi: apisDeIdentidade.walletApi }));
 
 const createClient = () =>
   new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });

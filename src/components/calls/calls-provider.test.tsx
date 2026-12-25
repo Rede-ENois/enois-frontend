@@ -27,21 +27,26 @@ const mocks = vi.hoisted(() => ({
   onCallEvent: null as ((callId: string) => void) | null,
 }));
 
+const { chamadasApiFalsa } = vi.hoisted(() => ({
+  chamadasApiFalsa: {} as Record<string, unknown>,
+}));
+Object.assign(chamadasApiFalsa, {
+  open: mocks.open,
+  startDirect: mocks.startDirect,
+  get: mocks.get,
+  join: mocks.join,
+  answer: mocks.answer,
+  decline: mocks.decline,
+  end: mocks.end,
+  cancel: mocks.cancel,
+  leave: mocks.leave,
+});
 vi.mock("@/lib/api", () => ({
   ApiError: class extends Error {},
   apiUrl: (path: string) => `/api${path}`,
-  callsApi: {
-    open: mocks.open,
-    startDirect: mocks.startDirect,
-    get: mocks.get,
-    join: mocks.join,
-    answer: mocks.answer,
-    decline: mocks.decline,
-    end: mocks.end,
-    cancel: mocks.cancel,
-    leave: mocks.leave,
-  },
+  callsApi: chamadasApiFalsa,
 }));
+vi.mock("@/lib/api/calls", () => ({ callsApi: chamadasApiFalsa }));
 vi.mock("@/lib/use-auth", () => ({ useIsAuthenticated: () => true }));
 vi.mock("@/lib/require-auth", () => ({ hasSession: () => true }));
 vi.mock("@/lib/message-stream", () => ({

@@ -46,4 +46,9 @@ describe("Conta e segurança", () => {
     const html = renderToStaticMarkup(<AccountSettingsPage />);
     expect(html).toContain("linkedGames=/conta/jogos");
   });
+
+  it("aponta a linha Aparência e personalização para /conta/aparencia", () => {
+    const html = renderToStaticMarkup(<AccountSettingsPage />);
+    expect(html).toContain("appearance=/conta/aparencia");
+  });
 });

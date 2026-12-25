@@ -6,7 +6,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { navigateToHref } from "@/utils/navigation";
 import { GlobalSearch as GlobalSearchView } from "@rede-enois/design-system/domain";
 
-import { searchApi } from "@/lib/api";
+import { searchApi } from "@/lib/api/search";
 import { matchFeatures } from "@/lib/feature-search";
 import { useInterfaceContext } from "@/lib/interface-context";
 import { useDisabledModules } from "@/lib/use-personalization";

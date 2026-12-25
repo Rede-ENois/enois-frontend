@@ -6,7 +6,7 @@ import type { PageResponse } from "@/types/application/api/page-response";
 import type { Notification } from "@/types/application/notification/notification";
 import type { InterfaceContext, NotificationTab } from "@rede-enois/design-system/domain";
 
-import { notificationsApi } from "@/lib/api";
+import { notificationsApi } from "@/lib/api/notifications";
 import { litePageSize } from "@/lib/lite-mode";
 import { useInboxPollInterval } from "@/lib/message-stream";
 import { OWN_CHANNEL_KINDS } from "@/lib/notification-own-channel";

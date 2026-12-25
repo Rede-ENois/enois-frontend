@@ -233,6 +233,21 @@ export const texts = {
       roleplay: "Éroleplay",
     },
     context: { social: "Social", professional: "Profissional" },
+    /** Section headings of the main menu; "you"/"explore" have no heading, they lead the menu. */
+    sections: { community: "Comunidade", work: "Trabalho", account: "Conta" },
+    favoriteCommunities: "Favoritas",
+    myCommunities: "Suas comunidades",
+    showCommunityList: (section: string, count: number) => `${section} (${count}): mostrar`,
+    hideCommunityList: (section: string) => `${section}: recolher`,
+    /** Account shortcuts at the foot of the menus (desktop rail and phone drawer). */
+    account: {
+      wallet: "Carteira",
+      account: "Conta e segurança",
+      moderation: "Painel de moderador",
+      support: "Ajuda e suporte",
+    },
+    /** Row that opens the person's own profile straight from the menu. */
+    ownProfile: "Meu perfil",
   },
 
   notificationsPage: {
@@ -256,6 +271,10 @@ export const texts = {
       description: "E-mail, senha, privacidade e preferências",
     },
     support: { label: "Ajuda e suporte", description: "Fale com a equipe" },
+    appearance: {
+      label: "Aparência e personalização",
+      description: "Tema, vitrine, pausa, avisos e privacidade num lugar só",
+    },
     notificationPreferences: {
       label: "Preferências de aviso",
       description: "Resumo semanal e categorias de push",
@@ -761,6 +780,8 @@ export const texts = {
 
   appearance: {
     action: "Aparência",
+    description:
+      "Escolha o tema e as cores do app. O tema acompanha a sua conta entre dispositivos; as cores finas valem neste aparelho.",
     purchasedThemeApplied: "Tema aplicado.",
     purchasedThemeError: "Não foi possível aplicar o tema agora.",
     // Separadores que o design system ainda não traz no vocabulário padrão da "Aparência do
@@ -1260,6 +1281,8 @@ export const texts = {
     },
   },
   account: {
+    /** Link de volta das subpáginas de conta (o mesmo rótulo do item do hub). */
+    back: "Conta e segurança",
     linkedGames: {
       seoTitle: "Jogos vinculados · Énóis",
       back: "Conta e segurança",
@@ -1306,6 +1329,10 @@ export const texts = {
       },
     },
     settingsSeoTitle: "Conta e segurança",
+    /** Página única de "Aparência e personalização" (`/conta/aparencia`). */
+    appearance: {
+      seoTitle: "Aparência e personalização · Énóis",
+    },
     menu: {
       blockedUsers: "Usuários bloqueados",
       /** Recebe os milésimos crus da carteira: o saldo do menu também é faísca e fagulha. */
@@ -2004,6 +2031,7 @@ export const texts = {
     notFound: "Pessoa não encontrada",
     backHome: "Voltar para o início",
     loadError: "Não foi possível carregar este perfil.",
+    retry: "Tentar de novo",
     editProfile: "Editar perfil",
     /** Own profile: the way to the professional side, which the social interface does not list. */
     professionalProfile: "Perfil profissional",
@@ -2086,6 +2114,19 @@ export const texts = {
     avatarUnknown: "?",
     /** Botão que abre a aparência da vitrine (o visual que quem visita vê). */
     lookAction: "Aparência do perfil",
+    /** Textos do menu "Editar perfil" (todos os ajustes do perfil atrás de um botão só). */
+    editMenu: {
+      infoHint: "Nome, bio, foto, capa, status, experiências e formação",
+      appearance: "Cores e tema do app",
+      appearanceHint: "Cores finas valem só neste aparelho",
+      lookHint: "Tema, nome e o cartão em 3D (este aparelho)",
+    },
+    /** Efeito 3D do cartão de perfil (desligado por padrão; escolha do aparelho). */
+    cardTilt: {
+      title: "Efeito 3D no cartão de perfil",
+      description:
+        "O cartão se inclina e ganha um brilho conforme o mouse passa por cima. Desligado por padrão; ligue se quiser o cartão em 3D.",
+    },
     bannerHtml: {
       action: "Mudar capa",
       frameTitle: "Capa em HTML do perfil",
@@ -2171,6 +2212,7 @@ export const texts = {
     seoDescription: (name: string) =>
       `A vitrine profissional de ${name} no Énóis: projetos, textos, imagens e documentos publicados pela própria pessoa.`,
     notFound: "Esta vitrine não existe ou não está no ar.",
+    publicLoadError: "Não foi possível abrir a vitrine agora.",
     blockMissing: "Esta peça não está mais no portfólio.",
     backToProfile: "Ir para o perfil",
     editorTitle: "Publicar no portfólio",
@@ -3608,7 +3650,7 @@ export const texts = {
 
   myReports: {
     seoTitle: "Minhas denúncias · Énóis",
-    back: "Voltar",
+    back: "Conta e segurança",
     title: "Minhas denúncias",
     description:
       "Acompanhe o estado das denúncias que você fez. Cada denúncia também foi enviada ao nosso time de suporte.",
@@ -3648,7 +3690,7 @@ export const texts = {
 
   sanctions: {
     seoTitle: "Penalidades · Énóis",
-    back: "Voltar",
+    back: "Conta e segurança",
     title: "Penalidades",
     description:
       "Restrições ativas na sua conta e o andamento dos seus recursos. A decisão final é sempre de uma pessoa do time.",
@@ -3690,6 +3732,12 @@ export const texts = {
     moderationTitle: "Moderação · recursos",
     moderationDescription:
       "Fila de recursos de penalidade automática. Aprovar remove a restrição; negar converte em banimento (sessões revogadas).",
+    moderationQueueTitle: "Recursos de penalidade",
+    moderationQueueDescription:
+      "Pedidos de revisão de penalidade automática. Decidir um recurso é de administradores; os demais veem a fila e vão ao painel do moderador para as demais tarefas.",
+    moderationQueueOnly:
+      "Esta fila é decidida por administradores. Você pode acompanhar o que está pendente; para agir nas demais filas, use o painel de moderador.",
+    moderationOpenPanel: "Abrir o painel de moderador",
     approve: "Aceitar recurso",
     deny: "Negar (banir)",
     moderationEmpty: "Nenhum recurso pendente.",
@@ -3756,6 +3804,7 @@ export const texts = {
       "Analise as denúncias e vote: punir remove o conteúdo e restringe o autor; descartar arquiva a denúncia. A votação fecha quando um lado atinge o quórum.",
     adminBadge: "Admin",
     moderatorBadge: "Moderador",
+    adminDocsLink: "Documentos legais (publicar versão)",
     error: "Não foi possível carregar o painel.",
     eligibility: {
       title: "Seja moderador",
@@ -4794,6 +4843,15 @@ export const texts = {
     admin: {
       seoTitle: "Documentos legais · Admin",
       title: "Documentos legais",
+      description:
+        "Crie o rascunho de uma versão nova e publique com confirmação. Publicar muda o texto em vigor para todo mundo.",
+      accessDenied: "Esta página é só para administradores da plataforma.",
+      accessDeniedHint:
+        "Se você é do time de moderação, o painel do moderador tem as filas e as ações do seu papel.",
+      accessDeniedLink: "Ir para o painel de moderação",
+      back: "Painel de moderador",
+      historicoLoading: "Carregando as versões publicadas...",
+      historicoErro: "Não foi possível carregar as versões publicadas agora.",
       intro:
         "Criar o rascunho de uma versão nova não muda o que está em vigor. Só a publicação explícita põe o texto no ar e passa a pedir o aceite de quem ainda não aceitou aquela versão.",
       tipo: "Documento",
@@ -4901,6 +4959,10 @@ export const texts = {
         {
           title: "17. Verificação de identidade e selo Humanidade Comprovada",
           text: "O Énóis pode oferecer, de forma opcional e progressiva, a verificação de identidade por meio de provedor especializado (atualmente a Didit), que realiza a conferência do documento e da biometria facial em ambiente próprio. A verificação é sempre voluntária: não é requisito para criar conta, participar ou usar qualquer recurso da plataforma, e a liberação acompanha a credibilidade acumulada na comunidade.\n\nAo iniciar uma verificação, você interage diretamente com o provedor e o tratamento dos seus dados de identificação segue os termos e a política de privacidade dele. O Énóis não armazena documentos de identidade, fotografias, selfies, vídeos ou dados biométricos: recebe apenas o resultado (aprovado, recusado ou em análise) e registra o estado da verificação e as datas, para conceder o selo Humanidade Comprovada quando o resultado é aprovado.\n\nO selo é apenas um indicador visual de que o perfil passou pelo processo; ele não é moeda de troca, não gera vantagem de reputação e não é requisito para nada na plataforma. A administração não consegue conceder o selo manualmente nem acessar seus documentos ou resultados biométricos.",
+        },
+        {
+          title: "18. Isenção de responsabilidade — código e software entregues como estão",
+          text: 'O Énóis — código-fonte, binários, imagens de contêiner, documentação e todo o material publicado por seus mantenedores (Rede-ENois) — é entregue "como está" (as-is), sem garantia de qualquer natureza, expressa ou implícita.\n\nNa medida máxima permitida pela lei aplicável, não há garantia de que o software funcione sem erros, de forma ininterrupta, segura ou adequada a qualquer uso específico. As garantias implícitas de comerciabilidade, adequação a um propósito determinado e não violação de direitos de terceiros são expressamente afastadas.\n\nOs mantenedores não se responsabilizam, em nenhuma hipótese, por danos diretos, indiretos, incidentais, especiais, exemplares ou consequentes — incluindo lucros cessantes, perda de dados, interrupção de atividade, vazamento de informação ou qualquer prejuízo — decorrentes do uso, da incapacidade de uso ou do mau uso do software. O uso é de inteira responsabilidade de quem usa: quem instala, executa, modifica, integra, redistribui ou explora o software, ou qualquer serviço construído sobre ele, responde por seus próprios atos e deve avaliar, por conta própria, riscos legais, regulatórios, de segurança e de funcionamento — inclusive quanto a requisitos de proteção de dados, segurança da informação e direitos de terceiros.\n\nNada nestes Termos cria obrigação de suporte, manutenção, atualização, correção de defeitos ou disponibilidade. Contribuições são bem-vindas, mas não geram vínculo, garantia ou responsabilidade dos mantenedores perante quem as usa. O software é fornecido a título gratuito: nenhum pagamento, contrato ou promessa comercial é feito pelos mantenedores, e nenhum uso do software por terceiros representa aval ou endosso dos mantenedores aos atos, produtos ou serviços desse terceiro.\n\nEsta isenção complementa — e não substitui — os termos da licença GPL-3.0 (arquivo LICENSE do repositório), que já afasta as garantias nos artigos 15 a 17. Em caso de conflito sobre o uso permitido do código, prevalece a licença; em qualquer hipótese, a ausência de garantia e a irresponsabilidade dos mantenedores pelos danos permanecem vigentes.',
         },
       ],
     },

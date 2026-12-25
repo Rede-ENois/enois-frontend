@@ -1,13 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound, useRouter } from "@tanstack/react-router";
 
 import { texts } from "@/texts";
 import type { PortfolioPages } from "@/types/application/portfolio/portfolio-pages";
 import type { PublishedPortfolio } from "@/types/application/portfolio/published-portfolio";
-import { EmptyState, PageBackLink, PageHeader } from "@rede-enois/design-system/ui";
-import { Briefcase, UserRound } from "lucide-react";
+import { Button, EmptyState, PageBackLink, PageHeader } from "@rede-enois/design-system/ui";
+import { Briefcase, TriangleAlert, UserRound } from "lucide-react";
 
-import { mediaApi, portfolioApi, profileApi } from "@/lib/api";
+import { ApiError, mediaApi, portfolioApi, profileApi } from "@/lib/api";
 import { resolveCdnUrl } from "@/lib/api/media";
 import { buildShareTags } from "@/lib/open-graph";
 import { pageLotOf } from "@/lib/portfolio/portfolio-pages";
@@ -53,8 +53,12 @@ export const Route = createFileRoute("/portfolio/$username")({
         profileApi.get(params.username),
       ]);
       return { portfolio, profile };
-    } catch {
-      throw notFound();
+    } catch (error) {
+      // Só o 404 é "esta vitrine não existe": a API responde isso para perfil inexistente, banido
+      // ou que nunca publicou. Rede caída, timeout ou 5xx caem aqui também; dizer "não existe"
+      // neles manda a pessoa procurar um problema que não é dela (a vitrine existe e está no ar).
+      if (error instanceof ApiError && error.status === 404) throw notFound();
+      throw error;
     }
   },
   head: ({ loaderData, params }) => {
@@ -81,8 +85,30 @@ export const Route = createFileRoute("/portfolio/$username")({
       </EmptyState>
     </AppContainer>
   ),
+  // Falha transitória (rede/servidor) não é "não existe": a tela diz que foi o carregamento e
+  // oferece tentar de novo — o mesmo botão que qualquer outra lista falha oferece.
+  errorComponent: () => <PortfolioLoadError />,
   component: PortfolioPage,
 });
+
+function PortfolioLoadError() {
+  const router = useRouter();
+  return (
+    <AppContainer>
+      <PageHeader title={texts.portfolio.seoFallbackTitle} icon={Briefcase} />
+
+      <EmptyState icon={TriangleAlert} title={texts.portfolio.publicLoadError}>
+        <Button size="sm" variant="outline" onClick={() => void router.invalidate()}>
+          <>{texts.portfolio.retry}</>
+        </Button>
+
+        <PageBackLink href="/">
+          <>{texts.profile.backHome}</>
+        </PageBackLink>
+      </EmptyState>
+    </AppContainer>
+  );
+}
 
 function PortfolioPage() {
   const { username } = Route.useParams();

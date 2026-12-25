@@ -8,7 +8,7 @@ import type { PostCardProps } from "@rede-enois/design-system/domain";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { FeedPostRow } from "./feed";
+import { FeedPostRow } from "@/components/design-system/feed-post-row";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

@@ -1,4 +1,4 @@
-import { preferencesApi } from "@/lib/api";
+import { preferencesApi } from "@/lib/api/preferences";
 import { hasSessionFlag } from "@/lib/session";
 
 /**

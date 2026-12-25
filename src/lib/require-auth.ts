@@ -29,9 +29,21 @@ const PROTECTED_ROUTES = [
   "/mensagens",
   "/suporte",
   "/bloqueados",
+  // Silenciados e a lista irmã dos bloqueados: nasce no menu do usuário e exige a mesma conta.
+  "/silenciados",
   "/seguranca",
   "/conta",
+  // Denúncias, penalidades e supervisão parental abrem do hub de conta/admin: sem sessão vão
+  // para o login em vez de mostrar a tela de quem está logado.
+  "/denuncias",
+  "/penalidades",
+  // `/responsavel` fica de fora: o convite chega por e-mail com `?token=` e a tela já mostra o
+  // próprio estado de "entre para aceitar" (guarda o token em sessionStorage para retomar).
   "/notificacoes",
+  // Painéis do time: a API recusa (401/403) quem não tem papel; o deep link pede a conta antes.
+  "/moderador",
+  "/moderacao",
+  "/admin",
   "/explorar",
   "/wrapped",
   // A Colagem pede sessão na leitura (espaço de convivência): deep link também cai no login.
@@ -68,6 +80,22 @@ export function shouldLeaveLanding(
   hasPushTarget: boolean,
 ): boolean {
   return pathname === "/" && authenticated && !hasPushTarget;
+}
+
+/**
+ * A tela de entrar (aba de cadastro/login) não faz sentido para quem já tem sessão: quem abre
+ * `/entrar` logado (link velho, aba restaurada, "criar conta" num aparelho que já está dentro)
+ * cai no feed. O aviso de troca de senha (`?aviso=`) e o de sessão encerrada (`?sessao=`) chegam
+ * só para quem está fora — não há sessão para "pular" nesses casos, mas a regra os deixa passar
+ * de propósito: são mensagens que a tela precisa mostrar.
+ */
+export function shouldLeaveAuth(
+  pathname: string,
+  authenticated: boolean,
+  search: { sessao?: string; aviso?: string } | undefined,
+): boolean {
+  if (pathname !== "/entrar" || !authenticated) return false;
+  return !search?.sessao && !search?.aviso;
 }
 
 /** Usado no `beforeLoad` das rotas: redireciona para o login quando nao ha sessao no cliente. */

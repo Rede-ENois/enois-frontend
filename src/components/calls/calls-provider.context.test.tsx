@@ -19,13 +19,16 @@ const mocks = vi.hoisted(() => ({
   startDirect: vi.fn(),
 }));
 
-vi.mock("@/lib/api", () => ({
-  callsApi: {
-    open: mocks.open,
-    get: mocks.get,
-    startDirect: mocks.startDirect,
-  },
+const { chamadasApiFalsa } = vi.hoisted(() => ({
+  chamadasApiFalsa: {} as Record<string, unknown>,
 }));
+Object.assign(chamadasApiFalsa, {
+  open: mocks.open,
+  get: mocks.get,
+  startDirect: mocks.startDirect,
+});
+vi.mock("@/lib/api", () => ({ callsApi: chamadasApiFalsa }));
+vi.mock("@/lib/api/calls", () => ({ callsApi: chamadasApiFalsa }));
 vi.mock("@/lib/use-auth", () => ({
   useIsAuthenticated: () => mocks.authenticated,
 }));

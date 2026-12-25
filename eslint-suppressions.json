@@ -108,7 +108,7 @@
   },
   "src/components/healthy-usage/healthy-usage-dialog.tsx": {
     "local/no-front-markup": {
-      "count": 108
+      "count": 3
     }
   },
   "src/components/html-editor.tsx": {
@@ -535,7 +535,7 @@
   },
   "src/routes/feed.tsx": {
     "local/no-front-markup": {
-      "count": 158
+      "count": 157
     },
     "no-restricted-globals": {
       "count": 4

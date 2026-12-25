@@ -121,4 +121,15 @@ describe("documentos oficiais", () => {
     expect(texto).toContain("Pedidos de autoridades");
     expect(texto).toContain("não existe áudio ou vídeo de chamadas a disponibilizar");
   });
+
+  it("Termos de Uso traz a isenção de responsabilidade do código entregue como está", async () => {
+    await render(Termos);
+
+    const texto = host.textContent ?? "";
+    expect(texto).toContain("18. Isenção de responsabilidade");
+    expect(texto).toContain('entregue "como está" (as-is)');
+    expect(texto).toContain("Os mantenedores não se responsabilizam");
+    expect(texto).toContain("O uso é de inteira responsabilidade de quem usa");
+    expect(texto).toContain("GPL-3.0");
+  });
 });

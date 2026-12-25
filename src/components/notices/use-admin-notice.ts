@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import type { AdminNotice } from "@/types/application/notices/admin-notice";
 
-import { noticesApi } from "@/lib/api";
+import { noticesApi } from "@/lib/api/notices";
 
 /**
  * O aviso da plataforma escrito por um admin, no dois formatos: faixa embaixo do cabecalho e popup.

@@ -93,8 +93,9 @@ export function LiteModeEffects() {
   }, [local.forceMotion, economic]);
 
   useEffect(() => {
-    // O design system lê este atributo a cada movimento do mouse no cartão de perfil. No BATATA
-    // não há inclinação para calcular: o listener sai do caminho junto.
+    // O design system lê este atributo a cada movimento do mouse no cartão de perfil. Desligado
+    // por padrão (quem quer o 3D liga nas opções do aparelho), e no BATATA não há inclinação
+    // para calcular: o listener sai do caminho junto.
     const root = document.documentElement;
     if (local.cardTilt && !batata) root.removeAttribute("data-no-tilt");
     else root.setAttribute("data-no-tilt", "");

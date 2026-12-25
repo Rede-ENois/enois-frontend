@@ -67,7 +67,7 @@ vi.mock("@/lib/use-professional-identity", () => ({
 vi.mock("@/lib/use-media-upload", () => ({
   useMediaUpload: () => ({ status: "idle", progress: 0, upload: vi.fn(), uploadAll: vi.fn() }),
 }));
-vi.mock("@/lib/api", () => ({
+const apis = {
   ApiError: class extends Error {},
   contributorSealsApi: {},
   feedApi: {
@@ -85,7 +85,15 @@ vi.mock("@/lib/api", () => ({
   recommendationsApi: {},
   talentBanksApi: { owned: vi.fn().mockRejectedValue(new Error("sem banca")) },
   authApi: { me: vi.fn().mockResolvedValue(null) },
-}));
+};
+// A casca importa cada módulo de API direto (`@/lib/api/<mod>`) para não puxar o barrel
+// inteiro no bundle inicial; o mock do barrel continua para os módulos que ainda o usam.
+vi.mock("@/lib/api", () => apis);
+vi.mock("@/lib/api/profile", () => ({ profileApi: apis.profileApi }));
+vi.mock("@/lib/api/network", () => ({ networkApi: apis.networkApi }));
+vi.mock("@/lib/api/talent-banks", () => ({ talentBanksApi: apis.talentBanksApi }));
+vi.mock("@/lib/api/corporate", () => ({ corporateApi: {} }));
+vi.mock("@/lib/api/auth", () => ({ authApi: apis.authApi }));
 vi.mock("@/components/events/saci-spot", () => ({ SaciSpot: () => null }));
 vi.mock("@/components/edit-profile-dialog", () => ({ EditProfileDialog: () => null }));
 const Stub = ({ children }: { children?: React.ReactNode }) => <>{children ?? null}</>;

@@ -41,6 +41,15 @@ describe("security headers", () => {
     expect(response.headers.get("cache-control")).toBe("no-cache");
   });
 
+  it("keeps the TWA asset links on a short cache so a fingerprint swap lands quickly", () => {
+    const response = withSecurityHeaders(
+      new Response("[]", { headers: { "content-type": "application/json" } }),
+      new Request("https://enois.ia.br/.well-known/assetlinks.json"),
+      "n",
+    );
+    expect(response.headers.get("cache-control")).toBe("public, max-age=300");
+  });
+
   it("keeps the policy a route already chose", () => {
     const response = withSecurityHeaders(
       new Response("<urlset/>", {

@@ -33,9 +33,9 @@ vi.mock("@/lib/current-user", () => ({
 vi.mock("@/lib/require-auth", () => ({
   hasSession: () => mocks.sessao,
 }));
-vi.mock("@/lib/api", () => ({
-  wrappedApi: { retrospectiva: vi.fn(async () => mocks.resposta) },
-}));
+const wrappedApiFalsa = vi.hoisted(() => ({ retrospectiva: vi.fn(async () => mocks.resposta) }));
+vi.mock("@/lib/api", () => ({ wrappedApi: wrappedApiFalsa }));
+vi.mock("@/lib/api/wrapped", () => ({ wrappedApi: wrappedApiFalsa }));
 
 const { WrappedPopupGate } = await import("./wrapped-popup-gate");
 const { fecharPopupDoWrapped } = await import("@/lib/wrapped-popup");
