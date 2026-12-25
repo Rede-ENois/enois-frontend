@@ -15,7 +15,7 @@ import {
   DialogTitle,
 } from "@rede-enois/design-system/ui";
 
-import { wrappedApi } from "@/lib/api";
+import { wrappedApi } from "@/lib/api/wrapped";
 import { useCurrentUser } from "@/lib/current-user";
 import { hasSession } from "@/lib/require-auth";
 import { deveAbrirPopupDoWrapped, fecharPopupDoWrapped } from "@/lib/wrapped-popup";

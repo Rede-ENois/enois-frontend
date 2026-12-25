@@ -26,7 +26,7 @@ vi.mock("@tanstack/react-router", () => ({
     select({ location: { pathname: mocks.pathname } }),
 }));
 
-vi.mock("@/lib/api", () => ({
+const apis = vi.hoisted(() => ({
   corporateApi: { me: () => Promise.resolve(mocks.corporate) },
   communitiesApi: {
     mine: () => Promise.resolve({ items: mocks.mine }),
@@ -34,6 +34,10 @@ vi.mock("@/lib/api", () => ({
   },
   moderationApi: { me: () => Promise.resolve(mocks.moderator) },
 }));
+
+vi.mock("@/lib/api", () => apis);
+vi.mock("@/lib/api/corporate", () => ({ corporateApi: apis.corporateApi }));
+vi.mock("@/lib/api/communities", () => ({ communitiesApi: apis.communitiesApi }));
 
 vi.mock("@/lib/interface-context", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/interface-context")>()),

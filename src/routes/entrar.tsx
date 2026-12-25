@@ -32,21 +32,22 @@ import { AuthHero } from "@/components/auth-hero";
 import { ErrorBanner } from "@/components/error-banner";
 import { ThemeToggle } from "@/components/theme-toggle";
 
-const searchSchema = z.object({
-  tab: z.enum(["login", "signup"]).optional().default("signup"),
-  /** Posta pelo cliente quando a sessão caiu de propósito (troca de senha/e-mail). */
-  sessao: z.enum(["encerrada"]).optional(),
-  /**
-   * Posta pela troca de senha quando as chaves das mensagens não foram recifradas inteiras com a
-   * senha nova (`chaves`: nada confirmado; `chaves-parciais`: a ativa sim). Vem na URL porque o
-   * aviso nasce no diálogo e a pessoa é levada para cá de imediato — um estado em memória
-   * morreria com o recarregamento.
-   */
-  aviso: z.enum(["chaves", "chaves-parciais"]).optional(),
-});
-
 export const Route = createFileRoute("/entrar")({
-  validateSearch: searchSchema,
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { tab: "login" | "signup"; sessao?: "encerrada"; aviso?: "chaves" | "chaves-parciais" } => ({
+    tab: search.tab === "login" || search.tab === "signup" ? search.tab : "signup",
+    /** Posta pelo cliente quando a sessão caiu de propósito (troca de senha/e-mail). */
+    sessao: search.sessao === "encerrada" ? "encerrada" : undefined,
+    /**
+     * Posta pela troca de senha quando as chaves das mensagens não foram recifradas inteiras com a
+     * senha nova (`chaves`: nada confirmado; `chaves-parciais`: a ativa sim). Vem na URL porque o
+     * aviso nasce no diálogo e a pessoa é levada para cá de imediato — um estado em memória
+     * morreria com o recarregamento.
+     */
+    aviso:
+      search.aviso === "chaves" || search.aviso === "chaves-parciais" ? search.aviso : undefined,
+  }),
   head: () => ({
     meta: [
       { title: texts.auth.seo.authTitle },
@@ -87,9 +88,9 @@ const signupSchema = z.object({
     .refine((value) => value === "on", { message: texts.auth.validation.termsRequired }),
 });
 
-// Exportada para o teste do fluxo de 2FA dirigir o formulário de verdade (um teste de rota
-// esconderia o caminho do código).
-export function Auth() {
+// Não exportada: o TanStack só divide a rota (`component`) em chunk próprio quando o componente
+// não é exportado; exportar arrastaria o formulário inteiro para o chunk de entrada.
+function Auth() {
   const initial = Route.useSearch().tab;
   const sessaoEncerrada = Route.useSearch().sessao === "encerrada";
   const avisoChaves = Route.useSearch().aviso;

@@ -8,7 +8,8 @@ import { formatNotificationTime, notificationDayLabel } from "@/utils/notificati
 import type { NotificationsPanelProps } from "@rede-enois/design-system/domain";
 import { useToast } from "@rede-enois/design-system/ui";
 
-import { networkApi, notificationsApi } from "@/lib/api";
+import { networkApi } from "@/lib/api/network";
+import { notificationsApi } from "@/lib/api/notifications";
 import { formatarData, ingressoDeEvento } from "@/lib/date/format";
 import { refreshNotifications } from "@/lib/inbox-sync";
 import { isNotificationHidden } from "@/lib/notification-module";

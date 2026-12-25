@@ -2,7 +2,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 
 import type { Profile } from "@/types/application/profile/profile";
 
-import { profileApi } from "./api";
+import { profileApi } from "./api/profile";
 import { getBrowserQueryClient } from "./query-client";
 import { hasSessionFlag } from "./session";
 

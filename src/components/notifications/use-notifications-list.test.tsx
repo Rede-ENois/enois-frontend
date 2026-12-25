@@ -35,6 +35,7 @@ const mocks = vi.hoisted(() => ({ list: vi.fn(), live: vi.fn() }));
 const POLL_MS = 20;
 
 vi.mock("@/lib/api", () => ({ notificationsApi: { list: mocks.list } }));
+vi.mock("@/lib/api/notifications", () => ({ notificationsApi: { list: mocks.list } }));
 
 // O intervalo vem do stream: com o stream aberto ele é `false` (o aviso chega por evento), sem
 // ele é a recarga de segurança. Aqui o stream é controlado pelo teste.

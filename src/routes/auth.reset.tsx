@@ -12,12 +12,10 @@ import { ogMetas } from "@/lib/seo";
 
 import { AuthHero } from "@/components/auth-hero";
 
-const searchSchema = z.object({
-  token: z.string().optional(),
-});
-
 export const Route = createFileRoute("/auth/reset")({
-  validateSearch: searchSchema,
+  validateSearch: (search: Record<string, unknown>): { token?: string } => ({
+    token: typeof search.token === "string" ? search.token : undefined,
+  }),
   head: () => ({
     meta: [
       { title: texts.auth.seo.resetTitle },

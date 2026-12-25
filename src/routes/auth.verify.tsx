@@ -13,12 +13,10 @@ import { landingPathFor } from "@/lib/onboarding";
 import { hasSessionFlag } from "@/lib/session";
 import { storeSession } from "@/lib/session";
 
-const searchSchema = z.object({
-  token: z.string().optional(),
-});
-
 export const Route = createFileRoute("/auth/verify")({
-  validateSearch: searchSchema,
+  validateSearch: (search: Record<string, unknown>): { token?: string } => ({
+    token: typeof search.token === "string" ? search.token : undefined,
+  }),
   head: () => ({ meta: [{ title: texts.auth.verify.title }] }),
   component: VerifyEmail,
 });

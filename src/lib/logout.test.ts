@@ -8,6 +8,11 @@ vi.mock("./api", async () => {
   const { ApiError } = await import("./api-client");
   return { ApiError, authApi: { logout: api.logout }, clearSession: api.clearSession };
 });
+vi.mock("./api/auth", () => ({ authApi: { logout: api.logout } }));
+vi.mock("./api-client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./api-client")>();
+  return { ...actual, clearSession: api.clearSession };
+});
 
 describe("logout", () => {
   const location = { href: "/feed" };

@@ -10,17 +10,17 @@ import { z } from "zod";
 import { finishOAuthLogin, oauthCallbackUrl } from "@/lib/oauth-callback";
 import { landingPathFor } from "@/lib/onboarding";
 
-const searchSchema = z.object({
-  /** Cancelamento ou falha devolvidos pelo provedor (ver finishOAuthError no backend). */
-  error: z.string().optional(),
-  provider: z.string().optional(),
-  /** Chegam quando o redirect_uri registrado no provedor aponta para esta página (LinkedIn). */
-  code: z.string().optional(),
-  state: z.string().optional(),
-});
-
 export const Route = createFileRoute("/auth/callback")({
-  validateSearch: searchSchema,
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { error?: string; provider?: string; code?: string; state?: string } => ({
+    /** Cancelamento ou falha devolvidos pelo provedor (ver finishOAuthError no backend). */
+    error: typeof search.error === "string" ? search.error : undefined,
+    provider: typeof search.provider === "string" ? search.provider : undefined,
+    /** Chegam quando o redirect_uri registrado no provedor aponta para esta página (LinkedIn). */
+    code: typeof search.code === "string" ? search.code : undefined,
+    state: typeof search.state === "string" ? search.state : undefined,
+  }),
   head: () => ({ meta: [{ title: texts.auth.social.callbackTitle }] }),
   component: OAuthCallback,
 });

@@ -34,14 +34,12 @@ import { ReportDialog } from "@/components/post/report-dialog";
  * nada aparece no feed Tudo, no perfil ou na busca, e ninguém tem nome aqui. O desenho (compositor,
  * linha do tempo, cards e comentários) vive no design system; aqui ficam os dados.
  */
-const searchSchema = z.object({
-  /** Deep link de notificação: abre os comentários da história avisada direto. */
-  post: z.string().optional(),
-});
-
 export const Route = createFileRoute("/confessionario")({
   beforeLoad: requireAuth,
-  validateSearch: searchSchema,
+  validateSearch: (search: Record<string, unknown>): { post?: string } => ({
+    /** Deep link de notificação: abre os comentários da história avisada direto. */
+    post: typeof search.post === "string" ? search.post : undefined,
+  }),
   head: () => ({ meta: [{ title: texts.confessionario.seoTitle }] }),
   component: ConfessionarioPage,
 });

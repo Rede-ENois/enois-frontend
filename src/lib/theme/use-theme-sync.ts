@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { hydratePreferences, usePreferencesStore } from "@/stores/preferences.store";
 import { isGalleryCollectionId } from "@rede-enois/design-system/domain";
 
-import { preferencesApi } from "@/lib/api";
+import { preferencesApi } from "@/lib/api/preferences";
 import { hasSessionFlag } from "@/lib/session";
 
 import { applyThemeSettings } from "./apply-theme";

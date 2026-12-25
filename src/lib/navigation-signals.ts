@@ -6,7 +6,8 @@ import type { NavigationCounts } from "@/types/navigation/navigation-counts";
 import type { InterfaceContext } from "@rede-enois/design-system/domain";
 import type { SignalData } from "@rede-enois/design-system/ui";
 
-import { messagesApi, notificationsApi } from "@/lib/api";
+import { messagesApi } from "@/lib/api/messages";
+import { notificationsApi } from "@/lib/api/notifications";
 import { useInterfaceContext } from "@/lib/interface-context";
 import { useInboxPollInterval } from "@/lib/message-stream";
 import { networkQueries } from "@/lib/query-options/network";
