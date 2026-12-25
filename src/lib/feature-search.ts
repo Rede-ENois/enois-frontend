@@ -1,6 +1,6 @@
 import { texts } from "@/texts";
 import type { GlobalSearchResultData, InterfaceContext } from "@rede-enois/design-system/domain";
-import { Bell, LifeBuoy, UserCog, Wallet } from "lucide-react";
+import { Bell, LifeBuoy, Palette, UserCog, Wallet } from "lucide-react";
 
 import { exploreItems } from "@/components/explore-items";
 import { navigationItemsFor } from "@/components/navigation-items";
@@ -13,6 +13,9 @@ function fold(value: string) {
 const ACCOUNT = [
   { href: "/carteira", text: texts.featureSearch.wallet, icon: Wallet },
   { href: "/conta", text: texts.featureSearch.account, icon: UserCog },
+  // A página única de "Aparência e personalização" (tema, vitrine, uso saudável, avisos e
+  // privacidade): quem procura "tema" ou "aparência" cai direto nela.
+  { href: "/conta/aparencia", text: texts.featureSearch.appearance, icon: Palette },
   { href: "/suporte", text: texts.featureSearch.support, icon: LifeBuoy },
   {
     href: "/notificacoes/preferencias",
