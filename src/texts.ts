@@ -271,6 +271,10 @@ export const texts = {
       description: "E-mail, senha, privacidade e preferências",
     },
     support: { label: "Ajuda e suporte", description: "Fale com a equipe" },
+    appearance: {
+      label: "Aparência e personalização",
+      description: "Tema, vitrine, pausa, avisos e privacidade num lugar só",
+    },
     notificationPreferences: {
       label: "Preferências de aviso",
       description: "Resumo semanal e categorias de push",
@@ -1325,6 +1329,10 @@ export const texts = {
       },
     },
     settingsSeoTitle: "Conta e segurança",
+    /** Página única de "Aparência e personalização" (`/conta/aparencia`). */
+    appearance: {
+      seoTitle: "Aparência e personalização · Énóis",
+    },
     menu: {
       blockedUsers: "Usuários bloqueados",
       /** Recebe os milésimos crus da carteira: o saldo do menu também é faísca e fagulha. */

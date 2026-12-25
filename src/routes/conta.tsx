@@ -38,6 +38,7 @@ function AccountSettingsPage() {
     <AppContainer>
       <AccountSettings
         hrefs={{
+          appearance: "/conta/aparencia",
           security: "/seguranca",
           blockedUsers: "/bloqueados",
           myReports: "/denuncias",
