@@ -48,6 +48,12 @@ describe("script de arranque", () => {
     expect(document.documentElement.hasAttribute("data-batata")).toBe(false);
   });
 
+  it("nao cria preconnect: eles ja estao no HTML do shell", () => {
+    run();
+
+    expect(document.head.querySelector('link[rel="preconnect"]')).toBeNull();
+  });
+
   it("com o armazenamento bloqueado a página ainda pede a fonte", () => {
     const real = Object.getOwnPropertyDescriptor(window, "localStorage");
     Object.defineProperty(window, "localStorage", {

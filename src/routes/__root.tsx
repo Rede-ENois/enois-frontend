@@ -187,6 +187,10 @@ function RootShell({ children }: WithRequiredChildren) {
           sizes="16x16 32x32 48x48 64x64"
           href="/favicon.ico"
         />
+        {/* A conexão com os hosts das fontes abre cedo, sem esperar o script de arranque; o `<link>`
+            do CSS é que entra pelo script (nao em modo economico). */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <HeadContent />
         <script
           nonce={nonce}

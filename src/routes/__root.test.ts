@@ -46,4 +46,12 @@ describe("head do app — ícones da aba", () => {
     expect(head).toMatch(/sizes="16x16 32x32 48x48 64x64"/);
     expect(head).toMatch(/type="image\/vnd\.microsoft\.icon"/);
   });
+
+  it("abre a conexao com os hosts das fontes no HTML, sem esperar JS", () => {
+    const head = renderShellHead();
+    expect(head).toContain('<link rel="preconnect" href="https://fonts.googleapis.com"/>');
+    expect(head).toContain(
+      '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"/>',
+    );
+  });
 });
