@@ -6,12 +6,13 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { texts } from "@/texts";
 import type { SectionProps } from "@/types/routes/security/section-props";
 import { Button, Input, Label } from "@rede-enois/design-system/ui";
-import { AlertTriangle, ArrowLeft, CheckCircle2, Copy, Loader2, ShieldCheck } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Copy, Loader2, ShieldCheck } from "lucide-react";
 
 import { ApiError, authApi } from "@/lib/api";
 import { requireAuth } from "@/lib/require-auth";
 
 import { AppContainer } from "@/components/app-container";
+import { AccountBackLink } from "@/components/design-system/account-back-link";
 import { GitHubLinkCard } from "@/components/security/github-link-card";
 import { IdentitySection } from "@/components/security/identity-display-section";
 import { IdentityVerificationSection } from "@/components/security/identity-verification-section";
@@ -54,14 +55,7 @@ function Seguranca() {
   return (
     <AppContainer>
       <div className="mx-auto w-full max-w-2xl space-y-5">
-        <Link
-          to="/conta"
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" />
-
-          <>{texts.account.back}</>
-        </Link>
+        <AccountBackLink>{texts.account.back}</AccountBackLink>
 
         <div>
           <div className="flex items-center gap-2">

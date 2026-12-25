@@ -4,12 +4,13 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { texts } from "@/texts";
 import { UserAvatar } from "@rede-enois/design-system/domain";
 import { Button, EmptyState, LoadingState } from "@rede-enois/design-system/ui";
-import { ArrowLeft, Undo2, VolumeX } from "lucide-react";
+import { Undo2, VolumeX } from "lucide-react";
 
 import { networkApi } from "@/lib/api";
 import { requireAuth } from "@/lib/require-auth";
 
 import { AppContainer } from "@/components/app-container";
+import { AccountBackLink } from "@/components/design-system/account-back-link";
 
 export const Route = createFileRoute("/silenciados")({
   beforeLoad: requireAuth,
@@ -37,14 +38,7 @@ function MutedUsers() {
   return (
     <AppContainer>
       <div className="mx-auto w-full max-w-2xl space-y-4">
-        <Link
-          to="/conta"
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" />
-
-          <>{texts.account.back}</>
-        </Link>
+        <AccountBackLink>{texts.account.back}</AccountBackLink>
 
         <div>
           <h1 className="text-xl font-normal tracking-tight text-text-strong">

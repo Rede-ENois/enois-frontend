@@ -69,6 +69,7 @@ import { requireAuth } from "@/lib/require-auth";
 import { cn } from "@/lib/utils";
 
 import { AppContainer } from "@/components/app-container";
+import { ModeratorAdminDocsLink } from "@/components/design-system/moderator-admin-docs-link";
 import { AppealsSection } from "@/components/moderation/appeals-section";
 import { ContributionsSection } from "@/components/moderation/contributions-section";
 import { ContributorsSection } from "@/components/moderation/contributors-section";
@@ -281,16 +282,7 @@ function Moderador() {
               {/* A publicação dos documentos legais não é uma aba de fila: é uma página própria
                   (/admin/documentos) com formulário e confirmação. O link mora no grupo de
                   administração, onde quem é admin procura. */}
-              {me.admin && TAB_GROUP_OF[activeTab] === "admin" && (
-                <Link
-                  to="/admin/documentos"
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border-soft px-3 py-1.5 text-xs font-medium text-text-subtle transition hover:bg-surface-3 hover:text-text-strong"
-                >
-                  <FileText className="h-3.5 w-3.5" />
-
-                  <>{texts.moderator.adminDocsLink}</>
-                </Link>
-              )}
+              {me.admin && TAB_GROUP_OF[activeTab] === "admin" && <ModeratorAdminDocsLink />}
             </PillRow>
 
             {activeTab === "reports" && <ReportsSection admin={me.admin} />}

@@ -15,6 +15,8 @@ import { formatFaisca } from "@/lib/faisca";
 import { requireAuth } from "@/lib/require-auth";
 
 import { AppContainer } from "@/components/app-container";
+import { InlineErrorNotice } from "@/components/design-system/inline-error-notice";
+import { ModerationRoleNotice } from "@/components/design-system/moderation-role-notice";
 import { DisputesSection } from "@/components/moderation/disputes-section";
 import { SuspiciousPostsSection } from "@/components/moderation/suspicious-posts-section";
 
@@ -104,21 +106,9 @@ function Moderacao() {
         {meLoading ? (
           <LoadingState />
         ) : meError || !me ? (
-          <div className="rounded-2xl border border-border-soft bg-surface-card p-6 text-sm text-text-subtle">
-            {texts.moderator.error}
-          </div>
+          <InlineErrorNotice message={texts.moderator.error} />
         ) : isAdmin ? null : (
-          <div className="space-y-4 rounded-2xl border border-border-soft bg-surface-card p-5">
-            <p className="text-sm text-text-subtle">
-              {canModerate
-                ? texts.sanctions.moderationQueueOnly
-                : texts.sanctions.moderationQueueDescription}
-            </p>
-
-            <Button asChild className="rounded-full">
-              <Link to="/moderador">{texts.sanctions.moderationOpenPanel}</Link>
-            </Button>
-          </div>
+          <ModerationRoleNotice canModerate={canModerate} />
         )}
 
         {isAdmin && (
