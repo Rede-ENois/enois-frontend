@@ -18,6 +18,10 @@ import { WEB_FONT_LINK_ID, WEB_FONT_STYLESHEET } from "./web-fonts";
  *
  * A injeção das fontes fica **fora** do `try`: se o `localStorage` estiver bloqueado (navegador em
  * modo restrito), a leitura lança e a página ainda precisa da fonte.
+ *
+ * Os `preconnect` dos dois hosts do Google estão fixos no `<head>` da casca (`__root.tsx`): abrir a
+ * conexão é barato e não depende de JS; o `<link>` do CSS é que espera o modo econômico, porque em
+ * BATATA a tipografia é a do sistema e o pedido nem deve sair.
  */
 export const THEME_BOOTSTRAP_SCRIPT = `(function(){
 var lite=false,batata=false;
@@ -35,8 +39,6 @@ var css=localStorage.getItem("connect-grow-theme-css");
 if(css){var style=document.createElement("style");style.id="app-theme";style.textContent=css;document.head.appendChild(style);}
 }catch(error){}
 if(!lite&&!batata){
-var pre1=document.createElement("link");pre1.rel="preconnect";pre1.href="https://fonts.googleapis.com";document.head.appendChild(pre1);
-var pre2=document.createElement("link");pre2.rel="preconnect";pre2.href="https://fonts.gstatic.com";pre2.crossOrigin="anonymous";document.head.appendChild(pre2);
 var font=document.createElement("link");font.id="${WEB_FONT_LINK_ID}";font.rel="stylesheet";font.href="${WEB_FONT_STYLESHEET}";document.head.appendChild(font);
 }
 })();`;
