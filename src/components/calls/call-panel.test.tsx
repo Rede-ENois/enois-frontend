@@ -4,12 +4,10 @@ import { act } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { texts } from "@/texts";
-import { callEmbedUrl } from "@/types/application/call/call-embed-url";
 import type { CallView } from "@/types/application/call/call-view";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { callEmbedUrlWithFallback } from "@/lib/calls/call-host-fallback";
 import { callSessionStore, getCallSession } from "@/lib/calls/call-session";
 
 import { CallPanel } from "./call-panel";
@@ -42,20 +40,6 @@ const actions = vi.hoisted(() => ({
   decline: vi.fn(),
   leaveFromRoom: vi.fn(async () => {}),
 }));
-
-// A sonda do espelho do Vercel é coberta em `call-host-fallback.test.ts`; aqui a sala abre na
-// origem da credencial, sem tocar na rede.
-vi.mock("@/lib/calls/call-host-fallback", () => ({
-  callEmbedUrlWithFallback: vi.fn((join) => Promise.resolve(callEmbedUrl(join))),
-}));
-
-/** A sonda resolve num microtask; o iframe só monta depois dela. */
-async function flushProbe() {
-  await act(async () => {
-    await Promise.resolve();
-    await Promise.resolve();
-  });
-}
 
 vi.mock("./calls-provider", () => ({
   useCalls: () => ({
@@ -294,7 +278,7 @@ describe("a pessoa desligou por dentro da sala", () => {
     return { ...ringingCall(), state: "ACTIVE" as const };
   }
 
-  beforeEach(async () => {
+  beforeEach(() => {
     callSessionStore.idle();
     actions.leaveFromRoom.mockClear();
     host = document.createElement("div");
@@ -319,7 +303,6 @@ describe("a pessoa desligou por dentro da sala", () => {
         call: liveCall(),
       }),
     );
-    await flushProbe();
   });
 
   afterEach(() => {
@@ -369,7 +352,7 @@ describe("minimizar preserva o iframe", () => {
   let root: Root;
   let host: HTMLDivElement;
 
-  beforeEach(async () => {
+  beforeEach(() => {
     for (const held of [...getCallSession().waiting]) callSessionStore.removeWaiting(held.id);
     callSessionStore.idle();
     actions.leaveFromRoom.mockClear();
@@ -383,7 +366,6 @@ describe("minimizar preserva o iframe", () => {
         </QueryClientProvider>,
       ),
     );
-    await flushProbe();
   });
 
   afterEach(() => {
@@ -393,7 +375,7 @@ describe("minimizar preserva o iframe", () => {
     callSessionStore.idle();
   });
 
-  async function enter(kind: "AUDIO" | "VIDEO" = "AUDIO") {
+  function enter(kind: "AUDIO" | "VIDEO" = "AUDIO") {
     act(() =>
       callSessionStore.live({
         callId: "call_1",
@@ -406,7 +388,6 @@ describe("minimizar preserva o iframe", () => {
         call: { ...ringingCall(), kind, state: "ACTIVE" },
       }),
     );
-    await flushProbe();
     return host.querySelector("iframe")!;
   }
 
@@ -430,7 +411,7 @@ describe("minimizar preserva o iframe", () => {
       });
       observer.observe(host, { childList: true, subtree: true });
       try {
-        const frame = await enter(kind);
+        const frame = enter(kind);
         const source = frame.contentWindow;
         const join = getCallSession().join;
         const url = frame.src;
@@ -474,10 +455,10 @@ describe("minimizar preserva o iframe", () => {
     },
   );
 
-  it("não prende o foco nem mantém um modal ao minimizar", async () => {
+  it("não prende o foco nem mantém um modal ao minimizar", () => {
     const outside = document.createElement("button");
     document.body.prepend(outside);
-    await enter();
+    enter();
     act(() =>
       host.querySelector<HTMLButtonElement>(`[aria-label="${texts.calls.minimize}"]`)!.click(),
     );
@@ -493,10 +474,10 @@ describe("minimizar preserva o iframe", () => {
     expect(document.activeElement).toBe(outside);
   });
 
-  it("mantém a recuperação minimizada sem tirar o foco da página", async () => {
+  it("mantém a recuperação minimizada sem tirar o foco da página", () => {
     const outside = document.createElement("button");
     document.body.prepend(outside);
-    const frame = await enter();
+    const frame = enter();
     const renewed = { ...getCallSession().join!, jwt: "token_renovado" };
     act(() => callSessionStore.minimize());
     const pill = Array.from(host.querySelectorAll("button")).find(
@@ -521,7 +502,6 @@ describe("minimizar preserva o iframe", () => {
     expect(document.activeElement).toBe(outside);
 
     act(() => callSessionStore.live(renewed));
-    await flushProbe();
     const recoveredFrame = host.querySelector("iframe")!;
     expect(recoveredFrame).not.toBeNull();
     expect(recoveredFrame).not.toBe(frame);
@@ -547,8 +527,8 @@ describe("minimizar preserva o iframe", () => {
     expect(host.querySelector("iframe")).toBe(recoveredFrame);
   });
 
-  it("preserva o botão da pílula e seu foco durante a recuperação", async () => {
-    await enter();
+  it("preserva o botão da pílula e seu foco durante a recuperação", () => {
+    enter();
     act(() => callSessionStore.minimize());
     const pill = document.activeElement;
     expect(pill?.textContent).toBe(texts.calls.audioTitle);
@@ -557,15 +537,14 @@ describe("minimizar preserva o iframe", () => {
     expect(document.activeElement).toBe(pill);
     expect(pill?.isConnected).toBe(true);
     act(() => callSessionStore.live(renewed));
-    await flushProbe();
     expect(document.activeElement).toBe(pill);
     expect(pill?.isConnected).toBe(true);
   });
 
-  it("mostra erro de recuperação sem prender o foco da página", async () => {
+  it("mostra erro de recuperação sem prender o foco da página", () => {
     const outside = document.createElement("button");
     document.body.prepend(outside);
-    await enter();
+    enter();
     act(() => callSessionStore.minimize());
     outside.focus();
     act(() => callSessionStore.lostCredential());
@@ -577,8 +556,8 @@ describe("minimizar preserva o iframe", () => {
     expect(document.activeElement).toBe(outside);
   });
 
-  it("receber outra chamada e atualizar a presença preserva a sala minimizada", async () => {
-    const frame = await enter();
+  it("receber outra chamada e atualizar a presença preserva a sala minimizada", () => {
+    const frame = enter();
     act(() => callSessionStore.minimize());
     act(() =>
       callSessionStore.ring({ ...ringingCall(), id: "call_2", isInitiator: false }, "incoming"),
@@ -595,8 +574,8 @@ describe("minimizar preserva o iframe", () => {
     expect(actions.leaveFromRoom).not.toHaveBeenCalled();
   });
 
-  it("continua escutando a saída da sala minimizada", async () => {
-    const frame = await enter();
+  it("continua escutando a saída da sala minimizada", () => {
+    const frame = enter();
     const source = frame.contentWindow;
     act(() => callSessionStore.minimize());
     act(() =>
@@ -612,94 +591,12 @@ describe("minimizar preserva o iframe", () => {
     expect(getCallSession().needsCredential).toBe(false);
   });
 
-  it("encerramento remoto remove o iframe minimizado", async () => {
-    const frame = await enter();
+  it("encerramento remoto remove o iframe minimizado", () => {
+    const frame = enter();
     act(() => callSessionStore.minimize());
     act(() => callSessionStore.ended({ ...ringingCall(), state: "ENDED" }));
     expect(frame.isConnected).toBe(false);
     expect(host.querySelector("iframe")).toBeNull();
     expect(getCallSession()).toMatchObject({ phase: "ended", join: null, needsCredential: false });
-  });
-});
-
-describe("espelho do Epapo no Vercel", () => {
-  let root: Root;
-  let host: HTMLDivElement;
-
-  beforeEach(async () => {
-    callSessionStore.idle();
-    actions.leaveFromRoom.mockClear();
-    vi.mocked(callEmbedUrlWithFallback).mockClear();
-    host = document.createElement("div");
-    document.body.append(host);
-    root = createRoot(host);
-    act(() =>
-      root.render(
-        <QueryClientProvider client={new QueryClient()}>
-          <CallPanel />
-        </QueryClientProvider>,
-      ),
-    );
-    await flushProbe();
-  });
-
-  afterEach(() => {
-    act(() => root.unmount());
-    document.body.innerHTML = "";
-    callSessionStore.idle();
-  });
-
-  it("quando o principal demora, a sala abre no espelho com os mesmos dados", async () => {
-    vi.mocked(callEmbedUrlWithFallback).mockResolvedValueOnce(
-      "https://meet-epapo.vercel.app/sala-1?jwt=token#config.p2p.enabled=false",
-    );
-    act(() =>
-      callSessionStore.live({
-        callId: "call_1",
-        kind: "AUDIO",
-        modality: "DIRECT",
-        host: "https://meet.enois.ia.br",
-        tokenTtlSeconds: 7200,
-        room: "sala-1",
-        jwt: "token",
-        call: { ...ringingCall(), state: "ACTIVE" },
-      }),
-    );
-    await flushProbe();
-    const frame = host.querySelector("iframe")!;
-    expect(new URL(frame.src).origin).toBe("https://meet-epapo.vercel.app");
-    expect(new URL(frame.src).pathname).toBe("/sala-1");
-    expect(new URL(frame.src).searchParams.get("jwt")).toBe("token");
-    expect(new URL(frame.src).hash).toBe("#config.p2p.enabled=false");
-  });
-
-  it("a saída da sala no espelho também fecha o painel", async () => {
-    vi.mocked(callEmbedUrlWithFallback).mockResolvedValueOnce(
-      "https://meet-epapo.vercel.app/sala-1?jwt=token#config.p2p.enabled=false",
-    );
-    act(() =>
-      callSessionStore.live({
-        callId: "call_1",
-        kind: "AUDIO",
-        modality: "DIRECT",
-        host: "https://meet.enois.ia.br",
-        tokenTtlSeconds: 7200,
-        room: "sala-1",
-        jwt: "token",
-        call: { ...ringingCall(), state: "ACTIVE" },
-      }),
-    );
-    await flushProbe();
-    const frame = host.querySelector("iframe")!;
-    act(() => {
-      window.dispatchEvent(
-        new MessageEvent("message", {
-          data: { type: "enois:call-room-exit", reason: "hangup" },
-          origin: "https://meet-epapo.vercel.app",
-          source: frame.contentWindow as MessageEventSource,
-        }),
-      );
-    });
-    expect(actions.leaveFromRoom).toHaveBeenCalledWith("call_1", "hangup");
   });
 });
