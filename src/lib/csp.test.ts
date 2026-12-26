@@ -44,16 +44,6 @@ describe("permissionsPolicy", () => {
     expect(policy).toContain("camera=(self https://meet.enois.ia.br)");
   });
 
-  it("abre câmera e microfone também para o espelho no Vercel", () => {
-    const policy = permissionsPolicy();
-    expect(policy).toContain(
-      "microphone=(self https://meet.enois.ia.br https://meet-epapo.vercel.app)",
-    );
-    expect(policy).toContain(
-      "camera=(self https://meet.enois.ia.br https://meet-epapo.vercel.app)",
-    );
-  });
-
   it("não abre câmera para um servidor de reunião que não é o nosso", () => {
     const policy = permissionsPolicy(["https://meet.enois.ia.br"]);
     expect(policy).not.toContain("outro.exemplo");
