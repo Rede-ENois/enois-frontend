@@ -1,5 +1,5 @@
 import type { ComposerImageEditorHostProps } from "@/types/components/feed/composer-image-editor-host-props";
-import { ImageEditorDialog } from "@rede-enois/design-system-editor/patterns";
+import { ImageEditorDialog } from "@rede-enois/design-system/patterns";
 
 /** Monta o modal do editor para o anexo de imagem que está sendo editado no compositor. */
 export function ComposerImageEditorHost({

@@ -1,6 +1,6 @@
 import type { MediaPipelineEvent } from "@/types/media-upload/media-pipeline-event";
 import type { MediaItem } from "@/types/routes/feed/media-item";
-import type { UploadPipelineState } from "@rede-enois/design-system-editor/patterns";
+import type { UploadPipelineState } from "@rede-enois/design-system/patterns";
 
 /**
  * Máquina de estados única do anexo de imagem no cliente. O backend é a autoridade final: o

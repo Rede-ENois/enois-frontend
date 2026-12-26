@@ -60,6 +60,32 @@ describe("MediaGrid container", () => {
     expect(mocks.items[0]).toMatchObject({ width: 1200, height: 900 });
   });
 
+  it("preserves mixed image and video attachments in the post order", async () => {
+    await render(
+      <MediaGrid
+        mediaIds={["img1", "vid1", "img2"]}
+        known={[
+          known("img1"),
+          {
+            id: "vid1",
+            cdnUrl: "/uploads/vid1.mp4",
+            mimeType: "video/mp4",
+            width: 1280,
+            height: 720,
+          },
+          known("img2"),
+        ]}
+      />,
+    );
+
+    expect(mocks.get).not.toHaveBeenCalled();
+    expect(mocks.items.map((item) => [item.id, item.mimeType])).toEqual([
+      ["img1", "image/webp"],
+      ["vid1", "video/mp4"],
+      ["img2", "image/webp"],
+    ]);
+  });
+
   it("fetches only what did not come with the post", async () => {
     mocks.get.mockResolvedValue({ id: "m3", cdnUrl: "/uploads/m3.webp", mimeType: "image/webp" });
 

@@ -28,7 +28,6 @@ import type { UploadPhase } from "@/types/media-upload/upload-phase";
 import type { ComposerActionProps } from "@/types/routes/feed/composer-action-props";
 import type { HomeTab } from "@/types/routes/feed/home-tab";
 import type { MediaItem } from "@/types/routes/feed/media-item";
-import { NsfwFeedback, UploadStatus } from "@rede-enois/design-system-editor/patterns";
 import {
   ApoieCard,
   CaughtUpDivider,
@@ -43,6 +42,7 @@ import {
   StyledName,
   UserAvatar,
 } from "@rede-enois/design-system/domain";
+import { NsfwFeedback, UploadStatus } from "@rede-enois/design-system/patterns";
 import { InfiniteScroll } from "@rede-enois/design-system/patterns";
 import {
   Button,

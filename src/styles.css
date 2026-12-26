@@ -1,11 +1,6 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "@rede-enois/design-system/styles.css";
-/*
- * Enquanto o editor de imagens vive no pacote ponte (até o release do design system), o Tailwind
- * precisa enxergar as classes dele para gerar o CSS. Remover junto com a dependência ponte.
- */
-@source "../node_modules/@rede-enois/design-system-editor/dist";
 
 /*
  * Puxar o feed para baixo renova o feed (o gesto próprio do app), não recarrega a página.
