@@ -34,6 +34,50 @@ export function mensagensDoDesignSystem(): MessagesOverride {
     },
     // A "Aparência" do aparelho também guarda o efeito 3D do cartão.
     appearanceDialog: { description: texts.appearance.description },
+    // Navegação do painel de moderação: os textos dizem o que cada área é (o grupo de
+    // administração só existe para admin) e a busca lembra que recorta áreas, não denúncias.
+    moderatorWorkspace: {
+      navigation: texts.moderator.workspaceNavigation,
+      destination: texts.moderator.workspaceDestination,
+      search: texts.moderator.workspaceSearch,
+      searchPlaceholder: texts.moderator.workspaceSearchPlaceholder,
+      results: texts.moderator.workspaceResults,
+      noDestinations: texts.moderator.workspaceNoDestinations,
+      clear: texts.moderator.workspaceClear,
+      chooseDestination: texts.moderator.workspaceChooseDestination,
+    },
+    // A fila de denúncias usa o texto do painel de moderador (que diz o que punir e descartar
+    // fazem de fato no Énóis), não o genérico do pacote.
+    reportsSection: {
+      title: texts.moderator.reports.title,
+      description: texts.moderator.reports.description,
+      empty: texts.moderator.reports.empty,
+      error: texts.moderator.reports.loadError,
+      retry: texts.moderator.retry,
+      loading: texts.moderator.reports.loading,
+      filterReason: texts.moderator.reports.filterReason,
+      filterTarget: texts.moderator.reports.filterTarget,
+      allReasons: texts.moderator.reports.allReasons,
+      allTargets: texts.moderator.reports.allTargets,
+      search: texts.moderator.reports.search,
+      searchPlaceholder: texts.moderator.reports.searchPlaceholder,
+      clearFilters: texts.moderator.reports.clearFilters,
+      noFiltered: texts.moderator.reports.noFiltered,
+      noFilteredHint: texts.moderator.reports.noFilteredHint,
+      count: texts.moderator.reports.count,
+    },
+    // O cartão do design system não desenha "Punir agora": o backend registra o motivo da
+    // denúncia, não um texto digitado, então o botão e a confirmação moram no container do app
+    // (admin-report-actions) com o texto verdadeiro. Aqui ficam só os rótulos que o cartão usa.
+    reportCard: {
+      noContent: texts.moderator.reports.noContent,
+      reasons: texts.moderator.reports.reasons,
+      targets: texts.moderator.reports.targets,
+      openReview: texts.moderator.reports.openReview,
+      adminTitle: texts.moderator.reports.adminActions,
+      adminHint: texts.moderator.reports.adminHint,
+      penalizeError: texts.moderator.reports.actionError,
+    },
   };
 }
 
