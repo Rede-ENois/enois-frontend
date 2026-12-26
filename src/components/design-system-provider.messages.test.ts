@@ -29,4 +29,28 @@ describe("mensagensDoDesignSystem", () => {
     expect(messages.healthyUsageDialog?.cardTiltDescription).toContain("Desligado por padrão");
     expect(messages.appearanceDialog?.description).toBe(texts.appearance.description);
   });
+
+  it("o painel de moderação explica a fila e não promete um motivo digitado que o back ignora", () => {
+    expect(messages.moderatorWorkspace).toMatchObject({
+      navigation: texts.moderator.workspaceNavigation,
+      searchPlaceholder: texts.moderator.workspaceSearchPlaceholder,
+    });
+    expect(messages.reportsSection).toMatchObject({
+      title: texts.moderator.reports.title,
+      description: texts.moderator.reports.description,
+      error: texts.moderator.reports.loadError,
+      retry: texts.moderator.retry,
+      allReasons: texts.moderator.reports.allReasons,
+      allTargets: texts.moderator.reports.allTargets,
+      noFiltered: texts.moderator.reports.noFiltered,
+    });
+    expect(messages.reportsSection?.description).toBe(texts.moderator.reports.description);
+    expect(messages.reportCard).toMatchObject({
+      noContent: texts.moderator.reports.noContent,
+      adminTitle: texts.moderator.reports.adminActions,
+      adminHint: texts.moderator.reports.adminHint,
+      penalizeError: texts.moderator.reports.actionError,
+    });
+    expect(messages.reportCard?.penalize).toBeUndefined();
+  });
 });

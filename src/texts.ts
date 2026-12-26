@@ -1553,6 +1553,7 @@ export const texts = {
       ],
       links: {
         jobs: "Abrir as vagas",
+        blogs: "Ler os blogs",
         guidelines: "Ler as diretrizes",
         api: "Ver a API pública",
       },
@@ -3786,6 +3787,30 @@ export const texts = {
   moderator: {
     tabSelector: "Seções do painel",
     groupSelector: "Grupos do painel",
+    workspaceNavigation: "Áreas do painel de moderação",
+    workspaceDestination: "Ir para uma área do painel",
+    workspaceSearch: "Buscar área do painel de moderação",
+    workspaceSearchPlaceholder: "Nome da área ou grupo",
+    workspaceResults: (count: number) =>
+      count === 1 ? "1 área encontrada" : `${count} áreas encontradas`,
+    workspaceNoDestinations: "Nenhuma área encontrada.",
+    workspaceClear: "Limpar busca",
+    workspaceChooseDestination: "Escolha uma área",
+    queueSummary: (pending: number) =>
+      pending === 0 ? "Nada pendente" : `${pending} para decidir`,
+    queueSummaryLoading: "Carregando pendências",
+    queueSummaryError: "Não foi possível contar as pendências",
+    workspaceSummary: (pending: number) =>
+      pending === 0 ? "Fila do dia em dia" : `${pending} na fila do dia`,
+    workspaceSummaryLoading: "Conferindo a fila do dia…",
+    workspaceLoadError: "Não foi possível carregar o painel.",
+    workspaceAdminDocs: "Documentos legais",
+    groupHints: {
+      queue: "Decisões coletivas e tickets de hoje",
+      content: "Revisão de jogos, projetos e plataforma",
+      community: "Contas, contribuições e código",
+      admin: "Só administradores",
+    },
     groups: {
       queue: "Fila do dia",
       content: "Conteúdo",
@@ -3805,6 +3830,7 @@ export const texts = {
     adminBadge: "Admin",
     moderatorBadge: "Moderador",
     adminDocsLink: "Documentos legais (publicar versão)",
+    retry: "Tentar novamente",
     error: "Não foi possível carregar o painel.",
     eligibility: {
       title: "Seja moderador",
@@ -3833,6 +3859,14 @@ export const texts = {
     reports: {
       title: "Denúncias aguardando revisão",
       empty: "Nenhuma denúncia aguardando revisão.",
+      loadError: "Não foi possível carregar as denúncias.",
+      loading: "Carregando as denúncias…",
+      count: (visible: number, total: number) =>
+        visible === total
+          ? total === 1
+            ? "1 denúncia na fila"
+            : `${total} denúncias na fila`
+          : `${visible} de ${total} denúncias neste recorte`,
       reporter: "Denunciante",
       author: "Autor",
       noAuthor: "Autor não identificado",
@@ -3844,6 +3878,9 @@ export const texts = {
       voteError: "Não foi possível registrar o voto.",
       openReview: "Revisão completa (admin)",
       adminActions: "Ações de admin",
+      adminHint:
+        "Decisões de administração para esta denúncia; ficam registradas e não substituem a votação coletiva.",
+      adminControls: "Ações administrativas desta denúncia",
       removePost: "Remover postagem",
       warn: "Dar aviso",
       removeTitle: "Remover a postagem denunciada",
@@ -3851,15 +3888,32 @@ export const texts = {
         "A postagem sai do ar e a denúncia é marcada como resolvida. O autor não é banido por esta ação.",
       removeDone: "Postagem removida; denúncia resolvida.",
       adminPenalize: "Punir agora",
+      penalizeDescription:
+        "Punir agora restringe o autor e remove o conteúdo, como o voto coletivo para punir, mas sem esperar o quórum. A ação fica registrada no histórico da conta e pode ser revista em Penalidades aplicadas.",
       penalizeDone: "Sanção aplicada ao autor; denúncia resolvida.",
       warnDone: "Aviso enviado ao autor; a postagem foi mantida.",
+      warnBody:
+        "O autor recebe um aviso da moderação e o conteúdo continua no ar. A denúncia é marcada como revisada.",
       removeCompany: "Remover página empresarial",
       removeCompanyTitle: "Remover a página empresarial denunciada",
       removeCompanyBody:
         "A página sai do diretório e deixa de existir para quem visita; a denúncia é marcada como resolvida. A conta do dono não é afetada — ele é avisado e pode recorrer.",
       removeCompanyDone: "Página empresarial removida; denúncia resolvida.",
+      reviewPending: (pending: number) =>
+        pending === 1 ? "1 denúncia para decidir" : `${pending} denúncias para decidir`,
       actionError: "Não foi possível concluir a ação.",
+      description:
+        "Revise o contexto antes de votar. Punir restringe o autor e remove o conteúdo; descartar arquiva a denúncia — a decisão fecha quando um lado atinge o quórum.",
       filterAll: "Todas",
+      filterReason: "Motivo da denúncia",
+      filterTarget: "Tipo de alvo",
+      allReasons: "Todos os motivos",
+      allTargets: "Todos os alvos",
+      search: "Buscar nas denúncias",
+      searchPlaceholder: "Autor, denunciante, conteúdo ou referência",
+      clearFilters: "Limpar filtros e busca",
+      noFiltered: "Nenhuma denúncia neste recorte.",
+      noFilteredHint: "Combine outros filtros ou limpe a seleção para ver toda a fila.",
       reasons: {
         SEXUAL_CONTENT: "Nudez ou conteúdo sexual",
         AI_GENERATED: "IA gerada",

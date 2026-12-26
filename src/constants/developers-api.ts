@@ -135,6 +135,16 @@ export const apiSections: ApiSection[] = [
       },
       {
         method: "GET",
+        path: "/feed/public",
+        access: "public",
+        description:
+          "Índice público de publicações: os posts que abrem sem sessão (PÚBLICOS, de canal privado, em quarentena, efêmeros vencidos e de autor banido ficam de fora), do mais novo para o mais antigo, por cursor. É a lista que o sitemap do site usa para o Google descobrir as publicações.",
+        request: `curl "${P}/feed/public?limit=100"`,
+        response: `200 OK
+{"items":[{"id":"post_0f1e2d3c4b5a69788796a5b4c3d2e1f0","createdAt":"2026-10-15T02:16:48Z","updatedAt":"2026-10-15T02:16:48Z"}],"nextCursor":"2026-10-15T02:16:48Z"}`,
+      },
+      {
+        method: "GET",
         path: "/users/{username}/posts",
         access: "public",
         description: "Publicações de uma pessoa (perfil público).",

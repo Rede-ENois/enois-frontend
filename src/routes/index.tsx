@@ -12,6 +12,7 @@ import { ArrowRight, ArrowUpRight, GitPullRequest, ShieldAlert } from "lucide-re
 
 import { statsApi } from "@/lib/api";
 import { anoAtual } from "@/lib/date/format";
+import { canonicalLink, canonicalUrl, jsonLd, websiteJsonLd } from "@/lib/seo";
 import { hasSessionFlag } from "@/lib/session";
 
 import { ContributionForm } from "@/components/contribution-form";
@@ -26,6 +27,7 @@ export const Route = createFileRoute("/")({
   head: () => {
     // Cartão de marca usado ao compartilhar a página inicial.
     const shareImage = `${texts.siteUrl}/landing/brand-og.png`;
+    const url = canonicalUrl("/", texts.siteUrl);
     return {
       meta: [
         { title: texts.landing.seo.title },
@@ -34,14 +36,17 @@ export const Route = createFileRoute("/")({
         { property: "og:site_name", content: "Énóis" },
         { property: "og:title", content: texts.landing.seo.title },
         { property: "og:description", content: texts.landing.seo.ogDescription },
-        { property: "og:url", content: texts.siteUrl },
+        { property: "og:url", content: url },
         { property: "og:image", content: shareImage },
         { property: "og:image:width", content: "1200" },
         { property: "og:image:height", content: "630" },
         { property: "og:image:alt", content: texts.landing.seo.ogImageAlt },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:image", content: shareImage },
+        { name: "robots", content: "index, follow, max-image-preview:large" },
+        jsonLd(websiteJsonLd({ url, siteUrl: texts.siteUrl })),
       ],
+      links: [canonicalLink("/", texts.siteUrl)],
     };
   },
   component: Landing,
@@ -353,6 +358,8 @@ function Landing() {
 
                     <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
                   </Link>
+
+                  <Link to="/blogs">{texts.landing.product.links.blogs}</Link>
 
                   <Link
                     to="/diretrizes"

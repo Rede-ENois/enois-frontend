@@ -22,6 +22,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
   createFileRoute: () => (options: { component: () => ReactNode }) => ({
     options,
     useParams: () => ({ postId: "post-1" }),
+    useLoaderData: () => undefined,
     useSearch: () => ({}),
   }),
   useParams: () => ({ postId: "post-1" }),
