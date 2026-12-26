@@ -96,9 +96,11 @@ describe("callEmbedUrl — opções que o Epapo aplica de fato", () => {
 });
 
 describe("isTrustedCallHost", () => {
-  it("aceita só a origem exata do nosso servidor de reunião", () => {
+  it("aceita só a origem exata do nosso servidor de reunião e do espelho no Vercel", () => {
     expect(isTrustedCallHost("https://meet.enois.ia.br")).toBe(true);
     expect(isTrustedCallHost("https://meet.enois.ia.br/")).toBe(true);
+    expect(isTrustedCallHost("https://meet-epapo.vercel.app")).toBe(true);
+    expect(isTrustedCallHost("https://meet-epapo.vercel.app/")).toBe(true);
   });
 
   it("recusa outro host, parecido, sem https, com caminho ou lixo", () => {
@@ -120,5 +122,13 @@ describe("isTrustedCallHost", () => {
 
   it("a url do iframe nunca é montada para um host desconhecido", () => {
     expect(() => callEmbedUrl({ ...JOIN, host: "https://outro-servidor.example" })).toThrow();
+  });
+
+  it("o espelho no Vercel tem a mesma sala, token e opções: muda só o endereço", () => {
+    const primary = callEmbedUrl(JOIN);
+    const mirror = callEmbedUrl({ ...JOIN, host: "https://meet-epapo.vercel.app" });
+    expect(mirror.replace("https://meet-epapo.vercel.app", "https://meet.enois.ia.br")).toBe(
+      primary,
+    );
   });
 });
