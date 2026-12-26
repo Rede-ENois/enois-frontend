@@ -28,7 +28,6 @@
     "@marsidev/react-turnstile": "^1.6.2",
     "@radix-ui/react-dialog": "^1.3.6",
     "@rede-enois/design-system": "^0.54.3",
-    "@rede-enois/design-system-editor": "git+https://github.com/Rede-ENois/enois-design-system.git#021123d9f0404559af75caabdd083e561b483ade",
     "@tailwindcss/vite": "^4.2.1",
     "@tanstack/react-query": "^5.108.9",
     "@tanstack/react-router": "1.171.0",

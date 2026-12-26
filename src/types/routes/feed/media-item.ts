@@ -1,4 +1,4 @@
-import type { UploadPipelineState } from "@rede-enois/design-system-editor/patterns";
+import type { UploadPipelineState } from "@rede-enois/design-system/patterns";
 
 export type MediaItem = {
   type: "image" | "video" | "audio";
