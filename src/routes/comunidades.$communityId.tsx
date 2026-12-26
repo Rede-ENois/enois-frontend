@@ -63,7 +63,6 @@ import { randomUUID } from "@/lib/api-client";
 import { resolveCdnUrl } from "@/lib/api/media";
 import { normalizePollOptions } from "@/lib/feed/poll-options";
 import { refreshFeedFirstPage } from "@/lib/feed/post-query-cache";
-import { isNetworkFailure, isProhibitedContent } from "@/lib/media-moderation";
 import { mediaPreviewUrl } from "@/lib/media-preview-url";
 import { croppedFile } from "@/lib/media/cropped-file";
 import { buildShareTags } from "@/lib/open-graph";
@@ -71,12 +70,14 @@ import { communityQueries } from "@/lib/query-options/communities";
 import { uploadComposerMedia } from "@/lib/upload-composer-media";
 import { useAuth } from "@/lib/use-auth";
 import { cityStateErrorCode, useCityState } from "@/lib/use-city-state";
+import { useComposerImagePipeline } from "@/lib/use-composer-image-pipeline";
 import { useMediaUpload } from "@/lib/use-media-upload";
 
 import { AdminEntityPanel } from "@/components/admin/admin-entity-panel";
 import { AppContainer } from "@/components/app-container";
 import { CommunityChannels } from "@/components/communities/community-channels";
 import { CommunityFavoriteButton } from "@/components/community-favorite-button";
+import { ComposerImageEditorHost } from "@/components/design-system/composer-image-editor-host";
 import { ComposerMediaPreview } from "@/components/design-system/composer-media-preview";
 import { PostTypePicker } from "@/components/feed/post-type-picker";
 import { HtmlEditor } from "@/components/html-editor";
@@ -137,10 +138,6 @@ function CommunityDetail() {
   // comunidade só dava erro).
   const [postType, setPostType] = useState<PostView["type"]>("INSIGHT");
   const [media, setMedia] = useState<MediaItem[]>([]);
-  const mediaReady = media.every(
-    (item) =>
-      item.type !== "image" || (item.moderationStatus === "allowed" && Boolean(item.mediaId)),
-  );
   const [mediaSpoiler, setMediaSpoiler] = useState(false);
   const [pageHtml, setPageHtml] = useState("");
   const [articleBody, setArticleBody] = useState("");
@@ -148,6 +145,22 @@ function CommunityDetail() {
   const [publishError, setPublishError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const upload = useMediaUpload();
+  const imagePipeline = useComposerImagePipeline({
+    media,
+    setMedia,
+    uploadFile: upload.upload,
+    onProhibited: () => setConductLessonOpen(true),
+    onFailure: (error) => {
+      setPublishError(error instanceof Error ? error.message : texts.feed.composer.publishError);
+    },
+  });
+  const mediaReady = media.every(
+    (item) =>
+      item.type !== "image" ||
+      (item.pipelineState
+        ? item.pipelineState === "APPROVED" && Boolean(item.mediaId)
+        : item.moderationStatus === "allowed" && Boolean(item.mediaId)),
+  );
   // Enquete: o campo de cima vira o título e as alternativas são o que se vota.
   const [pollOptions, setPollOptions] = useState<string[]>(["", ""]);
   const [pollMultipleChoice, setPollMultipleChoice] = useState(false);
@@ -343,48 +356,15 @@ function CommunityDetail() {
         type: isVideo ? "video" : "image",
         file,
         preview,
-        ...(isImage ? { moderationStatus: "checking" } : {}),
+        ...(isImage
+          ? {
+              attachment: randomUUID(),
+              moderationStatus: "checking",
+              pipelineState: "SELECTED",
+            }
+          : {}),
       };
       setMedia((current) => [...current, item]);
-      if (isImage) {
-        void upload
-          .upload(file, "POST_IMAGE", randomUUID())
-          .then((result) =>
-            setMedia((current) =>
-              current.map((entry) =>
-                entry.preview === preview
-                  ? { ...entry, mediaId: result.mediaId, moderationStatus: "allowed" }
-                  : entry,
-              ),
-            ),
-          )
-          .catch((error: unknown) => {
-            const isProhibited = isProhibitedContent(error);
-            if (isProhibited) {
-              setConductLessonOpen(true);
-            }
-            setMedia((current) =>
-              current.map((entry) =>
-                entry.preview === preview
-                  ? {
-                      ...entry,
-                      // Falha de rede no envio volta para "tentar de novo" em vez de marcar a
-                      // imagem como bloqueada: o arquivo não foi barrado por nada (#1406).
-                      moderationStatus: isProhibited
-                        ? "prohibited"
-                        : isNetworkFailure(error)
-                          ? "error"
-                          : "blocked",
-                      moderationError:
-                        error instanceof Error
-                          ? error.message
-                          : texts.feed.composer.imageCheckError,
-                    }
-                  : entry,
-              ),
-            );
-          });
-      }
     }
     event.target.value = "";
   };
@@ -912,6 +892,11 @@ function CommunityDetail() {
       </div>
 
       <ConductLessonDialog open={conductLessonOpen} onOpenChange={setConductLessonOpen} />
+      <ComposerImageEditorHost
+        editingImage={imagePipeline.editingImage}
+        onCancel={imagePipeline.cancelEditing}
+        onConfirm={imagePipeline.confirmEditing}
+      />
     </AppContainer>
   );
 }

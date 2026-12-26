@@ -328,6 +328,32 @@ describe("useMediaUpload por anexo (#1144)", () => {
   });
 });
 
+describe("fases observáveis do envio", () => {
+  it("avisa preparação, envio e revisão uma única vez, inclusive sem evento de progresso", async () => {
+    mocks.requestUpload.mockResolvedValue({
+      id: "m",
+      cdnUrl: "https://cdn/m",
+      uploadUrl: "https://s3/put",
+      provider: "S3",
+      uploadHeaders: {},
+    });
+    mocks.uploadToSignedUrl.mockResolvedValue(undefined);
+    const fases: string[] = [];
+    const { root, host } = await mountState();
+    const u = bridge.current!;
+
+    let envio!: Promise<unknown>;
+    await act(async () => {
+      envio = u.upload(file("fases.png"), "POST_IMAGE", "fases", (fase) => fases.push(fase));
+    });
+    await act(async () => envio);
+
+    expect(fases).toEqual(["preparing", "uploading", "reviewing"]);
+    root.unmount();
+    host.remove();
+  });
+});
+
 describe("recusa por tamanho antes do envio", () => {
   it("diz o teto e o nome do arquivo, sem pedir ao servidor e sem oferecer tentar de novo", async () => {
     const { root, host, snapshot } = await mountState();

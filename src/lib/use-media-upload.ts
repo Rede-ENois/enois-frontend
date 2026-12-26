@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from "react";
 import { texts } from "@/texts";
 import type { UploadInput } from "@/types/media-upload/upload-input";
 import type { UploadOccurrence } from "@/types/media-upload/upload-occurrence";
+import type { UploadPhase } from "@/types/media-upload/upload-phase";
 import type { UploadResult } from "@/types/media-upload/upload-result";
 import type { UploadState } from "@/types/media-upload/upload-state";
 import type { ComposerMediaTransport } from "@rede-enois/design-system/domain";
@@ -203,10 +204,19 @@ export function useMediaUpload() {
       // arquivo ainda é comprimido, e o envio que começa depois tem de sair já abortado.
       let controller = new AbortController();
       ocorrencias.current.set(id, controller);
+      const onPhase = input.onPhase;
+      let reviewingNotified = false;
+      const notifyReviewing = () => {
+        if (reviewingNotified) return;
+        reviewingNotified = true;
+        onPhase?.("reviewing");
+      };
       const executar = async (): Promise<UploadResult> => {
         // Tentar de novo começa com o anexo inteiro de novo: o sinal anterior ficou abortado.
         controller = new AbortController();
         ocorrencias.current.set(id, controller);
+        reviewingNotified = false;
+        onPhase?.("preparing");
         try {
           const prepared = await prepare(rawInput);
           const recusadoLocalmente = isVideoFile(prepared) && prepared.size > MAX_VIDEO_BYTES;
@@ -233,13 +243,20 @@ export function useMediaUpload() {
               "O envio de mídia está temporariamente desativado enquanto o armazenamento é migrado.",
             );
           }
+          onPhase?.("uploading");
           await mediaApi.uploadToSignedUrl(
             uploadUrl,
             prepared,
             uploadHeaders ?? {},
-            (fracao) => onProgress?.(fracao),
+            (fracao) => {
+              if (fracao >= 1) notifyReviewing();
+              onProgress?.(fracao);
+            },
             controller.signal,
           );
+          // Uploads pequenos podem não disparar progresso: ao terminar os bytes, o servidor ainda
+          // está respondendo (é onde a moderação acontece).
+          notifyReviewing();
           ocorrencias.current.delete(id);
           publicar(id, { phase: "awaiting-response" });
           return { mediaId, cdnUrl };
@@ -275,11 +292,16 @@ export function useMediaUpload() {
      * O anexo cancelado termina em erro na barra do conjunto (#925), e quem chamou recebe um
      * `AbortError`.
      */
-    async (rawFile: File, purpose = "POST_IMAGE", attachment: string): Promise<UploadResult> => {
+    async (
+      rawFile: File,
+      purpose = "POST_IMAGE",
+      attachment: string,
+      onPhase?: (phase: UploadPhase) => void,
+    ): Promise<UploadResult> => {
       begin();
       let resultado: UploadResult;
       try {
-        resultado = await enviar({ file: rawFile, purpose }, attachment, (fracao) => {
+        resultado = await enviar({ file: rawFile, purpose, onPhase }, attachment, (fracao) => {
           // Os bytes saíram e o servidor ainda não respondeu: a barra do conjunto conta o arquivo
           // inteiro, e é depois dessa resposta que o conjunto termina.
           if (fracao >= 1) setState((atual) => ({ ...atual, progress: 100 }));

@@ -55,16 +55,17 @@ import { randomUUID } from "@/lib/api-client";
 import { resolveCdnUrl } from "@/lib/api/media";
 import { useCurrentUser } from "@/lib/current-user";
 import { dataHora, hora } from "@/lib/date/format";
-import { isProhibitedContent } from "@/lib/media-moderation";
 import { mediaPreviewUrl } from "@/lib/media-preview-url";
 import { uploadComposerMedia } from "@/lib/upload-composer-media";
 import { useIsAuthenticated } from "@/lib/use-auth";
+import { useComposerImagePipeline } from "@/lib/use-composer-image-pipeline";
 import { useMediaUpload } from "@/lib/use-media-upload";
 
 import { AdminEntityPanel } from "@/components/admin/admin-entity-panel";
 import { AppContainer } from "@/components/app-container";
 import { BannerHtmlFrame } from "@/components/banner-html-frame";
 import { TamoJuntoBar } from "@/components/calls/tamo-junto-bar";
+import { ComposerImageEditorHost } from "@/components/design-system/composer-image-editor-host";
 import { GroupBackLink } from "@/components/design-system/group-back-link";
 import { HtmlEditor } from "@/components/html-editor";
 import { MentionTextarea } from "@/components/mention-textarea";
@@ -361,8 +362,20 @@ function GroupFeed({ group }: { group: GroupView }) {
   };
 
   const upload = useMediaUpload();
+  const imagePipeline = useComposerImagePipeline({
+    media,
+    setMedia,
+    uploadFile: upload.upload,
+    onProhibited: () => toast(texts.feed.composer.imageProhibitedTitle, "error"),
+    onFailure: (error) => {
+      toast(error instanceof Error ? error.message : texts.groups.publishError, "error");
+    },
+  });
+  const mediaReady = media.every(
+    (item) => item.type !== "image" || (item.pipelineState === "APPROVED" && Boolean(item.mediaId)),
+  );
 
-  // Mesmas regras do feed: só imagem, teto de 4, upload já na seleção (o id fica no item).
+  // Mesmas regras do feed: só imagem, teto de 4, e o upload só acontece depois do editor.
   const addMediaFiles = (files: File[]) => {
     for (const file of files) {
       if (!file.type.startsWith("image/")) continue;
@@ -376,38 +389,9 @@ function GroupFeed({ group }: { group: GroupView }) {
         preview,
         attachment,
         moderationStatus: "checking",
+        pipelineState: "SELECTED",
       };
       setMedia((prev) => [...prev, item]);
-      void upload
-        .upload(file, "POST_IMAGE", attachment)
-        .then((result) =>
-          setMedia((current) =>
-            current.map((entry) =>
-              entry.preview === preview
-                ? {
-                    ...entry,
-                    mediaId: result.mediaId,
-                    // O envio terminou: o que resta é o servidor conferindo a imagem.
-                    moderationStatus: "allowed",
-                  }
-                : entry,
-            ),
-          ),
-        )
-        .catch((error: unknown) => {
-          if (isProhibitedContent(error)) {
-            setMedia((current) =>
-              current.map((entry) =>
-                entry.preview === preview ? { ...entry, moderationStatus: "prohibited" } : entry,
-              ),
-            );
-            toast(texts.feed.composer.imageProhibitedTitle, "error");
-            return;
-          }
-          setMedia((current) => current.filter((entry) => entry.preview !== preview));
-          URL.revokeObjectURL(preview);
-          toast(error instanceof Error ? error.message : texts.groups.publishError, "error");
-        });
     }
   };
   const removeMedia = (index: number) => {
@@ -425,6 +409,7 @@ function GroupFeed({ group }: { group: GroupView }) {
 
   const publish = useMutation({
     mutationFn: async () => {
+      if (!mediaReady) return;
       // Mesmo caminho do feed: as imagens sobem primeiro e a publicação leva só os ids.
       const mediaIds = media.length > 0 ? await uploadComposerMedia(media, upload.uploadAll) : [];
       return groupsApi.publish(group.id, {
@@ -601,7 +586,9 @@ function GroupFeed({ group }: { group: GroupView }) {
 
                 <Button
                   className="w-auto rounded-full"
-                  disabled={(!content.trim() && media.length === 0) || publish.isPending}
+                  disabled={
+                    (!content.trim() && media.length === 0) || publish.isPending || !mediaReady
+                  }
                   onClick={() => publish.mutate()}
                 >
                   {publish.isPending ? texts.groups.publishing : texts.groups.publish}
@@ -682,6 +669,12 @@ function GroupFeed({ group }: { group: GroupView }) {
           </div>
         </DialogContent>
       </Dialog>
+
+      <ComposerImageEditorHost
+        editingImage={imagePipeline.editingImage}
+        onCancel={imagePipeline.cancelEditing}
+        onConfirm={imagePipeline.confirmEditing}
+      />
     </section>
   );
 }

@@ -14,14 +14,15 @@ import { ArrowLeft, Hash, Lock } from "lucide-react";
 
 import { communitiesApi, feedApi } from "@/lib/api";
 import { litePageSize } from "@/lib/lite-mode";
-import { isProhibitedContent } from "@/lib/media-moderation";
 import { mediaPreviewUrl } from "@/lib/media-preview-url";
 import { uploadComposerMedia } from "@/lib/upload-composer-media";
 import { useIsAuthenticated } from "@/lib/use-auth";
+import { useComposerImagePipeline } from "@/lib/use-composer-image-pipeline";
 import { useLiteMode } from "@/lib/use-lite-mode";
 import { useMediaUpload } from "@/lib/use-media-upload";
 
 import { AppContainer } from "@/components/app-container";
+import { ComposerImageEditorHost } from "@/components/design-system/composer-image-editor-host";
 import { PostCard } from "@/components/post-card";
 
 export const Route = createFileRoute("/comunidades/$communityId/canais/$channelId")({
@@ -75,8 +76,18 @@ function ChannelPage() {
   });
 
   const upload = useMediaUpload();
+  const imagePipeline = useComposerImagePipeline({
+    media,
+    setMedia,
+    uploadFile: upload.upload,
+    onProhibited: () => setError(texts.feed.composer.imageProhibitedTitle),
+    onFailure: (err) => setError(err instanceof Error ? err.message : texts.channelPage.error),
+  });
+  const mediaReady = media.every(
+    (item) => item.type !== "image" || (item.pipelineState === "APPROVED" && Boolean(item.mediaId)),
+  );
 
-  // Mesmo seletor do feed e do grupo: até 4 imagens, upload já na seleção.
+  // Mesmo seletor do feed e do grupo: até 4 imagens, upload somente depois do editor.
   const addMediaFiles = (files: File[]) => {
     for (const file of files) {
       if (!file.type.startsWith("image/")) continue;
@@ -90,38 +101,9 @@ function ChannelPage() {
         preview,
         attachment,
         moderationStatus: "checking",
+        pipelineState: "SELECTED",
       };
       setMedia((prev) => [...prev, item]);
-      void upload
-        .upload(file, "POST_IMAGE", attachment)
-        .then((result) =>
-          setMedia((current) =>
-            current.map((entry) =>
-              entry.preview === preview
-                ? {
-                    ...entry,
-                    mediaId: result.mediaId,
-                    // O envio terminou: o que resta é o servidor conferindo a imagem.
-                    moderationStatus: "allowed",
-                  }
-                : entry,
-            ),
-          ),
-        )
-        .catch((err: unknown) => {
-          if (isProhibitedContent(err)) {
-            setMedia((current) =>
-              current.map((entry) =>
-                entry.preview === preview ? { ...entry, moderationStatus: "prohibited" } : entry,
-              ),
-            );
-            setError(texts.feed.composer.imageProhibitedTitle);
-            return;
-          }
-          setMedia((current) => current.filter((entry) => entry.preview !== preview));
-          URL.revokeObjectURL(preview);
-          setError(err instanceof Error ? err.message : texts.channelPage.error);
-        });
     }
   };
   const removeMedia = (index: number) => {
@@ -133,6 +115,7 @@ function ChannelPage() {
 
   const publish = useMutation({
     mutationFn: async () => {
+      if (!mediaReady) return;
       // As imagens sobem primeiro; a publicação leva só os ids.
       const mediaIds = media.length > 0 ? await uploadComposerMedia(media, upload.uploadAll) : [];
       return feedApi.create({
@@ -158,6 +141,7 @@ function ChannelPage() {
     event.preventDefault();
     setError(null);
     if (!draft.trim() && media.length === 0) return;
+    if (!mediaReady) return;
     publish.mutate();
   };
 
@@ -269,7 +253,7 @@ function ChannelPage() {
               <Button
                 type="submit"
                 className="w-auto rounded-full"
-                disabled={publish.isPending || (!draft.trim() && media.length === 0)}
+                disabled={publish.isPending || (!draft.trim() && media.length === 0) || !mediaReady}
               >
                 {publish.isPending ? texts.channelPage.publishing : texts.channelPage.publish}
               </Button>
@@ -303,6 +287,12 @@ function ChannelPage() {
           <p className="text-sm text-destructive">{texts.channelPage.error}</p>
         )}
       </div>
+
+      <ComposerImageEditorHost
+        editingImage={imagePipeline.editingImage}
+        onCancel={imagePipeline.cancelEditing}
+        onConfirm={imagePipeline.confirmEditing}
+      />
     </AppContainer>
   );
 }
