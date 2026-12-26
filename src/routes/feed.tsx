@@ -23,9 +23,12 @@ import type { PostView } from "@/types/application/feed/post-view";
 import type { ScheduledPostView } from "@/types/application/feed/scheduled-post-view";
 import type { ScheduledPlan } from "@/types/components/feed/scheduled-plan";
 import type { ScheduledPreviewView } from "@/types/components/feed/scheduled-preview-view";
+import type { MediaPipelineEvent } from "@/types/media-upload/media-pipeline-event";
+import type { UploadPhase } from "@/types/media-upload/upload-phase";
 import type { ComposerActionProps } from "@/types/routes/feed/composer-action-props";
 import type { HomeTab } from "@/types/routes/feed/home-tab";
 import type { MediaItem } from "@/types/routes/feed/media-item";
+import { NsfwFeedback, UploadStatus } from "@rede-enois/design-system-editor/patterns";
 import {
   ApoieCard,
   CaughtUpDivider,
@@ -127,16 +130,20 @@ import {
 } from "@/lib/interface-context";
 import { isNetworkFailure, isProhibitedContent } from "@/lib/media-moderation";
 import { mediaPreviewUrl } from "@/lib/media-preview-url";
+import { nextMediaPipelineState, pipelineToModerationStatus } from "@/lib/media-upload-pipeline";
+import { editedImageFile } from "@/lib/media/edited-image-file";
 import { usePullToRefresh } from "@/lib/pull-to-refresh";
 import { requireAuth } from "@/lib/require-auth";
 import { ogMetas } from "@/lib/seo";
 import { uploadComposerMedia } from "@/lib/upload-composer-media";
 import { useIsAuthenticated } from "@/lib/use-auth";
+import { useComposerImagePipeline } from "@/lib/use-composer-image-pipeline";
 import { VideoLimitError } from "@/lib/use-media-upload";
 import { useMediaUpload } from "@/lib/use-media-upload";
 import { cn } from "@/lib/utils";
 
 import { AppContainer } from "@/components/app-container";
+import { ComposerImageEditorHost } from "@/components/design-system/composer-image-editor-host";
 import { ComposerMediaPreview } from "@/components/design-system/composer-media-preview";
 import { FeedPostRow } from "@/components/design-system/feed-post-row";
 import {
@@ -480,7 +487,9 @@ function Home() {
     (item) =>
       item.type !== "image" ||
       item.file.type === "application/pdf" ||
-      (item.moderationStatus === "allowed" && Boolean(item.mediaId)),
+      (item.pipelineState
+        ? item.pipelineState === "APPROVED" && Boolean(item.mediaId)
+        : item.moderationStatus === "allowed" && Boolean(item.mediaId)),
   );
   const [mediaSpoiler, setMediaSpoiler] = useState(false);
   const [conductLessonOpen, setConductLessonOpen] = useState(false);
@@ -568,6 +577,16 @@ function Home() {
   // precisa ser descartado na hora, sem esperar um novo render.
   const publishingRef = useRef(false);
   const upload = useMediaUpload();
+  // Anexo de imagem: editor antes do upload e pipeline de estados até a decisão do backend.
+  const imagePipeline = useComposerImagePipeline({
+    media,
+    setMedia,
+    uploadFile: upload.upload,
+    onProhibited: () => setConductLessonOpen(true),
+    onFailure: (error) => {
+      if (error instanceof VideoLimitError) setVideoLimitReason(error.reason);
+    },
+  });
 
   // Resultado da publicação: o post criado, e o erro cru para saber o que explicar (sem perfil
   // profissional ativo não há como mandar a publicação ao feed profissional).
@@ -944,51 +963,15 @@ function Home() {
         type: isVideo ? "video" : "image",
         file,
         preview,
-        ...(isImage ? { moderationStatus: "checking" } : {}),
+        ...(isImage
+          ? {
+              attachment: randomUUID(),
+              moderationStatus: "checking",
+              pipelineState: "SELECTED",
+            }
+          : {}),
       };
       setMedia((prev) => [...prev, item]);
-      if (isImage) {
-        void upload
-          .upload(file, "POST_IMAGE", randomUUID())
-          .then((result) =>
-            setMedia((current) =>
-              current.map((entry) =>
-                entry.preview === preview
-                  ? { ...entry, mediaId: result.mediaId, moderationStatus: "allowed" }
-                  : entry,
-              ),
-            ),
-          )
-          .catch((error: unknown) => {
-            if (error instanceof VideoLimitError) {
-              setVideoLimitReason(error.reason);
-            }
-            const isProhibited = isProhibitedContent(error);
-            if (isProhibited) {
-              setConductLessonOpen(true);
-            }
-            setMedia((current) =>
-              current.map((entry) =>
-                entry.preview === preview
-                  ? {
-                      ...entry,
-                      // Falha de rede no envio volta para "tentar de novo" em vez de marcar a
-                      // imagem como bloqueada: o arquivo não foi barrado por nada (#1406).
-                      moderationStatus: isProhibited
-                        ? "prohibited"
-                        : isNetworkFailure(error)
-                          ? "error"
-                          : "blocked",
-                      moderationError:
-                        error instanceof Error
-                          ? error.message
-                          : texts.feed.composer.imageCheckError,
-                    }
-                  : entry,
-              ),
-            );
-          });
-      }
     }
   };
 
@@ -1380,6 +1363,25 @@ function Home() {
                       </button>
                     </div>
                   )}
+
+                  {media.some((item) => item.pipelineState === "REJECTED") && (
+                    <NsfwFeedback onOpenConductLesson={() => setConductLessonOpen(true)} />
+                  )}
+
+                  {media
+                    .filter(
+                      (item) =>
+                        item.type === "image" &&
+                        item.pipelineState &&
+                        !["APPROVED", "SELECTED", "EDITING"].includes(item.pipelineState),
+                    )
+                    .map((item) => (
+                      <UploadStatus
+                        key={item.attachment}
+                        state={item.pipelineState!}
+                        error={item.moderationError}
+                      />
+                    ))}
                 </div>
               )}
 
@@ -1978,6 +1980,11 @@ function Home() {
       )}
 
       <ConductLessonDialog open={conductLessonOpen} onOpenChange={setConductLessonOpen} />
+      <ComposerImageEditorHost
+        editingImage={imagePipeline.editingImage}
+        onCancel={imagePipeline.cancelEditing}
+        onConfirm={imagePipeline.confirmEditing}
+      />
 
       <Dialog
         open={videoLimitReason !== null}
