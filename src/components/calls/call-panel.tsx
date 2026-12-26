@@ -2,11 +2,13 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 
 import { texts } from "@/texts";
 import { callEmbedUrl } from "@/types/application/call/call-embed-url";
+import type { CallJoin } from "@/types/application/call/call-join";
 import type { CallView } from "@/types/application/call/call-view";
 import { isTerminalState } from "@/types/application/call/is-terminal-state";
 import { Button } from "@rede-enois/design-system/ui";
 import { Flag, Minimize2, PhoneOff } from "lucide-react";
 
+import { callEmbedUrlWithFallback } from "@/lib/calls/call-host-fallback";
 import { subscribeToRoomExit } from "@/lib/calls/call-room-bridge";
 import { callSessionStore, useCallSession } from "@/lib/calls/call-session";
 import { useHangUp } from "@/lib/calls/use-hang-up";
@@ -154,7 +156,7 @@ export function CallPanel() {
               <CallFrame
                 key={session.join.jwt}
                 frameRef={frameRef}
-                url={callEmbedUrl(session.join)}
+                join={session.join}
                 title={title}
                 onClosed={() => callSessionStore.lostCredential()}
                 // A pessoa desligou dentro da sala: fecha o painel e avisa o servidor. Não é
@@ -285,13 +287,13 @@ function expandCall() {
 
 /** O iframe do Jitsi: some só quando a chamada acaba, nunca vira outra aba. */
 function CallFrame({
-  url,
+  join,
   title,
   frameRef,
   onClosed,
   onLeft,
 }: {
-  url: string;
+  join: CallJoin;
   title: string;
   frameRef: RefObject<HTMLIFrameElement | null>;
   onClosed: () => void;
@@ -300,14 +302,29 @@ function CallFrame({
 }) {
   const [failed, setFailed] = useState(false);
   const loaded = useRef(false);
+  // A sonda de 3 s decide a origem: a da credencial quando o servidor principal responde, o
+  // espelho do Vercel quando ele demora. O iframe só monta depois que a sonda responde — assim
+  // a sala não abre duas vezes e uma origem sem resposta não chega a carregar.
+  const [url, setUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void callEmbedUrlWithFallback(join).then((next) => {
+      if (!cancelled) setUrl(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [join]);
 
   useEffect(() => {
     // Se o quadro não carregar (rede/CSP), avisamos em vez de mostrar um vazio branco.
+    if (!url) return;
     const timer = setTimeout(() => {
       if (!loaded.current) setFailed(true);
     }, 15_000);
     return () => clearTimeout(timer);
-  }, []);
+  }, [url]);
 
   useEffect(() => {
     // A sala é de outro domínio e só se comunica por postMessage: é o aviso de saída que faz o
@@ -329,20 +346,22 @@ function CallFrame({
         </div>
       ) : null}
 
-      <iframe
-        ref={frameRef}
-        src={url}
-        title={title}
-        // Só o necessário para a mídia: câmera e microfone; nada de abrir janelas ou sair daqui.
-        // Este `allow` só repassa o que a página já libera: quem autoriza o domínio da sala é o
-        // `Permissions-Policy` (ver `permissionsPolicy` em `lib/csp.ts`).
-        allow="camera; microphone; autoplay; display-capture; fullscreen"
-        allowFullScreen
-        className={cn("h-full w-full border-0", failed ? "opacity-0" : "opacity-100")}
-        onLoad={() => {
-          loaded.current = true;
-        }}
-      />
+      {url ? (
+        <iframe
+          ref={frameRef}
+          src={url}
+          title={title}
+          // Só o necessário para a mídia: câmera e microfone; nada de abrir janelas ou sair daqui.
+          // Este `allow` só repassa o que a página já libera: quem autoriza o domínio da sala é o
+          // `Permissions-Policy` (ver `permissionsPolicy` em `lib/csp.ts`).
+          allow="camera; microphone; autoplay; display-capture; fullscreen"
+          allowFullScreen
+          className={cn("h-full w-full border-0", failed ? "opacity-0" : "opacity-100")}
+          onLoad={() => {
+            loaded.current = true;
+          }}
+        />
+      ) : null}
     </div>
   );
 }
