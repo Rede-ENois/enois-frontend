@@ -112,6 +112,7 @@ Cliente central para comunicação com o backend em `https://rede.fly.dev/api`.
 | Método | Endpoint                               | Descrição                                                                                                        |
 | ------ | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | GET    | `/feed`                                | Listar feed (cursor, limit, tab; com `tab=ALL`, `type` e `resolved`); a 1ª página de `FOR_YOU` traz `lastSeenAt` |
+| GET    | `/feed/public`                         | Índice público dos posts que abrem sem sessão (cursor, limit; usado pelo sitemap)                                |
 | POST   | `/feed/seen`                           | Avança o marcador "Você está em dia" (`seenUntil`)                                                               |
 | POST   | `/feed/posts`                          | Criar post                                                                                                       |
 | POST   | `/feed/posts/{postId}/accepted-answer` | Marcar a resposta aceita de uma dúvida                                                                           |

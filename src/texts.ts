@@ -1553,6 +1553,7 @@ export const texts = {
       ],
       links: {
         jobs: "Abrir as vagas",
+        blogs: "Ler os blogs",
         guidelines: "Ler as diretrizes",
         api: "Ver a API pública",
       },

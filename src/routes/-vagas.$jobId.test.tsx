@@ -15,6 +15,7 @@ vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: Record<string, unknown>) => ({
     options,
     useParams: () => ({ jobId: "ext_1" }),
+    useLoaderData: () => undefined,
   }),
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
   Outlet: () => null,

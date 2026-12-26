@@ -36,6 +36,7 @@ import { useCurrentUser } from "@/lib/current-user";
 import { actionsFor, applicationStatusLabel, statusTone } from "@/lib/job-application-status";
 import { buildShareTags } from "@/lib/open-graph";
 import { safeHref } from "@/lib/safe-url";
+import { canonicalLink, canonicalUrl, jobJsonLd, jsonLd } from "@/lib/seo";
 
 import { AppContainer } from "@/components/app-container";
 import { ApplyByEmailButton } from "@/components/apply-by-email-button";
@@ -55,18 +56,25 @@ export const Route = createFileRoute("/vagas/$jobId")({
     const title = job
       ? `${job.title}${job.company ? ` · ${job.company}` : ""} · ${texts.brand.name}`
       : texts.jobs.seoTitle;
+    const path = `/vagas/${encodeURIComponent(params.jobId)}`;
+    const url = canonicalUrl(path, texts.siteUrl);
     return {
-      meta: buildShareTags({
-        title,
-        description:
-          job?.description ||
-          (job
-            ? `${job.company ? `Vaga em ${job.company}.` : "Oportunidade profissional."} Confira os detalhes no Énóis.`
-            : "Confira oportunidades no Énóis."),
-        url: `${texts.siteUrl}/vagas/${encodeURIComponent(params.jobId)}`,
-        imageUrl: resolveCdnUrl(job?.logo) || `${texts.siteUrl}/icons/icon-512.png`,
-        imageAlt: job ? `Vaga ${job.title}${job.company ? ` em ${job.company}` : ""}` : title,
-      }),
+      meta: [
+        ...buildShareTags({
+          title,
+          description:
+            job?.description ||
+            (job
+              ? `${job.company ? `Vaga em ${job.company}.` : "Oportunidade profissional."} Confira os detalhes no Énóis.`
+              : "Confira oportunidades no Énóis."),
+          url,
+          imageUrl: resolveCdnUrl(job?.logo) || `${texts.siteUrl}/icons/icon-512.png`,
+          imageAlt: job ? `Vaga ${job.title}${job.company ? ` em ${job.company}` : ""}` : title,
+        }),
+        { name: "robots", content: "index, follow, max-image-preview:large" },
+        ...(job ? [jsonLd(jobJsonLd({ job, url, siteUrl: texts.siteUrl }))] : []),
+      ],
+      links: [canonicalLink(path, texts.siteUrl)],
     };
   },
   component: JobDetail,
@@ -85,6 +93,7 @@ function JobDetail() {
   const { jobId } = Route.useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const loaderJob = Route.useLoaderData();
 
   const {
     data: job,
@@ -93,6 +102,9 @@ function JobDetail() {
   } = useQuery({
     queryKey: ["job", jobId],
     queryFn: () => jobsApi.get(jobId),
+    // A vaga que o loader trouxe já é o conteúdo do primeiro HTML (SSR): sem isto o rastreador
+    // recebia o esqueleto de carregamento. `null` (vaga inexistente) fica de fora.
+    ...(loaderJob ? { initialData: loaderJob } : {}),
   });
 
   /**

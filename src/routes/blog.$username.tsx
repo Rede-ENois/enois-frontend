@@ -13,6 +13,7 @@ import { formatarData } from "@/lib/date/format";
 import { refreshFeedFirstPage } from "@/lib/feed/post-query-cache";
 import { buildShareTags } from "@/lib/open-graph";
 import { plainPreview } from "@/lib/rich-text/preview";
+import { blogJsonLd, canonicalLink, canonicalUrl, jsonLd } from "@/lib/seo";
 import { useAuth } from "@/lib/use-auth";
 
 import { AppContainer } from "@/components/app-container";
@@ -27,16 +28,25 @@ export const Route = createFileRoute("/blog/$username")({
       throw notFound();
     }
   },
-  head: ({ loaderData: blog, params }) => ({
-    meta: buildShareTags({
-      title: blog ? texts.blog.seoTitle(blog.title) : texts.blog.seoFallbackTitle,
-      description:
-        blog?.description || texts.blog.seoDescription(blog?.authorName ?? params.username),
-      url: `${texts.siteUrl}/blog/${encodeURIComponent(params.username)}`,
-      imageUrl: resolveCdnUrl(blog?.authorAvatar) || `${texts.siteUrl}/icons/icon-512.png`,
-      imageAlt: blog ? `Blog ${blog.title} no Énóis` : texts.blog.seoFallbackTitle,
-    }),
-  }),
+  head: ({ loaderData: blog, params }) => {
+    const path = `/blog/${encodeURIComponent(params.username)}`;
+    const url = canonicalUrl(path, texts.siteUrl);
+    return {
+      meta: [
+        ...buildShareTags({
+          title: blog ? texts.blog.seoTitle(blog.title) : texts.blog.seoFallbackTitle,
+          description:
+            blog?.description || texts.blog.seoDescription(blog?.authorName ?? params.username),
+          url,
+          imageUrl: resolveCdnUrl(blog?.authorAvatar) || `${texts.siteUrl}/icons/icon-512.png`,
+          imageAlt: blog ? `Blog ${blog.title} no Énóis` : texts.blog.seoFallbackTitle,
+        }),
+        { name: "robots", content: "index, follow, max-image-preview:large" },
+        ...(blog ? [jsonLd(blogJsonLd({ blog, url, siteUrl: texts.siteUrl }))] : []),
+      ],
+      links: [canonicalLink(path, texts.siteUrl)],
+    };
+  },
   notFoundComponent: () => (
     <AppContainer>
       <div className="surface-card p-10 text-center">

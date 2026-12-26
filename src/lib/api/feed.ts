@@ -13,6 +13,7 @@ import type { FeedTab } from "@/types/application/feed/feed-tab";
 import type { PollView } from "@/types/application/feed/poll-view";
 import type { PostView } from "@/types/application/feed/post-view";
 import type { ProfileReplyView } from "@/types/application/feed/profile-reply-view";
+import type { PublicPostsPage } from "@/types/application/feed/public-posts-page";
 import type { ScheduledPostView } from "@/types/application/feed/scheduled-post-view";
 
 import { ApiError, api, buildQuery } from "../api-client";
@@ -40,6 +41,13 @@ export const feedApi = {
   create: (data: CreatePostInput) => api.post<PostView>("/feed/posts", data),
 
   get: (postId: string) => api.get<PostView>(`/feed/posts/${postId}`),
+
+  /**
+   * Índice público dos posts que abrem sem sessão (o sitemap do site). O recorte de
+   * elegibilidade está no backend; aqui só se pagina pelo cursor até o fim.
+   */
+  publicIndex: (cursor?: string | null, limit = 500) =>
+    api.get<PublicPostsPage>(`/feed/public${buildQuery({ cursor: cursor ?? undefined, limit })}`),
 
   /**
    * Voto da enquete: registra (ou troca) a seleção enquanto ela está aberta. Escolha única

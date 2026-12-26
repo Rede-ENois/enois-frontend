@@ -36,6 +36,7 @@ import {
   shouldLeaveAuth,
   shouldLeaveLanding,
 } from "@/lib/require-auth";
+import { isNoindexPath, noindexMeta } from "@/lib/seo";
 import { THEME_BOOTSTRAP_SCRIPT } from "@/lib/theme-bootstrap";
 import { useThemeSync } from "@/lib/theme/use-theme-sync";
 import { useScrollDirection } from "@/lib/use-scroll-direction";
@@ -129,7 +130,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<RootRouteContext>()({
-  head: () => ({
+  head: ({ match }) => ({
     meta: [
       { charSet: "utf-8" },
       {
@@ -150,6 +151,9 @@ export const Route = createRootRouteWithContext<RootRouteContext>()({
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
+      // Telas que pedem sessão (e os endereços com segredo) saem com `noindex`: o robots.txt já
+      // barra o rastreamento, e isto é a segunda porta para o robô que chegou por link externo.
+      ...(isNoindexPath(match.pathname) ? [noindexMeta()] : []),
       { name: "theme-color", content: texts.pwa.themeColor },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "mobile-web-app-capable", content: "yes" },
