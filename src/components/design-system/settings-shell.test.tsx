@@ -99,6 +99,7 @@ describe("visão geral das configurações", () => {
 
     const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
     expect(hrefs).toEqual([
+      "/apoiar",
       "/configuracoes/aparencia",
       "/configuracoes/perfil",
       "/configuracoes/experiencia",
@@ -107,6 +108,12 @@ describe("visão geral das configurações", () => {
       "/configuracoes/privacidade",
       "/configuracoes/conta",
     ]);
+
+    // O convite de apoio abre a visão geral com o caminho para a página de doação existente.
+    expect(html).toContain(texts.settings.overview.support.title);
+    expect(html).toContain(texts.settings.overview.support.description);
+    expect(html).toContain(texts.settings.overview.support.cta);
+    expect(html.match(/href="\/apoiar"/g)).toHaveLength(1);
 
     for (const key of [
       "appearance",

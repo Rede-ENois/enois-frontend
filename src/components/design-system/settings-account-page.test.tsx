@@ -75,13 +75,12 @@ describe("Conta", () => {
       element.textContent?.includes(label),
     )!;
 
-  it("organiza acesso, situação, projeto e encerramento com os links existentes", async () => {
+  it("organiza acesso, situação e encerramento com os links existentes", async () => {
     await render();
 
     expect(host.textContent).toContain(texts.settings.account.title);
     expect(host.textContent).toContain(texts.settings.account.accessTitle);
     expect(host.textContent).toContain(texts.settings.account.statusTitle);
-    expect(host.textContent).toContain(texts.settings.account.projectTitle);
     expect(host.textContent).toContain(texts.settings.account.dangerTitle);
 
     const hrefs = [...host.querySelectorAll("a")].map((anchor) => anchor.getAttribute("href"));
@@ -91,8 +90,9 @@ describe("Conta", () => {
       "/seguranca",
       "/penalidades",
       "/responsavel",
-      "/apoiar",
     ]);
+    // O convite de apoio saiu da Conta e mora na visão geral; não pode ficar duplicado aqui.
+    expect(host.textContent).not.toContain(messages.supportUs);
     // O que agora tem página própria não se repete aqui.
     expect(host.textContent).not.toContain(messages.appearance);
     expect(host.textContent).not.toContain(messages.notificationPreferences);

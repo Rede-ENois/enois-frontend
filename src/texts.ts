@@ -1419,6 +1419,12 @@ export const texts = {
       sectionsLabel: "Categorias das configurações",
       intro:
         "Escolha uma categoria para abrir a página dela. Cada seção cuida de um assunto e tem navegação própria.",
+      support: {
+        title: "Apoie o Énóis",
+        description:
+          "Uma rede independente também precisa de pessoas que acreditam nela. Sua contribuição ajuda a manter o Énóis funcionando, evoluindo e construindo novas possibilidades para toda a comunidade.",
+        cta: "Quero apoiar",
+      },
     },
     categories: {
       appearance: {
@@ -1560,8 +1566,6 @@ export const texts = {
       accessHint: "Entre com segurança e mantenha seus vínculos em dia.",
       statusTitle: "Situação da conta",
       statusHint: "Moderação e supervisão parental.",
-      projectTitle: "O Énóis",
-      projectHint: "Apoie o projeto.",
       dangerTitle: "Encerrar conta",
       dangerHint: "Ações permanentes.",
     },

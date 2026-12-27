@@ -20,6 +20,7 @@ const perfilCarregado = {
     id: "u-dono",
     username: "ana",
     name: "Ana Souza",
+    headline: "Pessoa desenvolvedora",
     banido: false,
     skills: [],
     goals: [],
@@ -188,6 +189,31 @@ describe('Interruptor "Sou recrutador" nas telas', () => {
     await render(Perfil);
 
     expect(interruptorDeRecrutador()).toHaveLength(1);
+  });
+
+  it("mostra Editar perfil e Sou recrutador abaixo do @username, antes da headline", async () => {
+    await render(Perfil);
+
+    const meta = host.querySelector(".cos-card__meta");
+    expect(meta?.textContent).toContain("@ana");
+
+    const editButton = [...host.querySelectorAll("button")].find(
+      (button) => button.textContent?.trim() === "Editar perfil",
+    );
+    const headline = [...host.querySelectorAll("p")].find(
+      (paragraph) => paragraph.textContent === perfilCarregado.user.headline,
+    );
+    const switchControl = interruptorDeRecrutador()[0];
+    expect(editButton).toBeDefined();
+    expect(headline).toBeDefined();
+    expect(switchControl).toBeDefined();
+
+    const comesAfter = (first: Node, second: Node) =>
+      Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(comesAfter(meta!, editButton!)).toBe(true);
+    expect(comesAfter(meta!, switchControl!)).toBe(true);
+    expect(comesAfter(editButton!, headline!)).toBe(true);
+    expect(comesAfter(switchControl!, headline!)).toBe(true);
   });
 
   it("aparece na banca vazia de quem não é recrutador", async () => {

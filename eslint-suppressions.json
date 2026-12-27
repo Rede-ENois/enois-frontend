@@ -590,7 +590,7 @@
   },
   "src/routes/perfil.$username.tsx": {
     "local/no-front-markup": {
-      "count": 174
+      "count": 172
     }
   },
   "src/routes/post.$postId.tsx": {
