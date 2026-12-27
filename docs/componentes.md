@@ -105,8 +105,11 @@ mutations as before.
 `/configuracoes` (routes `configuracoes.tsx` + `configuracoes.*.tsx`) é uma central modular: a
 rota-mãe desenha `SettingsLayout` (sidebar sticky com `aria-current` no desktop; no celular cada
 página tem cabeçalho compacto e o link de voltar para a visão geral) e a `SettingsOverviewPage`
-lista as sete categorias. As páginas são importadas só pela própria rota (cada uma vira chunk
-próprio), então a galeria de temas não carrega quando a pessoa está em outra categoria.
+lista as sete categorias. Acima da grade, a visão geral traz o card **Apoie o Énóis** (ícone,
+título, texto e o botão "Quero apoiar"), que leva à página `/apoiar` com o Pix e a carta do
+projeto — único ponto de entrada do apoio dentro das configurações. As páginas são importadas só
+pela própria rota (cada uma vira chunk próprio), então a galeria de temas não carrega quando a
+pessoa está em outra categoria.
 
 - **`SettingsAppearancePage`** (`/configuracoes/aparencia`) — "Aparência do aplicativo": reusa
   `AppearancePanel` + `AppearanceResetButton` do design system e acrescenta
@@ -138,8 +141,8 @@ compact` usando o rascunho devolvido por `useProfileLookPanelState`, seguida de
 - **`SettingsPrivacyPage`** (`/configuracoes/privacidade`) — "Privacidade": revelar mídia sensível
   (preferência local) e links para `/bloqueados`, `/silenciados` e `/denuncias`.
 - **`SettingsAccountPage`** (`/configuracoes/conta`) — "Conta": e-mail, senha, contas vinculadas,
-  jogos vinculados, segurança, penalidades, supervisão parental, apoio e exclusão, com os mesmos
-  diálogos do app.
+  jogos vinculados, segurança, penalidades, supervisão parental e exclusão, com os mesmos diálogos
+  do app. O convite de apoio não fica mais aqui: mora na visão geral (`SettingsOverviewPage`).
 
 Endereços antigos (`/conta`, `/conta/aparencia`, `/notificacoes/preferencias`) são rotas de
 redirecionamento. `texts.settings` guarda os títulos, descrições e estados novos; microcopy de

@@ -4,7 +4,6 @@ import { texts } from "@/texts";
 import { useMessages } from "@rede-enois/design-system";
 import {
   Baby,
-  Heart,
   KeyRound,
   Link2,
   Mail,
@@ -33,8 +32,9 @@ import {
 
 /**
  * "Conta": acesso (e-mail, senha, contas vinculadas, jogos vinculados), segurança, situação da
- * conta (penalidades, supervisão parental), apoio ao projeto e encerramento. Os diálogos são os
- * mesmos de antes; aparência, perfil, bem-estar e privacidade agora têm páginas próprias.
+ * conta (penalidades, supervisão parental) e encerramento. Os diálogos são os mesmos de antes;
+ * aparência, perfil, bem-estar, privacidade e o convite de apoio (que mora na visão geral) agora
+ * têm páginas próprias.
  */
 export function SettingsAccountPage() {
   const { data: profile } = useCurrentUser();
@@ -107,22 +107,6 @@ export function SettingsAccountPage() {
               title={messages.guardian}
               hint={messages.hints.guardian}
               to="/responsavel"
-            />
-          </SettingsList>
-        </SettingsCard>
-      </SettingsSection>
-
-      <SettingsSection
-        title={texts.settings.account.projectTitle}
-        description={texts.settings.account.projectHint}
-      >
-        <SettingsCard>
-          <SettingsList>
-            <SettingsLinkRow
-              icon={Heart}
-              title={messages.supportUs}
-              hint={messages.hints.supportUs}
-              to="/apoiar"
             />
           </SettingsList>
         </SettingsCard>

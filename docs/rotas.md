@@ -283,7 +283,8 @@ both always agree.
 (desktop), o voltar do celular e os blocos de seção/cartão/linha.
 
 - A rota-mãe desenha a casca e, no endereço exato `/configuracoes`, a visão geral (um cartão por
-  categoria). Cada categoria tem rota filha própria, com título/descrição e deep link:
+  categoria, com o card **Apoie o Énóis** e o botão "Quero apoiar" → `/apoiar` logo acima da
+  grade). Cada categoria tem rota filha própria, com título/descrição e deep link:
   `/configuracoes/aparencia`, `/configuracoes/perfil`, `/configuracoes/experiencia`,
   `/configuracoes/bem-estar`, `/configuracoes/notificacoes`, `/configuracoes/privacidade` e
   `/configuracoes/conta`. No desktop a sidebar fica sticky e marca a seção ativa
@@ -316,8 +317,8 @@ both always agree.
   e links para `/bloqueados`, `/silenciados` e `/denuncias`.
 - **Conta** (`/configuracoes/conta`): Alterar e-mail, Trocar senha, Contas vinculadas, Jogos
   vinculados (`/conta/jogos`), Segurança e verificação (`/seguranca`), Penalidades (`/penalidades`),
-  Supervisão parental (`/responsavel`), Apoie o Énóis (`/apoiar`) e Excluir conta — os mesmos
-  diálogos e regras de antes.
+  Supervisão parental (`/responsavel`) e Excluir conta — os mesmos diálogos e regras de antes. O
+  apoio ao projeto (`/apoiar`) agora fica só na visão geral.
 - Endereços antigos continuam existindo como redirecionamento: `/conta` →
   `/configuracoes/conta`; `/conta/aparencia` → `/configuracoes/aparencia`;
   `/notificacoes/preferencias` → `/configuracoes/notificacoes`.
@@ -418,7 +419,9 @@ Página pública (qualquer um pode ver). Loader busca dados ou `notFound`.
 - Nome, headline, badges (openToWork, isMentor), empresa, local, conexões, reputação
 - Seções: Sobre, Habilidades, Objetivos, Publicações
 - Sidebar: Disponibilidade, Recomendar, Recomendações recebidas, Ranking, Links externos
-- Dono do perfil: botão "Editar perfil" com dialog multi-aba
+- Dono do perfil: botão "Editar perfil" e interruptor "Sou recrutador" (mais o acesso ao painel do
+  banco de talentos quando ligado) ficam logo abaixo de `@username`, antes da headline; o botão abre
+  o dialog multi-aba
 - Cidade estruturada: o dono vê a sua (de `/me`) e abre `ProfileCityDialog` (cidade, UF e
   "mostrar no perfil"); quem visita só vê `LocationLine` quando o dono escolheu mostrar. O campo
   livre "local" continua separado
