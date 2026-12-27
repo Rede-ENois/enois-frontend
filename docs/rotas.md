@@ -300,8 +300,10 @@ both always agree.
   grava `PUT /me/profile-appearance`; identidade e itens gravam na hora, como antes.
 - **Experiência** (`/configuracoes/experiencia`): "O que quero ver" (assuntos preferidos),
   "Assuntos que não gosto" (evitados, mutuamente exclusivos com os preferidos) e "O que não quero
-  ver" (módulos desativados). O "Salvar" envia só `likedTopics`, `blockedTopics` e
-  `disabledModules` em `PUT /me/preferences`.
+  ver" (módulos desativados). Os dois seletores de assuntos são recolhíveis (`TopicMultiSelect`):
+  só os escolhidos ficam como chips removíveis; o "+" abre um popover com busca e seleção
+  múltipla. O "Salvar" envia só `likedTopics`, `blockedTopics` e `disabledModules` em
+  `PUT /me/preferences`.
 - **Bem-estar** (`/configuracoes/bem-estar`): lembrete de pausa (local, 1–240 minutos) e lembrete
   de descanso da madrugada (`nightRestReminder` na conta). O "Salvar" grava só o lembrete de
   descanso no servidor e, no sucesso, grava a pausa em `localStorage` (`connect-grow-healthy-usage`).

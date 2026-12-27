@@ -3,7 +3,7 @@ import { act } from "react";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import { TOPIC_LABELS } from "@/constants/community-topics";
+import { TOPICS, TOPIC_LABELS } from "@/constants/community-topics";
 import { texts } from "@/texts";
 import type { Personalization } from "@/types/application/preferences/personalization";
 import { type Root, createRoot } from "react-dom/client";
@@ -29,6 +29,9 @@ const BASE_PERSONALIZATION: Personalization = {
   liteMode: false,
   batataMode: false,
 };
+
+const copy = texts.settings.experience.topics;
+const ALL_TOPICS = TOPICS.filter((topic) => topic !== "Todas");
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({
@@ -124,6 +127,52 @@ describe("Experiência", () => {
       element.parentElement?.textContent?.includes(label),
     );
 
+  const removeButtons = (section: string): HTMLButtonElement[] => [
+    ...group(section).querySelectorAll<HTMLButtonElement>('button[aria-label^="Remover "]'),
+  ];
+
+  const chipLabels = (section: string): string[] =>
+    removeButtons(section).map((element) => element.getAttribute("aria-label")!);
+
+  const trigger = (section: string): HTMLButtonElement =>
+    group(section).querySelector<HTMLButtonElement>(
+      `button[aria-label="${copy.addFor(section)}"]`,
+    )!;
+
+  const dialogFor = (section: string): HTMLElement | null =>
+    document.querySelector<HTMLElement>(
+      `[role="dialog"][aria-label="${copy.optionsLabel(section)}"]`,
+    );
+
+  async function openDropdown(section: string): Promise<HTMLElement> {
+    await act(async () => trigger(section).click());
+    await flush();
+    return dialogFor(section)!;
+  }
+
+  const options = (dialog: HTMLElement): HTMLButtonElement[] => [
+    ...dialog.querySelectorAll<HTMLButtonElement>("button[data-topic-option]"),
+  ];
+
+  const option = (dialog: HTMLElement, label: string): HTMLButtonElement =>
+    options(dialog).find((element) => element.textContent?.trim() === label)!;
+
+  async function searchIn(dialog: HTMLElement, value: string) {
+    const input = dialog.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setter.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+
+  async function pressKey(key: string, target: Element = document.activeElement ?? document.body) {
+    await act(async () => {
+      target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    });
+    await flush();
+  }
+
   it("mostra os três grupos com explicações distintas", async () => {
     await render();
 
@@ -138,33 +187,231 @@ describe("Experiência", () => {
     expect(host.textContent).toContain(texts.settings.experience.summary(1, 1, 1));
   });
 
-  it("salva só os três campos de experiência, sem tocar no resto", async () => {
+  it("mostra só os assuntos selecionados, como chips removíveis", async () => {
     await render();
+
+    expect(chipLabels("O que quero ver")).toEqual([copy.remove("Tecnologia", "O que quero ver")]);
+    expect(chipLabels("Assuntos que não gosto")).toEqual([
+      copy.remove("Política", "Assuntos que não gosto"),
+    ]);
+    // Os demais assuntos não ocupam a tela: só aparecem no dropdown.
+    expect(host.textContent).not.toContain("Engenharia");
+    expect(host.textContent).not.toContain("Cibersegurança");
+    // Com chip selecionado o gatilho é só o "+".
+    expect(trigger("O que quero ver").textContent?.trim()).toBe("");
+    expect(trigger("Assuntos que não gosto").textContent?.trim()).toBe("");
+  });
+
+  it("sem assuntos selecionados mostra só o botão de adicionar", async () => {
+    mocks.personalization = {
+      data: { ...BASE_PERSONALIZATION, likedTopics: [], blockedTopics: [] },
+      isPending: false,
+      isError: false,
+      refetch: vi.fn(),
+    };
+    await render();
+
+    expect(removeButtons("O que quero ver")).toHaveLength(0);
+    expect(removeButtons("Assuntos que não gosto")).toHaveLength(0);
+    expect(trigger("O que quero ver").textContent?.trim()).toBe(copy.add);
+    expect(trigger("Assuntos que não gosto").textContent?.trim()).toBe(copy.add);
+    expect(host.textContent).not.toContain("Tecnologia");
+    expect(host.textContent).not.toContain("Política");
+  });
+
+  it("abre o dropdown com todos os assuntos, busca e fecha no ESC e no clique fora", async () => {
+    await render();
+    const dialog = await openDropdown("O que quero ver");
+
+    expect(options(dialog)).toHaveLength(ALL_TOPICS.length);
+    expect(dialog.querySelector<HTMLInputElement>('input[type="search"]')).not.toBeNull();
+    expect(option(dialog, "Tecnologia").getAttribute("aria-pressed")).toBe("true");
+    expect(option(dialog, "Engenharia").getAttribute("aria-pressed")).toBe("false");
+
+    await pressKey("Escape");
+    expect(dialogFor("O que quero ver")).toBeNull();
+
+    await openDropdown("O que quero ver");
+    expect(dialogFor("O que quero ver")).not.toBeNull();
+    await act(async () => {
+      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    });
+    await flush();
+    expect(dialogFor("O que quero ver")).toBeNull();
+  });
+
+  it("seleciona vários assuntos pelo dropdown e desmarca direto nele", async () => {
+    await render();
+    const dialog = await openDropdown("O que quero ver");
+
+    await act(async () => option(dialog, "Engenharia").click());
+    await act(async () => option(dialog, "Cibersegurança").click());
+
+    // Continua aberto para seleção múltipla e reflete o estado nos dois lados.
+    expect(dialogFor("O que quero ver")).not.toBeNull();
+    expect(option(dialog, "Engenharia").getAttribute("aria-pressed")).toBe("true");
+    expect(option(dialog, "Cibersegurança").getAttribute("aria-pressed")).toBe("true");
+    expect(chipLabels("O que quero ver")).toEqual([
+      copy.remove("Tecnologia", "O que quero ver"),
+      copy.remove("Engenharia", "O que quero ver"),
+      copy.remove("Cibersegurança", "O que quero ver"),
+    ]);
+
+    // Desmarcar pelo próprio dropdown.
+    await act(async () => option(dialog, "Tecnologia").click());
+    expect(option(dialog, "Tecnologia").getAttribute("aria-pressed")).toBe("false");
+    expect(chipLabels("O que quero ver")).toEqual([
+      copy.remove("Engenharia", "O que quero ver"),
+      copy.remove("Cibersegurança", "O que quero ver"),
+    ]);
+
     await act(async () => button(texts.settings.experience.save)!.click());
     await flush();
-
     expect(mocks.setPersonalization).toHaveBeenCalledWith({
-      likedTopics: ["TECNOLOGIA"],
+      likedTopics: ["ENGENHARIA", "CIBERSEGURANCA"],
       blockedTopics: ["POLITICA"],
       disabledModules: ["BLOGS"],
     });
-    expect(mocks.toast).toHaveBeenCalledWith(texts.personalization.saved, "success");
   });
 
-  it("marcar um assunto como preferido tira ele do lado que não gosto", async () => {
+  it("remove um chip individualmente sem tocar nos outros assuntos", async () => {
     await render();
-    // "Política" começa bloqueada; marcar no grupo "O que quero ver" move para o outro lado.
-    const liked = group("O que quero ver");
-    const topic = [...liked.querySelectorAll<HTMLButtonElement>("button")].find(
-      (element) => element.textContent === TOPIC_LABELS.POLITICA,
-    )!;
-    await act(async () => topic.click());
+    await act(async () => removeButtons("O que quero ver")[0]!.click());
+
+    expect(removeButtons("O que quero ver")).toHaveLength(0);
+    expect(trigger("O que quero ver").textContent?.trim()).toBe(copy.add);
+    expect(chipLabels("Assuntos que não gosto")).toEqual([
+      copy.remove("Política", "Assuntos que não gosto"),
+    ]);
+
     await act(async () => button(texts.settings.experience.save)!.click());
     await flush();
+    expect(mocks.setPersonalization).toHaveBeenCalledWith({
+      likedTopics: [],
+      blockedTopics: ["POLITICA"],
+      disabledModules: ["BLOGS"],
+    });
+  });
 
-    const sent = mocks.setPersonalization.mock.calls[0]![0] as Personalization;
-    expect(sent.likedTopics).toContain("POLITICA");
-    expect(sent.blockedTopics).not.toContain("POLITICA");
+  it("busca dentro do dropdown sem diferenciar acentos nem maiúsculas", async () => {
+    await render();
+    const dialog = await openDropdown("Assuntos que não gosto");
+
+    await searchIn(dialog, "ciber");
+    expect(options(dialog).map((element) => element.textContent?.trim())).toEqual([
+      TOPIC_LABELS.CIBERSEGURANCA,
+    ]);
+
+    await searchIn(dialog, "SAUDE");
+    expect(options(dialog).map((element) => element.textContent?.trim())).toEqual([
+      TOPIC_LABELS.SAUDE,
+    ]);
+
+    await searchIn(dialog, "nao existe");
+    expect(options(dialog)).toHaveLength(0);
+    expect(dialog.textContent).toContain(copy.noResults);
+  });
+
+  it("mantém as duas seções independentes e respeita a exclusividade entre elas", async () => {
+    await render();
+
+    // Escolher em "não gosto" não mexe em "quero ver".
+    let blockedDialog = await openDropdown("Assuntos que não gosto");
+    await act(async () => option(blockedDialog, "Design").click());
+    expect(chipLabels("Assuntos que não gosto")).toEqual([
+      copy.remove("Política", "Assuntos que não gosto"),
+      copy.remove("Design", "Assuntos que não gosto"),
+    ]);
+    expect(chipLabels("O que quero ver")).toEqual([copy.remove("Tecnologia", "O que quero ver")]);
+
+    await pressKey("Escape");
+
+    // Marcar em "quero ver" um assunto que está no outro lado move para cá (regra atual).
+    const likedDialog = await openDropdown("O que quero ver");
+    await act(async () => option(likedDialog, "Política").click());
+    expect(chipLabels("O que quero ver")).toEqual([
+      copy.remove("Tecnologia", "O que quero ver"),
+      copy.remove("Política", "O que quero ver"),
+    ]);
+    expect(chipLabels("Assuntos que não gosto")).toEqual([
+      copy.remove("Design", "Assuntos que não gosto"),
+    ]);
+
+    // O dropdown do outro lado passa a refletir a seleção atual.
+    blockedDialog =
+      dialogFor("Assuntos que não gosto") ?? (await openDropdown("Assuntos que não gosto"));
+    expect(blockedDialog).not.toBeNull();
+    await pressKey("Escape");
+    const reopened = await openDropdown("Assuntos que não gosto");
+    expect(option(reopened, "Política").getAttribute("aria-pressed")).toBe("false");
+    expect(option(reopened, "Design").getAttribute("aria-pressed")).toBe("true");
+
+    await act(async () => button(texts.settings.experience.save)!.click());
+    await flush();
+    expect(mocks.setPersonalization).toHaveBeenCalledWith({
+      likedTopics: ["TECNOLOGIA", "POLITICA"],
+      blockedTopics: ["DESIGN"],
+      disabledModules: ["BLOGS"],
+    });
+  });
+
+  it("ao reabrir o dropdown mostra as seleções atuais e os dados salvos voltam em chips", async () => {
+    await render();
+    let dialog = await openDropdown("O que quero ver");
+    await act(async () => option(dialog, "Engenharia").click());
+    await pressKey("Escape");
+
+    dialog = await openDropdown("O que quero ver");
+    expect(option(dialog, "Tecnologia").getAttribute("aria-pressed")).toBe("true");
+    expect(option(dialog, "Engenharia").getAttribute("aria-pressed")).toBe("true");
+    expect(option(dialog, "Design").getAttribute("aria-pressed")).toBe("false");
+    await pressKey("Escape");
+
+    // Recarregar com o documento salvo do servidor traz os mesmos chips.
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    mocks.personalization = {
+      data: {
+        ...BASE_PERSONALIZATION,
+        likedTopics: ["TECNOLOGIA", "ENGENHARIA"],
+        blockedTopics: ["POLITICA", "DESIGN"],
+      },
+      isPending: false,
+      isError: false,
+      refetch: vi.fn(),
+    };
+    await render();
+    expect(chipLabels("O que quero ver")).toEqual([
+      copy.remove("Tecnologia", "O que quero ver"),
+      copy.remove("Engenharia", "O que quero ver"),
+    ]);
+    expect(chipLabels("Assuntos que não gosto")).toEqual([
+      copy.remove("Política", "Assuntos que não gosto"),
+      copy.remove("Design", "Assuntos que não gosto"),
+    ]);
+  });
+
+  it("navega pelas opções com o teclado e fecha com ESC", async () => {
+    await render();
+    const dialog = await openDropdown("O que quero ver");
+    const first = options(dialog)[0]!;
+    const second = options(dialog)[1]!;
+    await act(async () => first.focus());
+
+    await pressKey("ArrowRight", first);
+    expect(document.activeElement).toBe(second);
+
+    await pressKey("End", second);
+    expect(document.activeElement).toBe(options(dialog).at(-1));
+
+    await pressKey("Home", document.activeElement!);
+    expect(document.activeElement).toBe(first);
+
+    await pressKey("ArrowLeft", first);
+    expect(document.activeElement).toBe(options(dialog).at(-1));
+
+    await pressKey("Escape", document.activeElement!);
+    expect(dialogFor("O que quero ver")).toBeNull();
   });
 
   it("desliga uma área sem misturar com recomendação", async () => {

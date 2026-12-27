@@ -120,7 +120,12 @@ compact` usando o rascunho devolvido por `useProfileLookPanelState`, seguida de
   público do tema do app, que fica em Aparência do aplicativo.
 - **`SettingsExperiencePage`** (`/configuracoes/experiencia`) — "Experiência": "O que quero ver"
   (assuntos preferidos), "Assuntos que não gosto" (evitados, exclusivos entre si) e "O que não
-  quero ver" (módulos desativados); o "Salvar" envia apenas esses três campos.
+  quero ver" (módulos desativados); o "Salvar" envia apenas esses três campos. As duas listas de
+  assuntos usam `TopicMultiSelect` (`topic-multi-select.tsx`): só os escolhidos aparecem como
+  chips com botão de remover; o "+" (ou "Adicionar assuntos" quando vazio) abre um `Popover` do
+  design system com busca sem acento, seleção múltipla por `aria-pressed`, navegação por setas,
+  ESC e clique fora, rolagem interna e largura limitada à viewport. Cada seção recebe a própria
+  lista e o próprio toggle.
 - **`SettingsWellbeingPage`** (`/configuracoes/bem-estar`) — "Bem-estar": lembrete de pausa local
   (1–240 min, gravado em `localStorage` via `writeHealthyUsage`) e lembrete de descanso da
   madrugada; o "Salvar" grava só `nightRestReminder` no servidor e só então grava a pausa local.
