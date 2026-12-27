@@ -211,6 +211,7 @@ function Carteira() {
             <CarteiraSaldoCard
               balance={wallet?.balance ?? null}
               chave={wallet?.chave}
+              entries={entries}
               loading={isLoading}
               error={isError}
               onRetry={() => refetch()}

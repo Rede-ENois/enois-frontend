@@ -20,6 +20,7 @@ import {
 } from "@/lib/cosmetics";
 import { useCurrentUser } from "@/lib/current-user";
 import { formatFaisca } from "@/lib/faisca";
+import { walletQueries } from "@/lib/query-options/wallet";
 
 import { SaciDuelPanel } from "@/components/events/saci-duel-panel";
 import { CosmeticCatalog } from "@/components/wallet/cosmetic-catalog";
@@ -30,6 +31,7 @@ export function CosmeticShop() {
   const { toast } = useToast();
   const { data: me } = useCurrentUser();
   const catalog = useQuery({ queryKey: ["loja", "oldest"], queryFn: () => lojaApi.catalog() });
+  const wallet = useQuery({ ...walletQueries.wallet() });
   const collections = useQuery({
     queryKey: ["loja", "colecoes"],
     queryFn: () => lojaApi.collections(),
@@ -93,10 +95,12 @@ export function CosmeticShop() {
   });
 
   const items = useMemo(
-    (): CosmeticShopItem[] | undefined =>
-      catalog.data?.map((item): CosmeticShopItem => ({
+    (): (CosmeticShopItem & { priceMf: number; releaseOrder: number })[] | undefined =>
+      catalog.data?.map((item) => ({
         ...item,
         priceLabel: formatFaisca(item.priceMf),
+        priceMf: item.priceMf,
+        releaseOrder: item.releaseOrder,
       })),
     [catalog.data],
   );
@@ -104,10 +108,10 @@ export function CosmeticShop() {
     if (!collections.data) return undefined;
     return collections.data.map((collection): CosmeticShopCollection => ({
       ...collection,
-      looks: collection.looks.map((look) => ({
-        ...look,
-        priceLabel: formatFaisca(lookPriceMf(look, itemsById)),
-      })),
+      looks: collection.looks.map((look) => {
+        const priceMf = lookPriceMf(look, itemsById);
+        return { ...look, priceLabel: formatFaisca(priceMf), priceMf };
+      }),
     }));
   }, [itemsById, collections.data]);
 
@@ -117,6 +121,7 @@ export function CosmeticShop() {
       collections={shopCollections}
       user={me ? profileCardData(me) : { name: "" }}
       bannerHtml={me ? bannerHtmlSlot(me) : undefined}
+      balanceMf={wallet.data?.balance ?? null}
       loading={catalog.isPending || collections.isPending}
       error={catalog.isError || collections.isError}
       onRetry={() => {

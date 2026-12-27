@@ -9,6 +9,8 @@ import type { LojaItem } from "@/types/application/loja/loja-item";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { formatFaisca } from "@/lib/faisca";
+
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: { component: () => ReactNode }) => ({
     options,
@@ -204,7 +206,7 @@ describe("Carteira, loja e meus itens", () => {
   it("a aba Loja junta os cosméticos e o marketplace", async () => {
     await openTab(texts.frameShop.storeTab);
     expect(host.querySelector("[data-testid=marketplace]")).not.toBeNull();
-    expect(host.querySelector(".cos-shop")).not.toBeNull();
+    expect(host.querySelector(".loja")).not.toBeNull();
   });
 
   it("o endereço antigo do marketplace cai na loja", () => {
@@ -219,8 +221,12 @@ describe("Carteira, loja e meus itens", () => {
 
   it("abre a loja de cosméticos na aba Loja", async () => {
     await openTab(texts.frameShop.storeTab);
-    // Sem coleções, a loja abre nos clássicos (moldura sem coleção) com a prévia do perfil.
-    expect(host.querySelector(".cos-card")).not.toBeNull();
+    expect(host.querySelector(".loja")).not.toBeNull();
+    expect(host.textContent).toContain(texts.frameShop.title);
+    // Sem coleções, a loja abre em Destaques; "Todas as customizações" mostra os clássicos.
+    expect(host.textContent).toContain(texts.frameShop.store.featuredItems);
+    await click(texts.frameShop.store.todas);
+    expect(host.querySelector(".loja-item")).not.toBeNull();
     expect(host.textContent).toContain("galaxia");
   });
 
@@ -247,9 +253,9 @@ describe("Carteira, loja e meus itens", () => {
     await setCatalog([...catalog, ownedBadge, equipped]);
     await openTab(texts.frameShop.ownedTab);
     expect(itemIds()[0]).toBe(equipped.id);
-    expect(headings()[0]).toBe(texts.frameShop.myItems.activeTitle);
+    expect(headings()[0]).toBe(texts.frameShop.myItems.ownedTitle);
     expect(headings().indexOf(texts.frameShop.myItems.activeTitle)).toBeLessThan(
-      headings().indexOf(texts.frameShop.myItems.ownedTitle),
+      headings().indexOf(texts.frameShop.myItems.restTitle),
     );
     // O ativo não se repete na lista de baixo.
     expect(itemIds().filter((id) => id === equipped.id)).toHaveLength(1);
@@ -279,6 +285,178 @@ describe("Carteira, loja e meus itens", () => {
     await openTab(texts.frameShop.ownedTab);
     expect(host.textContent).toContain(texts.frameShop.myItems.empty);
     await click(texts.frameShop.myItems.emptyCta);
-    expect(host.querySelector(".cos-shop")).not.toBeNull();
+    expect(host.querySelector(".loja")).not.toBeNull();
+  });
+
+  it("filtra os meus itens pela categoria", async () => {
+    await openTab(texts.frameShop.ownedTab);
+    const group = host.querySelector(
+      `[role=group][aria-label="${texts.frameShop.myItems.filterLabel}"]`,
+    )!;
+    const filters = [...group.querySelectorAll<HTMLButtonElement>("button")];
+    expect(filters.map((element) => element.textContent)).toEqual([
+      `${texts.frameShop.myItems.allFilter}${catalog.filter((item) => item.owned).length + 1}`,
+      `${texts.frameShop.myItems.kinds.FRAME}${catalog.filter((item) => item.owned).length}`,
+      `${texts.frameShop.myItems.kinds.BADGE}1`,
+    ]);
+
+    const badge = filters.find((element) =>
+      element.textContent?.startsWith(texts.frameShop.myItems.kinds.BADGE),
+    )!;
+    await act(async () => badge.click());
+    expect(itemIds()).toEqual(["emblema-carapuca"]);
+    expect(badge.getAttribute("aria-pressed")).toBe("true");
+
+    await act(async () => filters[0].click());
+    expect(itemIds()).toHaveLength(catalog.filter((item) => item.owned).length + 1);
+  });
+
+  it("quando tudo está equipado, só a seção de ativos aparece", async () => {
+    const allEquipped = [...catalog, ownedBadge].map((item) => ({
+      ...item,
+      owned: true,
+      equipped: true,
+    }));
+    await setCatalog(allEquipped);
+    await openTab(texts.frameShop.ownedTab);
+    expect(headings()).toContain(texts.frameShop.myItems.activeTitle);
+    expect(headings()).not.toContain(texts.frameShop.myItems.restTitle);
+    expect(itemIds()).toHaveLength(allEquipped.length);
+  });
+
+  it("resume as movimentações reais da carteira", async () => {
+    await act(async () =>
+      client.setQueryData(["carteira"], {
+        balance: 65_000,
+        chave: "demonstracao",
+        entries: [
+          {
+            kind: "REWARD",
+            refId: null,
+            message: null,
+            amount: 50_000,
+            createdAt: "2026-12-26T12:00:00Z",
+          },
+          {
+            kind: "PURCHASE",
+            refId: "loja-1",
+            message: "Compra na loja",
+            amount: -20_000,
+            createdAt: "2026-12-26T12:05:00Z",
+          },
+          {
+            kind: "TRANSFER_OUT",
+            refId: "tx-1",
+            message: null,
+            amount: -10_000,
+            createdAt: "2026-12-26T12:10:00Z",
+          },
+        ],
+      }),
+    );
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    const stat = (label: string): string | undefined => {
+      const term = [...host.querySelectorAll("dt")].find((element) =>
+        element.textContent?.includes(label),
+      );
+      return term?.parentElement?.querySelector("dd")?.textContent ?? undefined;
+    };
+    expect(stat(texts.frameShop.walletSummary.credits)).toBe(formatFaisca(50_000));
+    expect(stat(texts.frameShop.walletSummary.debits)).toBe(formatFaisca(30_000));
+    expect(stat(texts.frameShop.walletSummary.rewards)).toBe(formatFaisca(50_000));
+    expect(stat(texts.frameShop.walletSummary.purchases)).toBe(formatFaisca(20_000));
+    expect(host.textContent).toContain(texts.frameShop.walletSummary.purchasedCount(1));
+  });
+
+  it("filtra o extrato por entradas, saídas, recompensas e compras", async () => {
+    await act(async () =>
+      client.setQueryData(["carteira"], {
+        balance: 65_000,
+        chave: "demonstracao",
+        entries: [
+          {
+            kind: "REWARD",
+            refId: null,
+            message: null,
+            amount: 50_000,
+            createdAt: "2026-12-26T12:00:00Z",
+          },
+          {
+            kind: "PURCHASE",
+            refId: "loja-1",
+            message: "Compra na loja",
+            amount: -20_000,
+            createdAt: "2026-12-26T12:05:00Z",
+          },
+          {
+            kind: "TRANSFER_OUT",
+            refId: "tx-1",
+            message: null,
+            amount: -10_000,
+            createdAt: "2026-12-26T12:10:00Z",
+          },
+        ],
+      }),
+    );
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    const group = host.querySelector(
+      `[role=group][aria-label="${texts.frameShop.walletSummary.filterLabel}"]`,
+    )!;
+    const filter = (value: keyof typeof texts.frameShop.walletSummary.filters): HTMLButtonElement =>
+      [...group.querySelectorAll<HTMLButtonElement>("button")].find(
+        (element) => element.textContent === texts.frameShop.walletSummary.filters[value],
+      )!;
+    const rows = () => [...host.querySelectorAll("ul.divide-y > li")];
+
+    expect(rows()).toHaveLength(3);
+    await act(async () => filter("OUT").click());
+    expect(rows()).toHaveLength(2);
+    expect(
+      rows()
+        .map((row) => row.textContent)
+        .join(" "),
+    ).not.toContain("Recompensa");
+
+    await act(async () => filter("PURCHASES").click());
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0].textContent).toContain("Compra na loja");
+
+    await act(async () => filter("REWARDS").click());
+    expect(rows()).toHaveLength(1);
+
+    await act(async () => filter("IN").click());
+    expect(rows()).toHaveLength(1);
+
+    await act(async () => filter("ALL").click());
+    expect(rows()).toHaveLength(3);
+  });
+
+  it("avisa quando o filtro do extrato não tem movimentação", async () => {
+    await act(async () =>
+      client.setQueryData(["carteira"], {
+        balance: 10_000,
+        chave: "demonstracao",
+        entries: [
+          {
+            kind: "REWARD",
+            refId: null,
+            message: null,
+            amount: 10_000,
+            createdAt: "2026-12-26T12:00:00Z",
+          },
+        ],
+      }),
+    );
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    const group = host.querySelector(
+      `[role=group][aria-label="${texts.frameShop.walletSummary.filterLabel}"]`,
+    )!;
+    const purchases = [...group.querySelectorAll<HTMLButtonElement>("button")].find(
+      (element) => element.textContent === texts.frameShop.walletSummary.filters.PURCHASES,
+    )!;
+    await act(async () => purchases.click());
+    expect(host.textContent).toContain(texts.frameShop.walletSummary.filteredEmpty);
   });
 });

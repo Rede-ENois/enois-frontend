@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
+import { texts } from "@/texts";
 import type { MarketplaceListing } from "@/types/application/marketplace/marketplace-listing";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -166,7 +167,10 @@ describe("detalhes da listagem no marketplace", () => {
 
     expect(mocks.buy).toHaveBeenCalledWith("mkt_1");
     expect(document.body.textContent).toContain("Compra confirmada");
-    expect(document.body.textContent).not.toContain("Vendido por");
+    // A janela de detalhes fechou: só a confirmação continua aberta.
+    expect(document.querySelectorAll("[role='dialog']")).toHaveLength(1);
+    expect(dialogo()!.textContent).toContain("Compra confirmada");
+    expect(dialogo()!.textContent).not.toContain(texts.marketplace.detail.conditions);
   });
 
   it("mostra o erro quando a compra falha, em vez de não fazer nada", async () => {
@@ -242,6 +246,106 @@ describe("detalhes da listagem no marketplace", () => {
     } finally {
       register.mockRestore();
     }
+  });
+
+  it("sem tema, o card mostra uma capa honesta e mantém título, vendedor e descrição", async () => {
+    await montar();
+    const cover = host.querySelector("[data-testid=marketplace-content-cover]")!;
+    expect(cover.textContent).toContain(texts.marketplace.card.contentPreview);
+    expect(cover.textContent).toContain(texts.marketplace.card.previewNote);
+    expect(host.textContent).toContain("Mentoria de portfólio");
+    expect(host.textContent).toContain("@vendedora");
+    expect(host.querySelector(".line-clamp-3")!.textContent).toBe(DESCRICAO);
+  });
+
+  it("tema mostra a prévia real com a paleta do pacote", async () => {
+    mocks.catalog.mockResolvedValue([
+      listagem({ itemKind: "THEME", itemId: "theme_1", title: "Maré" }),
+    ]);
+    mocks.theme.mockResolvedValue({
+      id: "theme_1",
+      name: "Maré",
+      packageJson: JSON.stringify({
+        palette: {
+          background: "#101010",
+          surface: "#202020",
+          border: "#303030",
+          primary: "#ac8bea",
+          text: { strong: "#fafafa", subtle: "#bbbbbb" },
+        },
+      }),
+      modeDefault: "dark",
+    });
+    await montar();
+
+    const preview = host.querySelector("[data-testid=marketplace-theme-preview]")!;
+    expect(preview.textContent).toContain(texts.marketplace.preview.name);
+    expect(preview.textContent).toContain(texts.marketplace.preview.role);
+    expect(preview.textContent).toContain(texts.marketplace.preview.publish);
+    expect(host.textContent).toContain("Maré");
+
+    act(() => botao("Ver detalhes")[0].click());
+    const detailsPreview = dialogo()!.querySelector("[data-testid=marketplace-theme-preview]")!;
+    expect(detailsPreview.textContent).toContain(texts.marketplace.preview.post);
+    expect(detailsPreview.textContent).toContain(texts.marketplace.preview.cancel);
+  });
+
+  it("filtra por categoria e volta para todas", async () => {
+    await montar();
+    const group = document.querySelector(
+      `[role=group][aria-label="${texts.marketplace.categoriesLabel}"]`,
+    )!;
+    const tema = [...group.querySelectorAll<HTMLButtonElement>("button")].find(
+      (element) => element.textContent === "Temas",
+    )!;
+    expect(tema.getAttribute("aria-pressed")).toBe("false");
+    expect(host.textContent).toContain(texts.marketplace.results(1));
+
+    act(() => tema.click());
+    await flush();
+    expect(tema.getAttribute("aria-pressed")).toBe("true");
+    expect(mocks.catalog).toHaveBeenLastCalledWith(60, undefined, "THEME");
+
+    act(() => tema.click());
+    await flush();
+    expect(tema.getAttribute("aria-pressed")).toBe("false");
+    expect(mocks.catalog).toHaveBeenLastCalledWith(60, undefined, undefined);
+  });
+
+  it("a busca manda o termo para a API depois do atraso", async () => {
+    await montar();
+    const input =
+      host.querySelector<HTMLInputElement>("input[type='search'], input[type='text']") ??
+      host.querySelector<HTMLInputElement>("input")!;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    act(() => {
+      setter.call(input, "  mentoria  ");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 350)));
+    await flush();
+    expect(mocks.catalog).toHaveBeenLastCalledWith(60, "mentoria", undefined);
+  });
+
+  it("mostra carregando enquanto a vitrine não chega", async () => {
+    mocks.catalog.mockReturnValue(new Promise(() => {}));
+    await montar();
+    expect(host.querySelectorAll(".animate-pulse").length).toBeGreaterThan(0);
+    expect(host.textContent).toContain(texts.marketplace.title);
+  });
+
+  it("mostra erro e vazio sem esconder o estado", async () => {
+    mocks.catalog.mockRejectedValueOnce(new Error("rede"));
+    await montar();
+    expect(host.textContent).toContain(texts.marketplace.loadError);
+  });
+
+  it("sem anúncios, explica o vazio e como publicar", async () => {
+    mocks.catalog.mockResolvedValue([]);
+    await montar();
+    expect(host.textContent).toContain(texts.marketplace.emptyTitle);
+    expect(host.textContent).toContain(texts.marketplace.emptyHint);
+    expect(host.textContent).toContain(texts.marketplace.results(0));
   });
 
   it("avisa quando não dá para aplicar o próprio tema", async () => {
