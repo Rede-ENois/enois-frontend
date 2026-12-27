@@ -562,7 +562,7 @@ function Profile() {
     setCropPurpose(null);
   }, [cropImageSrc]);
 
-  // Quem visita vê o visual que o DONO escolheu (a edição mora na página única /conta/aparencia).
+  // Quem visita vê o visual que o DONO escolheu (a edição mora em /configuracoes/perfil).
   const socialLook = resolveProfileLook({
     isOwnProfile,
     preview: null,
@@ -728,10 +728,10 @@ function Profile() {
                       onEditStatus={() => setStatusOpen(true)}
                       onEditResume={() => setResumeOpen(true)}
                       onEditBioHtml={() => setBioOpen(true)}
-                      onEditAppearance={() => void navigate({ to: "/conta/aparencia" })}
-                      onEditLook={() => void navigate({ to: "/conta/aparencia" })}
-                      appearanceHref="/conta/aparencia"
-                      lookHref="/conta/aparencia"
+                      onEditAppearance={() => void navigate({ to: "/configuracoes/aparencia" })}
+                      onEditLook={() => void navigate({ to: "/configuracoes/perfil" })}
+                      appearanceHref="/configuracoes/aparencia"
+                      lookHref="/configuracoes/perfil"
                       portfolio={myPortfolio.isSuccess ? { href: "/portfolio/editar" } : null}
                       photoBusy={avatarUpload.status === "uploading"}
                       coverBusy={bannerUpload.status === "uploading"}

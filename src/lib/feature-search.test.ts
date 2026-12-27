@@ -9,7 +9,12 @@ describe("matchFeatures", () => {
     expect(matchFeatures("CARTEIRA", "SOCIAL", none).map((item) => item.href)).toContain(
       "/carteira",
     );
-    expect(matchFeatures("seguranca", "SOCIAL", none).map((item) => item.href)).toContain("/conta");
+    expect(matchFeatures("seguranca", "SOCIAL", none).map((item) => item.href)).toContain(
+      "/configuracoes/conta",
+    );
+    expect(matchFeatures("configuracoes", "SOCIAL", none).map((item) => item.href)).toContain(
+      "/configuracoes",
+    );
     expect(matchFeatures("indie", "SOCIAL", none).map((item) => item.href)).toContain("/games");
   });
 

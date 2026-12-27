@@ -15,7 +15,6 @@ const mocks = vi.hoisted(() => ({
   setQueryData: vi.fn(),
   invalidateQueries: vi.fn(),
   toast: vi.fn(),
-  writeCardTilt: vi.fn(),
   navigate: vi.fn(),
 }));
 
@@ -40,11 +39,6 @@ vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }))
 vi.mock("@/lib/api", () => ({
   profileApi: { setProfileAppearance: mocks.setProfileAppearance },
   cosmeticsApi: { setNameStyle: vi.fn(), setContributorTagColor: vi.fn() },
-}));
-vi.mock("@/lib/lite-mode", () => ({
-  readCardTilt: () => false,
-  writeCardTilt: mocks.writeCardTilt,
-  subscribeLiteFlags: () => () => {},
 }));
 vi.mock("@/components/wallet/owned-items", () => ({
   OwnedItems: ({ onGoToStore }: { onGoToStore: () => void }) => (
@@ -82,7 +76,6 @@ describe("useProfileLookPanelState: página única de Aparência e personalizaç
     mocks.setQueryData.mockReset();
     mocks.invalidateQueries.mockReset();
     mocks.toast.mockReset();
-    mocks.writeCardTilt.mockReset();
     mocks.navigate.mockReset();
   });
 
@@ -151,21 +144,5 @@ describe("useProfileLookPanelState: página única de Aparência e personalizaç
     act(() => button?.click());
     expect(view.onPreview).toHaveBeenCalledWith(null);
     expect(mocks.navigate).toHaveBeenCalledWith({ to: "/carteira", search: { tab: "loja" } });
-  });
-
-  it("identidade: o 3D do cartão mora aqui, começa desligado e grava no aparelho", () => {
-    render();
-    const switchDo3d = () =>
-      [...document.querySelectorAll<HTMLButtonElement>('button[role="switch"]')].find((button) =>
-        button.parentElement?.textContent?.includes("3D"),
-      );
-    expect(document.body.textContent).toContain("Efeito 3D no cartão de perfil");
-    expect(switchDo3d()?.getAttribute("aria-checked")).toBe("false");
-
-    act(() => switchDo3d()!.click());
-
-    expect(switchDo3d()?.getAttribute("aria-checked")).toBe("true");
-    expect(mocks.writeCardTilt).toHaveBeenCalledWith(true);
-    expect(mocks.setProfileAppearance).not.toHaveBeenCalled();
   });
 });

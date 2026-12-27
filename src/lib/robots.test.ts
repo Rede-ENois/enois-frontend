@@ -15,7 +15,7 @@ describe("robots.txt", () => {
   it("barra as telas que pedem sessão e deixa o conteúdo público aberto", () => {
     const txt = buildRobotsTxt({ siteUrl: "https://enois.ia.br" });
 
-    for (const path of ["/feed", "/conta", "/admin", "/auth/", "/vagas/minhas"]) {
+    for (const path of ["/feed", "/conta", "/configuracoes", "/admin", "/auth/", "/vagas/minhas"]) {
       expect(txt).toContain(`Disallow: ${path}`);
     }
     // O conteúdo que vive de busca continua liberado: nada de Disallow em post, perfil, blog ou vaga.

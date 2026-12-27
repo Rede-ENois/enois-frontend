@@ -29,6 +29,7 @@ export const ROBOTS_DISALLOWED_PATHS = [
   "/silenciados",
   "/seguranca",
   "/conta",
+  "/configuracoes",
   "/denuncias",
   "/penalidades",
   "/notificacoes",

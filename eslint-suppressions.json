@@ -106,11 +106,6 @@
       "count": 10
     }
   },
-  "src/components/healthy-usage/healthy-usage-dialog.tsx": {
-    "local/no-front-markup": {
-      "count": 3
-    }
-  },
   "src/components/html-editor.tsx": {
     "local/no-front-markup": {
       "count": 1
@@ -224,11 +219,6 @@
   "src/components/notices/admin-notice.tsx": {
     "local/no-front-markup": {
       "count": 9
-    }
-  },
-  "src/components/notifications/notification-preferences-panel.tsx": {
-    "local/no-front-markup": {
-      "count": 16
     }
   },
   "src/components/post-card.tsx": {
@@ -589,11 +579,6 @@
     }
   },
   "src/routes/notificacoes.index.tsx": {
-    "local/no-front-markup": {
-      "count": 2
-    }
-  },
-  "src/routes/notificacoes.preferencias.tsx": {
     "local/no-front-markup": {
       "count": 2
     }
