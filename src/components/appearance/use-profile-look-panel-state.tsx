@@ -102,5 +102,5 @@ export function useProfileLookPanelState({
     ) : undefined,
   };
 
-  return { panel };
+  return { panel, draft };
 }

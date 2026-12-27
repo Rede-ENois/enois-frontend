@@ -9,7 +9,7 @@ import { hasSessionFlag } from "@/lib/session";
 export const ACCOUNT_NAV_HREFS: AccountNavHrefs = {
   wallet: "/carteira",
   support: "/suporte",
-  account: "/conta",
+  account: "/configuracoes/conta",
 };
 
 /** Whether the person moderates (and so can open the moderator panel). */

@@ -75,7 +75,6 @@ vi.mock("@rede-enois/design-system/domain", () => ({
 vi.mock("./change-email-dialog", () => ({ ChangeEmailDialog: () => null }));
 vi.mock("./change-password-dialog", () => ({ ChangePasswordDialog: () => null }));
 vi.mock("./delete-account-dialog", () => ({ DeleteAccountDialog: () => null }));
-vi.mock("./healthy-usage/healthy-usage-dialog", () => ({ HealthyUsageDialog: () => null }));
 vi.mock("./linked-accounts-dialog", () => ({ LinkedAccountsDialog: () => null }));
 vi.mock("@/lib/interface-context", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/interface-context")>()),
@@ -174,7 +173,7 @@ describe("menu da conta", () => {
   it("sends the account items to the Conta e segurança page (#562)", async () => {
     await montar();
 
-    expect(host.querySelector('a[href="/conta"]')).not.toBeNull();
+    expect(host.querySelector('a[href="/configuracoes/conta"]')).not.toBeNull();
   });
 
   it("com perfil profissional ativo mostra a escolha de identidade", async () => {

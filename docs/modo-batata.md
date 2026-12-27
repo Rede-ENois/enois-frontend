@@ -8,11 +8,11 @@ canto reto, fonte do sistema. Não é uma cópia de nenhum deles.
 
 ## Como liga
 
-Configurações → **Uso saudável**, no mesmo diálogo do Modo lite
-([`src/components/healthy-usage/healthy-usage-dialog.tsx`](../src/components/healthy-usage/healthy-usage-dialog.tsx)).
+Configurações → **Aparência do aplicativo** → **Preferências visuais**, ao lado do Modo lite
+([`settings-visual-preferences.tsx`](../src/components/design-system/settings-visual-preferences.tsx)).
 O interruptor **vale no clique**, sem "Salvar":
 
-1. `onBatataModeChange` dispara `toggleBatata` (`src/components/healthy-usage/healthy-usage-dialog.tsx`);
+1. o switch do BATATA dispara `toggleBatata` (`src/components/design-system/settings-visual-preferences.tsx`);
 2. `onMutate` grava o espelho no aparelho (`writeBatataMode`) e atualiza o cache de `personalization`
    de forma otimista;
 3. `LiteModeEffects` lê a preferência, reage ao evento de mudança do espelho e escreve os atributos
@@ -24,7 +24,7 @@ A preferência mora no backend (`user_preference.batata_mode`), no mesmo registr
 preferências. O espelho no `localStorage` (`connect-grow-batata-mode`) existe só para o primeiro
 paint e para quando a resposta ainda não chegou.
 
-Fechar o diálogo sem tocar no interruptor não muda nada no BATATA: ele não espera o "Salvar".
+Sair da página sem tocar no interruptor não muda nada no BATATA: ele não espera o "Salvar".
 
 ## Precedência: BATATA ⊃ Lite
 

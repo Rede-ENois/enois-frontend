@@ -132,6 +132,6 @@ export function useNotificationsPanel(
       navigateToHref(href, navigate);
       onOpened?.();
     },
-    preferencesHref: "/notificacoes/preferencias",
+    preferencesHref: "/configuracoes/notificacoes",
   };
 }

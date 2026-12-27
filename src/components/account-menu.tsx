@@ -29,7 +29,7 @@ const ACCOUNT_MENU_HREFS = {
   support: "/suporte",
   // Every account, privacy and preference item lives on this page; the menu keeps six quick
   // entries (issue #562, and the "menu inchado" report of 2026-11-02).
-  account: "/conta",
+  account: "/configuracoes/conta",
 };
 
 /** Account menu: identity switcher, wallet balance, theme and logout. */

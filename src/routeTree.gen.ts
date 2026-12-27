@@ -21,6 +21,7 @@ import { Route as ColagemRouteImport } from './routes/colagem'
 import { Route as ColecoesRouteImport } from './routes/colecoes'
 import { Route as ComunidadesRouteImport } from './routes/comunidades'
 import { Route as ConfessionarioRouteImport } from './routes/confessionario'
+import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
 import { Route as ContaRouteImport } from './routes/conta'
 import { Route as ContatoRouteImport } from './routes/contato'
 import { Route as DenunciasRouteImport } from './routes/denuncias'
@@ -83,6 +84,13 @@ import { Route as BlogUsernameRouteImport } from './routes/blog.$username'
 import { Route as CallCallIdRouteImport } from './routes/call.$callId'
 import { Route as ColecoesColecaoIdRouteImport } from './routes/colecoes.$colecaoId'
 import { Route as ComunidadesCommunityIdRouteImport } from './routes/comunidades.$communityId'
+import { Route as ConfiguracoesAparenciaRouteImport } from './routes/configuracoes.aparencia'
+import { Route as ConfiguracoesBemEstarRouteImport } from './routes/configuracoes.bem-estar'
+import { Route as ConfiguracoesContaRouteImport } from './routes/configuracoes.conta'
+import { Route as ConfiguracoesExperienciaRouteImport } from './routes/configuracoes.experiencia'
+import { Route as ConfiguracoesNotificacoesRouteImport } from './routes/configuracoes.notificacoes'
+import { Route as ConfiguracoesPerfilRouteImport } from './routes/configuracoes.perfil'
+import { Route as ConfiguracoesPrivacidadeRouteImport } from './routes/configuracoes.privacidade'
 import { Route as ContaAparenciaRouteImport } from './routes/conta_.aparencia'
 import { Route as ContaJogosRouteImport } from './routes/conta_.jogos'
 import { Route as EmpresaSlugRouteImport } from './routes/empresa.$slug'
@@ -173,6 +181,11 @@ const ComunidadesRoute = ComunidadesRouteImport.update({
 const ConfessionarioRoute = ConfessionarioRouteImport.update({
   id: '/confessionario',
   path: '/confessionario',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConfiguracoesRoute = ConfiguracoesRouteImport.update({
+  id: '/configuracoes',
+  path: '/configuracoes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContaRoute = ContaRouteImport.update({
@@ -485,6 +498,44 @@ const ComunidadesCommunityIdRoute = ComunidadesCommunityIdRouteImport.update({
   path: '/$communityId',
   getParentRoute: () => ComunidadesRoute,
 } as any)
+const ConfiguracoesAparenciaRoute = ConfiguracoesAparenciaRouteImport.update({
+  id: '/aparencia',
+  path: '/aparencia',
+  getParentRoute: () => ConfiguracoesRoute,
+} as any)
+const ConfiguracoesBemEstarRoute = ConfiguracoesBemEstarRouteImport.update({
+  id: '/bem-estar',
+  path: '/bem-estar',
+  getParentRoute: () => ConfiguracoesRoute,
+} as any)
+const ConfiguracoesContaRoute = ConfiguracoesContaRouteImport.update({
+  id: '/conta',
+  path: '/conta',
+  getParentRoute: () => ConfiguracoesRoute,
+} as any)
+const ConfiguracoesExperienciaRoute =
+  ConfiguracoesExperienciaRouteImport.update({
+    id: '/experiencia',
+    path: '/experiencia',
+    getParentRoute: () => ConfiguracoesRoute,
+  } as any)
+const ConfiguracoesNotificacoesRoute =
+  ConfiguracoesNotificacoesRouteImport.update({
+    id: '/notificacoes',
+    path: '/notificacoes',
+    getParentRoute: () => ConfiguracoesRoute,
+  } as any)
+const ConfiguracoesPerfilRoute = ConfiguracoesPerfilRouteImport.update({
+  id: '/perfil',
+  path: '/perfil',
+  getParentRoute: () => ConfiguracoesRoute,
+} as any)
+const ConfiguracoesPrivacidadeRoute =
+  ConfiguracoesPrivacidadeRouteImport.update({
+    id: '/privacidade',
+    path: '/privacidade',
+    getParentRoute: () => ConfiguracoesRoute,
+  } as any)
 const ContaAparenciaRoute = ContaAparenciaRouteImport.update({
   id: '/conta_/aparencia',
   path: '/conta/aparencia',
@@ -658,6 +709,7 @@ export interface FileRoutesByFullPath {
   '/colecoes': typeof ColecoesRouteWithChildren
   '/comunidades': typeof ComunidadesRouteWithChildren
   '/confessionario': typeof ConfessionarioRoute
+  '/configuracoes': typeof ConfiguracoesRouteWithChildren
   '/conta': typeof ContaRoute
   '/contato': typeof ContatoRoute
   '/denuncias': typeof DenunciasRoute
@@ -720,6 +772,13 @@ export interface FileRoutesByFullPath {
   '/call/$callId': typeof CallCallIdRoute
   '/colecoes/$colecaoId': typeof ColecoesColecaoIdRoute
   '/comunidades/$communityId': typeof ComunidadesCommunityIdRouteWithChildren
+  '/configuracoes/aparencia': typeof ConfiguracoesAparenciaRoute
+  '/configuracoes/bem-estar': typeof ConfiguracoesBemEstarRoute
+  '/configuracoes/conta': typeof ConfiguracoesContaRoute
+  '/configuracoes/experiencia': typeof ConfiguracoesExperienciaRoute
+  '/configuracoes/notificacoes': typeof ConfiguracoesNotificacoesRoute
+  '/configuracoes/perfil': typeof ConfiguracoesPerfilRoute
+  '/configuracoes/privacidade': typeof ConfiguracoesPrivacidadeRoute
   '/conta/aparencia': typeof ContaAparenciaRoute
   '/conta/jogos': typeof ContaJogosRoute
   '/empresa/$slug': typeof EmpresaSlugRoute
@@ -765,6 +824,7 @@ export interface FileRoutesByTo {
   '/colecoes': typeof ColecoesRouteWithChildren
   '/comunidades': typeof ComunidadesRouteWithChildren
   '/confessionario': typeof ConfessionarioRoute
+  '/configuracoes': typeof ConfiguracoesRouteWithChildren
   '/conta': typeof ContaRoute
   '/contato': typeof ContatoRoute
   '/denuncias': typeof DenunciasRoute
@@ -827,6 +887,13 @@ export interface FileRoutesByTo {
   '/call/$callId': typeof CallCallIdRoute
   '/colecoes/$colecaoId': typeof ColecoesColecaoIdRoute
   '/comunidades/$communityId': typeof ComunidadesCommunityIdRouteWithChildren
+  '/configuracoes/aparencia': typeof ConfiguracoesAparenciaRoute
+  '/configuracoes/bem-estar': typeof ConfiguracoesBemEstarRoute
+  '/configuracoes/conta': typeof ConfiguracoesContaRoute
+  '/configuracoes/experiencia': typeof ConfiguracoesExperienciaRoute
+  '/configuracoes/notificacoes': typeof ConfiguracoesNotificacoesRoute
+  '/configuracoes/perfil': typeof ConfiguracoesPerfilRoute
+  '/configuracoes/privacidade': typeof ConfiguracoesPrivacidadeRoute
   '/conta/aparencia': typeof ContaAparenciaRoute
   '/conta/jogos': typeof ContaJogosRoute
   '/empresa/$slug': typeof EmpresaSlugRoute
@@ -873,6 +940,7 @@ export interface FileRoutesById {
   '/colecoes': typeof ColecoesRouteWithChildren
   '/comunidades': typeof ComunidadesRouteWithChildren
   '/confessionario': typeof ConfessionarioRoute
+  '/configuracoes': typeof ConfiguracoesRouteWithChildren
   '/conta': typeof ContaRoute
   '/contato': typeof ContatoRoute
   '/denuncias': typeof DenunciasRoute
@@ -935,6 +1003,13 @@ export interface FileRoutesById {
   '/call/$callId': typeof CallCallIdRoute
   '/colecoes/$colecaoId': typeof ColecoesColecaoIdRoute
   '/comunidades/$communityId': typeof ComunidadesCommunityIdRouteWithChildren
+  '/configuracoes/aparencia': typeof ConfiguracoesAparenciaRoute
+  '/configuracoes/bem-estar': typeof ConfiguracoesBemEstarRoute
+  '/configuracoes/conta': typeof ConfiguracoesContaRoute
+  '/configuracoes/experiencia': typeof ConfiguracoesExperienciaRoute
+  '/configuracoes/notificacoes': typeof ConfiguracoesNotificacoesRoute
+  '/configuracoes/perfil': typeof ConfiguracoesPerfilRoute
+  '/configuracoes/privacidade': typeof ConfiguracoesPrivacidadeRoute
   '/conta_/aparencia': typeof ContaAparenciaRoute
   '/conta_/jogos': typeof ContaJogosRoute
   '/empresa/$slug': typeof EmpresaSlugRoute
@@ -982,6 +1057,7 @@ export interface FileRouteTypes {
     | '/colecoes'
     | '/comunidades'
     | '/confessionario'
+    | '/configuracoes'
     | '/conta'
     | '/contato'
     | '/denuncias'
@@ -1044,6 +1120,13 @@ export interface FileRouteTypes {
     | '/call/$callId'
     | '/colecoes/$colecaoId'
     | '/comunidades/$communityId'
+    | '/configuracoes/aparencia'
+    | '/configuracoes/bem-estar'
+    | '/configuracoes/conta'
+    | '/configuracoes/experiencia'
+    | '/configuracoes/notificacoes'
+    | '/configuracoes/perfil'
+    | '/configuracoes/privacidade'
     | '/conta/aparencia'
     | '/conta/jogos'
     | '/empresa/$slug'
@@ -1089,6 +1172,7 @@ export interface FileRouteTypes {
     | '/colecoes'
     | '/comunidades'
     | '/confessionario'
+    | '/configuracoes'
     | '/conta'
     | '/contato'
     | '/denuncias'
@@ -1151,6 +1235,13 @@ export interface FileRouteTypes {
     | '/call/$callId'
     | '/colecoes/$colecaoId'
     | '/comunidades/$communityId'
+    | '/configuracoes/aparencia'
+    | '/configuracoes/bem-estar'
+    | '/configuracoes/conta'
+    | '/configuracoes/experiencia'
+    | '/configuracoes/notificacoes'
+    | '/configuracoes/perfil'
+    | '/configuracoes/privacidade'
     | '/conta/aparencia'
     | '/conta/jogos'
     | '/empresa/$slug'
@@ -1196,6 +1287,7 @@ export interface FileRouteTypes {
     | '/colecoes'
     | '/comunidades'
     | '/confessionario'
+    | '/configuracoes'
     | '/conta'
     | '/contato'
     | '/denuncias'
@@ -1258,6 +1350,13 @@ export interface FileRouteTypes {
     | '/call/$callId'
     | '/colecoes/$colecaoId'
     | '/comunidades/$communityId'
+    | '/configuracoes/aparencia'
+    | '/configuracoes/bem-estar'
+    | '/configuracoes/conta'
+    | '/configuracoes/experiencia'
+    | '/configuracoes/notificacoes'
+    | '/configuracoes/perfil'
+    | '/configuracoes/privacidade'
     | '/conta_/aparencia'
     | '/conta_/jogos'
     | '/empresa/$slug'
@@ -1304,6 +1403,7 @@ export interface RootRouteChildren {
   ColecoesRoute: typeof ColecoesRouteWithChildren
   ComunidadesRoute: typeof ComunidadesRouteWithChildren
   ConfessionarioRoute: typeof ConfessionarioRoute
+  ConfiguracoesRoute: typeof ConfiguracoesRouteWithChildren
   ContaRoute: typeof ContaRoute
   ContatoRoute: typeof ContatoRoute
   DenunciasRoute: typeof DenunciasRoute
@@ -1466,6 +1566,13 @@ declare module '@tanstack/react-router' {
       path: '/confessionario'
       fullPath: '/confessionario'
       preLoaderRoute: typeof ConfessionarioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/configuracoes': {
+      id: '/configuracoes'
+      path: '/configuracoes'
+      fullPath: '/configuracoes'
+      preLoaderRoute: typeof ConfiguracoesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/conta': {
@@ -1902,6 +2009,55 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ComunidadesCommunityIdRouteImport
       parentRoute: typeof ComunidadesRoute
     }
+    '/configuracoes/aparencia': {
+      id: '/configuracoes/aparencia'
+      path: '/aparencia'
+      fullPath: '/configuracoes/aparencia'
+      preLoaderRoute: typeof ConfiguracoesAparenciaRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
+    '/configuracoes/bem-estar': {
+      id: '/configuracoes/bem-estar'
+      path: '/bem-estar'
+      fullPath: '/configuracoes/bem-estar'
+      preLoaderRoute: typeof ConfiguracoesBemEstarRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
+    '/configuracoes/conta': {
+      id: '/configuracoes/conta'
+      path: '/conta'
+      fullPath: '/configuracoes/conta'
+      preLoaderRoute: typeof ConfiguracoesContaRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
+    '/configuracoes/experiencia': {
+      id: '/configuracoes/experiencia'
+      path: '/experiencia'
+      fullPath: '/configuracoes/experiencia'
+      preLoaderRoute: typeof ConfiguracoesExperienciaRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
+    '/configuracoes/notificacoes': {
+      id: '/configuracoes/notificacoes'
+      path: '/notificacoes'
+      fullPath: '/configuracoes/notificacoes'
+      preLoaderRoute: typeof ConfiguracoesNotificacoesRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
+    '/configuracoes/perfil': {
+      id: '/configuracoes/perfil'
+      path: '/perfil'
+      fullPath: '/configuracoes/perfil'
+      preLoaderRoute: typeof ConfiguracoesPerfilRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
+    '/configuracoes/privacidade': {
+      id: '/configuracoes/privacidade'
+      path: '/privacidade'
+      fullPath: '/configuracoes/privacidade'
+      preLoaderRoute: typeof ConfiguracoesPrivacidadeRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
     '/conta_/aparencia': {
       id: '/conta_/aparencia'
       path: '/conta/aparencia'
@@ -2183,6 +2339,30 @@ const ComunidadesRouteWithChildren = ComunidadesRoute._addFileChildren(
   ComunidadesRouteChildren,
 )
 
+interface ConfiguracoesRouteChildren {
+  ConfiguracoesAparenciaRoute: typeof ConfiguracoesAparenciaRoute
+  ConfiguracoesBemEstarRoute: typeof ConfiguracoesBemEstarRoute
+  ConfiguracoesContaRoute: typeof ConfiguracoesContaRoute
+  ConfiguracoesExperienciaRoute: typeof ConfiguracoesExperienciaRoute
+  ConfiguracoesNotificacoesRoute: typeof ConfiguracoesNotificacoesRoute
+  ConfiguracoesPerfilRoute: typeof ConfiguracoesPerfilRoute
+  ConfiguracoesPrivacidadeRoute: typeof ConfiguracoesPrivacidadeRoute
+}
+
+const ConfiguracoesRouteChildren: ConfiguracoesRouteChildren = {
+  ConfiguracoesAparenciaRoute: ConfiguracoesAparenciaRoute,
+  ConfiguracoesBemEstarRoute: ConfiguracoesBemEstarRoute,
+  ConfiguracoesContaRoute: ConfiguracoesContaRoute,
+  ConfiguracoesExperienciaRoute: ConfiguracoesExperienciaRoute,
+  ConfiguracoesNotificacoesRoute: ConfiguracoesNotificacoesRoute,
+  ConfiguracoesPerfilRoute: ConfiguracoesPerfilRoute,
+  ConfiguracoesPrivacidadeRoute: ConfiguracoesPrivacidadeRoute,
+}
+
+const ConfiguracoesRouteWithChildren = ConfiguracoesRoute._addFileChildren(
+  ConfiguracoesRouteChildren,
+)
+
 interface GamesUsernameRouteChildren {
   GamesUsernameGameSlugRoute: typeof GamesUsernameGameSlugRoute
 }
@@ -2313,6 +2493,7 @@ const rootRouteChildren: RootRouteChildren = {
   ColecoesRoute: ColecoesRouteWithChildren,
   ComunidadesRoute: ComunidadesRouteWithChildren,
   ConfessionarioRoute: ConfessionarioRoute,
+  ConfiguracoesRoute: ConfiguracoesRouteWithChildren,
   ContaRoute: ContaRoute,
   ContatoRoute: ContatoRoute,
   DenunciasRoute: DenunciasRoute,
