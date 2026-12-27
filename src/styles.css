@@ -126,16 +126,41 @@ li img[src^="https://cdn.frankerfacez.com/"] {
 /*
  * Card de look aberto no marketplace não estica os vizinhos da linha (#572).
  *
- * A grade de "Looks prontos" do design system é um grid e, por padrão, todo item de uma linha
+ * A grade de "Looks prontos" da loja é um grid e, por padrão, todo item de uma linha
  * estica até a altura do mais alto. Ao abrir as peças de um look, o vizinho sem peças à vista
  * ganhava a mesma altura: o conteúdo dele ficava no topo com um vazio enorme embaixo.
  *
  * `align-items: start` deixa cada card com a altura do próprio conteúdo. Fica no CSS do app
  * porque a regra vem do padrão do grid, não de um defeito do componente — vale para qualquer
- * `cos-look`, com ou sem `<details>`.
+ * `loja-look`, com ou sem detalhes abertos.
  */
-.cos-shop__look-grid {
+.loja-look-grid {
   align-items: start;
+}
+
+/*
+ * Prévia ampliada do produto (diálogo de detalhes): a arte do item é maior que no cartão.
+ * As regras do design system são sem camada e venceriam as utilitárias do Tailwind, então o
+ * tamanho mora aqui, com a mesma especificidade do componente.
+ */
+.loja-preview--large .cos-art-frame {
+  width: 112px;
+  height: 112px;
+}
+.loja-preview--large .cos-art-badge {
+  width: 96px;
+  height: 96px;
+}
+.loja-preview--large .cos-art-theme {
+  width: 160px;
+  height: 160px;
+}
+.loja-preview--large .cos-art-name {
+  font-size: 40px;
+}
+.loja-preview--large .cos-art-effect svg {
+  width: 64px;
+  height: 64px;
 }
 
 /*

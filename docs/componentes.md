@@ -10,46 +10,95 @@ modificar a escolha. O status de texto e ícone do perfil continua separado.
 ## `CosmeticShop` (`src/components/wallet/cosmetic-shop.tsx`)
 
 The cosmetics shop in the `Loja` tab of `/carteira`, together with the community marketplace.
-It is drawn by `CosmeticCatalog` (`src/components/wallet/cosmetic-catalog.tsx`), a copy of the
-design system shop with one addition: the `Todas as coleções` tab. The published design system
-only filters one collection per tab, so a seasonal tab used to hide the rest of the catalog —
-**when the package ships that tab, `CosmeticCatalog` goes away and the wrapper points back at
-`CosmeticShop` from the design system.**
+It is a container: the view lives in `src/components/design-system/store-catalog-views.tsx`
+(`CosmeticCatalog`), re-exported by `src/components/wallet/cosmetic-catalog.tsx`.
 
-- Reads `GET /loja` and `GET /loja/colecoes` (Zod-validated in `src/lib/api/loja.ts`); prices are
-  formatted with `formatFaisca`, and each look shows the price of the pieces still missing
-  (`lookPriceMf` in `src/lib/cosmetics.ts`: 75% of their sum, rounded to whole faíscas, the
-  backend arithmetic)
-- Opens on `Todas as coleções`: every item of every collection, including out-of-season ones
-  (listed, tagged `Fora de temporada`, not sellable). The collection chips stay one click away,
-  in-season first, then the classics, then the out-of-season collections
+- Reads `GET /loja`, `GET /loja/colecoes` (Zod-validated in `src/lib/api/loja.ts`) and the wallet
+  balance (`walletQueries.wallet()`, for the purchase confirmation). Prices are formatted with
+  `formatFaisca`; each look carries the price of the pieces still missing (`lookPriceMf` in
+  `src/lib/cosmetics.ts`: 75% of their sum, rounded to whole faíscas, the backend arithmetic)
+- The store is organized in sections: **Destaques** (wallet summary, featured looks, items and
+  collections, profile try-on card), **Looks prontos**, **Coleções**, **Todas as customizações**
+  and **Novidades**. Only what is on sale today (plus what the person owns) is listed; an
+  out-of-season collection does not appear in the filters
+- **Todas as customizações** has search by name, description and collection name, collection and
+  category selects with real counts, sorting (name, price, newest release), combined filters,
+  active-filter count and "Limpar filtros". Pagination is 24 items (12 looks) per page with
+  "Mostrar mais". Selecting a collection shows its album and progress (`albumPage`,
+  `completedCollections` from the design system)
+- Product cards show the design system `CosmeticItemArt` preview, category, name, short
+  description, price (or "Prêmio de evento"), collection, ownership/equipment state and the main
+  action (Comprar / Equipar / Tirar / indisponível). Buying asks for confirmation in
+  `PurchaseConfirmation` (product, price, balance and balance after the purchase; insufficient
+  balance disables the confirmation). Clicking the item opens the product details with a larger
+  preview, live profile preview and try-on
+- Ready looks group their pieces by kind in the details dialog (`lookGroups`), show which pieces
+  the person already owns, let them buy/equip a single piece, and only show the economy
+  (`lookCostSummary`) when every piece has a real price. A look that is already theirs wears or
+  takes off with one click; a look with missing pieces only tries on and never buys on the stage
+  click
 - Buy, buy look, equip and unequip invalidate `loja`, `carteira`, `profile`, `me` and `feed`;
   every API error code has its own pt-BR toast (`texts.cosmetics.errors`)
-- The `saci` and `halloween` collections show the Saci × Halloween duel (`SaciDuelPanel`)
-- The album of a collection only exists inside the collection tab (the catalog-wide tab has no
-  album)
+- The `saci` and `halloween` collections show the Saci × Halloween duel (`SaciDuelPanel`) through
+  `renderCollectionExtra` when the collection is selected
 
-## `FrameShop` (`src/components/wallet/frame-shop.tsx`)
-
-The owned frames in the `Minhas molduras` tab of `/carteira` (`onlyOwned`). It lists only the
-`FRAME` items of the catalog.
-
-**Props:** `{ onlyOwned?: boolean }`
-
-- Search, filters, `oldest`/`newest` order (`GET /loja?order=`), pagination of 12 and the frame
-  preview come from the design system `FrameShop`
+`src/lib/store-catalog.ts` holds the pure rules used by the view: `onSale`, `itemStatus`,
+`filterItems`, `sortItems`, `countItemsByKind`, `collectionOptions`, `lookGroups` and
+`lookCostSummary`.
 
 ## `CosmeticCatalog` (`src/components/wallet/cosmetic-catalog.tsx`)
 
-The seasonal cosmetics shop (`/carteira`), mounted by `CosmeticShop`. Besides the design system
-`CosmeticShopProps` it takes:
+Re-exports `CosmeticCatalog` from `store-catalog-views.tsx` so the container and the tests keep
+the same import path. Besides the design system `CosmeticShopProps` it takes:
 
-- `bannerHtml?: CapaEmHtml` — the shopper's HTML profile cover. The preview card shows it through
-  the design system `ProfileCard` `bannerSlot`, with the same `BannerHtmlFrame` the profile route
+- `bannerHtml?: CapaEmHtml` — the shopper's HTML profile cover, shown in the preview card through
+  the design system `ProfileCard` `bannerSlot` with the same `BannerHtmlFrame` the profile route
   uses, so the shop never previews a cover different from the real profile (#695). Without it the
-  card falls back to the uploaded photo or the theme gradient.
+  card falls back to the uploaded photo or the theme gradient
+- `balanceMf?: number | null` — the real wallet balance for the purchase confirmation
 
-`bannerHtmlSlot(profile)` in `src/lib/cosmetics.ts` builds that value.
+`items` and `collections` carry `priceMf`/`releaseOrder`/`look.priceMf` (types in
+`src/types/components/wallet/loja-catalog-*.ts`). `bannerHtmlSlot(profile)` in
+`src/lib/cosmetics.ts` builds the cover value.
+
+## `OwnedItems` (`src/components/wallet/owned-items.tsx`)
+
+The "Meus itens" tab of `/carteira` and the "Itens" tab of the appearance dialog. The container
+loads the catalog and wires equip/unequip to `OwnedItemsView`
+(`src/components/design-system/owned-items-view.tsx`).
+
+- Shows equipped items first ("Ativos no perfil"), then the rest ("Disponíveis para equipar")
+  grouped by kind, with a category filter whose buttons only appear for kinds the person owns
+- Each card shows the real item preview, state badge and Equipar/Tirar; empty, loading and error
+  states are explicit, and the empty state links to the store
+
+## Wallet views (`src/components/design-system/carteira-views.tsx`)
+
+- `CarteiraSaldoCard` shows the balance, transfer button and a summary of the real statement
+  (`walletSummary` in `src/lib/wallet-summary.ts`): credits, debits, rewards and purchases
+  (with purchase count)
+- `CarteiraExtrato` lists the statement and filters it by Todas / Entradas / Saídas /
+  Recompensas / Compras (`filterWalletEntries`); contesting a `TRANSFER_OUT` stays available
+- `CarteiraPagamentoDialog` and `CarteiraContestacaoDialog` keep the transfer and contest flows
+
+## Marketplace (`src/components/marketplace/marketplace-section.tsx`)
+
+The community marketplace at the bottom of the `Loja` tab. The container re-exports the view in
+`src/components/design-system/marketplace-views.tsx`, which reads `GET /marketplace/catalog`
+(debounced search, kind categories), purchases/sales, and uses the same escrow/confirm/refund
+mutations as before.
+
+- Header with title, description, "Vender conteúdo" and "Publicar tema"; search, category chips
+  (only the kinds the backend accepts) and the result count
+- Cards show a real preview: a `THEME` listing renders the package palette from the gallery
+  (`useListingTheme` + `paletteOf`); other kinds show an honest content cover (`marketplace-content-cover`)
+  stating that there is no public visual preview. Title, seller (link to the profile), description
+  (3-line clamp, full text in the details), price and actions stay on the card
+- Details dialog shows the full description, preview, included content, escrow/refund
+  conditions, licensing, seller, price and the buy/use-mine action. Buying from the details closes
+  the dialog and opens the "Compra confirmada" dialog; errors show the backend reason
+- "Minhas compras" groups purchases by kind, with confirm/refund, open content and apply theme;
+  "Minhas vendas" shows sales; the own theme offers "Usar meu tema" instead of buying
 
 ## `ProfilePeek` (`src/components/profile/profile-peek.tsx`)
 
