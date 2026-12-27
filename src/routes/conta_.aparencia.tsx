@@ -1,22 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router";
-
-import { texts } from "@/texts";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { requireAuth } from "@/lib/require-auth";
 
-import { AppContainer } from "@/components/app-container";
-import { AccountAppearancePage } from "@/components/design-system/account-appearance-page";
-
+/**
+ * A página única de "Aparência e personalização" foi dividida em páginas por categoria na
+ * central. O endereço antigo leva para "Aparência do aplicativo" para não quebrar links.
+ */
 export const Route = createFileRoute("/conta_/aparencia")({
-  beforeLoad: requireAuth,
-  head: () => ({ meta: [{ title: texts.account.appearance.seoTitle }] }),
-  component: AccountAppearanceRoute,
+  beforeLoad: () => {
+    requireAuth();
+    throw redirect({ to: "/configuracoes/aparencia", replace: true });
+  },
 });
-
-function AccountAppearanceRoute() {
-  return (
-    <AppContainer>
-      <AccountAppearancePage />
-    </AppContainer>
-  );
-}

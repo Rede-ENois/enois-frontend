@@ -75,7 +75,6 @@ vi.mock("@rede-enois/design-system/domain", () => ({
 vi.mock("./change-email-dialog", () => ({ ChangeEmailDialog: () => null }));
 vi.mock("./change-password-dialog", () => ({ ChangePasswordDialog: () => null }));
 vi.mock("./delete-account-dialog", () => ({ DeleteAccountDialog: () => null }));
-vi.mock("./healthy-usage/healthy-usage-dialog", () => ({ HealthyUsageDialog: () => null }));
 vi.mock("./linked-accounts-dialog", () => ({ LinkedAccountsDialog: () => null }));
 vi.mock("@/lib/interface-context", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/interface-context")>()),
@@ -163,18 +162,18 @@ describe("menu da conta", () => {
     expect(host.querySelector('a[href="/moderador"]')).not.toBeNull();
   });
 
-  it("shows the wallet balance once the menu opens", async () => {
+  it("does not show or fetch the spark balance in the menu", async () => {
     await montar();
-    expect(mocks.wallet).not.toHaveBeenCalled();
-
     await abrir();
-    expect(host.querySelector("[data-wallet]")?.textContent).toBe("1 faísca 240 fagulhas");
+
+    expect(mocks.wallet).not.toHaveBeenCalled();
+    expect(host.querySelector("[data-wallet]")?.textContent).toBe("");
   });
 
-  it("sends the account items to the Conta e segurança page (#562)", async () => {
+  it("sends the Configurações item to the settings overview", async () => {
     await montar();
 
-    expect(host.querySelector('a[href="/conta"]')).not.toBeNull();
+    expect(host.querySelector('a[href="/configuracoes"]')).not.toBeNull();
   });
 
   it("com perfil profissional ativo mostra a escolha de identidade", async () => {

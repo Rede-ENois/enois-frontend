@@ -124,6 +124,7 @@ describe("head raiz — noindex nas telas fechadas", () => {
 
     expect(robotsOf("/feed")).toBe("noindex, nofollow");
     expect(robotsOf("/conta")).toBe("noindex, nofollow");
+    expect(robotsOf("/configuracoes/aparencia")).toBe("noindex, nofollow");
     expect(robotsOf("/auth/callback")).toBe("noindex, nofollow");
     expect(robotsOf("/post/post_1")).toBeUndefined();
     expect(robotsOf("/perfil/ada")).toBeUndefined();

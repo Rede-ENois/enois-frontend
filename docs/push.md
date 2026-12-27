@@ -4,7 +4,7 @@ Notificações push no navegador, sem app nativo.
 
 ## Fluxo
 
-1. O usuário liga o push em **Configurações → Uso saudável**, na aba "Notificações e avisos"
+1. O usuário liga o push em **Configurações → Notificações**, em "Avisos neste aparelho"
    ([`use-push-state.ts`](../src/components/notifications/use-push-state.ts); o interruptor pede
    permissão do navegador e registra o service worker).
 2. O front envia a assinatura push ao backend, que guarda a inscrição por dispositivo.
@@ -28,18 +28,20 @@ Notificações push no navegador, sem app nativo.
 
 ## Estados
 
-- Permissão negada no navegador → o toggle mostra como reativar nas configurações do site.
+- Permissão negada no navegador → o toggle mostra como reativar nas configurações do site; a opção
+  não aparece como ativa quando a permissão está negada.
 - O interruptor de avisos deste aparelho e as categorias (social, mensagens, grupos, vagas,
-  sistema) e o resumo semanal vivem juntos dentro do **Uso saudável** e em
-  `/notificacoes/preferencias` (mesmo componente;
-  [`notification-preferences-panel.tsx`](../src/components/notifications/notification-preferences-panel.tsx)).
-  O menu da conta não repete mais esses itens.
+  sistema) e o resumo semanal vivem juntos em **Configurações → Notificações**
+  (`/configuracoes/notificacoes`), compartilhando `useNotificationPreferences` em
+  [`notification-preferences-panel.tsx`](../src/components/notifications/notification-preferences-panel.tsx)
+  e [`notifications-views.tsx`](../src/components/design-system/notifications-views.tsx).
+  O menu da conta não repete mais esses itens. `/notificacoes/preferencias` redireciona para lá.
 - Inscrição expirada (410 do navegador) → o backend descarta e o push para de sair até religar.
 - Sem chave VAPID configurada no ambiente → o toggle não aparece (o recurso fica desligado).
 
 ## Testes
 
 A inscrição e o envio são testados no backend; no front, o fluxo visível é o interruptor dentro do
-Uso saudável e a notificação do sistema operacional (testável em qualquer navegador com service
+a página de Notificações e a notificação do sistema operacional (testável em qualquer navegador com service
 worker). Os estados do interruptor têm teste em
 [`notification-preferences-panel.test.tsx`](../src/components/notifications/notification-preferences-panel.test.tsx).

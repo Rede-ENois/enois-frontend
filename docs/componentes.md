@@ -100,6 +100,55 @@ mutations as before.
 - "Minhas compras" groups purchases by kind, with confirm/refund, open content and apply theme;
   "Minhas vendas" shows sales; the own theme offers "Usar meu tema" instead of buying
 
+## Central de configurações (`src/components/design-system/settings-shell.tsx` e `settings-*.tsx`)
+
+`/configuracoes` (routes `configuracoes.tsx` + `configuracoes.*.tsx`) é uma central modular: a
+rota-mãe desenha `SettingsLayout` (sidebar sticky com `aria-current` no desktop; no celular cada
+página tem cabeçalho compacto e o link de voltar para a visão geral) e a `SettingsOverviewPage`
+lista as sete categorias. Acima da grade, a visão geral traz o card **Apoie o Énóis** (ícone,
+título, texto e o botão "Quero apoiar"), que leva à página `/apoiar` com o Pix e a carta do
+projeto — único ponto de entrada do apoio dentro das configurações. As páginas são importadas só
+pela própria rota (cada uma vira chunk próprio), então a galeria de temas não carrega quando a
+pessoa está em outra categoria.
+
+- **`SettingsAppearancePage`** (`/configuracoes/aparencia`) — "Aparência do aplicativo": reusa
+  `AppearancePanel` + `AppearanceResetButton` do design system e acrescenta
+  `VisualPreferencesSection` (Modo lite, Modo BATATA, manter animações, efeito 3D do cartão).
+  BATATA aplica e grava no clique com rollback otimista; as demais gravam no "Salvar" (PUT parcial
+  `{ liteMode }` + espelhos locais de lite/movimento/3D). Sair da página limpa a prévia de tema.
+- **`SettingsProfilePage`** (`/configuracoes/perfil`) — "Personalização do perfil": mostra a
+  prévia ao vivo do perfil público (social e profissional) com `ProfileThemeScope` + `ProfileCard
+compact` usando o rascunho devolvido por `useProfileLookPanelState`, seguida de
+  `ProfileLookPanel` (temas, ajustes finos, Identidade, Itens). O aviso no topo separa o que é
+  público do tema do app, que fica em Aparência do aplicativo.
+- **`SettingsExperiencePage`** (`/configuracoes/experiencia`) — "Experiência": "O que quero ver"
+  (assuntos preferidos), "Assuntos que não gosto" (evitados, exclusivos entre si) e "O que não
+  quero ver" (módulos desativados); o "Salvar" envia apenas esses três campos. As duas listas de
+  assuntos usam `TopicMultiSelect` (`topic-multi-select.tsx`): só os escolhidos aparecem como
+  chips com botão de remover; o "+" (ou "Adicionar assuntos" quando vazio) abre um `Popover` do
+  design system com busca sem acento, seleção múltipla por `aria-pressed`, navegação por setas,
+  ESC e clique fora, rolagem interna e largura limitada à viewport. Cada seção recebe a própria
+  lista e o próprio toggle.
+- **`SettingsWellbeingPage`** (`/configuracoes/bem-estar`) — "Bem-estar": lembrete de pausa local
+  (1–240 min, gravado em `localStorage` via `writeHealthyUsage`) e lembrete de descanso da
+  madrugada; o "Salvar" grava só `nightRestReminder` no servidor e só então grava a pausa local.
+- **`SettingsNotificationsPage`** (`/configuracoes/notificacoes`) — "Notificações": "Avisos neste
+  aparelho" (`DevicePushControl`; permissão negada nunca aparece como ativa) e "Preferências de
+  avisos" (`NotificationPreferencesFields`) compartilhando `useNotificationPreferences`
+  (`src/components/notifications/use-notification-preferences.ts`). O painel antigo
+  `NotificationPreferencesPanel` continua exportado para usos isolados, agora só como reexport de
+  `notifications-views.tsx`.
+- **`SettingsPrivacyPage`** (`/configuracoes/privacidade`) — "Privacidade": revelar mídia sensível
+  (preferência local) e links para `/bloqueados`, `/silenciados` e `/denuncias`.
+- **`SettingsAccountPage`** (`/configuracoes/conta`) — "Conta": e-mail, senha, contas vinculadas,
+  jogos vinculados, segurança, penalidades, supervisão parental e exclusão, com os mesmos diálogos
+  do app. O convite de apoio não fica mais aqui: mora na visão geral (`SettingsOverviewPage`).
+
+Endereços antigos (`/conta`, `/conta/aparencia`, `/notificacoes/preferencias`) são rotas de
+redirecionamento. `texts.settings` guarda os títulos, descrições e estados novos; microcopy de
+módulos/experiência/visual vem de `useMessages().healthyUsageDialog`, e a de conta/privacidade de
+`useMessages().accountSettings` / `accountAppearance`.
+
 ## `ProfilePeek` (`src/components/profile/profile-peek.tsx`)
 
 The avatar or name of a person in a list opens a popover with the design system
@@ -172,10 +221,10 @@ O limite da navegação é 1024px (`lg`): abaixo, hambúrguer/drawer; a partir, 
 ## Menu da conta e identidade ativa (`src/components/account-menu.tsx`)
 
 Avatar menu in the header, drawn by the DS `AccountMenu`. It is kept to six entries: profile, wallet
-(with the balance), account and security (`/conta`), support, the moderator panel (only for
-moderators and admins, from `moderationApi.me()`) and logout, plus the light/dark `ThemeSwitch`.
-Preferences (healthy usage, notification preferences, muted users, parental supervision, support us)
-moved to `/conta`. Besides the account shortcuts, ele escolhe qual identidade o `/feed` usa: **social** ou **profissional**. A escolha fica
+(without the balance label), settings (`/configuracoes`, the overview), support, the moderator
+panel (only for moderators and admins, from `moderationApi.me()`) and logout, plus the light/dark
+`ThemeSwitch`. Preferences (appearance, profile customization, experience, wellbeing,
+notifications, privacy, account) live in the settings center at `/configuracoes`. Besides the account shortcuts, ele escolhe qual identidade o `/feed` usa: **social** ou **profissional**. A escolha fica
 gravada no aparelho; fora do feed, o efeito visível é o toast de confirmação.
 
 **Regras da troca:**

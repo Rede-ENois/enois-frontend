@@ -208,7 +208,7 @@ describe("menu principal", () => {
       text.lastIndexOf(texts.navigation.items.explore),
     );
     expect(nav.querySelector('a[href="/carteira"]')).not.toBeNull();
-    expect(nav.querySelector('a[href="/conta"]')).not.toBeNull();
+    expect(nav.querySelector('a[href="/configuracoes/conta"]')).not.toBeNull();
     expect(nav.querySelector('a[href="/suporte"]')).not.toBeNull();
     expect(nav.querySelector('a[href="/moderador"]')).toBeNull();
   });

@@ -33,6 +33,7 @@ const PROTECTED_ROUTES = [
   "/silenciados",
   "/seguranca",
   "/conta",
+  "/configuracoes",
   // Denúncias, penalidades e supervisão parental abrem do hub de conta/admin: sem sessão vão
   // para o login em vez de mostrar a tela de quem está logado.
   "/denuncias",

@@ -106,6 +106,7 @@ import { AdminProfilePanel } from "@/components/admin/admin-profile-panel";
 import { AppContainer } from "@/components/app-container";
 import { BannerHtmlFrame } from "@/components/banner-html-frame";
 import { BlockUserDialog } from "@/components/block-user-dialog";
+import { ProfileActionsRow } from "@/components/design-system/profile-card-actions";
 import { EditProfileDialog } from "@/components/edit-profile-dialog";
 import { SaciSpot } from "@/components/events/saci-spot";
 import { MuteUserDialog } from "@/components/mute-user-dialog";
@@ -562,7 +563,7 @@ function Profile() {
     setCropPurpose(null);
   }, [cropImageSrc]);
 
-  // Quem visita vê o visual que o DONO escolheu (a edição mora na página única /conta/aparencia).
+  // Quem visita vê o visual que o DONO escolheu (a edição mora em /configuracoes/perfil).
   const socialLook = resolveProfileLook({
     isOwnProfile,
     preview: null,
@@ -574,6 +575,84 @@ function Profile() {
   // No próprio perfil o bloco nem aparece — o backend recusa punir a si mesmo.
   const isPlatformAdmin = useIsPlatformAdmin();
   const showAdminPanel = isPlatformAdmin && !isOwnProfile;
+
+  // No próprio perfil, edição e modo recrutador ficam logo abaixo do @username.
+  const ownProfileActions = (
+    <>
+      <ProfileEditMenu
+        onEditInfo={() => setEditOpen(true)}
+        onEditPhoto={() => avatarRef.current?.click()}
+        onEditCover={() => setBannerOpen(true)}
+        onEditStatus={() => setStatusOpen(true)}
+        onEditResume={() => setResumeOpen(true)}
+        onEditBioHtml={() => setBioOpen(true)}
+        onEditAppearance={() => void navigate({ to: "/configuracoes/aparencia" })}
+        onEditLook={() => void navigate({ to: "/configuracoes/perfil" })}
+        appearanceHref="/configuracoes/aparencia"
+        lookHref="/configuracoes/perfil"
+        portfolio={myPortfolio.isSuccess ? { href: "/portfolio/editar" } : null}
+        photoBusy={avatarUpload.status === "uploading"}
+        coverBusy={bannerUpload.status === "uploading"}
+        professional={
+          professional.applicant
+            ? {
+                href: `/profissional/${encodeURIComponent(professional.applicant.username)}`,
+                setup: false,
+              }
+            : professional.professionalSetupHref
+              ? { href: professional.professionalSetupHref, setup: true }
+              : null
+        }
+      />
+      <EditProfileDialog profile={user} open={editOpen} onOpenChange={setEditOpen} />
+      {/* Modo recrutador ligado: o painel do banco de talentos fica a um clique. */}
+      {me?.isRecruiter && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => void navigate({ to: "/recrutador/bancos" })}
+        >
+          {texts.talentBanks.openPanel}
+        </Button>
+      )}
+      {/* Declaração visível no próprio perfil: ligada, a central e o banco abrem. */}
+      <RecruiterModeSwitch />
+      <ProfileResumeDialog
+        open={resumeOpen}
+        onOpenChange={setResumeOpen}
+        resumeUrl={myProfile?.resumeUrl}
+        resumeName={myProfile?.resumeName}
+        onSaved={() => {
+          queryClient.invalidateQueries({ queryKey: ["me"] });
+        }}
+      />
+      <ProfileBioDialog
+        open={bioOpen}
+        onOpenChange={setBioOpen}
+        initialHtml={user.bioHtml ?? null}
+        onSaved={() => {
+          queryClient.invalidateQueries({ queryKey: ["me"] });
+          queryClient.invalidateQueries({ queryKey: ["profile", user.username] });
+          queryClient.invalidateQueries({
+            queryKey: profileQueries.byId(user.id).queryKey,
+          });
+          queryClient.invalidateQueries({ queryKey: ["auth-me"] });
+        }}
+      />
+
+      {/* Sem identidade verificada a reputação é multiplicada por zero: o caminho para
+                      resolver (confirmar e-mail ou ligar o 2FA) fica aqui, no próprio perfil. */}
+      {authMe && !authMe.identityVerified && (
+        <Link to="/seguranca">
+          <Button size="sm" className="rounded-full gap-1.5">
+            <ShieldCheck className="h-4 w-4" />
+
+            <>{texts.auth.twoFactor.verifyIdentity}</>
+          </Button>
+        </Link>
+      )}
+    </>
+  );
 
   return (
     <AppContainer>
@@ -654,6 +733,8 @@ function Profile() {
             }
             bio={
               <div className="space-y-3">
+                {isOwnProfile && <ProfileActionsRow>{ownProfileActions}</ProfileActionsRow>}
+
                 {/* Selo "Humanidade Comprovada": so quando o backend confirma a verificacao. */}
                 {user.humanityVerified && <HumanitySeal variant="full" />}
 
@@ -718,83 +799,8 @@ function Profile() {
               </div>
             }
             actions={
-              <div className="flex flex-wrap gap-2">
-                {isOwnProfile ? (
-                  <>
-                    <ProfileEditMenu
-                      onEditInfo={() => setEditOpen(true)}
-                      onEditPhoto={() => avatarRef.current?.click()}
-                      onEditCover={() => setBannerOpen(true)}
-                      onEditStatus={() => setStatusOpen(true)}
-                      onEditResume={() => setResumeOpen(true)}
-                      onEditBioHtml={() => setBioOpen(true)}
-                      onEditAppearance={() => void navigate({ to: "/conta/aparencia" })}
-                      onEditLook={() => void navigate({ to: "/conta/aparencia" })}
-                      appearanceHref="/conta/aparencia"
-                      lookHref="/conta/aparencia"
-                      portfolio={myPortfolio.isSuccess ? { href: "/portfolio/editar" } : null}
-                      photoBusy={avatarUpload.status === "uploading"}
-                      coverBusy={bannerUpload.status === "uploading"}
-                      professional={
-                        professional.applicant
-                          ? {
-                              href: `/profissional/${encodeURIComponent(professional.applicant.username)}`,
-                              setup: false,
-                            }
-                          : professional.professionalSetupHref
-                            ? { href: professional.professionalSetupHref, setup: true }
-                            : null
-                      }
-                    />
-                    <EditProfileDialog profile={user} open={editOpen} onOpenChange={setEditOpen} />
-                    {/* Modo recrutador ligado: o painel do banco de talentos fica a um clique. */}
-                    {me?.isRecruiter && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => void navigate({ to: "/recrutador/bancos" })}
-                      >
-                        {texts.talentBanks.openPanel}
-                      </Button>
-                    )}
-                    {/* Declaração visível no próprio perfil: ligada, a central e o banco abrem. */}
-                    <RecruiterModeSwitch />
-                    <ProfileResumeDialog
-                      open={resumeOpen}
-                      onOpenChange={setResumeOpen}
-                      resumeUrl={myProfile?.resumeUrl}
-                      resumeName={myProfile?.resumeName}
-                      onSaved={() => {
-                        queryClient.invalidateQueries({ queryKey: ["me"] });
-                      }}
-                    />
-                    <ProfileBioDialog
-                      open={bioOpen}
-                      onOpenChange={setBioOpen}
-                      initialHtml={user.bioHtml ?? null}
-                      onSaved={() => {
-                        queryClient.invalidateQueries({ queryKey: ["me"] });
-                        queryClient.invalidateQueries({ queryKey: ["profile", user.username] });
-                        queryClient.invalidateQueries({
-                          queryKey: profileQueries.byId(user.id).queryKey,
-                        });
-                        queryClient.invalidateQueries({ queryKey: ["auth-me"] });
-                      }}
-                    />
-
-                    {/* Sem identidade verificada a reputação é multiplicada por zero: o caminho para
-                      resolver (confirmar e-mail ou ligar o 2FA) fica aqui, no próprio perfil. */}
-                    {authMe && !authMe.identityVerified && (
-                      <Link to="/seguranca">
-                        <Button size="sm" className="rounded-full gap-1.5">
-                          <ShieldCheck className="h-4 w-4" />
-
-                          <>{texts.auth.twoFactor.verifyIdentity}</>
-                        </Button>
-                      </Link>
-                    )}
-                  </>
-                ) : (
+              !isOwnProfile ? (
+                <ProfileActionsRow>
                   <>
                     <Button
                       variant="outline"
@@ -904,24 +910,24 @@ function Profile() {
                       onOpenChange={setReportOpen}
                     />
                   </>
-                )}
 
-                {blocked && (
-                  <p className="flex w-full items-center gap-2 rounded-lg bg-muted px-3 py-2 text-xs font-normal text-text-subtle">
-                    <ShieldOff className="h-4 w-4 shrink-0" />
+                  {blocked && (
+                    <p className="flex w-full items-center gap-2 rounded-lg bg-muted px-3 py-2 text-xs font-normal text-text-subtle">
+                      <ShieldOff className="h-4 w-4 shrink-0" />
 
-                    <>{texts.profile.blockedBadge}</>
-                  </p>
-                )}
+                      <>{texts.profile.blockedBadge}</>
+                    </p>
+                  )}
 
-                {muted && !blocked && (
-                  <p className="flex w-full items-center gap-2 rounded-lg bg-muted px-3 py-2 text-xs font-normal text-text-subtle">
-                    <BellOff className="h-4 w-4 shrink-0" />
+                  {muted && !blocked && (
+                    <p className="flex w-full items-center gap-2 rounded-lg bg-muted px-3 py-2 text-xs font-normal text-text-subtle">
+                      <BellOff className="h-4 w-4 shrink-0" />
 
-                    <>{texts.profile.mutedBadge}</>
-                  </p>
-                )}
-              </div>
+                      <>{texts.profile.mutedBadge}</>
+                    </p>
+                  )}
+                </ProfileActionsRow>
+              ) : undefined
             }
           >
             <dl className="mt-5 grid grid-cols-2 overflow-hidden rounded-2xl border border-border-soft bg-surface-1/70 sm:grid-cols-4">

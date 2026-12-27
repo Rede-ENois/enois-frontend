@@ -18,6 +18,7 @@ const common = {
   close: "Fechar",
   remove: "Remover",
   edit: "Editar",
+  tryAgain: "Tentar de novo",
 } as const;
 
 export const texts = {
@@ -266,18 +267,26 @@ export const texts = {
   featureSearch: {
     menuSubtitle: "No menu",
     wallet: { label: "Carteira", description: "Faíscas, extrato e loja" },
+    settings: {
+      label: "Configurações",
+      description: "Aparência, perfil, experiência, bem-estar, avisos, privacidade e conta",
+    },
     account: {
       label: "Conta e segurança",
-      description: "E-mail, senha, privacidade e preferências",
+      description: "E-mail, senha, vínculos, segurança e encerramento da conta",
     },
     support: { label: "Ajuda e suporte", description: "Fale com a equipe" },
     appearance: {
-      label: "Aparência e personalização",
-      description: "Tema, vitrine, pausa, avisos e privacidade num lugar só",
+      label: "Aparência do aplicativo",
+      description: "Tema, cores e preferências visuais que só você vê",
+    },
+    profile: {
+      label: "Personalização do perfil",
+      description: "Vitrine pública: temas, identidade e itens",
     },
     notificationPreferences: {
-      label: "Preferências de aviso",
-      description: "Resumo semanal e categorias de push",
+      label: "Notificações",
+      description: "Avisos neste aparelho e preferências de avisos",
     },
   },
   explore: {
@@ -1385,6 +1394,180 @@ export const texts = {
     },
     deleteAccount: {
       error: "Não foi possível excluir a conta. Confira a senha.",
+    },
+  },
+
+  /** Central de configurações (`/configuracoes`): uma categoria por página, com navegação própria. */
+  settings: {
+    seoTitle: "Configurações · Énóis",
+    title: "Configurações",
+    description:
+      "Aparência, perfil, experiência, bem-estar, notificações, privacidade e conta num só lugar.",
+    navLabel: "Seções das configurações",
+    back: "Configurações",
+    nav: {
+      overview: "Visão geral",
+      appearance: "Aparência",
+      profile: "Perfil",
+      experience: "Experiência",
+      wellbeing: "Bem-estar",
+      notifications: "Notificações",
+      privacy: "Privacidade",
+      account: "Conta",
+    },
+    overview: {
+      sectionsLabel: "Categorias das configurações",
+      intro:
+        "Escolha uma categoria para abrir a página dela. Cada seção cuida de um assunto e tem navegação própria.",
+      support: {
+        title: "Apoie o Énóis",
+        description:
+          "Uma rede independente também precisa de pessoas que acreditam nela. Sua contribuição ajuda a manter o Énóis funcionando, evoluindo e construindo novas possibilidades para toda a comunidade.",
+        cta: "Quero apoiar",
+      },
+    },
+    categories: {
+      appearance: {
+        title: "Aparência do aplicativo",
+        description: "Tema, cores e preferências visuais que só você vê.",
+        items: "Tema do aplicativo · Cores e personalização · Preferências visuais",
+      },
+      profile: {
+        title: "Personalização do perfil",
+        description: "Como outras pessoas veem a sua vitrine: temas, identidade e itens.",
+        items: "Perfil social · Perfil profissional · Identidade · Itens",
+      },
+      experience: {
+        title: "Experiência",
+        description: "O que você quer ver, assuntos que prefere evitar e áreas que não quer ver.",
+        items: "O que quero ver · Assuntos que não gosto · O que não quero ver",
+      },
+      wellbeing: {
+        title: "Bem-estar",
+        description: "Lembretes de pausa e de descanso para usar o Énóis com equilíbrio.",
+        items: "Lembrete de pausa · Lembrete de descanso",
+      },
+      notifications: {
+        title: "Notificações",
+        description: "Avisos neste aparelho e preferências de avisos da conta.",
+        items: "Avisos neste aparelho · Preferências de avisos",
+      },
+      privacy: {
+        title: "Privacidade",
+        description: "Mídia sensível, pessoas bloqueadas ou silenciadas e suas denúncias.",
+        items: "Exibição · Bloqueios · Silenciados · Denúncias",
+      },
+      account: {
+        title: "Conta",
+        description: "E-mail, senha, segurança, vínculos, suporte e encerramento da conta.",
+        items: "Acesso · Segurança · Vínculos · Encerrar conta",
+      },
+    },
+    appearance: {
+      seoTitle: "Aparência do aplicativo · Configurações · Énóis",
+      title: "Aparência do aplicativo",
+      description:
+        "Personalize como você visualiza o Énóis. Estas escolhas valem para você e este aparelho — não mudam o que outras pessoas veem no seu perfil.",
+      themeTitle: "Tema e cores do aplicativo",
+      themeHint:
+        "Coleções, modo claro ou escuro, paletas, cor de destaque, fundos, prévia e arquivo do tema. As mudanças valem na hora.",
+      visualTitle: "Preferências visuais",
+      visualHint:
+        "Desempenho, movimento e efeitos deste aparelho. Não mudam o tema nem o perfil público.",
+      performanceTitle: "Desempenho e dados",
+      motionTitle: "Movimento e efeitos",
+      saved: "Preferências visuais salvas.",
+      saveError: "Não foi possível salvar as preferências visuais. Tente novamente.",
+      loadError: "Não foi possível carregar as preferências visuais.",
+      profileTitle: "Personalização do perfil",
+      profileHint:
+        "O tema e a identidade que outras pessoas veem no seu perfil ficam em outra seção.",
+      profileLink: "Abrir Personalização do perfil",
+    },
+    profile: {
+      seoTitle: "Personalização do perfil · Configurações · Énóis",
+      title: "Personalização do perfil",
+      description:
+        "Personalize como outras pessoas visualizam a sua presença no Énóis. O que você mudar aqui aparece na sua vitrine pública.",
+      publicNotice:
+        "Você está editando a vitrine pública do seu perfil. O tema do aplicativo — que só você vê — fica em Aparência do aplicativo.",
+      appThemeLink: "Abrir Aparência do aplicativo",
+      previewTitle: "Prévia do perfil público",
+      previewHint:
+        "É assim que a sua vitrine aparece para quem visita. A prévia acompanha o que você escolhe antes de salvar.",
+      previewSocial: "Perfil social",
+      previewProfessional: "Perfil profissional",
+      loadError: "Não foi possível carregar o seu perfil agora.",
+    },
+    experience: {
+      seoTitle: "Experiência · Configurações · Énóis",
+      title: "Experiência",
+      description:
+        "Escolha o que você quer ver, os assuntos que prefere evitar e as áreas que não quer ver no Énóis.",
+      loadError: "Não foi possível carregar suas preferências de conteúdo.",
+      retry: "Tentar de novo",
+      save: "Salvar preferências",
+      recommendationGroup: "Recomendação",
+      recommendationHint:
+        "Escolha assuntos para priorizar ou evitar nos feeds personalizados. O mesmo assunto não pode ficar nos dois lados: marcar num tira do outro.",
+      summary: (liked: number, blocked: number, hidden: number) =>
+        `${liked} ${liked === 1 ? "assunto preferido" : "assuntos preferidos"} · ${blocked} ${blocked === 1 ? "evitado" : "evitados"} · ${hidden} ${hidden === 1 ? "área oculta" : "áreas ocultas"}`,
+      topics: {
+        add: "Adicionar assuntos",
+        addFor: (section: string) => `Adicionar assuntos em ${section}`,
+        remove: (topic: string, section: string) => `Remover ${topic} de ${section}`,
+        searchLabel: "Buscar assuntos",
+        searchPlaceholder: "Buscar assunto...",
+        noResults: "Nenhum assunto encontrado.",
+        optionsLabel: (section: string) => `Assuntos disponíveis para ${section}`,
+      },
+    },
+    wellbeing: {
+      seoTitle: "Bem-estar · Configurações · Énóis",
+      title: "Bem-estar",
+      description: "Defina lembretes gentis de pausa e descanso para usar o Énóis com equilíbrio.",
+      pauseTitle: "Lembrete de pausa",
+      restTitle: "Lembrete de descanso",
+      pauseOn: (minutes: number) =>
+        `Estado atual: ativado — o lembrete aparece a cada ${minutes} ${minutes === 1 ? "minuto" : "minutos"}.`,
+      pauseOff: "Estado atual: desativado — nenhum lembrete de pausa será mostrado.",
+      restOn: "Estado atual: ligado — o lembrete aparece entre meia-noite e cinco da manhã.",
+      restOff: "Estado atual: desligado — nenhum lembrete de descanso será mostrado.",
+      loadError: "Não foi possível carregar suas preferências de bem-estar.",
+      retry: "Tentar de novo",
+    },
+    notifications: {
+      seoTitle: "Notificações · Configurações · Énóis",
+      title: "Notificações",
+      description:
+        "Escolha o que chega até você e por onde: avisos neste aparelho e preferências de avisos da conta.",
+      deviceHint:
+        "A permissão é do navegador e vale só neste aparelho; ligar ou desligar aqui não muda as preferências da conta.",
+      deviceUnavailable: "Este navegador não oferece avisos neste aparelho.",
+      preferencesTitle: "Preferências de avisos",
+      preferencesHint:
+        "O que gera aviso, o resumo semanal por e-mail, o silêncio e as categorias de avisos da conta.",
+    },
+    privacy: {
+      seoTitle: "Privacidade · Configurações · Énóis",
+      title: "Privacidade",
+      description:
+        "Controle o que aparece revelado para você e quem fica de fora da sua experiência.",
+      displayTitle: "Exibição",
+      displayHint: "O que aparece revelado para você no feed, no perfil e na colagem.",
+      peopleTitle: "Pessoas e moderação",
+      peopleHint: "Listas e registros ligados à sua conta.",
+    },
+    account: {
+      seoTitle: "Conta · Configurações · Énóis",
+      title: "Conta",
+      description: "E-mail, senha, segurança, vínculos e tudo o que é da sua conta.",
+      accessTitle: "Acesso e segurança",
+      accessHint: "Entre com segurança e mantenha seus vínculos em dia.",
+      statusTitle: "Situação da conta",
+      statusHint: "Moderação e supervisão parental.",
+      dangerTitle: "Encerrar conta",
+      dangerHint: "Ações permanentes.",
     },
   },
 

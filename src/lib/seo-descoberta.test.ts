@@ -92,6 +92,7 @@ describe("noindex", () => {
       "/entrar",
       "/auth/callback",
       "/conta",
+      "/configuracoes",
       "/admin/documentos",
       "/mensagens/123",
       "/vagas/minhas",

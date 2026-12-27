@@ -1,6 +1,6 @@
 import { texts } from "@/texts";
 import type { GlobalSearchResultData, InterfaceContext } from "@rede-enois/design-system/domain";
-import { Bell, LifeBuoy, Palette, UserCog, Wallet } from "lucide-react";
+import { Bell, LifeBuoy, Palette, Settings, UserCog, UserRound, Wallet } from "lucide-react";
 
 import { exploreItems } from "@/components/explore-items";
 import { navigationItemsFor } from "@/components/navigation-items";
@@ -12,16 +12,18 @@ function fold(value: string) {
 
 const ACCOUNT = [
   { href: "/carteira", text: texts.featureSearch.wallet, icon: Wallet },
-  { href: "/conta", text: texts.featureSearch.account, icon: UserCog },
-  // A página única de "Aparência e personalização" (tema, vitrine, uso saudável, avisos e
-  // privacidade): quem procura "tema" ou "aparência" cai direto nela.
-  { href: "/conta/aparencia", text: texts.featureSearch.appearance, icon: Palette },
-  { href: "/suporte", text: texts.featureSearch.support, icon: LifeBuoy },
+  { href: "/configuracoes", text: texts.featureSearch.settings, icon: Settings },
+  // Cada categoria da central tem endereço próprio: quem procura "tema" ou "aparência" cai
+  // direto na página certa, sem passar pela visão geral.
+  { href: "/configuracoes/aparencia", text: texts.featureSearch.appearance, icon: Palette },
+  { href: "/configuracoes/perfil", text: texts.featureSearch.profile, icon: UserRound },
   {
-    href: "/notificacoes/preferencias",
+    href: "/configuracoes/notificacoes",
     text: texts.featureSearch.notificationPreferences,
     icon: Bell,
   },
+  { href: "/configuracoes/conta", text: texts.featureSearch.account, icon: UserCog },
+  { href: "/suporte", text: texts.featureSearch.support, icon: LifeBuoy },
 ];
 
 /**

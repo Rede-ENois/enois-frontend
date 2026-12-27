@@ -30,6 +30,11 @@ describe("mensagensDoDesignSystem", () => {
     expect(messages.appearanceDialog?.description).toBe(texts.appearance.description);
   });
 
+  it("o item do menu da conta se chama Configurações", () => {
+    expect(messages.accountMenu?.account).toBe(texts.settings.title);
+    expect(messages.accountMenu?.account).toBe("Configurações");
+  });
+
   it("o painel de moderação explica a fila e não promete um motivo digitado que o back ignora", () => {
     expect(messages.moderatorWorkspace).toMatchObject({
       navigation: texts.moderator.workspaceNavigation,

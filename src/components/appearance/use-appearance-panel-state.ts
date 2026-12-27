@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -111,7 +111,10 @@ export function useAppearancePanelState({
   };
 
   /** Sair da galeria (fechar o diálogo, trocar de página) encerra qualquer prévia pendente. */
-  const clearPreview = () => setPreviewThemeCollection(null);
+  const clearPreview = useCallback(
+    () => setPreviewThemeCollection(null),
+    [setPreviewThemeCollection],
+  );
 
   /**
    * Exportar: o tema atual vira um arquivo `.enois-theme`.
