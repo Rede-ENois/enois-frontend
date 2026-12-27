@@ -213,8 +213,8 @@ O limite da navegação é 1024px (`lg`): abaixo, hambúrguer/drawer; a partir, 
 ## Menu da conta e identidade ativa (`src/components/account-menu.tsx`)
 
 Avatar menu in the header, drawn by the DS `AccountMenu`. It is kept to six entries: profile, wallet
-(with the balance), account and security (`/configuracoes/conta`), support, the moderator panel
-(only for moderators and admins, from `moderationApi.me()`) and logout, plus the light/dark
+(without the balance label), settings (`/configuracoes`, the overview), support, the moderator
+panel (only for moderators and admins, from `moderationApi.me()`) and logout, plus the light/dark
 `ThemeSwitch`. Preferences (appearance, profile customization, experience, wellbeing,
 notifications, privacy, account) live in the settings center at `/configuracoes`. Besides the account shortcuts, ele escolhe qual identidade o `/feed` usa: **social** ou **profissional**. A escolha fica
 gravada no aparelho; fora do feed, o efeito visível é o toast de confirmação.

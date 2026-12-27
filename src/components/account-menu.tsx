@@ -19,7 +19,6 @@ import {
   writeStoredContext,
 } from "@/lib/interface-context";
 import { logout } from "@/lib/logout";
-import { walletQueries } from "@/lib/query-options/wallet";
 import { hasSessionFlag } from "@/lib/session";
 
 import { ThemeSwitch } from "@/components/theme-toggle";
@@ -27,12 +26,12 @@ import { ThemeSwitch } from "@/components/theme-toggle";
 const ACCOUNT_MENU_HREFS = {
   wallet: "/carteira",
   support: "/suporte",
-  // Every account, privacy and preference item lives on this page; the menu keeps six quick
-  // entries (issue #562, and the "menu inchado" report of 2026-11-02).
-  account: "/configuracoes/conta",
+  // "Configurações" abre a visão geral da central: cada categoria tem página própria e a
+  // navegação lateral fica à vista; o menu mantém só as entradas rápidas (issue #562).
+  account: "/configuracoes",
 };
 
-/** Account menu: identity switcher, wallet balance, theme and logout. */
+/** Account menu: identity switcher, theme and logout. */
 export function AccountMenu({ profile }: AccountMenuProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -52,9 +51,7 @@ export function AccountMenu({ profile }: AccountMenuProps) {
     staleTime: 120_000,
   });
   const corporateState = professionalProfileState({ data: corporate, isError: corporateError });
-  // The balance only matters once the menu is open; the moderator panel shows only for whoever
-  // moderates (everyone else applies from Explore).
-  const { data: wallet } = useQuery({ ...walletQueries.wallet(), enabled: menuOpen });
+  // The moderator panel shows only for whoever moderates (everyone else applies from Explore).
   const { data: moderator } = useQuery({
     queryKey: ["moderator", "me"],
     queryFn: () => moderationApi.me(),
@@ -116,7 +113,6 @@ export function AccountMenu({ profile }: AccountMenuProps) {
         }}
         open={menuOpen}
         onOpenChange={setMenuOpen}
-        walletLabel={wallet ? texts.account.menu.walletBalance(wallet.balance) : null}
         themeSlot={<ThemeSwitch />}
         onLogout={() => void handleLogout()}
         loggingOut={loggingOut}

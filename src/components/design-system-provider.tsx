@@ -23,6 +23,9 @@ export function mensagensDoDesignSystem(): MessagesOverride {
     healthyUsageDialog: {
       cardTiltDescription: texts.profile.cardTilt.description,
     },
+    // O item do menu da conta abre a visão geral da central de configurações: o rótulo diz
+    // "Configurações", não "Conta e segurança", para não sugerir que só há conta ali.
+    accountMenu: { account: texts.settings.title },
     // O menu "Editar perfil" é o mapa da personalização: os rótulos dizem onde cada coisa
     // aparece (só para quem visita ou só neste aparelho) e não repetem "Cores da interface"
     // para o que, na prática, é tema do app + cores + efeito 3D.
