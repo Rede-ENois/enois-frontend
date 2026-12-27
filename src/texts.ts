@@ -1506,6 +1506,15 @@ export const texts = {
         "Escolha assuntos para priorizar ou evitar nos feeds personalizados. O mesmo assunto não pode ficar nos dois lados: marcar num tira do outro.",
       summary: (liked: number, blocked: number, hidden: number) =>
         `${liked} ${liked === 1 ? "assunto preferido" : "assuntos preferidos"} · ${blocked} ${blocked === 1 ? "evitado" : "evitados"} · ${hidden} ${hidden === 1 ? "área oculta" : "áreas ocultas"}`,
+      topics: {
+        add: "Adicionar assuntos",
+        addFor: (section: string) => `Adicionar assuntos em ${section}`,
+        remove: (topic: string, section: string) => `Remover ${topic} de ${section}`,
+        searchLabel: "Buscar assuntos",
+        searchPlaceholder: "Buscar assunto...",
+        noResults: "Nenhum assunto encontrado.",
+        optionsLabel: (section: string) => `Assuntos disponíveis para ${section}`,
+      },
     },
     wellbeing: {
       seoTitle: "Bem-estar · Configurações · Énóis",

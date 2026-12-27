@@ -2,10 +2,9 @@ import { useEffect, useState } from "react";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { TOPICS, TOPIC_LABELS } from "@/constants/community-topics";
 import { texts } from "@/texts";
 import { useMessages } from "@rede-enois/design-system";
-import { Button, LoadingState, Pill, useToast } from "@rede-enois/design-system/ui";
+import { Button, LoadingState, useToast } from "@rede-enois/design-system/ui";
 import { Compass, EyeOff, Heart, ShieldOff } from "lucide-react";
 
 import { preferencesApi } from "@/lib/api";
@@ -18,12 +17,7 @@ import {
   SettingsSection,
   SettingsToggleRow,
 } from "./settings-shell";
-
-/** Os assuntos reais da plataforma (mesma taxonomia das comunidades); "Todas" não é assunto. */
-const TOPIC_OPTIONS = TOPICS.filter((topic) => topic !== "Todas").map((topic) => ({
-  value: topic,
-  label: TOPIC_LABELS[topic],
-}));
+import { TopicMultiSelect } from "./topic-multi-select";
 
 /**
  * "Experiência": o que a pessoa quer ver, o que prefere evitar e quais áreas não quer ver. As
@@ -151,17 +145,11 @@ export function SettingsExperiencePage() {
             description={messages.likeHint}
           >
             <SettingsCard className="p-4">
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label={messages.likeTitle}>
-                {TOPIC_OPTIONS.map((topic) => (
-                  <Pill
-                    key={topic.value}
-                    active={liked.includes(topic.value)}
-                    onClick={() => toggleLiked(topic.value)}
-                  >
-                    {topic.label}
-                  </Pill>
-                ))}
-              </div>
+              <TopicMultiSelect
+                sectionTitle={messages.likeTitle}
+                selected={liked}
+                onToggle={toggleLiked}
+              />
             </SettingsCard>
           </SettingsSection>
 
@@ -172,21 +160,11 @@ export function SettingsExperiencePage() {
             description={messages.dislikeHint}
           >
             <SettingsCard className="p-4">
-              <div
-                className="flex flex-wrap gap-1.5"
-                role="group"
-                aria-label={messages.dislikeTitle}
-              >
-                {TOPIC_OPTIONS.map((topic) => (
-                  <Pill
-                    key={topic.value}
-                    active={blocked.includes(topic.value)}
-                    onClick={() => toggleBlocked(topic.value)}
-                  >
-                    {topic.label}
-                  </Pill>
-                ))}
-              </div>
+              <TopicMultiSelect
+                sectionTitle={messages.dislikeTitle}
+                selected={blocked}
+                onToggle={toggleBlocked}
+              />
             </SettingsCard>
           </SettingsSection>
         </div>
