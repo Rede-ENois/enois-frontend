@@ -66,6 +66,9 @@ export function SupportTicketsSection({
 
   const tickets = visible.map((ticket) => ({
     ...ticket,
+    accountHref: ticket.accountUsername
+      ? `/perfil/${encodeURIComponent(ticket.accountUsername)}`
+      : null,
     createdAtLabel: dataHora(ticket.createdAt),
     repliedAtLabel: ticket.repliedAt ? dataHora(ticket.repliedAt) : null,
   }));

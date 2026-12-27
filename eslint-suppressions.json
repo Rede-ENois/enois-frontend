@@ -131,14 +131,6 @@
       "count": 2
     }
   },
-  "src/components/marketplace/marketplace-section.tsx": {
-    "local/no-front-markup": {
-      "count": 195
-    },
-    "no-restricted-syntax": {
-      "count": 6
-    }
-  },
   "src/components/mentoring/mentor-agenda-dialog.tsx": {
     "local/no-front-markup": {
       "count": 5
@@ -312,16 +304,6 @@
   "src/components/suggestions/my-suggestions.tsx": {
     "local/no-front-markup": {
       "count": 23
-    }
-  },
-  "src/components/wallet/cosmetic-catalog.tsx": {
-    "local/no-front-markup": {
-      "count": 149
-    }
-  },
-  "src/components/wallet/owned-items.tsx": {
-    "local/no-front-markup": {
-      "count": 42
     }
   },
   "src/lib/api-client.ts": {
