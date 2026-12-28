@@ -48,7 +48,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@lovable.dev/vite-tanstack-config": "2.28.0",
+    "@lovable.dev/vite-tanstack-config": "2.32.2",
     "@orval/core": "^8.44.0",
     "@tailwindcss/vite": "^4.3.3",
     "@trivago/prettier-plugin-sort-imports": "^7.0.0",
