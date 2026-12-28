@@ -2632,6 +2632,7 @@ export const texts = {
       sent: "Projeto enviado para revisão.",
       updated: "Projeto atualizado.",
       error: "Não foi possível salvar o projeto.",
+      uploadError: "Não foi possível enviar a capa agora.",
     },
     panel: {
       title: "Meus projetos",
@@ -2639,6 +2640,7 @@ export const texts = {
       resubmit: "Reenviar",
       remove: "Excluir",
       removed: "Projeto excluído.",
+      removeError: "Não foi possível excluir o projeto.",
       reviewNote: (note: string) => `Recusado: ${note}`,
     },
   },

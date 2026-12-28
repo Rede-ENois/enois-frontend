@@ -15,6 +15,7 @@ import { useIsAuthenticated } from "@/lib/use-auth";
 import { useLiteMode } from "@/lib/use-lite-mode";
 
 import { AppContainer } from "@/components/app-container";
+import { ProjectsPanelLink } from "@/components/design-system/projects-panel-link";
 import { ProjectCover } from "@/components/projects/project-cover";
 import { ProjectFormDialog } from "@/components/projects/project-form-dialog";
 
@@ -71,11 +72,15 @@ function ProjectsCatalog() {
             </h1>
 
             {authenticated && (
-              <Button className="w-auto rounded-full gap-2" onClick={() => setFormOpen(true)}>
-                <Plus className="h-4 w-4" />
+              <>
+                <ProjectsPanelLink />
 
-                <>{texts.projects.submit}</>
-              </Button>
+                <Button className="w-auto rounded-full gap-2" onClick={() => setFormOpen(true)}>
+                  <Plus className="h-4 w-4" />
+
+                  <>{texts.projects.submit}</>
+                </Button>
+              </>
             )}
           </div>
 

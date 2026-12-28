@@ -9,6 +9,9 @@ export const communityProjectsApi = {
     params: { query?: string; order?: string; limit?: number; cursor?: string | null } = {},
   ) => api.get<CommunityProjectPageView>(`/community-projects${buildQuery(params)}`),
 
+  /** Projeto publicado sorteado pelo servidor; 204 (sem corpo) quando não há elegível. */
+  featured: () => api.get<CommunityProjectView | undefined>("/community-projects/featured"),
+
   byUser: (username: string) =>
     api.get<CommunityProjectView[]>(`/community-projects/${encodeURIComponent(username)}`),
 
