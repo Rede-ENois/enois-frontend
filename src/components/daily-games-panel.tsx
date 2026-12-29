@@ -13,6 +13,8 @@ import { formatFaisca } from "@/lib/faisca";
 import { DailyBlocks } from "@/components/daily-blocks";
 import { DailyMaze } from "@/components/daily-maze";
 import { DailyWord } from "@/components/daily-word";
+import { EdrawDailyStack } from "@/components/design-system/edraw-daily-stack";
+import { EdrawGame } from "@/components/design-system/edraw-game-view";
 
 /**
  * Os jogos diários (palavras, labirinto e blocos) como uma CATEGORIA dentro de "Jogos da
@@ -41,18 +43,21 @@ export function DailyGamesPanel() {
   });
 
   return (
-    <DailyGamesPanelView
-      wordsStatus={words.data?.status}
-      mazeStatus={maze.data?.status}
-      blocksStatus={blocks.data?.status}
-      prizes={prizes.data?.tiers.map((tier) => ({
-        label: tier.label,
-        amountLabel: formatFaisca(tier.amount),
-      }))}
-      communityHref="/games"
-      words={<DailyWord />}
-      maze={<DailyMaze />}
-      blocks={<DailyBlocks />}
-    />
+    <EdrawDailyStack>
+      <DailyGamesPanelView
+        wordsStatus={words.data?.status}
+        mazeStatus={maze.data?.status}
+        blocksStatus={blocks.data?.status}
+        prizes={prizes.data?.tiers.map((tier) => ({
+          label: tier.label,
+          amountLabel: formatFaisca(tier.amount),
+        }))}
+        communityHref="/games"
+        words={<DailyWord />}
+        maze={<DailyMaze />}
+        blocks={<DailyBlocks />}
+      />
+      <EdrawGame />
+    </EdrawDailyStack>
   );
 }
