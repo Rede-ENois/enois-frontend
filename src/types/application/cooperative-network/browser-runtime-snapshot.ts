@@ -1,4 +1,5 @@
 import type { BrowserCapabilities } from "./browser-capabilities";
+import type { BrowserExecutionSnapshot } from "./browser-execution-snapshot";
 import type { BrowserNodeLimits } from "./browser-node-limits";
 import type { BrowserNodeStatus } from "./browser-node-status";
 import type { BrowserRuntimePhase } from "./browser-runtime-phase";
@@ -16,4 +17,5 @@ export type BrowserRuntimeSnapshot = {
   capabilities: BrowserCapabilities | null;
   serverStatus: BrowserNodeStatus | null;
   errorCode: string | null;
+  execution: BrowserExecutionSnapshot;
 };

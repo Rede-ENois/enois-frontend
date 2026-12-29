@@ -29,6 +29,7 @@ export function contentSecurityPolicy(nonce: string | null): string {
     "img-src 'self' data: blob: https:",
     "media-src 'self' https: blob:",
     `connect-src 'self' https: wss: https://challenges.cloudflare.com${devConnect}`,
+    "worker-src 'self'",
     "frame-src https:",
     "frame-ancestors 'none'",
     "object-src 'none'",

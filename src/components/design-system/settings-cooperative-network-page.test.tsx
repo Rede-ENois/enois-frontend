@@ -177,9 +177,34 @@ describe("tela Rede cooperativa", () => {
     expect(host.textContent).toContain(copy.notRegistered);
     expect(host.textContent).toContain(copy.zeroTasks);
     expect(host.textContent).toContain(copy.zeroStorage);
+    expect(host.textContent).toContain(copy.executionState.unavailable);
+    expect(host.textContent).toContain(copy.workerUnavailable);
     expect(button(copy.activate)).toBeDefined();
     expect(button(copy.revoke)).toBeUndefined();
     expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
+  it("mostra o executor local disponível e ocioso quando o navegador oferece Web Worker", async () => {
+    const { runtime } = makeRuntime({
+      capabilities: { ...CAPABILITIES, webWorker: true },
+    });
+    await render(runtime);
+    await waitFor(() => Boolean(button(copy.activate)));
+
+    expect(host.textContent).toContain(copy.executionState.paused);
+    expect(host.textContent).toContain(copy.workerAvailable);
+
+    await click(switches()[0]);
+    await click(switches()[1]);
+    await click(button(copy.activate));
+
+    await waitFor(() => Boolean(button(copy.saveLimits)));
+    await waitFor(() => Boolean(host.textContent?.includes(copy.executionState.idle)));
+    expect(host.textContent).toContain(copy.workerAvailable);
+    expect(host.textContent).toContain(copy.queuedLabel);
+    expect(host.textContent).toContain(copy.tasksFailedLabel);
+    expect(host.textContent).toContain(copy.zeroTasks);
+    expect(host.textContent).toContain(copy.zeroStorage);
   });
 
   it("ativa neste navegador com nome, limites e consentimentos escolhidos", async () => {
