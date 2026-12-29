@@ -30,6 +30,7 @@ import { Route as DesafiosRouteImport } from './routes/desafios'
 import { Route as DevelopersRouteImport } from './routes/developers'
 import { Route as DiretrizesRouteImport } from './routes/diretrizes'
 import { Route as DocumentosRouteImport } from './routes/documentos'
+import { Route as EdrawRouteImport } from './routes/edraw'
 import { Route as EmpresasRouteImport } from './routes/empresas'
 import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as EventosRouteImport } from './routes/eventos'
@@ -227,6 +228,11 @@ const DiretrizesRoute = DiretrizesRouteImport.update({
 const DocumentosRoute = DocumentosRouteImport.update({
   id: '/documentos',
   path: '/documentos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EdrawRoute = EdrawRouteImport.update({
+  id: '/edraw',
+  path: '/edraw',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EmpresasRoute = EmpresasRouteImport.update({
@@ -725,6 +731,7 @@ export interface FileRoutesByFullPath {
   '/developers': typeof DevelopersRoute
   '/diretrizes': typeof DiretrizesRoute
   '/documentos': typeof DocumentosRoute
+  '/edraw': typeof EdrawRoute
   '/empresas': typeof EmpresasRoute
   '/entrar': typeof EntrarRoute
   '/eventos': typeof EventosRoute
@@ -841,6 +848,7 @@ export interface FileRoutesByTo {
   '/developers': typeof DevelopersRoute
   '/diretrizes': typeof DiretrizesRoute
   '/documentos': typeof DocumentosRoute
+  '/edraw': typeof EdrawRoute
   '/empresas': typeof EmpresasRoute
   '/entrar': typeof EntrarRoute
   '/eventos': typeof EventosRoute
@@ -958,6 +966,7 @@ export interface FileRoutesById {
   '/developers': typeof DevelopersRoute
   '/diretrizes': typeof DiretrizesRoute
   '/documentos': typeof DocumentosRoute
+  '/edraw': typeof EdrawRoute
   '/empresas': typeof EmpresasRoute
   '/entrar': typeof EntrarRoute
   '/eventos': typeof EventosRoute
@@ -1076,6 +1085,7 @@ export interface FileRouteTypes {
     | '/developers'
     | '/diretrizes'
     | '/documentos'
+    | '/edraw'
     | '/empresas'
     | '/entrar'
     | '/eventos'
@@ -1192,6 +1202,7 @@ export interface FileRouteTypes {
     | '/developers'
     | '/diretrizes'
     | '/documentos'
+    | '/edraw'
     | '/empresas'
     | '/entrar'
     | '/eventos'
@@ -1308,6 +1319,7 @@ export interface FileRouteTypes {
     | '/developers'
     | '/diretrizes'
     | '/documentos'
+    | '/edraw'
     | '/empresas'
     | '/entrar'
     | '/eventos'
@@ -1425,6 +1437,7 @@ export interface RootRouteChildren {
   DevelopersRoute: typeof DevelopersRoute
   DiretrizesRoute: typeof DiretrizesRoute
   DocumentosRoute: typeof DocumentosRoute
+  EdrawRoute: typeof EdrawRoute
   EmpresasRoute: typeof EmpresasRoute
   EntrarRoute: typeof EntrarRoute
   EventosRoute: typeof EventosRoute
@@ -1642,6 +1655,13 @@ declare module '@tanstack/react-router' {
       path: '/documentos'
       fullPath: '/documentos'
       preLoaderRoute: typeof DocumentosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/edraw': {
+      id: '/edraw'
+      path: '/edraw'
+      fullPath: '/edraw'
+      preLoaderRoute: typeof EdrawRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/empresas': {
@@ -2524,6 +2544,7 @@ const rootRouteChildren: RootRouteChildren = {
   DevelopersRoute: DevelopersRoute,
   DiretrizesRoute: DiretrizesRoute,
   DocumentosRoute: DocumentosRoute,
+  EdrawRoute: EdrawRoute,
   EmpresasRoute: EmpresasRoute,
   EntrarRoute: EntrarRoute,
   EventosRoute: EventosRoute,

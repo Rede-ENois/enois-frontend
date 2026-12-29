@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 
 import { AppContainer } from "@/components/app-container";
 import { DailyGamesPanel } from "@/components/daily-games-panel";
+import { EdrawGame } from "@/components/design-system/edraw-game-view";
 import { GameEditorDialog } from "@/components/games/game-editor-dialog";
 
 export const Route = createFileRoute("/games")({
@@ -26,7 +27,7 @@ export const Route = createFileRoute("/games")({
   // endereço antigo /jogos-diarios redireciona para cá).
   validateSearch: (search: Record<string, unknown>): { categoria?: GamesCategory } => {
     const categoria = search.categoria;
-    if (categoria === "diarios" || categoria === "comunidade") {
+    if (categoria === "diarios" || categoria === "comunidade" || categoria === "edraw") {
       return { categoria };
     }
     return {};
@@ -138,7 +139,7 @@ function GamesHub() {
 
         {/* Categorias: a comunidade e os desafios do dia (que eram uma pagina a parte). */}
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          {(["comunidade", "diarios"] as const).map((item) => (
+          {(["comunidade", "diarios", "edraw"] as const).map((item) => (
             <button
               key={item}
               type="button"
@@ -151,14 +152,20 @@ function GamesHub() {
                   : "border-border-soft text-text-subtle hover:bg-surface-2",
               )}
             >
-              {item === "diarios" ? texts.games.categoryDaily : texts.games.categoryCommunity}
+              {item === "diarios"
+                ? texts.games.categoryDaily
+                : item === "edraw"
+                  ? texts.games.categoryEdraw
+                  : texts.games.categoryCommunity}
             </button>
           ))}
 
           <span className="text-xs text-text-subtle">{texts.games.categoryHint}</span>
         </div>
 
-        {category === "diarios" ? (
+        {category === "edraw" ? (
+          <EdrawGame />
+        ) : category === "diarios" ? (
           authenticated ? (
             <>
               <DailyGamesPanel />

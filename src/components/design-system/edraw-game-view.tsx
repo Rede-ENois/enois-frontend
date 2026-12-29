@@ -1,0 +1,924 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+
+import type { EdrawBooster } from "@/types/application/edraw/edraw-booster";
+import type { EdrawChunk } from "@/types/application/edraw/edraw-chunk";
+import type { EdrawPixel } from "@/types/application/edraw/edraw-pixel";
+import { useToast } from "@rede-enois/design-system/ui";
+import QRCode from "qrcode";
+
+import { edrawApi } from "@/lib/api";
+import { ApiError, randomUUID } from "@/lib/api-client";
+import { dataHora } from "@/lib/date/format";
+import {
+  EDRAW_CANVAS_BACKGROUND,
+  EDRAW_PALETTE,
+  EDRAW_QR_COLORS,
+  EDRAW_SELECTION_INNER,
+  EDRAW_SELECTION_STROKE,
+} from "@/lib/edraw/colors";
+import { useIsAuthenticated } from "@/lib/use-auth";
+
+const VIEW_W = 1280;
+const VIEW_H = 720;
+const SQUARE_SHORTCUTS = [
+  { label: "5×5 (25 px)", pixels: 25 },
+  { label: "10×10 (100 px)", pixels: 100 },
+  { label: "20×20 (400 px)", pixels: 400 },
+  { label: "50×50 (2.500 px)", pixels: 2500 },
+];
+
+function chunkKey(cx: number, cy: number) {
+  return `${cx},${cy}`;
+}
+
+function formatMf(costMf: number) {
+  return (costMf / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+}
+
+function formatBrl(cents: number) {
+  return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+function originLabel(origin: string) {
+  if (origin === "USER") return "Pessoa";
+  if (origin === "MODERATION") return "Moderação";
+  if (origin === "CANVAS") return "Canvas";
+  return origin;
+}
+
+/** Édraw: canvas colaborativo 3840×2160 com chunks sob demanda, energia e Boosters. */
+export function EdrawGame() {
+  const authenticated = useIsAuthenticated();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const stateQuery = useQuery({
+    queryKey: ["edraw", "state"],
+    queryFn: edrawApi.state,
+    staleTime: 5 * 60_000,
+  });
+  const state = stateQuery.data;
+
+  const energyQuery = useQuery({
+    queryKey: ["edraw", "energy"],
+    queryFn: edrawApi.energy,
+    enabled: authenticated,
+    refetchInterval: 60_000,
+  });
+
+  const galleryQuery = useQuery({ queryKey: ["edraw", "gallery"], queryFn: edrawApi.gallery });
+  const eventsQuery = useQuery({ queryKey: ["edraw", "events"], queryFn: edrawApi.events });
+  const rankingQuery = useQuery({
+    queryKey: ["edraw", "ranking"],
+    queryFn: () => edrawApi.ranking(50),
+  });
+  const timelineQuery = useQuery({
+    queryKey: ["edraw", "timeline"],
+    queryFn: () => edrawApi.timeline(30),
+  });
+  const historyQuery = useQuery({
+    queryKey: ["edraw", "history"],
+    queryFn: () => edrawApi.history(30),
+  });
+  const statsQuery = useQuery({
+    queryKey: ["edraw", "stats", "me"],
+    queryFn: edrawApi.myStats,
+    enabled: authenticated,
+  });
+  const boostersQuery = useQuery({
+    queryKey: ["edraw", "boosters", "mine"],
+    queryFn: edrawApi.boostersMine,
+    enabled: authenticated,
+  });
+
+  const [color, setColor] = useState(EDRAW_PALETTE[2]);
+  const [selected, setSelected] = useState<{ x: number; y: number } | null>(null);
+  const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 0.333333 });
+  const [chunks, setChunks] = useState<Record<string, EdrawChunk>>({});
+  const loadingChunksRef = useRef(false);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    cameraX: number;
+    cameraY: number;
+    moved: boolean;
+  } | null>(null);
+
+  const selectedInfo = useQuery({
+    queryKey: ["edraw", "pixel", selected?.x, selected?.y],
+    queryFn: () => edrawApi.pixel(selected!.x, selected!.y),
+    enabled: Boolean(selected),
+  });
+
+  // Ajusta a câmera para o canvas inteiro quando o estado chega.
+  useEffect(() => {
+    if (!state) return;
+    const zoom = Math.min(VIEW_W / state.width, VIEW_H / state.height);
+    setCamera({ x: 0, y: 0, zoom });
+  }, [state]);
+
+  const visibleChunks = useMemo(() => {
+    if (!state) return [] as [number, number][];
+    const x0 = Math.max(0, Math.floor(camera.x / state.chunkSize));
+    const y0 = Math.max(0, Math.floor(camera.y / state.chunkSize));
+    const x1 = Math.min(
+      state.chunkCols - 1,
+      Math.floor((camera.x + VIEW_W / camera.zoom) / state.chunkSize),
+    );
+    const y1 = Math.min(
+      state.chunkRows - 1,
+      Math.floor((camera.y + VIEW_H / camera.zoom) / state.chunkSize),
+    );
+    const out: [number, number][] = [];
+    for (let cy = y0; cy <= y1; cy += 1) {
+      for (let cx = x0; cx <= x1; cx += 1) out.push([cx, cy]);
+    }
+    return out;
+  }, [camera, state]);
+
+  // Carrega apenas os chunks visíveis, em lotes. Chunk já carregado fica no cache local.
+  useEffect(() => {
+    if (!state || loadingChunksRef.current) return;
+    const missing = visibleChunks.filter(([cx, cy]) => !chunks[chunkKey(cx, cy)]);
+    if (missing.length === 0) return;
+    loadingChunksRef.current = true;
+    void edrawApi
+      .chunks(missing.slice(0, 64))
+      .then((loaded) => {
+        if (loaded.length === 0) return;
+        setChunks((current) => {
+          const next = { ...current };
+          for (const chunk of loaded) next[chunkKey(chunk.cx, chunk.cy)] = chunk;
+          return next;
+        });
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        loadingChunksRef.current = false;
+      });
+  }, [chunks, state, visibleChunks]);
+
+  const draw = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !state) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.fillStyle = EDRAW_CANVAS_BACKGROUND;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    const zoom = camera.zoom;
+    const minX = camera.x;
+    const minY = camera.y;
+    const maxX = minX + VIEW_W / zoom;
+    const maxY = minY + VIEW_H / zoom;
+    for (const chunk of Object.values(chunks)) {
+      for (const pixel of chunk.pixels) {
+        if (pixel.x < minX || pixel.x > maxX || pixel.y < minY || pixel.y > maxY) continue;
+        ctx.fillStyle = pixel.colorHex;
+        const px = Math.floor((pixel.x - minX) * zoom);
+        const py = Math.floor((pixel.y - minY) * zoom);
+        const size = Math.max(1, Math.ceil(zoom));
+        ctx.fillRect(px, py, size, size);
+      }
+    }
+    if (selected) {
+      const px = Math.floor((selected.x - minX) * zoom);
+      const py = Math.floor((selected.y - minY) * zoom);
+      const size = Math.max(4, Math.ceil(zoom));
+      ctx.strokeStyle = EDRAW_SELECTION_STROKE;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px - 0.5, py - 0.5, size + 1, size + 1);
+      ctx.strokeStyle = EDRAW_SELECTION_INNER;
+      ctx.strokeRect(px + 0.5, py + 0.5, Math.max(1, size - 1), Math.max(1, size - 1));
+    }
+  }, [camera, chunks, selected, state]);
+
+  useEffect(() => {
+    draw();
+  }, [draw]);
+
+  function screenToWorld(clientX: number, clientY: number) {
+    const canvas = canvasRef.current;
+    if (!canvas) return { mx: 0, my: 0, wx: 0, wy: 0 };
+    const rect = canvas.getBoundingClientRect();
+    const mx = ((clientX - rect.left) * VIEW_W) / rect.width;
+    const my = ((clientY - rect.top) * VIEW_H) / rect.height;
+    return {
+      mx,
+      my,
+      wx: Math.floor(camera.x + mx / camera.zoom),
+      wy: Math.floor(camera.y + my / camera.zoom),
+    };
+  }
+
+  function zoomBy(factor: number) {
+    setCamera((current) => {
+      const nextZoom = Math.max(0.05, Math.min(16, current.zoom * factor));
+      const centerX = current.x + VIEW_W / 2 / current.zoom;
+      const centerY = current.y + VIEW_H / 2 / current.zoom;
+      return {
+        zoom: nextZoom,
+        x: centerX - VIEW_W / 2 / nextZoom,
+        y: centerY - VIEW_H / 2 / nextZoom,
+      };
+    });
+  }
+
+  function onPointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
+    const point = screenToWorld(event.clientX, event.clientY);
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: point.mx,
+      startY: point.my,
+      cameraX: camera.x,
+      cameraY: camera.y,
+      moved: false,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function onPointerMove(event: React.PointerEvent<HTMLCanvasElement>) {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const point = screenToWorld(event.clientX, event.clientY);
+    const dx = point.mx - drag.startX;
+    const dy = point.my - drag.startY;
+    if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+    if (drag.moved) {
+      setCamera((current) => ({
+        ...current,
+        x: drag.cameraX - dx / current.zoom,
+        y: drag.cameraY - dy / current.zoom,
+      }));
+    }
+  }
+
+  function onPointerUp(event: React.PointerEvent<HTMLCanvasElement>) {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (!drag.moved && state) {
+      const point = screenToWorld(event.clientX, event.clientY);
+      if (point.wx >= 0 && point.wy >= 0 && point.wx < state.width && point.wy < state.height) {
+        setSelected({ x: point.wx, y: point.wy });
+      }
+    }
+  }
+
+  const paint = useMutation({
+    mutationFn: () => {
+      if (!selected) throw new Error("Selecione um pixel.");
+      return edrawApi.paint(randomUUID(), [{ x: selected.x, y: selected.y, colorHex: color }]);
+    },
+    onSuccess: (result) => {
+      if (state) {
+        const cx = Math.floor((selected?.x ?? 0) / state.chunkSize);
+        const cy = Math.floor((selected?.y ?? 0) / state.chunkSize);
+        const key = chunkKey(cx, cy);
+        setChunks((current) => {
+          const existing = current[key] ?? { cx, cy, size: state.chunkSize, pixels: [] };
+          const painted = result.pixels[0];
+          if (!painted) return current;
+          const others = existing.pixels.filter((p) => !(p.x === painted.x && p.y === painted.y));
+          return { ...current, [key]: { ...existing, pixels: [...others, painted] } };
+        });
+      }
+      queryClient.setQueryData(["edraw", "energy"], result.energy);
+      void queryClient.invalidateQueries({ queryKey: ["edraw", "stats"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["edraw", "pixel", selected?.x, selected?.y],
+      });
+      void queryClient.invalidateQueries({ queryKey: ["edraw", "ranking"] });
+      void queryClient.invalidateQueries({ queryKey: ["edraw", "history"] });
+      toast(
+        result.alreadyApplied ? "Esse pixel já tinha sido registrado." : "Pixel pintado no canvas!",
+        "success",
+      );
+    },
+    onError: (error) =>
+      toast(
+        error instanceof ApiError ? error.message : "Não foi possível pintar o pixel.",
+        "error",
+      ),
+  });
+
+  return (
+    <section className="space-y-5" aria-label="Édraw">
+      <div className="surface-card space-y-3 p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-semibold text-text-strong">Édraw</h2>
+
+            <p className="mt-1 max-w-2xl text-sm text-text-subtle">
+              Canvas colaborativo de 3840×2160 pixels. Cada pessoa recebe 1 pixel por hora (até 50)
+              e pode comprar pixels adicionais com Booster via Pix ou faíscas.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <button
+              type="button"
+              className="rounded-full border border-border-soft px-3 py-1.5 font-medium hover:bg-surface-2"
+              onClick={() => zoomBy(1.25)}
+              aria-label="Aumentar zoom"
+            >
+              +
+            </button>
+
+            <button
+              type="button"
+              className="rounded-full border border-border-soft px-3 py-1.5 font-medium hover:bg-surface-2"
+              onClick={() => zoomBy(0.8)}
+              aria-label="Diminuir zoom"
+            >
+              −
+            </button>
+
+            <button
+              type="button"
+              className="rounded-full border border-border-soft px-3 py-1.5 font-medium hover:bg-surface-2"
+              onClick={() => {
+                if (!state) return;
+                setCamera({
+                  x: 0,
+                  y: 0,
+                  zoom: Math.min(VIEW_W / state.width, VIEW_H / state.height),
+                });
+              }}
+            >
+              Ver tudo
+            </button>
+          </div>
+        </div>
+
+        {stateQuery.isLoading && <p className="text-sm text-text-subtle">Carregando canvas…</p>}
+        {stateQuery.isError && (
+          <p className="text-sm text-destructive" role="alert">
+            Não foi possível carregar o Édraw agora.
+          </p>
+        )}
+
+        {state && (
+          <>
+            <div className="overflow-hidden rounded-2xl border border-border-soft bg-white">
+              <canvas
+                ref={canvasRef}
+                width={VIEW_W}
+                height={VIEW_H}
+                className="block w-full touch-none select-none"
+                style={{
+                  aspectRatio: "16 / 9",
+                  cursor: dragRef.current?.moved ? "grabbing" : "crosshair",
+                }}
+                onPointerDown={onPointerDown}
+                onPointerMove={onPointerMove}
+                onPointerUp={onPointerUp}
+                onPointerCancel={() => {
+                  dragRef.current = null;
+                }}
+                onWheel={(event) => {
+                  event.preventDefault();
+                  zoomBy(event.deltaY < 0 ? 1.15 : 0.87);
+                }}
+                aria-label="Canvas colaborativo do Édraw"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 text-xs text-text-subtle">
+              <span>
+                Zoom: {(camera.zoom * 100).toFixed(0)}% · chunks carregados:{" "}
+                {Object.keys(chunks).length}
+              </span>
+              {selected && (
+                <span>
+                  Selecionado: x={selected.x}, y={selected.y}
+                </span>
+              )}
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+              <div className="space-y-3 rounded-2xl border border-border-soft p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium text-text-strong">Cor</span>
+
+                  <input
+                    type="color"
+                    value={color}
+                    onChange={(event) => setColor(event.target.value.toUpperCase())}
+                    aria-label="Escolher cor"
+                    className="h-8 w-10 cursor-pointer rounded border border-border-soft bg-transparent"
+                  />
+                  {EDRAW_PALETTE.map((swatch) => (
+                    <button
+                      key={swatch}
+                      type="button"
+                      aria-label={`Cor ${swatch}`}
+                      onClick={() => setColor(swatch)}
+                      className={`h-6 w-6 rounded-full border ${
+                        color === swatch
+                          ? "border-text-strong ring-2 ring-primary"
+                          : "border-border-soft"
+                      }`}
+                      style={{ backgroundColor: swatch }}
+                    />
+                  ))}
+                </div>
+
+                {authenticated ? (
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-3 text-sm">
+                      <span className="font-medium text-text-strong">
+                        Energia: {energyQuery.data?.available ?? 0}/{energyQuery.data?.max ?? 50}
+                      </span>
+
+                      <span className="text-text-subtle">
+                        Pixels de Booster: {energyQuery.data?.boosterPixels ?? 0}
+                      </span>
+                      {energyQuery.data?.nextRegenAt && (
+                        <span className="text-xs text-text-subtle">
+                          Próximo pixel: {dataHora(energyQuery.data.nextRegenAt)}
+                        </span>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={
+                        !selected ||
+                        paint.isPending ||
+                        (energyQuery.data?.available ?? 0) +
+                          (energyQuery.data?.boosterPixels ?? 0) <
+                          1
+                      }
+                      onClick={() => paint.mutate()}
+                      className="inline-flex h-9 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+                    >
+                      {paint.isPending ? "Pintando…" : "Pintar pixel selecionado"}
+                    </button>
+                    {!selected && (
+                      <p className="text-xs text-text-subtle">
+                        Clique em um pixel do canvas para selecionar (arraste para mover).
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-sm text-text-subtle">
+                    <Link
+                      to="/entrar"
+                      search={{ tab: "login" }}
+                      className="font-medium text-primary underline"
+                    >
+                      Entre
+                    </Link>{" "}
+                    para pintar e comprar pixels adicionais.
+                  </p>
+                )}
+
+                {selected && (
+                  <div className="rounded-xl bg-surface-2 p-3 text-xs text-text-subtle">
+                    <p className="font-medium text-text-strong">
+                      Pixel ({selected.x}, {selected.y})
+                    </p>
+                    {selectedInfo.isLoading && <p>Consultando autor…</p>}
+                    {selectedInfo.data && (
+                      <div className="mt-1 space-y-1">
+                        <p>
+                          Cor: <span className="font-mono">{selectedInfo.data.colorHex}</span> ·{" "}
+                          {originLabel(selectedInfo.data.origin)}
+                        </p>
+
+                        <p>
+                          Autor:{" "}
+                          {selectedInfo.data.username ? (
+                            <Link
+                              to="/perfil/$username"
+                              params={{ username: selectedInfo.data.username }}
+                              className="text-primary underline"
+                            >
+                              @{selectedInfo.data.username}
+                            </Link>
+                          ) : (
+                            "ninguém pintou ainda"
+                          )}
+                        </p>
+                        {selectedInfo.data.changedAt && (
+                          <p>Última alteração: {dataHora(selectedInfo.data.changedAt)}</p>
+                        )}
+                        {selectedInfo.data.history.length > 0 && (
+                          <ul className="space-y-0.5 pt-1">
+                            {selectedInfo.data.history.slice(0, 5).map((entry) => (
+                              <li key={entry.id}>
+                                {entry.username ? `@${entry.username}` : originLabel(entry.origin)}{" "}
+                                pintou <span className="font-mono">{entry.colorHex}</span> em{" "}
+                                {dataHora(entry.changedAt)}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <BoosterPanel
+                authenticated={authenticated}
+                boosters={boostersQuery.data ?? []}
+                onRefresh={() => {
+                  void queryClient.invalidateQueries({ queryKey: ["edraw", "boosters", "mine"] });
+                  void queryClient.invalidateQueries({ queryKey: ["edraw", "energy"] });
+                  void queryClient.invalidateQueries({ queryKey: ["edraw", "stats"] });
+                }}
+              />
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="surface-card space-y-3 p-4">
+          <h3 className="text-sm font-semibold uppercase tracking-widest text-text-subtle">
+            Eventos e desafios
+          </h3>
+          {(eventsQuery.data ?? []).map((event) => {
+            const progress = Math.min(
+              100,
+              Math.round((event.paintedPixels / event.targetPixels) * 100),
+            );
+            return (
+              <div key={event.id} className="rounded-xl border border-border-soft p-3 text-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-text-strong">{event.title}</span>
+
+                  <span className="text-xs text-text-subtle">{event.state}</span>
+                </div>
+
+                <p className="mt-1 text-xs text-text-subtle">{event.description}</p>
+
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-2">
+                  <div className="h-full bg-primary" style={{ width: `${progress}%` }} />
+                </div>
+
+                <p className="mt-1 text-xs text-text-subtle">
+                  {event.paintedPixels}/{event.targetPixels} pixels · {event.contributors} pessoas
+                </p>
+              </div>
+            );
+          })}
+        </section>
+
+        <section className="surface-card space-y-3 p-4">
+          <h3 className="text-sm font-semibold uppercase tracking-widest text-text-subtle">
+            Ranking de participação
+          </h3>
+
+          <ol className="space-y-1.5 text-sm">
+            {(rankingQuery.data ?? []).slice(0, 10).map((entry) => (
+              <li key={entry.userId} className="flex items-center justify-between gap-2">
+                <span>
+                  {entry.rank}º{" "}
+                  <Link
+                    to="/perfil/$username"
+                    params={{ username: entry.username }}
+                    className="font-medium text-primary underline"
+                  >
+                    @{entry.username}
+                  </Link>
+                </span>
+
+                <span className="text-xs text-text-subtle">
+                  {entry.pixelsPainted} pintados · {entry.pixelsKept} no canvas · {entry.colors}{" "}
+                  cores
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="surface-card space-y-3 p-4">
+          <h3 className="text-sm font-semibold uppercase tracking-widest text-text-subtle">
+            Galeria e regiões colaborativas
+          </h3>
+          {(galleryQuery.data?.highlights ?? []).map((item) => (
+            <div key={item.id} className="rounded-xl border border-border-soft p-3 text-sm">
+              <p className="font-semibold">{item.title}</p>
+
+              <p className="text-xs text-text-subtle">{item.description}</p>
+            </div>
+          ))}
+          <ul className="space-y-1 text-xs text-text-subtle">
+            {(galleryQuery.data?.topRegions ?? []).slice(0, 6).map((region) => (
+              <li key={`${region.chunkX},${region.chunkY}`}>
+                Região ({region.x}, {region.y}) · {region.pixels} pixels · {region.authors} pessoas
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="surface-card space-y-3 p-4">
+          <h3 className="text-sm font-semibold uppercase tracking-widest text-text-subtle">
+            Linha do tempo
+          </h3>
+
+          <ul className="space-y-1 text-xs text-text-subtle">
+            {(timelineQuery.data ?? []).slice(0, 12).map((point) => (
+              <li key={point.day}>
+                {point.day}: {point.pixels} alterações · {point.contributors} pessoas
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="surface-card space-y-3 p-4">
+          <h3 className="text-sm font-semibold uppercase tracking-widest text-text-subtle">
+            Últimas alterações
+          </h3>
+
+          <ul className="space-y-1 text-xs text-text-subtle">
+            {(historyQuery.data ?? []).slice(0, 12).map((entry) => (
+              <li key={entry.id}>
+                ({entry.x}, {entry.y}) <span className="font-mono">{entry.colorHex}</span> ·{" "}
+                {entry.username ? `@${entry.username}` : originLabel(entry.origin)} ·{" "}
+                {dataHora(entry.changedAt)}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {authenticated && statsQuery.data && (
+          <section className="surface-card space-y-2 p-4">
+            <h3 className="text-sm font-semibold uppercase tracking-widest text-text-subtle">
+              Sua participação
+            </h3>
+
+            <p className="text-sm text-text-subtle">
+              {statsQuery.data.pixelsPainted} pintados · {statsQuery.data.pixelsKept} no canvas ·{" "}
+              {statsQuery.data.colors} cores · {statsQuery.data.chunks} regiões · posição{" "}
+              {statsQuery.data.rank}º
+            </p>
+
+            <div className="flex flex-wrap gap-1.5">
+              {statsQuery.data.achievements.map((achievement) => (
+                <span
+                  key={achievement.code}
+                  className="rounded-full bg-surface-2 px-2.5 py-1 text-xs font-medium text-text-strong"
+                >
+                  {achievement.label}
+                </span>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function BoosterPanel({
+  authenticated,
+  boosters,
+  onRefresh,
+}: {
+  authenticated: boolean;
+  boosters: EdrawBooster[];
+  onRefresh: () => void;
+}) {
+  const { toast } = useToast();
+  const [pixBooster, setPixBooster] = useState<EdrawBooster | null>(null);
+  const [pixQr, setPixQr] = useState<string | null>(null);
+  const [proof, setProof] = useState("");
+  const [pixels, setPixels] = useState(25);
+
+  const quote = useQuery({
+    queryKey: ["edraw", "boosters", "quote", pixels],
+    queryFn: () => edrawApi.sparkQuote(pixels),
+    enabled: authenticated && Number.isInteger(pixels) && pixels >= 1 && pixels <= 25_000,
+  });
+
+  useEffect(() => {
+    if (!pixBooster) {
+      setPixQr(null);
+      return;
+    }
+    let alive = true;
+    void QRCode.toDataURL(pixBooster.pixCopyAndPaste, {
+      width: 320,
+      margin: 1,
+      color: EDRAW_QR_COLORS,
+    })
+      .then((data) => {
+        if (alive) setPixQr(data);
+      })
+      .catch(() => {
+        if (alive) setPixQr(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [pixBooster]);
+
+  const createPix = useMutation({
+    mutationFn: edrawApi.createBooster,
+    onSuccess: (booster) => {
+      setPixBooster(booster);
+      setProof("");
+      onRefresh();
+    },
+    onError: (error) =>
+      toast(error instanceof ApiError ? error.message : "Não foi possível gerar o Pix.", "error"),
+  });
+
+  const openSupport = useMutation({
+    mutationFn: () => {
+      if (!pixBooster) throw new Error("Gere um Booster primeiro.");
+      return edrawApi.openBoosterSupport(pixBooster.id, { proof });
+    },
+    onSuccess: (ticket) => {
+      toast(
+        `Chamado ${ticket.ticketId} aberto no suporte. O time vai conferir o comprovante Pix e liberar os pixels.`,
+        "success",
+      );
+      setPixBooster((current) =>
+        current ? { ...current, supportTicketId: ticket.ticketId } : current,
+      );
+      onRefresh();
+    },
+    onError: (error) =>
+      toast(
+        error instanceof ApiError ? error.message : "Não foi possível abrir o chamado.",
+        "error",
+      ),
+  });
+
+  const buySparks = useMutation({
+    mutationFn: () => edrawApi.buyWithSparks({ pixels, requestId: randomUUID() }),
+    onSuccess: (booster) => {
+      toast(`${booster.pixelAmount} pixels adicionados à sua conta do Édraw!`, "success");
+      onRefresh();
+    },
+    onError: (error) =>
+      toast(
+        error instanceof ApiError ? error.message : "Não foi possível comprar pixels.",
+        "error",
+      ),
+  });
+
+  function updatePixels(next: number) {
+    if (!Number.isFinite(next)) return;
+    setPixels(Math.max(1, Math.min(25_000, Math.floor(next))));
+  }
+
+  if (!authenticated) {
+    return (
+      <aside className="rounded-2xl border border-border-soft p-4 text-sm text-text-subtle">
+        <h3 className="font-semibold text-text-strong">Booster</h3>
+
+        <p className="mt-1">
+          Entre para comprar pixels adicionais com Pix (R$ 100 por 50×50) ou com faíscas na mesma
+          cotação.
+        </p>
+      </aside>
+    );
+  }
+
+  return (
+    <aside className="space-y-3 rounded-2xl border border-border-soft p-4">
+      <div>
+        <h3 className="text-sm font-semibold uppercase tracking-widest text-text-subtle">
+          Booster
+        </h3>
+
+        <p className="mt-1 text-xs text-text-subtle">
+          Um quadrado 50×50 custa R$ 100 e libera 2.500 pixels adicionais na sua conta. O pagamento
+          pode ser por Pix ou proporcional em faíscas (sem imagem).
+        </p>
+      </div>
+
+      <div className="space-y-2 rounded-xl bg-surface-2 p-3">
+        <h4 className="text-sm font-medium text-text-strong">Comprar com Pix</h4>
+
+        <button
+          type="button"
+          disabled={createPix.isPending}
+          onClick={() => createPix.mutate()}
+          className="inline-flex h-8 items-center rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50"
+        >
+          {createPix.isPending ? "Gerando…" : "Gerar Pix de R$ 100"}
+        </button>
+        {pixBooster && (
+          <div className="space-y-2 text-xs text-text-subtle">
+            {pixQr && (
+              <img
+                src={pixQr}
+                alt="QR Code Pix do Booster"
+                className="h-36 w-36 rounded bg-white p-1"
+              />
+            )}
+            <p className="break-all font-mono text-[10px] text-text-strong">
+              {pixBooster.pixCopyAndPaste}
+            </p>
+
+            <p>
+              Status: <span className="font-medium text-text-strong">{pixBooster.status}</span> ·
+              expira em {dataHora(pixBooster.paymentExpiresAt)}
+            </p>
+            {pixBooster.supportTicketId ? (
+              <p>
+                Chamado no suporte aberto:{" "}
+                <span className="font-mono">{pixBooster.supportTicketId}</span>
+              </p>
+            ) : (
+              <div className="space-y-1.5">
+                <textarea
+                  value={proof}
+                  onChange={(event) => setProof(event.target.value)}
+                  maxLength={2000}
+                  rows={3}
+                  placeholder="Cole aqui o comprovante Pix (identificador/e2e/valor)"
+                  aria-label="Comprovante Pix do Booster"
+                  className="w-full rounded-lg border border-border-soft bg-surface-card p-2 text-xs text-text-strong"
+                />
+
+                <button
+                  type="button"
+                  disabled={openSupport.isPending || proof.trim().length < 10}
+                  onClick={() => openSupport.mutate()}
+                  className="inline-flex h-8 items-center rounded-full border border-border-soft px-3 text-xs font-medium disabled:opacity-50"
+                >
+                  {openSupport.isPending ? "Abrindo…" : "Abrir chamado no suporte com comprovante"}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-2 rounded-xl bg-surface-2 p-3">
+        <h4 className="text-sm font-medium text-text-strong">Comprar com faíscas</h4>
+
+        <p className="text-xs text-text-subtle">
+          Proporcional ao mesmo preço: R$ 100 = 2.500 pixels.
+        </p>
+
+        <div className="flex flex-wrap gap-1.5">
+          {SQUARE_SHORTCUTS.map((item) => (
+            <button
+              key={item.pixels}
+              type="button"
+              onClick={() => setPixels(item.pixels)}
+              className={`rounded-full border px-2 py-1 text-[11px] ${
+                pixels === item.pixels
+                  ? "border-primary bg-primary-soft text-primary-text"
+                  : "border-border-soft text-text-subtle"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <label className="block text-xs text-text-subtle">
+          Quantidade de pixels
+          <input
+            type="number"
+            min={1}
+            max={25000}
+            value={pixels}
+            onChange={(event) => updatePixels(Number(event.target.value))}
+            className="mt-1 h-8 w-full rounded-lg border border-border-soft bg-surface-card px-2 text-sm text-text-strong"
+          />
+        </label>
+        {quote.data && (
+          <p className="text-xs text-text-strong">
+            Custo: {formatMf(quote.data.costMf)} faíscas ({formatBrl(quote.data.costBrlCents)})
+          </p>
+        )}
+        <button
+          type="button"
+          disabled={buySparks.isPending || !quote.data}
+          onClick={() => buySparks.mutate()}
+          className="inline-flex h-8 items-center rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50"
+        >
+          {buySparks.isPending ? "Comprando…" : "Comprar pixels com faíscas"}
+        </button>
+      </div>
+
+      {boosters.length > 0 && (
+        <div className="space-y-1 text-xs text-text-subtle">
+          <h4 className="font-medium text-text-strong">Meus Boosters</h4>
+          {boosters.slice(0, 5).map((booster) => (
+            <p key={booster.id}>
+              {booster.pixelAmount} px · {booster.method === "SPARKS" ? "faíscas" : "Pix"} ·{" "}
+              {booster.status}
+              {booster.supportTicketId ? ` · chamado ${booster.supportTicketId}` : ""}
+            </p>
+          ))}
+        </div>
+      )}
+    </aside>
+  );
+}

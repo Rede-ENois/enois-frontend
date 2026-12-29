@@ -17,6 +17,7 @@ export const MODULE_PATHS: { prefix: string; module: string }[] = [
   { prefix: "/acontecendo", module: "EVENTS" },
   { prefix: "/jogos-diarios", module: "DAILY_GAMES" },
   { prefix: "/games", module: "COMMUNITY_GAMES" },
+  { prefix: "/edraw", module: "COMMUNITY_GAMES" },
   { prefix: "/projetos", module: "COMMUNITY_PROJECTS" },
   { prefix: "/par-de-estudo", module: "STUDY_PAIRS" },
 ];

@@ -47,6 +47,7 @@ export { contributorSealsApi } from "./contributor-seals";
 export { doacoesApi } from "./doacoes";
 export { companiesApi } from "./companies";
 export { gamesApi } from "./games";
+export { edrawApi } from "./edraw";
 export { projectsApi } from "./projects";
 export { githubProfileApi } from "./github-profile";
 export { communityProjectsApi } from "./community-projects";

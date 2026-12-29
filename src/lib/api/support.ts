@@ -34,4 +34,11 @@ export const supportApi = {
   /** Conversa do ticket: respostas do painel + comentários do GitHub, em ordem. */
   adminMessages: (id: string) =>
     api.get<SupportMessage[]>(`/admin/support/${encodeURIComponent(id)}/messages`),
+
+  /** Aprova o Pix de um Booster do Édraw a partir do chamado de suporte. */
+  approveBooster: (ticketId: string) =>
+    api.post<{ status: string; boosterId: string; boosterStatus: string; pixelAmount: number }>(
+      `/admin/support/${encodeURIComponent(ticketId)}/approve-booster`,
+      {},
+    ),
 };
