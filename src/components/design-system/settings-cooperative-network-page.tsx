@@ -11,8 +11,11 @@ import type { BrowserNodeRuntime } from "@/modules/cooperative-network/runtime/b
 import { getCooperativeNetworkRuntime } from "@/modules/cooperative-network/runtime/cooperative-network-runtime";
 import { texts } from "@/texts";
 import type { BrowserCapabilities } from "@/types/application/cooperative-network/browser-capabilities";
+import type { BrowserConsumedPermission } from "@/types/application/cooperative-network/browser-consumed-permission";
 import type { BrowserNode } from "@/types/application/cooperative-network/browser-node";
 import type { BrowserNodeLimits } from "@/types/application/cooperative-network/browser-node-limits";
+import type { BrowserPermission } from "@/types/application/cooperative-network/browser-permission";
+import type { BrowserPermissionScope } from "@/types/application/cooperative-network/browser-permission-scope";
 import type { BrowserRuntimePhase } from "@/types/application/cooperative-network/browser-runtime-phase";
 import {
   Badge,
@@ -179,16 +182,50 @@ export function SettingsCooperativeNetworkPage({
     onError: (error: unknown) => toast(messageOf(error, copy.revokeError), "error"),
   });
 
+  const revoked = snapshot.phase === "revoked" || snapshot.serverStatus === "REVOKED";
+  const isActive = snapshot.phase === "active" && !revoked;
+
+  const permissionsQuery = useQuery({
+    queryKey: ["cooperative-browser-permissions", snapshot.nodeId],
+    queryFn: () => runtime.myPermissions(),
+    enabled: Boolean(ownerUserId) && Boolean(snapshot.nodeId) && !revoked && isActive,
+    retry: false,
+  });
+
+  const grantScopeMutation = useMutation({
+    mutationFn: async (scope: BrowserPermissionScope) => {
+      if (!snapshot.nodeId) throw new Error(copy.genericError);
+      return runtime.grantPermission(snapshot.nodeId, scope, 300);
+    },
+    onSuccess: async () => {
+      await permissionsQuery.refetch();
+      toast(copy.grantSuccess, "success");
+    },
+    onError: (error: unknown) => toast(messageOf(error, copy.grantError), "error"),
+  });
+
+  const revokePermissionMutation = useMutation({
+    mutationFn: (permissionId: string) => {
+      if (!snapshot.nodeId) throw new Error(copy.genericError);
+      return runtime.revokePermission(snapshot.nodeId, permissionId);
+    },
+    onSuccess: async () => {
+      await permissionsQuery.refetch();
+      toast(copy.revokePermissionSuccess, "success");
+    },
+    onError: (error: unknown) => toast(messageOf(error, copy.revokePermissionError), "error"),
+  });
+
   const busy =
     activation.isPending ||
     saveLimits.isPending ||
     deactivation.isPending ||
     discard.isPending ||
-    revocation.isPending;
-  const revoked = snapshot.phase === "revoked" || snapshot.serverStatus === "REVOKED";
+    revocation.isPending ||
+    grantScopeMutation.isPending ||
+    revokePermissionMutation.isPending;
   const credentialExpiresAt = formatDateTime(snapshot.credentialExpiresAt);
   const lastHeartbeatAt = formatDateTime(snapshot.lastHeartbeatAt);
-  const isActive = snapshot.phase === "active" && !revoked;
 
   return (
     <div className="space-y-8">
@@ -673,6 +710,114 @@ export function SettingsCooperativeNetworkPage({
               )}
             </SettingsCard>
           </SettingsSection>
+
+          {!revoked && isActive ? (
+            <SettingsSection
+              icon={ShieldAlert}
+              title={copy.permissionsTitle}
+              description={copy.permissionsHint}
+            >
+              <SettingsCard className="space-y-4 p-4">
+                {permissionsQuery.isPending ? (
+                  <div className="p-4">
+                    <LoadingState />
+                  </div>
+                ) : permissionsQuery.isError ? (
+                  <div className="p-4 text-sm text-text-subtle">{copy.devicesError}</div>
+                ) : permissionsQuery.data?.length === 0 ? (
+                  <p className="p-4 text-xs text-text-subtle">{copy.noPermissions}</p>
+                ) : (
+                  <>
+                    <div className="space-y-2">
+                      <p className="text-xs font-medium uppercase tracking-wide text-text-subtle">
+                        {copy.grantTitle}
+                      </p>
+
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <Button
+                          disabled={busy || grantScopeMutation.isPending}
+                          onClick={() => void grantScopeMutation.mutate("TASK_EXECUTE")}
+                        >
+                          {grantScopeMutation.isPending ? copy.granting : copy.scopeTaskExecute}
+                        </Button>
+
+                        <Button
+                          disabled={busy || grantScopeMutation.isPending}
+                          onClick={() => void grantScopeMutation.mutate("STORAGE_STORE")}
+                        >
+                          {grantScopeMutation.isPending ? copy.granting : copy.scopeStorageStore}
+                        </Button>
+                      </div>
+
+                      <p className="text-xs text-text-subtle">{copy.ttlHint}</p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <p className="text-xs font-medium uppercase tracking-wide text-text-subtle">
+                        {copy.permissionsTitle}
+                      </p>
+
+                      <SettingsList>
+                        {permissionsQuery.data.map((permission) => (
+                          <div
+                            key={permission.id}
+                            className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border rounded-lg"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-text-strong">
+                                {permission.scope === "TASK_EXECUTE"
+                                  ? copy.scopeTaskExecute
+                                  : copy.scopeStorageStore}
+                              </p>
+
+                              <p className="text-xs text-text-subtle">
+                                {copy.generationLabel}: {permission.generation} ·{" "}
+                                {copy.expiresAtLabel}:{" "}
+                                {formatDateTime(permission.expiresAt) ?? copy.none}
+                              </p>
+
+                              <p className="text-xs text-text-subtle">
+                                {copy.statusLabel}:{" "}
+                                <Badge
+                                  variant={
+                                    permission.status === "ACTIVE"
+                                      ? "secondary"
+                                      : permission.status === "REVOKED"
+                                        ? "destructive"
+                                        : "outline"
+                                  }
+                                >
+                                  {permission.status === "ACTIVE"
+                                    ? copy.statusActive
+                                    : permission.status === "REVOKED"
+                                      ? copy.statusRevoked
+                                      : permission.status === "EXPIRED"
+                                        ? copy.statusExpired
+                                        : copy.statusSuperseded}
+                                </Badge>
+                              </p>
+                            </div>
+                            {permission.status === "ACTIVE" ? (
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                disabled={busy || revokePermissionMutation.isPending}
+                                onClick={() => void revokePermissionMutation.mutate(permission.id)}
+                              >
+                                {revokePermissionMutation.isPending
+                                  ? copy.revokingPermission
+                                  : copy.revokePermissionButton}
+                              </Button>
+                            ) : null}
+                          </div>
+                        ))}
+                      </SettingsList>
+                    </div>
+                  </>
+                )}
+              </SettingsCard>
+            </SettingsSection>
+          ) : null}
         </>
       )}
 

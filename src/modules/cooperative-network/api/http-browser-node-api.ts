@@ -1,5 +1,8 @@
+import type { BrowserConsumedPermission } from "@/types/application/cooperative-network/browser-consumed-permission";
 import type { BrowserNodeApi } from "@/types/application/cooperative-network/browser-node-api";
 import type { BrowserNodeLimits } from "@/types/application/cooperative-network/browser-node-limits";
+import type { BrowserPermission } from "@/types/application/cooperative-network/browser-permission";
+import type { BrowserPermissionScope } from "@/types/application/cooperative-network/browser-permission-scope";
 
 import { ApiError, api, apiUrl } from "@/lib/api-client";
 import { clientOriginHeader } from "@/lib/api/client-origin";
@@ -21,10 +24,10 @@ function unwrap<T>(data: unknown): T {
 }
 
 /**
- * Rotas públicas do dispositivo (desafio, renovação e heartbeat) NÃO usam o cliente `api` de
- * sessão: vão sem cookies (`credentials: "omit"`), com origem declarada e, quando preciso, a
- * credencial bearer curta do próprio nó. Isso impede que a sessão do navegador viaje junto por
- * acidente e deixa explícito que a autorização ali é a prova de posse do dispositivo.
+ * Rotas públicas do dispositivo (desafio, renovação, heartbeat e permissões) NÃO usam o cliente
+ * `api` de sessão: vão sem cookies (`credentials: "omit"`), com origem declarada e, quando
+ * preciso, a credencial bearer curta do próprio nó. Isso impede que a sessão do navegador viaje
+ * junto por acidente e deixa explícito que a autorização ali é a prova de posse do dispositivo.
  */
 async function publicPost<T>(path: string, body: unknown, bearerToken?: string): Promise<T> {
   const headers: Record<string, string> = {
@@ -42,6 +45,42 @@ async function publicPost<T>(path: string, body: unknown, bearerToken?: string):
       credentials: "omit",
       headers,
       body: JSON.stringify(body ?? {}),
+    });
+  } catch {
+    throw new ApiError(
+      0,
+      "NETWORK_ERROR",
+      "Não foi possível conectar ao servidor. Verifique sua conexão e tente de novo.",
+      path,
+    );
+  }
+  const data = parseJson(await response.text());
+  if (!response.ok) {
+    const failure = data as { code?: string; message?: string } | null;
+    throw new ApiError(
+      response.status,
+      failure?.code,
+      failure?.message ?? "Não foi possível concluir a operação do dispositivo.",
+      path,
+    );
+  }
+  return unwrap<T>(data);
+}
+
+async function publicGet<T>(path: string, bearerToken?: string): Promise<T> {
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    ...clientOriginHeader(),
+  };
+  if (bearerToken) {
+    headers.Authorization = `Bearer ${bearerToken}`;
+  }
+  let response: Response;
+  try {
+    response = await fetch(apiUrl(path), {
+      method: "GET",
+      credentials: "omit",
+      headers,
     });
   } catch {
     throw new ApiError(
@@ -109,6 +148,39 @@ export class HttpBrowserNodeApi implements BrowserNodeApi {
   revoke(nodeId: string) {
     return api.post<Awaited<ReturnType<BrowserNodeApi["revoke"]>>>(
       `/network/browser-nodes/${encodeURIComponent(nodeId)}/revoke`,
+    );
+  }
+
+  permissions(nodeId: string) {
+    return api.get<Awaited<ReturnType<BrowserNodeApi["permissions"]>>>(
+      `/network/browser-nodes/${encodeURIComponent(nodeId)}/permissions`,
+    );
+  }
+
+  grantPermission(nodeId: string, scope: BrowserPermissionScope, ttlSeconds?: number) {
+    return api.post<Awaited<ReturnType<BrowserNodeApi["grantPermission"]>>>(
+      `/network/browser-nodes/${encodeURIComponent(nodeId)}/permissions`,
+      { scope, ttlSeconds },
+    );
+  }
+
+  revokePermission(nodeId: string, permissionId: string) {
+    return api.post<Awaited<ReturnType<BrowserNodeApi["revokePermission"]>>>(
+      `/network/browser-nodes/${encodeURIComponent(nodeId)}/permissions/${encodeURIComponent(permissionId)}/revoke`,
+    );
+  }
+
+  myPermissions() {
+    return publicGet<Awaited<ReturnType<BrowserNodeApi["myPermissions"]>>>(
+      "/network/browser-nodes/me/permissions",
+    );
+  }
+
+  consumePermission(token: string, input: Parameters<BrowserNodeApi["consumePermission"]>[1]) {
+    return publicPost<Awaited<ReturnType<BrowserNodeApi["consumePermission"]>>>(
+      "/network/browser-nodes/me/permissions/consume",
+      input,
+      token,
     );
   }
 }
