@@ -124,10 +124,11 @@ export const moderationApi = {
     username: string,
     type: "RESTRICTION" | "SUSPENDED" | "BAN" | "PERMABAN",
     reason: string,
+    days?: number,
   ) =>
     api.post<ModeratorSanctionResult>(
       `/admin/moderation/users/${encodeURIComponent(username)}/sanction`,
-      { type, reason },
+      days === undefined ? { type, reason } : { type, reason, days },
     ),
 
   adminRemovePost: (postId: string, reason: string) =>
