@@ -1,5 +1,6 @@
 import type { BrowserExecutionJob } from "@/types/application/cooperative-network/browser-execution-job";
 import type { BrowserExecutionJobStatus } from "@/types/application/cooperative-network/browser-execution-job-status";
+import type { BrowserExecutionLocks } from "@/types/application/cooperative-network/browser-execution-locks";
 import type { BrowserExecutionPolicy } from "@/types/application/cooperative-network/browser-execution-policy";
 import type { BrowserExecutionSnapshot } from "@/types/application/cooperative-network/browser-execution-snapshot";
 import type { BrowserExecutionStore } from "@/types/application/cooperative-network/browser-execution-store";
@@ -99,6 +100,7 @@ function randomJobId(): string {
 export class BrowserTaskExecutor {
   private readonly store: BrowserExecutionStore;
   private readonly createWorker: BrowserWorkerFactory | null;
+  private readonly locks: BrowserExecutionLocks | null;
   private readonly policy: BrowserExecutionPolicy;
   private readonly now: () => number;
   private readonly verifyDigest: (bytes: Uint8Array<ArrayBuffer>) => Promise<string>;
@@ -126,6 +128,7 @@ export class BrowserTaskExecutor {
   constructor(options: {
     store: BrowserExecutionStore;
     createWorker: BrowserWorkerFactory | null;
+    locks?: BrowserExecutionLocks | null;
     policy?: BrowserExecutionPolicy;
     now?: () => number;
     verifyDigest?: (bytes: Uint8Array<ArrayBuffer>) => Promise<string>;
@@ -133,6 +136,7 @@ export class BrowserTaskExecutor {
   }) {
     this.store = options.store;
     this.createWorker = options.createWorker;
+    this.locks = options.locks ?? null;
     this.available = Boolean(options.createWorker);
     this.policy = options.policy ?? DEFAULT_EXECUTION_POLICY;
     this.now = options.now ?? (() => Date.now());
@@ -488,111 +492,139 @@ export class BrowserTaskExecutor {
     this.running = { jobId, runner, token };
     this.emit();
 
-    let response: BrowserWorkerResponse | null = null;
-    let failure: unknown = null;
-    try {
-      response = await runner.promise;
-    } catch (error) {
-      failure = error;
-    }
-    if (this.disposed || token !== this.runToken || this.ownerUserId !== ownerUserId) return;
-    const liveAfter = this.findJob(jobId);
-    if (!liveAfter) {
-      this.running = null;
-      this.pumping = false;
-      this.emit();
-      return;
-    }
-    if (liveAfter.status !== "RUNNING") {
+    // Coordenação entre abas (etapa D): adquire um lock exclusivo por job antes de executar.
+    // Se outra aba já detém o lock, o job volta para a fila sem gastar tentativa.
+    const lockTtlMs = live.timeoutMs + 30_000;
+    const lockAcquired = this.locks ? await this.locks.acquire(jobId, lockTtlMs) : true;
+    if (!lockAcquired) {
+      const returned = {
+        ...copyExecutionJob(live),
+        status: "QUEUED" as BrowserExecutionJobStatus,
+        startedAt: null,
+        attempts: Math.max(0, live.attempts - 1),
+      };
+      this.replaceJob(returned);
+      await this.persist(returned);
       this.running = null;
       this.pumping = false;
       this.emit();
       if (!this.paused && !this.storeError) this.startNext();
       return;
     }
-
-    if (failure === null && response && response.type === "result") {
+    let lockReleased = false;
+    try {
+      let response: BrowserWorkerResponse | null = null;
+      let failure: unknown = null;
       try {
-        const result = validateTaskResult(liveAfter.kind, response.result);
-        const outputBytes = new TextEncoder().encode(JSON.stringify(result)).byteLength;
-        if (
-          result.byteLength !== liveAfter.payloadBytes ||
-          outputBytes > this.policy.maxOutputBytes
-        ) {
-          throw new CooperativeNetworkError(
-            "RESULT_INVALID",
-            "Resultado do worker diverge do tamanho ou do teto local.",
-          );
-        }
-        const expected = await this.verifyDigest(decoded.bytes);
-        if (expected !== result.digestBase64Url) {
-          throw new CooperativeNetworkError(
-            "RESULT_INVALID",
-            "Digest do resultado não confere com o payload verificado na thread principal.",
-          );
-        }
-        if (this.disposed || token !== this.runToken || this.ownerUserId !== ownerUserId) return;
-        const current = this.findJob(jobId);
-        if (!current || current.status !== "RUNNING") {
-          this.running = null;
-          this.pumping = false;
-          this.emit();
-          return;
-        }
-        await this.completeJob(
-          ownerUserId,
-          current,
-          this.finishJob(current, { status: "SUCCEEDED", result, errorCode: null }),
-          token,
-        );
-        return;
+        response = await runner.promise;
       } catch (error) {
         failure = error;
       }
-    } else if (failure === null) {
-      failure = new CooperativeNetworkError("RESULT_INVALID", "Resposta do worker sem resultado.");
-    }
-    if (this.disposed || token !== this.runToken || this.ownerUserId !== ownerUserId) return;
-    const current = this.findJob(jobId);
-    if (!current || current.status !== "RUNNING") {
-      this.running = null;
-      this.pumping = false;
-      this.emit();
-      return;
-    }
-    const code = errorCodeOf(failure);
-    if (code === "TASK_CANCELLED" && this.parkOnCancel) {
-      await this.parkJob(current, Math.max(0, current.attempts - 1), token);
-      return;
-    }
-    const retryable = code === "WORKER_ERROR" || code === "WORKER_FAILED";
-    if (retryable && current.attempts < Math.max(1, this.policy.maxAttempts)) {
-      const retried: BrowserExecutionJob = {
-        ...copyExecutionJob(current),
-        status: "QUEUED",
-        startedAt: null,
-        finishedAt: null,
-        errorCode: null,
-        result: null,
-      };
-      this.replaceJob(retried);
-      await this.persist(retried);
       if (this.disposed || token !== this.runToken || this.ownerUserId !== ownerUserId) return;
-      this.running = null;
-      this.pumping = false;
-      this.emit();
-      if (!this.paused && !this.storeError) this.startNext();
-      return;
+      const liveAfter = this.findJob(jobId);
+      if (!liveAfter) {
+        this.running = null;
+        this.pumping = false;
+        this.emit();
+        return;
+      }
+      if (liveAfter.status !== "RUNNING") {
+        this.running = null;
+        this.pumping = false;
+        this.emit();
+        if (!this.paused && !this.storeError) this.startNext();
+        return;
+      }
+
+      if (failure === null && response && response.type === "result") {
+        try {
+          const result = validateTaskResult(liveAfter.kind, response.result);
+          const outputBytes = new TextEncoder().encode(JSON.stringify(result)).byteLength;
+          if (
+            result.byteLength !== liveAfter.payloadBytes ||
+            outputBytes > this.policy.maxOutputBytes
+          ) {
+            throw new CooperativeNetworkError(
+              "RESULT_INVALID",
+              "Resultado do worker diverge do tamanho ou do teto local.",
+            );
+          }
+          const expected = await this.verifyDigest(decoded.bytes);
+          if (expected !== result.digestBase64Url) {
+            throw new CooperativeNetworkError(
+              "RESULT_INVALID",
+              "Digest do resultado não confere com o payload verificado na thread principal.",
+            );
+          }
+          if (this.disposed || token !== this.runToken || this.ownerUserId !== ownerUserId) return;
+          const current = this.findJob(jobId);
+          if (!current || current.status !== "RUNNING") {
+            this.running = null;
+            this.pumping = false;
+            this.emit();
+            return;
+          }
+          await this.completeJob(
+            ownerUserId,
+            current,
+            this.finishJob(current, { status: "SUCCEEDED", result, errorCode: null }),
+            token,
+          );
+          return;
+        } catch (error) {
+          failure = error;
+        }
+      } else if (failure === null) {
+        failure = new CooperativeNetworkError(
+          "RESULT_INVALID",
+          "Resposta do worker sem resultado.",
+        );
+      }
+      if (this.disposed || token !== this.runToken || this.ownerUserId !== ownerUserId) return;
+      const current = this.findJob(jobId);
+      if (!current || current.status !== "RUNNING") {
+        this.running = null;
+        this.pumping = false;
+        this.emit();
+        return;
+      }
+      const code = errorCodeOf(failure);
+      if (code === "TASK_CANCELLED" && this.parkOnCancel) {
+        await this.parkJob(current, Math.max(0, current.attempts - 1), token);
+        return;
+      }
+      const retryable = code === "WORKER_ERROR" || code === "WORKER_FAILED";
+      if (retryable && current.attempts < Math.max(1, this.policy.maxAttempts)) {
+        const retried: BrowserExecutionJob = {
+          ...copyExecutionJob(current),
+          status: "QUEUED",
+          startedAt: null,
+          finishedAt: null,
+          errorCode: null,
+          result: null,
+        };
+        this.replaceJob(retried);
+        await this.persist(retried);
+        if (this.disposed || token !== this.runToken || this.ownerUserId !== ownerUserId) return;
+        this.running = null;
+        this.pumping = false;
+        this.emit();
+        if (!this.paused && !this.storeError) this.startNext();
+        return;
+      }
+      if (code === "WORKER_UNSUPPORTED") this.available = false;
+      const status: BrowserExecutionJobStatus =
+        code === "TASK_TIMEOUT" ? "TIMED_OUT" : code === "TASK_CANCELLED" ? "CANCELLED" : "FAILED";
+      await this.completeJob(
+        ownerUserId,
+        current,
+        this.finishJob(current, { status, result: null, errorCode: code }),
+        token,
+      );
+    } finally {
+      lockReleased = true;
+      if (this.locks) await this.locks.release(jobId);
     }
-    if (code === "WORKER_UNSUPPORTED") this.available = false;
-    const status: BrowserExecutionJobStatus =
-      code === "TASK_TIMEOUT" ? "TIMED_OUT" : code === "TASK_CANCELLED" ? "CANCELLED" : "FAILED";
-    await this.completeJob(
-      ownerUserId,
-      current,
-      this.finishJob(current, { status, result: null, errorCode: code }),
-      token,
-    );
   }
 
   private finishStart(job: BrowserExecutionJob): BrowserExecutionJob {

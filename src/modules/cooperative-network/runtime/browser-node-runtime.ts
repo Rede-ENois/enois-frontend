@@ -1,4 +1,5 @@
 import type { BrowserCapabilities } from "@/types/application/cooperative-network/browser-capabilities";
+import type { BrowserConsumedPermission } from "@/types/application/cooperative-network/browser-consumed-permission";
 import type { BrowserCredential } from "@/types/application/cooperative-network/browser-credential";
 import type { BrowserDeviceIdentity } from "@/types/application/cooperative-network/browser-device-identity";
 import type { BrowserExecutionJob } from "@/types/application/cooperative-network/browser-execution-job";
@@ -9,17 +10,23 @@ import type { BrowserIdentityStore } from "@/types/application/cooperative-netwo
 import type { BrowserNode } from "@/types/application/cooperative-network/browser-node";
 import type { BrowserNodeApi } from "@/types/application/cooperative-network/browser-node-api";
 import type { BrowserNodeLimits } from "@/types/application/cooperative-network/browser-node-limits";
+import type { BrowserPermission } from "@/types/application/cooperative-network/browser-permission";
+import type { BrowserPermissionScope } from "@/types/application/cooperative-network/browser-permission-scope";
 import type { BrowserRuntimeSnapshot } from "@/types/application/cooperative-network/browser-runtime-snapshot";
+import type { BrowserSecurityState } from "@/types/application/cooperative-network/browser-security-state";
+import type { BrowserSecurityStore } from "@/types/application/cooperative-network/browser-security-store";
 import type { BrowserTaskEnvelope } from "@/types/application/cooperative-network/browser-task-envelope";
 import type { BrowserWorkerFactory } from "@/types/application/cooperative-network/browser-worker-factory";
 import type { GeneratedDeviceKey } from "@/types/application/cooperative-network/generated-device-key";
 
 import { detectCapabilities, supportsBrowserIdentity } from "../capabilities/detect-capabilities";
 import { BrowserTaskExecutor } from "../execution/browser-task-executor";
+import { createBrowserExecutionLocks } from "../execution/execution-locks";
 import { DEFAULT_EXECUTION_POLICY } from "../execution/execution-policy";
 import { MemoryBrowserExecutionStore } from "../execution/memory-execution-store";
 import { createBrowserWorker } from "../execution/worker-factory";
 import { generateDeviceKey, signChallengePayload } from "../identity/device-key";
+import { MemoryBrowserSecurityStore } from "../security/memory-security-store";
 import { CooperativeNetworkError } from "./cooperative-error";
 
 export const BROWSER_RUNTIME_VERSION = "0.1.0";
@@ -98,6 +105,7 @@ export class BrowserNodeRuntime {
   private readonly renewWindowMs: number;
   private readonly isVisible: () => boolean;
   private readonly executor: BrowserTaskExecutor;
+  private readonly securityStore: BrowserSecurityStore;
   private disposed = false;
 
   private snapshot: BrowserRuntimeSnapshot = {
@@ -112,6 +120,7 @@ export class BrowserNodeRuntime {
     capabilities: null,
     serverStatus: null,
     errorCode: null,
+    security: null,
     execution: {
       state: "paused",
       workerSupported: false,
@@ -129,6 +138,8 @@ export class BrowserNodeRuntime {
   private tickInFlight: Promise<void> | null = null;
   private suspended = false;
   private readonly visibilityHandler: (() => void) | null = null;
+  private permissions: BrowserPermission[] = [];
+  private securityState: BrowserSecurityState | null = null;
 
   constructor(options: {
     api: BrowserNodeApi;
@@ -142,9 +153,11 @@ export class BrowserNodeRuntime {
     executionStore?: BrowserExecutionStore;
     executionPolicy?: BrowserExecutionPolicy;
     workerFactory?: BrowserWorkerFactory;
+    securityStore?: BrowserSecurityStore;
   }) {
     this.api = options.api;
     this.store = options.store;
+    this.securityStore = options.securityStore ?? new MemoryBrowserSecurityStore();
     this.capabilities = options.capabilities ?? detectCapabilities();
     this.now = options.now ?? (() => Date.now());
     this.runtimeVersion = options.runtimeVersion ?? BROWSER_RUNTIME_VERSION;
@@ -157,6 +170,7 @@ export class BrowserNodeRuntime {
     this.executor = new BrowserTaskExecutor({
       store: options.executionStore ?? new MemoryBrowserExecutionStore(),
       createWorker: workerSupported ? (options.workerFactory ?? createBrowserWorker) : null,
+      locks: createBrowserExecutionLocks(),
       policy: options.executionPolicy ?? DEFAULT_EXECUTION_POLICY,
       now: this.now,
       onChange: (execution) => {
@@ -306,6 +320,7 @@ export class BrowserNodeRuntime {
       this.bootstrappedOwner = ownerUserId;
       this.identity = loaded;
       await this.executor.load(ownerUserId);
+      await this.loadSecurityState(ownerUserId);
       if (!loaded) {
         this.replaceSnapshot({
           phase: "inactive",
@@ -513,6 +528,9 @@ export class BrowserNodeRuntime {
     }
     identity.optedIn = false;
     identity.limits = { ...identity.limits, processingEnabled: false, storageEnabled: false };
+    this.permissions = [];
+    this.securityState = null;
+    this.replaceSnapshot({ ...this.snapshot, security: null });
     this.syncExecution();
     await this.store.save(identity);
     this.replaceSnapshot(
@@ -559,6 +577,13 @@ export class BrowserNodeRuntime {
     }
     const updated = await this.api.updateLimits(identity.nodeId, validated);
     identity.limits = updated.limits ?? validated;
+    // Security Plane (etapa D): desligar consentimento derruba as permissões do escopo localmente.
+    if (!validated.processingEnabled) {
+      this.permissions = this.permissions.filter((p) => p.scope !== "TASK_EXECUTE");
+    }
+    if (!validated.storageEnabled) {
+      this.permissions = this.permissions.filter((p) => p.scope !== "STORAGE_STORE");
+    }
     identity.displayName = updated.displayName ?? identity.displayName;
     identity.serverStatus = updated.status;
     await this.store.save(identity);
@@ -574,8 +599,11 @@ export class BrowserNodeRuntime {
     if (this.identity?.ownerUserId === ownerUserId && this.identity.nodeId === nodeId) {
       this.stopLoop();
       this.identity = null;
+      this.permissions = [];
+      this.securityState = null;
       await this.executor.clear(ownerUserId);
       await this.store.clear(ownerUserId);
+      await this.securityStore.clear(ownerUserId);
       this.replaceSnapshot({
         phase: "inactive",
         ownerUserId,
@@ -588,6 +616,7 @@ export class BrowserNodeRuntime {
         capabilities: this.capabilities,
         serverStatus: null,
         errorCode: null,
+        security: null,
       });
     }
     return revoked;
@@ -598,14 +627,144 @@ export class BrowserNodeRuntime {
     return this.api.list();
   }
 
+  /** Carrega o estado de segurança persistido localmente (maior geração por escopo). */
+  private async loadSecurityState(ownerUserId: string): Promise<void> {
+    try {
+      this.securityState = await this.securityStore.load(ownerUserId);
+    } catch {
+      this.securityState = null;
+    }
+  }
+
+  private async saveSecurityState(): Promise<void> {
+    if (!this.securityState || !this.identity?.ownerUserId) return;
+    try {
+      await this.securityStore.save(this.securityState);
+    } catch {
+      // Falha ao persistir estado de segurança não bloqueia a operação local.
+    }
+  }
+
+  private ensureSecurityState(): BrowserSecurityState {
+    if (!this.securityState) {
+      this.securityState = {
+        lastGenerationByScope: {},
+        lastUseNonceByPermission: {},
+        updatedAt: new Date(this.now()).toISOString(),
+      };
+    }
+    return this.securityState;
+  }
+
+  private generationKey(scope: BrowserPermissionScope): string {
+    return `${this.identity?.nodeId ?? ""}|${scope}`;
+  }
+
+  /** Lista as permissões do dispositivo (rota pública do dispositivo, credencial bearer). */
+  async myPermissions(): Promise<BrowserPermission[]> {
+    const identity = this.identity;
+    if (!identity?.credential?.token) {
+      throw new CooperativeNetworkError(
+        "NOT_REGISTERED",
+        "Dispositivo sem credencial para listar permissões.",
+      );
+    }
+    this.permissions = await this.api.myPermissions();
+    return this.permissions;
+  }
+
+  /** Concede uma permissão temporária (rota de sessão, exige dono). */
+  async grantPermission(
+    nodeId: string,
+    scope: BrowserPermissionScope,
+    ttlSeconds?: number,
+  ): Promise<BrowserPermission> {
+    const identity = this.identity;
+    if (!identity?.nodeId) {
+      throw new CooperativeNetworkError(
+        "NOT_REGISTERED",
+        "Dispositivo não carregado para conceder permissão.",
+      );
+    }
+    const granted = await this.api.grantPermission(nodeId, scope, ttlSeconds);
+    this.permissions = this.permissions.map((p) => (p.id === granted.id ? granted : p));
+    if (!this.permissions.some((p) => p.id === granted.id)) {
+      this.permissions.push(granted);
+    }
+    const state = this.ensureSecurityState();
+    state.lastGenerationByScope[this.generationKey(scope)] = granted.generation;
+    state.updatedAt = new Date(this.now()).toISOString();
+    await this.saveSecurityState();
+    return granted;
+  }
+
+  /** Revoga uma permissão do dispositivo (rota de sessão, exige dono). */
+  async revokePermission(nodeId: string, permissionId: string): Promise<BrowserPermission> {
+    const revoked = await this.api.revokePermission(nodeId, permissionId);
+    this.permissions = this.permissions.map((p) => (p.id === revoked.id ? revoked : p));
+    return revoked;
+  }
+
+  /** Consome um uso único de permissão (rota pública do dispositivo, credencial bearer). */
+  async consumePermission(input: {
+    permissionId: string;
+    scope: BrowserPermissionScope;
+    generation: number;
+    useNonce: string;
+  }): Promise<BrowserConsumedPermission> {
+    const identity = this.identity;
+    if (!identity?.credential?.token) {
+      throw new CooperativeNetworkError(
+        "NOT_REGISTERED",
+        "Dispositivo sem credencial para consumir permissão.",
+      );
+    }
+    const consumed = await this.api.consumePermission(identity.credential.token, input);
+    const state = this.ensureSecurityState();
+    state.lastUseNonceByPermission[input.permissionId] = input.useNonce;
+    state.updatedAt = new Date(this.now()).toISOString();
+    await this.saveSecurityState();
+    return consumed;
+  }
+
+  /**
+   * Retorna a permissão ativa de um escopo, se existir e não estiver expirada/revogada.
+   * Usado para gate de execução (TASK_EXECUTE) e armazenamento (STORAGE_STORE).
+   */
+  private activePermission(scope: BrowserPermissionScope): BrowserPermission | null {
+    const now = this.now();
+    for (const p of this.permissions) {
+      if (p.scope !== scope) continue;
+      if (p.status !== "ACTIVE") continue;
+      if (p.expiresAt && Date.parse(p.expiresAt) <= now) continue;
+      return p;
+    }
+    return null;
+  }
+
+  /** Exige permissão ativa para o escopo antes de executar ou armazenar. */
+  private requirePermission(scope: BrowserPermissionScope): BrowserPermission {
+    const permission = this.activePermission(scope);
+    if (!permission) {
+      throw new CooperativeNetworkError(
+        "BROWSER_PERMISSION_REQUIRED",
+        `Permissão temporária ativa exigida para ${scope}; peça ao dono da conta conceder.`,
+      );
+    }
+    return permission;
+  }
+
   /** Apaga a identidade local (ex.: depois de revogação descoberta no servidor) sem chamar a API. */
   async discardLocal(ownerUserId: string): Promise<void> {
     this.stopLoop();
     if (this.identity?.ownerUserId === ownerUserId) {
       this.identity = null;
     }
+    this.permissions = [];
+    this.securityState = null;
     await this.executor.clear(ownerUserId);
     await this.store.clear(ownerUserId);
+    await this.securityStore.clear(ownerUserId);
     this.replaceSnapshot({
       phase: this.isSupported() ? "inactive" : "unsupported",
       ownerUserId,
@@ -618,6 +777,7 @@ export class BrowserNodeRuntime {
       capabilities: this.capabilities,
       serverStatus: null,
       errorCode: null,
+      security: null,
     });
     this.syncExecution();
   }
@@ -653,6 +813,15 @@ export class BrowserNodeRuntime {
         "Permita processamento neste dispositivo antes de enviar tarefas.",
       );
     }
+    // Security Plane (etapa D): exige permissão TASK_EXECUTE ativa e consome um uso único
+    // antes de enfileirar qualquer execução. Nunca executa sem permissão válida e corrente.
+    const permission = this.requirePermission("TASK_EXECUTE");
+    await this.consumePermission({
+      permissionId: permission.id,
+      scope: "TASK_EXECUTE",
+      generation: permission.generation,
+      useNonce: crypto.randomUUID(),
+    });
     if (!this.executionSupported()) {
       throw new CooperativeNetworkError(
         "WORKER_UNSUPPORTED",
@@ -805,12 +974,15 @@ export class BrowserNodeRuntime {
     identity.optedIn = false;
     identity.credential = null;
     identity.serverStatus = "REVOKED";
+    this.permissions = [];
+    this.securityState = null;
     this.syncExecution();
     await this.executor.clear(identity.ownerUserId);
     await this.store.save(identity).catch(() => undefined);
     this.replaceSnapshot({
       ...this.snapshotFromIdentity(identity, "revoked"),
       errorCode: "BROWSER_NODE_REVOKED",
+      security: null,
     });
     this.syncExecution();
   }
@@ -852,6 +1024,12 @@ export class BrowserNodeRuntime {
       capabilities: identity.capabilities,
       serverStatus: identity.serverStatus,
       errorCode: null,
+      security: this.securityState
+        ? {
+            permissions: this.permissions,
+            lastGenerationByScope: this.securityState.lastGenerationByScope,
+          }
+        : null,
     };
   }
 

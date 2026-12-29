@@ -164,4 +164,149 @@ describe("HttpBrowserNodeApi", () => {
     expect(apiMocks.post).toHaveBeenNthCalledWith(2, "/network/browser-nodes/nb_1/revoke");
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("usa o cliente de sessão para listar permissões de um nó", async () => {
+    apiMocks.get.mockResolvedValueOnce([
+      {
+        id: "bp_1",
+        nodeId: "nb_1",
+        scope: "TASK_EXECUTE",
+        generation: 1,
+        status: "ACTIVE",
+        expiresAt: "2026-12-29T12:05:00.000Z",
+        createdAt: "2026-12-29T12:00:00.000Z",
+        revokedAt: null,
+        revokedBy: null,
+        revokedReason: null,
+      },
+    ]);
+    const api = new HttpBrowserNodeApi();
+
+    const permissions = await api.permissions("nb_1");
+
+    expect(permissions).toHaveLength(1);
+    expect(permissions[0].scope).toBe("TASK_EXECUTE");
+    expect(apiMocks.get).toHaveBeenCalledWith("/network/browser-nodes/nb_1/permissions");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("usa o cliente de sessão para conceder permissão", async () => {
+    apiMocks.post.mockResolvedValueOnce({
+      id: "bp_1",
+      nodeId: "nb_1",
+      scope: "TASK_EXECUTE",
+      generation: 1,
+      status: "ACTIVE",
+      expiresAt: "2026-12-29T12:05:00.000Z",
+      createdAt: "2026-12-29T12:00:00.000Z",
+      revokedAt: null,
+      revokedBy: null,
+      revokedReason: null,
+    });
+    const api = new HttpBrowserNodeApi();
+
+    const permission = await api.grantPermission("nb_1", "TASK_EXECUTE", 300);
+
+    expect(permission.scope).toBe("TASK_EXECUTE");
+    expect(permission.generation).toBe(1);
+    expect(apiMocks.post).toHaveBeenCalledWith("/network/browser-nodes/nb_1/permissions", {
+      scope: "TASK_EXECUTE",
+      ttlSeconds: 300,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("usa o cliente de sessão para revogar permissão", async () => {
+    apiMocks.post.mockResolvedValueOnce({
+      id: "bp_1",
+      nodeId: "nb_1",
+      scope: "TASK_EXECUTE",
+      generation: 1,
+      status: "REVOKED",
+      expiresAt: "2026-12-29T12:05:00.000Z",
+      createdAt: "2026-12-29T12:00:00.000Z",
+      revokedAt: "2026-12-29T12:01:00.000Z",
+      revokedBy: "user-1",
+      revokedReason: "OWNER_REVOKED",
+    });
+    const api = new HttpBrowserNodeApi();
+
+    const permission = await api.revokePermission("nb_1", "bp_1");
+
+    expect(permission.status).toBe("REVOKED");
+    expect(apiMocks.post).toHaveBeenCalledWith(
+      "/network/browser-nodes/nb_1/permissions/bp_1/revoke",
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("manda myPermissions público sem cookie de sessão e sem bearer", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        body: [
+          {
+            id: "bp_1",
+            nodeId: "nb_1",
+            scope: "TASK_EXECUTE",
+            generation: 1,
+            status: "ACTIVE",
+            expiresAt: "2026-12-29T12:05:00.000Z",
+            createdAt: "2026-12-29T12:00:00.000Z",
+            revokedAt: null,
+            revokedBy: null,
+            revokedReason: null,
+          },
+        ],
+      }),
+    );
+    const api = new HttpBrowserNodeApi();
+
+    const permissions = await api.myPermissions();
+
+    expect(permissions).toHaveLength(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain("/network/browser-nodes/me/permissions");
+    expect(init.method).toBe("GET");
+    expect(init.credentials).toBe("omit");
+    expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
+  });
+
+  it("manda consumePermission público com Bearer do dispositivo", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        body: {
+          permissionId: "bp_1",
+          nodeId: "nb_1",
+          scope: "TASK_EXECUTE",
+          generation: 1,
+          expiresAt: "2026-12-29T12:05:00.000Z",
+          useNonce: "use-1",
+          usedAt: "2026-12-29T12:00:01.000Z",
+          serverTime: "2026-12-29T12:00:01.000Z",
+        },
+      }),
+    );
+    const api = new HttpBrowserNodeApi();
+
+    const consumed = await api.consumePermission("bnc_token", {
+      permissionId: "bp_1",
+      scope: "TASK_EXECUTE",
+      generation: 1,
+      useNonce: "use-1",
+    });
+
+    expect(consumed.permissionId).toBe("bp_1");
+    expect(consumed.scope).toBe("TASK_EXECUTE");
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain("/network/browser-nodes/me/permissions/consume");
+    expect(init.method).toBe("POST");
+    expect(init.credentials).toBe("omit");
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer bnc_token");
+    expect(JSON.parse(String(init.body))).toEqual({
+      permissionId: "bp_1",
+      scope: "TASK_EXECUTE",
+      generation: 1,
+      useNonce: "use-1",
+    });
+  });
 });
