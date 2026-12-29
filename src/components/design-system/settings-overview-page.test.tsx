@@ -89,6 +89,7 @@ describe("Visão geral das configurações", () => {
       "/configuracoes/bem-estar",
       "/configuracoes/notificacoes",
       "/configuracoes/privacidade",
+      "/configuracoes/rede-cooperativa",
       "/configuracoes/conta",
     ]);
 
@@ -98,6 +99,7 @@ describe("Visão geral das configurações", () => {
     expect(host.textContent).toContain(texts.settings.categories.wellbeing.title);
     expect(host.textContent).toContain(texts.settings.categories.notifications.title);
     expect(host.textContent).toContain(texts.settings.categories.privacy.title);
+    expect(host.textContent).toContain(texts.settings.categories.cooperative.title);
     expect(host.textContent).toContain(texts.settings.categories.account.title);
   });
 });

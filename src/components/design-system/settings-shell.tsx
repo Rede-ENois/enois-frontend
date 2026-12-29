@@ -13,6 +13,7 @@ import {
   HeartPulse,
   LayoutGrid,
   type LucideIcon,
+  Network,
   Palette,
   UserCog,
   UserRound,
@@ -29,6 +30,7 @@ export const SETTINGS_SECTIONS: readonly {
     | "wellbeing"
     | "notifications"
     | "privacy"
+    | "cooperative"
     | "account";
   to: string;
   icon: LucideIcon;
@@ -41,6 +43,7 @@ export const SETTINGS_SECTIONS: readonly {
   { key: "wellbeing", to: "/configuracoes/bem-estar", icon: HeartPulse },
   { key: "notifications", to: "/configuracoes/notificacoes", icon: Bell },
   { key: "privacy", to: "/configuracoes/privacidade", icon: EyeOff },
+  { key: "cooperative", to: "/configuracoes/rede-cooperativa", icon: Network },
   { key: "account", to: "/configuracoes/conta", icon: UserCog },
 ];
 

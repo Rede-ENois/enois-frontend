@@ -1,0 +1,707 @@
+import type { BrowserCapabilities } from "@/types/application/cooperative-network/browser-capabilities";
+import type { BrowserCredential } from "@/types/application/cooperative-network/browser-credential";
+import type { BrowserDeviceIdentity } from "@/types/application/cooperative-network/browser-device-identity";
+import type { BrowserHeartbeat } from "@/types/application/cooperative-network/browser-heartbeat";
+import type { BrowserIdentityStore } from "@/types/application/cooperative-network/browser-identity-store";
+import type { BrowserNode } from "@/types/application/cooperative-network/browser-node";
+import type { BrowserNodeApi } from "@/types/application/cooperative-network/browser-node-api";
+import type { BrowserNodeLimits } from "@/types/application/cooperative-network/browser-node-limits";
+import type { BrowserRuntimeSnapshot } from "@/types/application/cooperative-network/browser-runtime-snapshot";
+import type { GeneratedDeviceKey } from "@/types/application/cooperative-network/generated-device-key";
+
+import { detectCapabilities, supportsBrowserIdentity } from "../capabilities/detect-capabilities";
+import { generateDeviceKey, signChallengePayload } from "../identity/device-key";
+import { CooperativeNetworkError } from "./cooperative-error";
+
+export const BROWSER_RUNTIME_VERSION = "0.1.0";
+export const MAX_STORAGE_MB = 1_048_576;
+export const MAX_BANDWIDTH_MBPS = 10_000;
+export const HEARTBEAT_INTERVAL_MS = 60_000;
+export const RENEW_WINDOW_MS = 120_000;
+export const DEFAULT_BROWSER_LIMITS: BrowserNodeLimits = {
+  storageMb: 256,
+  bandwidthMbps: 5,
+  processingEnabled: false,
+  storageEnabled: false,
+};
+export const DEFAULT_DISPLAY_NAME = "Este navegador";
+
+export function validateLimits(limits: BrowserNodeLimits): BrowserNodeLimits {
+  const valid =
+    Number.isInteger(limits.storageMb) &&
+    limits.storageMb >= 0 &&
+    limits.storageMb <= MAX_STORAGE_MB &&
+    Number.isInteger(limits.bandwidthMbps) &&
+    limits.bandwidthMbps >= 0 &&
+    limits.bandwidthMbps <= MAX_BANDWIDTH_MBPS &&
+    typeof limits.processingEnabled === "boolean" &&
+    typeof limits.storageEnabled === "boolean";
+  if (!valid) {
+    throw new CooperativeNetworkError(
+      "LIMITS_INVALID",
+      "Limites fora da faixa permitida: armazenamento e banda precisam ser números inteiros não negativos.",
+    );
+  }
+  return { ...limits };
+}
+
+function errorStatus(error: unknown): number | null {
+  if (error && typeof error === "object" && "status" in error) {
+    const value = (error as { status?: unknown }).status;
+    if (typeof value === "number") return value;
+  }
+  return null;
+}
+
+function errorCode(error: unknown): string | null {
+  if (error && typeof error === "object" && "code" in error) {
+    const value = (error as { code?: unknown }).code;
+    if (typeof value === "string") return value;
+  }
+  return null;
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error && error.message ? error.message : "Falha ao falar com o servidor.";
+}
+
+/**
+ * Runtime de identidade do nó BROWSER (Etapa B).
+ *
+ * Separado de React e da sessão do app: recebe a porta HTTP, o store local e o relógio, e decide
+ * sozinho o ciclo de vida. Regras que importam:
+ *
+ * - Nada acontece sem `activate` explícito e persistido (`optedIn`); recarregar a página retoma
+ *   apenas o que a pessoa já autorizou.
+ * - A chave privada nasce não exportável e nunca sai do store local; a credencial bearer é curta e
+ *   renovada só com nova assinatura de desafio (`RENEW`).
+ * - Heartbeat roda só enquanto a aba está visível e com opt-in: nada de Service Worker nem de
+ *   promessa de disponibilidade permanente.
+ * - Revogação (local ou descoberta no servidor) para o loop na hora e bloqueia novas operações.
+ */
+export class BrowserNodeRuntime {
+  private readonly api: BrowserNodeApi;
+  private readonly store: BrowserIdentityStore;
+  private readonly capabilities: BrowserCapabilities;
+  private readonly now: () => number;
+  private readonly runtimeVersion: string;
+  private readonly heartbeatIntervalMs: number;
+  private readonly renewWindowMs: number;
+  private readonly isVisible: () => boolean;
+
+  private snapshot: BrowserRuntimeSnapshot = {
+    phase: "initializing",
+    ownerUserId: null,
+    nodeId: null,
+    thumbprint: null,
+    displayName: null,
+    credentialExpiresAt: null,
+    lastHeartbeatAt: null,
+    limits: null,
+    capabilities: null,
+    serverStatus: null,
+    errorCode: null,
+  };
+  private readonly listeners = new Set<(snapshot: BrowserRuntimeSnapshot) => void>();
+  private identity: BrowserDeviceIdentity | null = null;
+  private bootstrappedOwner: string | null = null;
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  private tickInFlight: Promise<void> | null = null;
+  private suspended = false;
+  private readonly visibilityHandler: (() => void) | null = null;
+
+  constructor(options: {
+    api: BrowserNodeApi;
+    store: BrowserIdentityStore;
+    capabilities?: BrowserCapabilities;
+    now?: () => number;
+    runtimeVersion?: string;
+    heartbeatIntervalMs?: number;
+    renewWindowMs?: number;
+    isVisible?: () => boolean;
+  }) {
+    this.api = options.api;
+    this.store = options.store;
+    this.capabilities = options.capabilities ?? detectCapabilities();
+    this.now = options.now ?? (() => Date.now());
+    this.runtimeVersion = options.runtimeVersion ?? BROWSER_RUNTIME_VERSION;
+    this.heartbeatIntervalMs = options.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS;
+    this.renewWindowMs = options.renewWindowMs ?? RENEW_WINDOW_MS;
+    this.isVisible =
+      options.isVisible ??
+      (() => typeof document === "undefined" || document.visibilityState !== "hidden");
+
+    if (typeof document !== "undefined") {
+      this.visibilityHandler = () => {
+        if (document.visibilityState === "hidden") {
+          this.stopLoop();
+          return;
+        }
+        if (!this.suspended && this.identity?.optedIn && this.snapshot.phase === "active") {
+          this.startLoop();
+          void this.tick();
+        }
+      };
+      document.addEventListener("visibilitychange", this.visibilityHandler);
+    }
+  }
+
+  readonly getSnapshot = (): BrowserRuntimeSnapshot => this.snapshot;
+
+  readonly subscribe = (listener: (snapshot: BrowserRuntimeSnapshot) => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  getIdentityForTests(): BrowserDeviceIdentity | null {
+    return this.identity;
+  }
+
+  isSupported(): boolean {
+    return supportsBrowserIdentity(this.capabilities);
+  }
+
+  /** Para o loop sem apagar opt-in nem identidade (troca de rota/sessão, aba em segundo plano). */
+  suspend(): void {
+    this.suspended = true;
+    this.stopLoop();
+  }
+
+  dispose(): void {
+    this.stopLoop();
+    if (this.visibilityHandler && typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", this.visibilityHandler);
+    }
+    this.listeners.clear();
+  }
+
+  /**
+   * Carrega a identidade da conta e, se ela já foi ativada por escolha da pessoa (`optedIn`),
+   * retoma o heartbeat. Sem opt-in o estado fica `inactive` e nenhuma chamada de rede sai.
+   */
+  async bootstrap(ownerUserId: string): Promise<BrowserRuntimeSnapshot> {
+    this.suspended = false;
+    if (!ownerUserId) {
+      this.stopLoop();
+      this.bootstrappedOwner = null;
+      this.identity = null;
+      this.replaceSnapshot({
+        phase: "inactive",
+        ownerUserId: null,
+        nodeId: null,
+        thumbprint: null,
+        displayName: null,
+        credentialExpiresAt: null,
+        lastHeartbeatAt: null,
+        limits: null,
+        capabilities: this.capabilities,
+        serverStatus: null,
+        errorCode: null,
+      });
+      return this.snapshot;
+    }
+
+    if (!this.isSupported()) {
+      this.stopLoop();
+      this.bootstrappedOwner = ownerUserId;
+      this.identity = null;
+      this.replaceSnapshot({
+        phase: "unsupported",
+        ownerUserId,
+        nodeId: null,
+        thumbprint: null,
+        displayName: null,
+        credentialExpiresAt: null,
+        lastHeartbeatAt: null,
+        limits: null,
+        capabilities: this.capabilities,
+        serverStatus: null,
+        errorCode: null,
+      });
+      return this.snapshot;
+    }
+
+    if (this.bootstrappedOwner === ownerUserId && this.identity?.ownerUserId === ownerUserId) {
+      if (this.snapshot.phase === "active" && this.identity.optedIn) {
+        if (!this.heartbeatTimer) this.startLoop();
+        await this.tick();
+      }
+      return this.snapshot;
+    }
+
+    if (this.bootstrappedOwner !== ownerUserId) {
+      this.stopLoop();
+      this.identity = null;
+    }
+
+    try {
+      const loaded = await this.store.load(ownerUserId);
+      this.bootstrappedOwner = ownerUserId;
+      this.identity = loaded;
+      if (!loaded) {
+        this.replaceSnapshot({
+          phase: "inactive",
+          ownerUserId,
+          nodeId: null,
+          thumbprint: null,
+          displayName: null,
+          credentialExpiresAt: null,
+          lastHeartbeatAt: null,
+          limits: null,
+          capabilities: this.capabilities,
+          serverStatus: null,
+          errorCode: null,
+        });
+        return this.snapshot;
+      }
+      const phase = this.phaseForIdentity(loaded);
+      this.replaceSnapshot({ ...this.snapshotFromIdentity(loaded, phase), errorCode: null });
+      if (phase === "active" && loaded.optedIn) {
+        this.startLoop();
+        await this.tick();
+      }
+      return this.snapshot;
+    } catch (error) {
+      this.replaceSnapshot({
+        phase: "error",
+        ownerUserId,
+        capabilities: this.capabilities,
+        errorCode: errorCode(error) ?? "STORE_UNAVAILABLE",
+      });
+      return this.snapshot;
+    }
+  }
+
+  /**
+   * Ativa explicitamente a participação neste navegador. Sem registro local, gera a chave,
+   * pede desafio, assina e registra. Com registro válido da mesma conta, atualiza os limites e
+   * reaproveita (ou renova) a credencial.
+   */
+  async activate(
+    ownerUserId: string,
+    input: { displayName?: string; limits: BrowserNodeLimits },
+  ): Promise<BrowserRuntimeSnapshot> {
+    if (!ownerUserId) {
+      throw new CooperativeNetworkError(
+        "SESSION_REQUIRED",
+        "Entre na sua conta para ativar este dispositivo.",
+      );
+    }
+    const limits = validateLimits(input.limits);
+    if (!this.isSupported()) {
+      throw new CooperativeNetworkError(
+        "UNSUPPORTED",
+        "Este navegador não tem WebCrypto e IndexedDB disponíveis para guardar a chave do dispositivo.",
+      );
+    }
+    await this.bootstrap(ownerUserId);
+    if (this.snapshot.phase === "error") {
+      throw new CooperativeNetworkError(
+        "STORE_UNAVAILABLE",
+        "Não foi possível ler a identidade local do dispositivo.",
+      );
+    }
+    if (this.snapshot.phase === "revoked" || this.identity?.serverStatus === "REVOKED") {
+      throw new CooperativeNetworkError(
+        "REVOKED",
+        "Este dispositivo foi revogado. Limpe os dados locais para registrar uma chave nova.",
+      );
+    }
+
+    const previousPhase = this.snapshot.phase === "active" ? "active" : "inactive";
+    this.replaceSnapshot({ ...this.snapshot, phase: "activating", errorCode: null });
+    try {
+      const existing = this.identity?.ownerUserId === ownerUserId ? this.identity : null;
+      if (existing?.nodeId) {
+        const updated = await this.api.updateLimits(existing.nodeId, limits);
+        existing.limits = updated.limits ?? limits;
+        existing.displayName = updated.displayName ?? existing.displayName;
+        existing.serverStatus = updated.status;
+        existing.optedIn = true;
+        this.identity = existing;
+        await this.ensureCredential();
+        await this.store.save(existing);
+        this.replaceSnapshot(this.snapshotFromIdentity(existing, "active"));
+        this.startLoop();
+        await this.tick();
+        return this.snapshot;
+      }
+
+      let keyMaterial: GeneratedDeviceKey;
+      if (existing && existing.serverStatus !== "REVOKED") {
+        keyMaterial = {
+          privateKey: existing.privateKey,
+          publicKey: existing.publicKey,
+          publicJwk: existing.publicJwk,
+          thumbprint: existing.thumbprint,
+        };
+      } else {
+        keyMaterial = await generateDeviceKey();
+      }
+      const challenge = await this.api.challenge({
+        purpose: "REGISTER",
+        publicKey: keyMaterial.publicJwk,
+      });
+      if (challenge.keyThumbprint !== keyMaterial.thumbprint) {
+        throw new CooperativeNetworkError(
+          "CHALLENGE_MISMATCH",
+          "O desafio recebido não corresponde à chave deste dispositivo.",
+        );
+      }
+      const signature = await signChallengePayload(keyMaterial.privateKey, challenge.payload);
+      const displayName = (
+        input.displayName?.trim() ||
+        existing?.displayName ||
+        DEFAULT_DISPLAY_NAME
+      ).slice(0, 120);
+      const registration = await this.api.register({
+        displayName,
+        publicKey: keyMaterial.publicJwk,
+        challengeId: challenge.challengeId,
+        signature,
+        runtimeVersion: this.runtimeVersion,
+        limits,
+        capabilities: this.capabilities,
+      });
+      if (registration.keyThumbprint !== keyMaterial.thumbprint) {
+        throw new CooperativeNetworkError(
+          "REGISTRATION_INVALID",
+          "O registro devolveu uma chave diferente da enviada.",
+        );
+      }
+      const identity: BrowserDeviceIdentity = {
+        version: 1,
+        ownerUserId,
+        privateKey: keyMaterial.privateKey,
+        publicKey: keyMaterial.publicKey,
+        publicJwk: keyMaterial.publicJwk,
+        thumbprint: keyMaterial.thumbprint,
+        nodeId: registration.nodeId,
+        displayName,
+        credential: registration.credential,
+        limits: registration.limits ?? limits,
+        capabilities: this.capabilities,
+        runtimeVersion: this.runtimeVersion,
+        optedIn: true,
+        serverStatus: registration.status,
+        registeredAt: registration.createdAt,
+        lastHeartbeatAt: null,
+      };
+      this.identity = identity;
+      await this.store.save(identity);
+      this.replaceSnapshot(this.snapshotFromIdentity(identity, "active"));
+      this.startLoop();
+      await this.tick();
+      return this.snapshot;
+    } catch (error) {
+      const code = errorCode(error);
+      const phase = code === "BROWSER_NODE_REVOKED" ? "revoked" : previousPhase;
+      if (code === "BROWSER_NODE_REVOKED" && this.identity) {
+        this.identity.serverStatus = "REVOKED";
+        this.identity.optedIn = false;
+        this.identity.credential = null;
+        await this.store.save(this.identity).catch(() => undefined);
+      }
+      this.replaceSnapshot({
+        ...this.snapshot,
+        phase,
+        credentialExpiresAt: this.identity?.credential?.expiresAt ?? null,
+        serverStatus: this.identity?.serverStatus ?? this.snapshot.serverStatus,
+        errorCode: code ?? "ACTIVATE_FAILED",
+      });
+      throw error instanceof CooperativeNetworkError
+        ? error
+        : new CooperativeNetworkError(code ?? "ACTIVATE_FAILED", errorMessage(error));
+    }
+  }
+
+  /**
+   * Desliga a participação localmente e retira os consentimentos de processamento e
+   * armazenamento (PATCH best-effort). A identidade fica guardada para uma reativação explícita.
+   */
+  async deactivate(ownerUserId: string): Promise<void> {
+    this.stopLoop();
+    const identity = this.identity?.ownerUserId === ownerUserId ? this.identity : null;
+    if (!identity) {
+      this.replaceSnapshot({
+        phase: this.isSupported() ? "inactive" : "unsupported",
+        ownerUserId,
+        capabilities: this.capabilities,
+        errorCode: null,
+      });
+      return;
+    }
+    identity.optedIn = false;
+    identity.limits = { ...identity.limits, processingEnabled: false, storageEnabled: false };
+    await this.store.save(identity);
+    this.replaceSnapshot(
+      this.snapshotFromIdentity(
+        identity,
+        identity.serverStatus === "REVOKED" ? "revoked" : "inactive",
+      ),
+    );
+    if (identity.nodeId && identity.serverStatus !== "REVOKED") {
+      try {
+        const updated = await this.api.updateLimits(identity.nodeId, {
+          processingEnabled: false,
+          storageEnabled: false,
+        });
+        identity.limits = updated.limits ?? identity.limits;
+        identity.serverStatus = updated.status;
+        await this.store.save(identity);
+        if (this.identity === identity) {
+          this.replaceSnapshot(this.snapshotFromIdentity(identity, "inactive"));
+        }
+      } catch {
+        // O desligamento local já vale; o PATCH de consentimentos é reconciliação best-effort.
+      }
+    }
+  }
+
+  /** Ajusta limites e consentimentos do dispositivo já registrado. */
+  async updateLimits(ownerUserId: string, limits: BrowserNodeLimits): Promise<BrowserNode> {
+    const validated = validateLimits(limits);
+    const identity = this.identity?.ownerUserId === ownerUserId ? this.identity : null;
+    if (!identity?.nodeId) {
+      throw new CooperativeNetworkError(
+        "NOT_REGISTERED",
+        "Ative este dispositivo antes de ajustar os limites.",
+      );
+    }
+    if (identity.serverStatus === "REVOKED" || this.snapshot.phase === "revoked") {
+      throw new CooperativeNetworkError(
+        "REVOKED",
+        "Dispositivo revogado não aceita novos limites.",
+      );
+    }
+    const updated = await this.api.updateLimits(identity.nodeId, validated);
+    identity.limits = updated.limits ?? validated;
+    identity.displayName = updated.displayName ?? identity.displayName;
+    identity.serverStatus = updated.status;
+    await this.store.save(identity);
+    const phase = this.phaseForIdentity(identity);
+    this.replaceSnapshot({ ...this.snapshotFromIdentity(identity, phase), errorCode: null });
+    return updated;
+  }
+
+  /** Revoga o dispositivo no Control Plane; se for o local, apaga a chave e a credencial do navegador. */
+  async revoke(ownerUserId: string, nodeId: string): Promise<BrowserNode> {
+    const revoked = await this.api.revoke(nodeId);
+    if (this.identity?.ownerUserId === ownerUserId && this.identity.nodeId === nodeId) {
+      this.stopLoop();
+      this.identity = null;
+      await this.store.clear(ownerUserId);
+      this.replaceSnapshot({
+        phase: "inactive",
+        ownerUserId,
+        nodeId: null,
+        thumbprint: null,
+        displayName: null,
+        credentialExpiresAt: null,
+        lastHeartbeatAt: null,
+        limits: null,
+        capabilities: this.capabilities,
+        serverStatus: null,
+        errorCode: null,
+      });
+    }
+    return revoked;
+  }
+
+  /** Lista os dispositivos BROWSER da conta dona (rota de sessão do Control Plane). */
+  async listDevices(): Promise<BrowserNode[]> {
+    return this.api.list();
+  }
+
+  /** Apaga a identidade local (ex.: depois de revogação descoberta no servidor) sem chamar a API. */
+  async discardLocal(ownerUserId: string): Promise<void> {
+    this.stopLoop();
+    if (this.identity?.ownerUserId === ownerUserId) {
+      this.identity = null;
+    }
+    await this.store.clear(ownerUserId);
+    this.replaceSnapshot({
+      phase: this.isSupported() ? "inactive" : "unsupported",
+      ownerUserId,
+      nodeId: null,
+      thumbprint: null,
+      displayName: null,
+      credentialExpiresAt: null,
+      lastHeartbeatAt: null,
+      limits: null,
+      capabilities: this.capabilities,
+      serverStatus: null,
+      errorCode: null,
+    });
+  }
+
+  /** Um passo de heartbeat; renova a credencial quando perto de expirar ou quando o 401 pede. */
+  async tick(): Promise<void> {
+    if (this.tickInFlight) return this.tickInFlight;
+    this.tickInFlight = this.runTick().finally(() => {
+      this.tickInFlight = null;
+    });
+    return this.tickInFlight;
+  }
+
+  private async runTick(): Promise<void> {
+    const identity = this.identity;
+    if (
+      !identity?.optedIn ||
+      !identity.nodeId ||
+      this.suspended ||
+      identity.serverStatus === "REVOKED" ||
+      !this.isVisible()
+    ) {
+      return;
+    }
+    try {
+      if (this.credentialNeedsRenewal(identity.credential)) {
+        await this.renewCredential();
+      }
+      let heartbeat: BrowserHeartbeat;
+      try {
+        heartbeat = await this.api.heartbeat(identity.credential!.token, this.runtimeVersion);
+      } catch (firstFailure) {
+        if (errorStatus(firstFailure) === 401) {
+          await this.renewCredential();
+          heartbeat = await this.api.heartbeat(identity.credential!.token, this.runtimeVersion);
+        } else {
+          throw firstFailure;
+        }
+      }
+      identity.serverStatus = heartbeat.status;
+      identity.limits = heartbeat.limits;
+      identity.lastHeartbeatAt =
+        heartbeat.lastSeenAt ?? heartbeat.serverTime ?? new Date(this.now()).toISOString();
+      if (heartbeat.status === "REVOKED") {
+        await this.handleRevoked();
+        return;
+      }
+      await this.store.save(identity);
+      this.replaceSnapshot({ ...this.snapshotFromIdentity(identity, "active"), errorCode: null });
+    } catch (error) {
+      const code = errorCode(error);
+      if (code === "BROWSER_NODE_REVOKED") {
+        await this.handleRevoked();
+        return;
+      }
+      this.replaceSnapshot({ errorCode: code ?? "HEARTBEAT_FAILED" });
+    }
+  }
+
+  private async ensureCredential(): Promise<void> {
+    const identity = this.identity;
+    if (!identity?.nodeId) {
+      throw new CooperativeNetworkError(
+        "NOT_REGISTERED",
+        "Dispositivo sem registro para renovar credencial.",
+      );
+    }
+    if (!this.credentialNeedsRenewal(identity.credential)) return;
+    await this.renewCredential();
+  }
+
+  private credentialNeedsRenewal(credential: BrowserCredential | null): boolean {
+    if (!credential) return true;
+    const expiresAt = Date.parse(credential.expiresAt);
+    if (!Number.isFinite(expiresAt)) return true;
+    return expiresAt <= this.now() + this.renewWindowMs;
+  }
+
+  private async renewCredential(): Promise<void> {
+    const identity = this.identity;
+    if (!identity?.nodeId) {
+      throw new CooperativeNetworkError(
+        "NOT_REGISTERED",
+        "Dispositivo sem registro para renovar credencial.",
+      );
+    }
+    const challenge = await this.api.challenge({
+      purpose: "RENEW",
+      publicKey: identity.publicJwk,
+      nodeId: identity.nodeId,
+    });
+    if (challenge.keyThumbprint !== identity.thumbprint) {
+      throw new CooperativeNetworkError(
+        "CHALLENGE_MISMATCH",
+        "O desafio de renovação não corresponde à chave deste dispositivo.",
+      );
+    }
+    const signature = await signChallengePayload(identity.privateKey, challenge.payload);
+    const credential = await this.api.renew({
+      nodeId: identity.nodeId,
+      publicKey: identity.publicJwk,
+      challengeId: challenge.challengeId,
+      signature,
+    });
+    identity.credential = credential;
+    identity.optedIn = true;
+    await this.store.save(identity);
+    this.replaceSnapshot({ credentialExpiresAt: credential.expiresAt });
+  }
+
+  private async handleRevoked(): Promise<void> {
+    this.stopLoop();
+    const identity = this.identity;
+    if (!identity) {
+      this.replaceSnapshot({ phase: "revoked", errorCode: "BROWSER_NODE_REVOKED" });
+      return;
+    }
+    identity.optedIn = false;
+    identity.credential = null;
+    identity.serverStatus = "REVOKED";
+    await this.store.save(identity).catch(() => undefined);
+    this.replaceSnapshot({
+      ...this.snapshotFromIdentity(identity, "revoked"),
+      errorCode: "BROWSER_NODE_REVOKED",
+    });
+  }
+
+  private startLoop(): void {
+    this.stopLoop();
+    if (this.suspended || !this.identity?.optedIn || this.snapshot.phase !== "active") return;
+    this.heartbeatTimer = setInterval(() => {
+      void this.tick();
+    }, this.heartbeatIntervalMs);
+  }
+
+  private stopLoop(): void {
+    if (this.heartbeatTimer !== null) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+  }
+
+  private phaseForIdentity(identity: BrowserDeviceIdentity): BrowserRuntimeSnapshot["phase"] {
+    if (identity.serverStatus === "REVOKED") return "revoked";
+    if (identity.optedIn && identity.nodeId) return "active";
+    return "inactive";
+  }
+
+  private snapshotFromIdentity(
+    identity: BrowserDeviceIdentity,
+    phase: BrowserRuntimeSnapshot["phase"],
+  ): BrowserRuntimeSnapshot {
+    return {
+      phase,
+      ownerUserId: identity.ownerUserId,
+      nodeId: identity.nodeId,
+      thumbprint: identity.thumbprint,
+      displayName: identity.displayName,
+      credentialExpiresAt: identity.credential?.expiresAt ?? null,
+      lastHeartbeatAt: identity.lastHeartbeatAt,
+      limits: identity.limits,
+      capabilities: identity.capabilities,
+      serverStatus: identity.serverStatus,
+      errorCode: null,
+    };
+  }
+
+  private replaceSnapshot(next: Partial<BrowserRuntimeSnapshot>): void {
+    this.snapshot = { ...this.snapshot, ...next };
+    for (const listener of this.listeners) listener(this.snapshot);
+  }
+}
