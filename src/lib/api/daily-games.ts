@@ -5,6 +5,7 @@ import type { GamePrizeTable } from "@/types/application/daily-games/game-prize-
 import type { MazeDirection } from "@/types/application/daily-games/maze-direction";
 import type { MazeLeaderboard } from "@/types/application/daily-games/maze-leaderboard";
 import type { MazeState } from "@/types/application/daily-games/maze-state";
+import type { WordDoubleState } from "@/types/application/daily-games/word-double-state";
 import type { WordLeaderboard } from "@/types/application/daily-games/word-leaderboard";
 import type { WordState } from "@/types/application/daily-games/word-state";
 
@@ -22,6 +23,19 @@ export const dailyWordsApi = {
       { guess, requestId },
     ),
   leaderboard: () => api.get<WordLeaderboard>("/daily-games/words/leaderboard"),
+  doubleToday: (date?: string) =>
+    api.get<WordDoubleState>(
+      `/daily-games/words/double/today${date ? `?date=${encodeURIComponent(date)}` : ""}`,
+    ),
+  startDouble: (date?: string) =>
+    api.post<WordDoubleState>(
+      `/daily-games/words/double/today/start${date ? `?date=${encodeURIComponent(date)}` : ""}`,
+    ),
+  guessDouble: (guess: string, requestId: string, date?: string) =>
+    api.post<WordDoubleState>(
+      `/daily-games/words/double/today/guesses${date ? `?date=${encodeURIComponent(date)}` : ""}`,
+      { guess, requestId },
+    ),
 };
 
 export const dailyMazeApi = {
