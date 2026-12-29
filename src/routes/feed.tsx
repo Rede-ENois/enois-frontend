@@ -1786,32 +1786,18 @@ function Home() {
             )}
 
             <div className="space-y-4">
+              {/* Fora do map: a chave de cada fileira é sempre o id do post. Antes, o primeiro
+                  card de "Para você" trocava de chave quando um post novo chegava ao topo,
+                  remontando o PostCard e fechando os comentários abertos. */}
+              {!feedLoading && tab === "FOR_YOU" && feedPosts.length > 0 && <PortfolioFeedEntry />}
               {!feedLoading &&
-                feedPosts.map((p, index) => {
-                  const row = (
-                    <Fragment key={p.id}>
-                      {index === caughtUpAt && <CaughtUpDivider />}
+                feedPosts.map((p, index) => (
+                  <Fragment key={p.id}>
+                    {index === caughtUpAt && <CaughtUpDivider />}
 
-                      <FeedPostRow
-                        post={p}
-                        index={index}
-                        feedTab={tab}
-                        firstPostRef={firstPostRef}
-                      />
-                    </Fragment>
-                  );
-
-                  // A entrada do feed principal, logo depois do compositor: a vitrine de quem está
-                  // lendo, ou o convite para montar a dela, antes de qualquer publicação.
-                  return tab === "FOR_YOU" && index === 0 ? (
-                    <Fragment key={`portfolio-${p.id}`}>
-                      <PortfolioFeedEntry />
-                      {row}
-                    </Fragment>
-                  ) : (
-                    row
-                  );
-                })}
+                    <FeedPostRow post={p} index={index} feedTab={tab} firstPostRef={firstPostRef} />
+                  </Fragment>
+                ))}
 
               {!feedLoading &&
                 feedPosts.length === 0 &&
