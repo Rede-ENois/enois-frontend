@@ -463,6 +463,46 @@ jobs:
       # Stack "enois-prod-frontend" (id 352) no endpoint 10 (enois-node1), criada em 2026-10-23
       # convertendo o container avulso que ja rodava (zero downtime). PUT /stacks/{id} atualiza
       # o StackFileContent com a tag de imagem nova e faz o Portainer recriar o container.
+      #
+      # `PUT /stacks/{id}` (stacks.updateSwarmStackPayload, mesmo schema pra stack compose) NAO
+      # aceita credencial de registry no corpo — so Env/Prune/PullImage/StackFileContent. Projeto
+      # 'enois' e privado no Harbor, entao o pull que o Portainer faz ao aplicar a stack (com
+      # PullImage=true) nao tem como se autenticar e falha com 500 ("unable to get image ...").
+      # Fix: pull explicito via proxy Docker Engine do Portainer com X-Registry-Auth (mesmo padrao
+      # ja usado no deploy-qa acima) ANTES do PUT, deixando a imagem em cache local no node1; o
+      # PullImage do payload fica false pra nao repetir um pull sem credencial.
+      - name: 🔑 Pull da imagem no node1 (com credencial do Harbor)
+        env:
+          PORTAINER_BASE_URL: ${{ secrets.PORTAINER_BASE_URL }}
+          PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
+          PORTAINER_ENDPOINT_ID_PROD: 10
+          IMAGE_REF: ${{ env.HARBOR_REGISTRY }}/${{ env.HARBOR_PROJECT }}/${{ env.IMAGE_NAME }}:${{ needs.build-and-push.outputs.image_tag }}
+          HARBOR_USER: ${{ secrets.HARBOR_USER }}
+          HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
+        run: |
+          set -euo pipefail
+          API="${PORTAINER_BASE_URL}/api/endpoints/${PORTAINER_ENDPOINT_ID_PROD}/docker"
+          AUTH=(-H "X-API-Key: ${PORTAINER_API_KEY}" -H "Referer: ${PORTAINER_BASE_URL}")
+
+          echo "==> Pull ${IMAGE_REF}"
+          ENCODED_IMAGE=$(python3 -c "import urllib.parse,os;print(urllib.parse.quote(os.environ['IMAGE_REF'].rsplit(':',1)[0]))")
+          IMG_TAG="${IMAGE_REF##*:}"
+          REGISTRY_AUTH=$(python3 -c "import json,base64,os;print(base64.b64encode(json.dumps({'username':os.environ['HARBOR_USER'],'password':os.environ['HARBOR_PASSWORD'],'serveraddress':'${HARBOR_REGISTRY}'}).encode()).decode())")
+          PULL_OUT=$(mktemp)
+          PULL_STATUS=$(curl -sS -o "${PULL_OUT}" -w '%{http_code}' --connect-timeout 10 --max-time 600 \
+            -X POST "${AUTH[@]}" -H "X-Registry-Auth: ${REGISTRY_AUTH}" \
+            "${API}/images/create?fromImage=${ENCODED_IMAGE}&tag=${IMG_TAG}") || PULL_STATUS="000"
+          if [[ "${PULL_STATUS}" != 2* ]] || grep -q '"error"' "${PULL_OUT}"; then
+            echo "!! pull falhou (HTTP ${PULL_STATUS})"
+            tail -c 800 "${PULL_OUT}" | tr -d '\r'
+            echo
+            rm -f "${PULL_OUT}"
+            exit 1
+          fi
+          tail -c 200 "${PULL_OUT}" | tr -d '\r'
+          echo
+          rm -f "${PULL_OUT}"
+
       - name: 🚢 Atualizar stack via Portainer API (endpoint enois-node1)
         env:
           PORTAINER_BASE_URL: ${{ secrets.PORTAINER_BASE_URL }}
@@ -499,7 +539,9 @@ jobs:
           import json
           with open('/tmp/enois-prod-frontend-stack.yml') as f:
               content = f.read()
-          payload = {'stackFileContent': content, 'env': [], 'prune': True, 'pullImage': True}
+          # PullImage=false: a imagem ja foi puxada com credencial no passo anterior. Deixar true
+          # aqui faria o Portainer tentar pull de novo sem credencial (mesma causa do 500 original).
+          payload = {'stackFileContent': content, 'env': [], 'prune': True, 'pullImage': False}
           with open('/tmp/stack-update-payload.json', 'w') as f:
               json.dump(payload, f)
           "
