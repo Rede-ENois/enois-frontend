@@ -1,7 +1,9 @@
 const DATABASE_NAME = "enois-cooperative-network";
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 const IDENTITY_STORE = "browser-identities";
 const EXECUTION_STORE = "execution-jobs";
+const SECURITY_STORE = "security-state";
+const EXECUTION_LEASES_STORE = "execution-leases";
 
 function indexedDb(): IDBFactory {
   const value = globalThis.indexedDB;
@@ -12,9 +14,9 @@ function indexedDb(): IDBFactory {
 }
 
 /**
- * Abre o banco local do Browser Node (identidade + fila de execução). A versão 2 cria o store
- * `execution-jobs` sem tocar em identidades já gravadas na versão 1; qualquer módulo pode abrir
- * primeiro porque o `onupgradeneeded` garante os dois stores.
+ * Abre o banco local do Browser Node (identidade + fila de execução + estado de segurança).
+ * A versão 3 adiciona os stores `security-state` (estado de segurança da Etapa D) e
+ * `execution-leases` (coordenação entre abas) sem tocar nos stores já gravados.
  */
 export function openCooperativeDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -26,6 +28,12 @@ export function openCooperativeDatabase(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(EXECUTION_STORE)) {
         db.createObjectStore(EXECUTION_STORE);
+      }
+      if (!db.objectStoreNames.contains(SECURITY_STORE)) {
+        db.createObjectStore(SECURITY_STORE);
+      }
+      if (!db.objectStoreNames.contains(EXECUTION_LEASES_STORE)) {
+        db.createObjectStore(EXECUTION_LEASES_STORE);
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -53,4 +61,6 @@ export function indexedDbRequestResult<T>(request: IDBRequest<T>): Promise<T> {
 export const COOPERATIVE_DATABASE_STORES = {
   identity: IDENTITY_STORE,
   execution: EXECUTION_STORE,
+  security: SECURITY_STORE,
+  executionLeases: EXECUTION_LEASES_STORE,
 } as const;

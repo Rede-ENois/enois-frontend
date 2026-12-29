@@ -1,6 +1,9 @@
+import type { BrowserConsumedPermission } from "@/types/application/cooperative-network/browser-consumed-permission";
 import type { BrowserCredential } from "@/types/application/cooperative-network/browser-credential";
 import type { BrowserNode } from "@/types/application/cooperative-network/browser-node";
 import type { BrowserNodeApi } from "@/types/application/cooperative-network/browser-node-api";
+import type { BrowserPermission } from "@/types/application/cooperative-network/browser-permission";
+import type { BrowserPermissionScope } from "@/types/application/cooperative-network/browser-permission-scope";
 import type { BrowserPublicJwk } from "@/types/application/cooperative-network/browser-public-jwk";
 
 import { base64UrlDecode, canonicalChallengePayload, thumbprintOf } from "../identity/device-key";
@@ -37,10 +40,17 @@ function cloneNode(node: BrowserNode): BrowserNode {
   };
 }
 
+function clonePermission(permission: BrowserPermission): BrowserPermission {
+  return { ...permission };
+}
+
+const USE_NONCE = /^[A-Za-z0-9._:-]{1,128}$/;
+
 /**
  * Servidor falso dos contratos BROWSER para testes do runtime e da tela: guarda desafios de uso
  * único, confere assinatura P1363 de verdade com WebCrypto, rotaciona credencial ao renovar e
- * bloqueia operações depois da revogação. Espelha as regras de `BrowserNodeService` (V409).
+ * bloqueia operações depois da revogação. Espelha as regras de `BrowserNodeService` (V409) e do
+ * `BrowserPermissionService` (etapa D).
  */
 export function createFakeBrowserNodeApi(now: () => number) {
   const calls: string[] = [];
@@ -57,8 +67,11 @@ export function createFakeBrowserNodeApi(now: () => number) {
   >();
   const nodes = new Map<string, BrowserNode>();
   const credentials = new Map<string, { nodeId: string; expiresAt: string }>();
+  const permissions = new Map<string, BrowserPermission[]>();
+  const permissionUses = new Map<string, Set<string>>(); // permissionId -> nonces
   let sequence = 0;
   let tokenSequence = 0;
+  let permissionSequence = 0;
   let verifiedProofs = 0;
 
   function issueCredential(nodeId: string): BrowserCredential {
@@ -74,10 +87,62 @@ export function createFakeBrowserNodeApi(now: () => number) {
     return { token, prefix: "bnc_fake_", expiresAt };
   }
 
+  function permissionView(permission: BrowserPermission): BrowserPermission {
+    return clonePermission(permission);
+  }
+
+  function requireUsableNode(node: BrowserNode): void {
+    if (node.status === "REVOKED") {
+      throw apiError(409, "BROWSER_NODE_REVOKED", "Dispositivo revogado.");
+    }
+    if (node.status !== "ACTIVE") {
+      throw apiError(403, "BROWSER_NODE_INACTIVE", "Dispositivo não está ativo.");
+    }
+  }
+
+  function requireScopeEligible(node: BrowserNode, scope: BrowserPermissionScope): void {
+    const capabilities = node.capabilities ?? {};
+    if (scope === "TASK_EXECUTE") {
+      if (!node.limits.processingEnabled) {
+        throw apiError(
+          409,
+          "BROWSER_PERMISSION_CONSENT_REQUIRED",
+          "Processamento cooperativo desligado pelo dono.",
+        );
+      }
+      if (capabilities.webWorker !== true || capabilities.webCrypto !== true) {
+        throw apiError(
+          409,
+          "BROWSER_PERMISSION_CAPABILITY_MISSING",
+          "Dispositivo não declarou webWorker e webCrypto.",
+        );
+      }
+      return;
+    }
+    if (!node.limits.storageEnabled || (node.limits.storageMb ?? 0) <= 0) {
+      throw apiError(
+        409,
+        "BROWSER_PERMISSION_CONSENT_REQUIRED",
+        "Armazenamento cooperativo desligado ou sem cota.",
+      );
+    }
+    if (capabilities.indexedDb !== true) {
+      throw apiError(
+        409,
+        "BROWSER_PERMISSION_CAPABILITY_MISSING",
+        "Dispositivo não declarou indexedDb.",
+      );
+    }
+  }
+
   function requireNode(nodeId: string | undefined | null): BrowserNode {
     const node = nodeId ? nodes.get(nodeId) : undefined;
     if (!node) throw apiError(404, "BROWSER_NODE_UNKNOWN", "Dispositivo não encontrado.");
     return node;
+  }
+
+  function permissionById(nodeId: string, permissionId: string): BrowserPermission | undefined {
+    return permissions.get(nodeId)?.find((p) => p.id === permissionId);
   }
 
   const api: BrowserNodeApi = {
@@ -298,15 +363,201 @@ export function createFakeBrowserNodeApi(now: () => number) {
         for (const [token, record] of credentials) {
           if (record.nodeId === nodeId) credentials.delete(token);
         }
+        // Cascata: revoga todas as permissões do dispositivo com NODE_REVOKED.
+        const nodePermissions = permissions.get(nodeId) ?? [];
+        const nowIso = new Date(now()).toISOString();
+        for (const p of nodePermissions) {
+          if (!p.revokedAt) {
+            p.revokedAt = nowIso;
+            p.revokedBy = nodeId;
+            p.revokedReason = "NODE_REVOKED";
+            p.status = "REVOKED";
+          }
+        }
       }
       return cloneNode(node);
+    },
+
+    async permissions(nodeId) {
+      calls.push("permissions");
+      requireNode(nodeId);
+      return (permissions.get(nodeId) ?? []).map(permissionView);
+    },
+
+    async grantPermission(nodeId, scope, ttlSeconds) {
+      calls.push("grantPermission");
+      const node = requireNode(nodeId);
+      requireUsableNode(node);
+      if (scope !== "TASK_EXECUTE" && scope !== "STORAGE_STORE") {
+        throw apiError(400, "BROWSER_PERMISSION_SCOPE_INVALID", "Escopo de permissão inválido.");
+      }
+      const ttl = ttlSeconds == null ? 300 : ttlSeconds;
+      if (ttl < 30 || ttl > 900) {
+        throw apiError(
+          400,
+          "BROWSER_PERMISSION_TTL_INVALID",
+          "Validade fora da faixa permitida (30 a 900 segundos).",
+        );
+      }
+      requireScopeEligible(node, scope);
+
+      // Revoga permissões anteriores do mesmo escopo como SUPERSEDED.
+      const nowIso = new Date(now()).toISOString();
+      const nodePermissions = permissions.get(nodeId) ?? [];
+      for (const p of nodePermissions) {
+        if (p.scope === scope && p.status === "ACTIVE") {
+          p.revokedAt = nowIso;
+          p.revokedBy = nodeId;
+          p.revokedReason = "SUPERSEDED";
+          p.status = "SUPERSEDED";
+        }
+      }
+
+      const generation = Math.max(0, ...nodePermissions.map((p) => p.generation), 0) + 1;
+      const permission: BrowserPermission = {
+        id: `bp_${++permissionSequence}`,
+        nodeId,
+        scope,
+        generation,
+        status: "ACTIVE",
+        expiresAt: new Date(now() + ttl * 1000).toISOString(),
+        createdAt: nowIso,
+        revokedAt: null,
+        revokedBy: null,
+        revokedReason: null,
+      };
+      nodePermissions.push(permission);
+      permissions.set(nodeId, nodePermissions);
+      return permissionView(permission);
+    },
+
+    async revokePermission(nodeId, permissionId) {
+      calls.push("revokePermission");
+      requireNode(nodeId);
+      const permission = permissionById(nodeId, permissionId);
+      if (!permission) {
+        throw apiError(404, "BROWSER_PERMISSION_UNKNOWN", "Permissão não encontrada.");
+      }
+      if (permission.revokedAt) {
+        return permissionView(permission);
+      }
+      const nowIso = new Date(now()).toISOString();
+      permission.revokedAt = nowIso;
+      permission.revokedBy = nodeId;
+      permission.revokedReason = "OWNER_REVOKED";
+      permission.status = "REVOKED";
+      return permissionView(permission);
+    },
+
+    async myPermissions() {
+      calls.push("myPermissions");
+      // Retorna permissões de todos os nós (simplificação do fake para testes de tela).
+      const all: BrowserPermission[] = [];
+      for (const nodePermissions of permissions.values()) {
+        all.push(...nodePermissions);
+      }
+      return all.map(permissionView);
+    },
+
+    async consumePermission(token, input) {
+      calls.push("consumePermission");
+      const record = credentials.get(token);
+      if (!record || Date.parse(record.expiresAt) <= now()) {
+        throw apiError(
+          401,
+          "BROWSER_CREDENTIAL_INVALID",
+          "Credencial de navegador inválida ou expirada.",
+        );
+      }
+      const node = nodes.get(record.nodeId);
+      if (!node) {
+        throw apiError(
+          401,
+          "BROWSER_CREDENTIAL_INVALID",
+          "Credencial de navegador inválida ou expirada.",
+        );
+      }
+
+      const { permissionId, scope, generation, useNonce } = input;
+      if (!permissionId) {
+        throw apiError(400, "BROWSER_PERMISSION_REQUIRED", "permissionId obrigatório.");
+      }
+      if (scope !== "TASK_EXECUTE" && scope !== "STORAGE_STORE") {
+        throw apiError(400, "BROWSER_PERMISSION_SCOPE_INVALID", "Escopo de permissão inválido.");
+      }
+      if (!generation || generation < 1) {
+        throw apiError(400, "BROWSER_PERMISSION_REQUIRED", "generation obrigatória.");
+      }
+      if (!useNonce || !USE_NONCE.test(useNonce)) {
+        throw apiError(
+          400,
+          "BROWSER_PERMISSION_USE_INVALID",
+          "useNonce obrigatório (1 a 128 caracteres entre letras, números, ponto, dois pontos, hífen e sublinhado).",
+        );
+      }
+
+      const permission = permissionById(node.id, permissionId);
+      if (!permission) {
+        throw apiError(404, "BROWSER_PERMISSION_UNKNOWN", "Permissão não encontrada.");
+      }
+      if (permission.scope !== scope) {
+        throw apiError(
+          403,
+          "BROWSER_PERMISSION_SCOPE_DENIED",
+          "Permissão não vale para este escopo.",
+        );
+      }
+      if (permission.generation !== generation) {
+        throw apiError(409, "BROWSER_PERMISSION_STALE", "Geração da permissão divergente.");
+      }
+      if (permission.revokedAt) {
+        if (permission.revokedReason === "SUPERSEDED") {
+          throw apiError(
+            409,
+            "BROWSER_PERMISSION_STALE",
+            "Permissão superada por uma concessão mais nova.",
+          );
+        }
+        throw apiError(403, "BROWSER_PERMISSION_REVOKED", "Permissão revogada.");
+      }
+      if (Date.parse(permission.expiresAt!) <= now()) {
+        throw apiError(
+          409,
+          "BROWSER_PERMISSION_EXPIRED",
+          "Permissão expirada; peça outra ao dono.",
+        );
+      }
+
+      requireScopeEligible(node, scope);
+
+      const nonces = permissionUses.get(permissionId) ?? new Set<string>();
+      if (nonces.has(useNonce)) {
+        throw apiError(
+          409,
+          "BROWSER_PERMISSION_REPLAY",
+          "Uso já consumido; operação repetida bloqueada.",
+        );
+      }
+      nonces.add(useNonce);
+      permissionUses.set(permissionId, nonces);
+
+      return {
+        permissionId: permission.id,
+        nodeId: permission.nodeId,
+        scope: permission.scope,
+        generation: permission.generation,
+        expiresAt: permission.expiresAt!,
+        useNonce,
+        usedAt: new Date(now()).toISOString(),
+        serverTime: new Date(now()).toISOString(),
+      };
     },
   };
 
   return {
     api,
     calls,
-    state: { challenges, nodes, credentials },
+    state: { challenges, nodes, credentials, permissions, permissionUses },
     verifiedProofs: () => verifiedProofs,
   };
 }

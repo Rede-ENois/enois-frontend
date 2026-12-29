@@ -1,6 +1,7 @@
 import { HttpBrowserNodeApi } from "../api/http-browser-node-api";
 import { IndexedDbBrowserExecutionStore } from "../execution/indexeddb-execution-store";
 import { IndexedDbBrowserIdentityStore } from "../identity/indexeddb-identity-store";
+import { IndexedDbBrowserSecurityStore } from "../security/indexeddb-security-store";
 import { BrowserNodeRuntime } from "./browser-node-runtime";
 
 let singleton: BrowserNodeRuntime | null = null;
@@ -16,6 +17,7 @@ export function getCooperativeNetworkRuntime(): BrowserNodeRuntime {
       api: new HttpBrowserNodeApi(),
       store: new IndexedDbBrowserIdentityStore(),
       executionStore: new IndexedDbBrowserExecutionStore(),
+      securityStore: new IndexedDbBrowserSecurityStore(),
     });
   }
   return singleton;

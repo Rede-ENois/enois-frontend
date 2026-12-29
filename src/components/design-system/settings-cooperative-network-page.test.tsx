@@ -230,7 +230,14 @@ describe("tela Rede cooperativa", () => {
       processingEnabled: true,
     });
     expect(node.capabilities).toEqual(CAPABILITIES);
-    expect(fake.calls).toEqual(["list", "challenge:REGISTER", "register", "heartbeat", "list"]);
+    expect(fake.calls).toEqual([
+      "list",
+      "challenge:REGISTER",
+      "register",
+      "heartbeat",
+      "myPermissions",
+      "list",
+    ]);
     expect(mocks.toast).toHaveBeenCalledWith(copy.activationSuccess, "success");
     await waitFor(() => Boolean(host.textContent?.includes("Este dispositivo")));
     expect(host.textContent).toContain("Notebook da sala");

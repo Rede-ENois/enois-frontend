@@ -106,7 +106,11 @@ describe("runtime do Browser Node com executor local", () => {
     });
     await runtime.bootstrap(OWNER);
     const active = await runtime.activate(OWNER, { limits: LIMITS });
-
+    await expect(
+      runtime.grantPermission(active.nodeId!, "TASK_EXECUTE", 300),
+    ).rejects.toMatchObject({
+      code: "BROWSER_PERMISSION_CAPABILITY_MISSING",
+    });
     expect(active.phase).toBe("active");
     expect(active.execution).toMatchObject({
       state: "unavailable",
@@ -115,10 +119,10 @@ describe("runtime do Browser Node com executor local", () => {
       completed: 0,
     });
     await expect(runtime.submitTask(OWNER, EMPTY_ENVELOPE)).rejects.toMatchObject({
-      code: "WORKER_UNSUPPORTED",
+      code: "BROWSER_PERMISSION_REQUIRED",
     });
     expect(harness.workers).toHaveLength(0);
-    expect(fake.calls).toEqual(["challenge:REGISTER", "register", "heartbeat"]);
+    expect(fake.calls).toEqual(["challenge:REGISTER", "register", "heartbeat", "grantPermission"]);
   });
 
   it("só executa com processamento permitido; atualizar limites liga o executor", async () => {
@@ -134,6 +138,7 @@ describe("runtime do Browser Node com executor local", () => {
     expect(harness.workers).toHaveLength(0);
 
     await runtime.updateLimits(OWNER, { ...LIMITS, processingEnabled: true });
+    await runtime.grantPermission(active.nodeId!, "TASK_EXECUTE", 300);
     expect(runtime.getSnapshot().execution.state).toBe("idle");
 
     const submitted = await runtime.submitTask(OWNER, EMPTY_ENVELOPE);
@@ -157,8 +162,9 @@ describe("runtime do Browser Node com executor local", () => {
   it("aba invisível pausa a execução; ficar visível retoma a fila persistida", async () => {
     const { runtime, fake, harness, setVisible } = setup({ visible: false });
     await runtime.bootstrap(OWNER);
-    await runtime.activate(OWNER, { limits: LIMITS });
-    expect(fake.calls).toEqual(["challenge:REGISTER", "register"]);
+    const active = await runtime.activate(OWNER, { limits: LIMITS });
+    await runtime.grantPermission(active.nodeId!, "TASK_EXECUTE", 300);
+    expect(fake.calls).toEqual(["challenge:REGISTER", "register", "grantPermission"]);
 
     const job = await runtime.submitTask(OWNER, EMPTY_ENVELOPE);
     await waitFor(() => runtime.getTask(OWNER, job.jobId)?.status === "QUEUED");
@@ -189,7 +195,8 @@ describe("runtime do Browser Node com executor local", () => {
       },
     });
     await runtime.bootstrap(OWNER);
-    await runtime.activate(OWNER, { limits: LIMITS });
+    const active = await runtime.activate(OWNER, { limits: LIMITS });
+    await runtime.grantPermission(active.nodeId!, "TASK_EXECUTE", 300);
     const job = await runtime.submitTask(OWNER, EMPTY_ENVELOPE);
     await waitFor(
       () => runtime.getTask(OWNER, job.jobId)?.status === "RUNNING" && harness.workers.length === 1,
@@ -215,7 +222,8 @@ describe("runtime do Browser Node com executor local", () => {
   it("desativar pausa e preserva a fila; reativar executa o que ficou pendente", async () => {
     const { runtime, executionStore, harness, setVisible } = setup({ visible: false });
     await runtime.bootstrap(OWNER);
-    await runtime.activate(OWNER, { limits: LIMITS });
+    const active = await runtime.activate(OWNER, { limits: LIMITS });
+    await runtime.grantPermission(active.nodeId!, "TASK_EXECUTE", 300);
     const job = await runtime.submitTask(OWNER, EMPTY_ENVELOPE);
     await waitFor(() => runtime.getTask(OWNER, job.jobId)?.status === "QUEUED");
 
@@ -239,6 +247,7 @@ describe("runtime do Browser Node com executor local", () => {
     const { runtime, executionStore, harness } = setup({ onPost: () => undefined });
     await runtime.bootstrap(OWNER);
     const active = await runtime.activate(OWNER, { limits: LIMITS });
+    await runtime.grantPermission(active.nodeId!, "TASK_EXECUTE", 300);
     const job = await runtime.submitTask(OWNER, EMPTY_ENVELOPE);
     await waitFor(
       () => runtime.getTask(OWNER, job.jobId)?.status === "RUNNING" && harness.workers.length === 1,
@@ -264,6 +273,7 @@ describe("runtime do Browser Node com executor local", () => {
     const { runtime, fake, executionStore, harness, setVisible } = setup({ visible: false });
     await runtime.bootstrap(OWNER);
     const active = await runtime.activate(OWNER, { limits: LIMITS });
+    await runtime.grantPermission(active.nodeId!, "TASK_EXECUTE", 300);
     const job = await runtime.submitTask(OWNER, EMPTY_ENVELOPE);
     await waitFor(() => runtime.getTask(OWNER, job.jobId)?.status === "QUEUED");
     fake.state.nodes.get(active.nodeId!)!.status = "REVOKED";
@@ -282,6 +292,7 @@ describe("runtime do Browser Node com executor local", () => {
     const ctx = setup({ visible: false });
     await ctx.runtime.bootstrap(OWNER);
     await ctx.runtime.activate(OWNER, { limits: LIMITS });
+    await ctx.runtime.grantPermission(ctx.runtime.getSnapshot().nodeId!, "TASK_EXECUTE", 300);
     const job = await ctx.runtime.submitTask(OWNER, {
       idempotencyKey: "recover-1",
       task: {
@@ -330,6 +341,7 @@ describe("runtime do Browser Node com executor local", () => {
     const { runtime, fake, harness } = setup({ executionStore: broken });
     await runtime.bootstrap(OWNER);
     const active = await runtime.activate(OWNER, { limits: LIMITS });
+    await runtime.grantPermission(active.nodeId!, "TASK_EXECUTE", 300);
 
     expect(active.phase).toBe("active");
     expect(active.execution).toMatchObject({
@@ -339,14 +351,21 @@ describe("runtime do Browser Node com executor local", () => {
     await expect(runtime.submitTask(OWNER, EMPTY_ENVELOPE)).rejects.toMatchObject({
       code: "EXECUTION_STORE_UNAVAILABLE",
     });
-    expect(fake.calls).toEqual(["challenge:REGISTER", "register", "heartbeat"]);
+    expect(fake.calls).toEqual([
+      "challenge:REGISTER",
+      "register",
+      "heartbeat",
+      "grantPermission",
+      "consumePermission",
+    ]);
     expect(harness.workers).toHaveLength(0);
   });
 
   it("cancelTask encerra o worker e marca a tarefa como cancelada", async () => {
     const { runtime, harness } = setup({ onPost: () => undefined });
     await runtime.bootstrap(OWNER);
-    await runtime.activate(OWNER, { limits: LIMITS });
+    const active = await runtime.activate(OWNER, { limits: LIMITS });
+    await runtime.grantPermission(active.nodeId!, "TASK_EXECUTE", 300);
     const job = await runtime.submitTask(OWNER, EMPTY_ENVELOPE);
     await waitFor(
       () => runtime.getTask(OWNER, job.jobId)?.status === "RUNNING" && harness.workers.length === 1,
