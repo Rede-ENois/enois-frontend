@@ -2795,7 +2795,8 @@ export const texts = {
     /** Categorias de jogo: a comunidade e os jogos diários (que eram uma página à parte). */
     categoryCommunity: "Jogos da comunidade",
     categoryDaily: "Jogos diários",
-    categoryHint: "Os jogos da comunidade e os desafios do dia moram no mesmo lugar.",
+    categoryEdraw: "Édraw",
+    categoryHint: "Os jogos da comunidade, os desafios do dia e o Édraw moram no mesmo lugar.",
     allGamesTitle: "Todos os jogos",
     allGamesHint: "O catálogo inteiro da comunidade, para ir direto no que você procura.",
     allGamesShow: "Ver o catálogo",
