@@ -1620,7 +1620,7 @@ export const texts = {
       unavailable: "indisponível",
       participationTitle: "Participação neste navegador",
       participationHint:
-        "Defina os limites e o que este navegador pode fazer. Armazenamento e processamento começam desligados; nesta etapa o navegador só mantém a identidade e o heartbeat.",
+        "Defina os limites e o que este navegador pode fazer. Armazenamento e processamento começam desligados; o processamento local roda em worker isolado só com seu consentimento e, nesta etapa, ainda não há tráfego P2P.",
       displayNameLabel: "Nome deste dispositivo",
       displayNamePlaceholder: "Ex.: Notebook de casa",
       displayNameHint: "Aparece só para você na lista de dispositivos da sua conta.",
@@ -1630,7 +1630,8 @@ export const texts = {
       bandwidthLabel: "Banda máxima (Mbps)",
       bandwidthLimitHint: "Teto de tráfego para futuras transferências. Zero desliga o limite.",
       processingToggle: "Permitir processamento",
-      processingHint: "Consente receber tarefas em etapas futuras; nada é executado agora.",
+      processingHint:
+        "Consente executar tarefas locais tipadas em worker isolado. Nesta etapa nada vem da rede; tarefas cooperativas chegam nas próximas etapas.",
       storageToggle: "Permitir armazenamento",
       storageHint:
         "Consente guardar fragmentos criptografados em etapas futuras; nada é guardado agora.",
@@ -1654,13 +1655,28 @@ export const texts = {
       revokeError: "Não foi possível revogar o dispositivo.",
       discardError: "Não foi possível apagar os dados locais.",
       contributionTitle: "Contribuição neste dispositivo",
-      contributionHint: "O que este navegador já fez pela rede.",
+      contributionHint: "O que este navegador já fez pela rede e o estado do executor local.",
       tasksDoneLabel: "Tarefas executadas",
+      tasksFailedLabel: "Tarefas com falha",
+      queuedLabel: "Na fila local",
+      executionTitle: "Executor local",
+      executionHint:
+        "O worker isolado só aceita o contrato tipado desta etapa; nenhum código recebido é avaliado.",
+      executionState: {
+        unavailable: "Indisponível",
+        paused: "Pausado",
+        idle: "Ocioso",
+        running: "Executando",
+        error: "Falha",
+      },
+      workerAvailable: "Web Worker disponível neste navegador.",
+      workerUnavailable: "Web Worker indisponível neste navegador.",
+      executionError: (code: string) => `Último erro do executor local (${code}).`,
       storageUsedLabel: "Espaço usado",
       zeroTasks: "Nenhuma tarefa executada",
       zeroStorage: "0 MB usados",
       countersNote:
-        "Nesta etapa o navegador só registra a identidade e envia heartbeat. Processamento cooperativo e armazenamento entram nas próximas etapas, quando estes contadores passam a ser preenchidos.",
+        "Os contadores de processamento vêm do executor local desta aba e contam só o que rodou neste navegador. O espaço usado continua zerado: armazenamento cooperativo entra em etapa futura.",
       devicesTitle: "Dispositivos da sua conta",
       devicesHint:
         "Cada navegador registrado tem uma chave própria. Revogar bloqueia novas operações e invalida a credencial.",

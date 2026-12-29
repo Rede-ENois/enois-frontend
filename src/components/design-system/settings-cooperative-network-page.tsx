@@ -65,8 +65,8 @@ function phaseBadgeVariant(phase: BrowserRuntimePhase) {
  * "Rede cooperativa": consentimento explícito para este navegador participar da rede como nó
  * BROWSER. Nada é registrado ao abrir a tela — o runtime só carrega o estado local e, se a
  * pessoa já tiver ativado antes, retoma o heartbeat enquanto a aba estiver visível. A página
- * mostra o que o Control Plane sabe, os limites/consentimentos editáveis, contadores honestos
- * (zerados nesta etapa) e a lista de dispositivos da conta com revogação confirmada.
+ * mostra o que o Control Plane sabe, os limites/consentimentos editáveis, o estado/contadores do
+ * executor local e a lista de dispositivos da conta com revogação confirmada.
  */
 export function SettingsCooperativeNetworkPage({
   runtime: providedRuntime,
@@ -483,16 +483,40 @@ export function SettingsCooperativeNetworkPage({
             title={copy.contributionTitle}
             description={copy.contributionHint}
           >
-            <SettingsCard className="space-y-3 p-4">
-              <dl className="grid gap-4 sm:grid-cols-2">
+            <SettingsCard className="space-y-4 p-4">
+              <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="min-w-0">
                   <dt className="text-xs font-medium uppercase tracking-wide text-text-subtle">
                     {copy.tasksDoneLabel}
                   </dt>
 
-                  <dd className="mt-1 text-lg font-semibold text-text-strong">0</dd>
+                  <dd className="mt-1 text-lg font-semibold text-text-strong">
+                    {snapshot.execution.completed}
+                  </dd>
 
-                  <p className="text-xs text-text-subtle">{copy.zeroTasks}</p>
+                  {snapshot.execution.completed === 0 ? (
+                    <p className="text-xs text-text-subtle">{copy.zeroTasks}</p>
+                  ) : null}
+                </div>
+
+                <div className="min-w-0">
+                  <dt className="text-xs font-medium uppercase tracking-wide text-text-subtle">
+                    {copy.queuedLabel}
+                  </dt>
+
+                  <dd className="mt-1 text-lg font-semibold text-text-strong">
+                    {snapshot.execution.queued}
+                  </dd>
+                </div>
+
+                <div className="min-w-0">
+                  <dt className="text-xs font-medium uppercase tracking-wide text-text-subtle">
+                    {copy.tasksFailedLabel}
+                  </dt>
+
+                  <dd className="mt-1 text-lg font-semibold text-text-strong">
+                    {snapshot.execution.failed}
+                  </dd>
                 </div>
 
                 <div className="min-w-0">
@@ -505,6 +529,42 @@ export function SettingsCooperativeNetworkPage({
                   <p className="text-xs text-text-subtle">{copy.zeroStorage}</p>
                 </div>
               </dl>
+
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-xs font-medium uppercase tracking-wide text-text-subtle">
+                    {copy.executionTitle}
+                  </p>
+
+                  <Badge
+                    variant={
+                      snapshot.execution.state === "error"
+                        ? "destructive"
+                        : snapshot.execution.state === "running"
+                          ? "default"
+                          : snapshot.execution.state === "idle"
+                            ? "secondary"
+                            : "outline"
+                    }
+                  >
+                    {copy.executionState[snapshot.execution.state]}
+                  </Badge>
+                </div>
+
+                <p className="text-sm text-text-strong">
+                  {snapshot.execution.workerSupported
+                    ? copy.workerAvailable
+                    : copy.workerUnavailable}
+                </p>
+
+                <p className="text-xs leading-relaxed text-text-subtle">{copy.executionHint}</p>
+
+                {snapshot.execution.lastErrorCode ? (
+                  <p role="alert" className="text-sm text-destructive">
+                    {copy.executionError(snapshot.execution.lastErrorCode)}
+                  </p>
+                ) : null}
+              </div>
 
               <p className="text-xs leading-relaxed text-text-subtle">{copy.countersNote}</p>
             </SettingsCard>

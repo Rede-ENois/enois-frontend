@@ -2,6 +2,10 @@ import type { BrowserChallengePurpose } from "@/types/application/cooperative-ne
 import type { BrowserPublicJwk } from "@/types/application/cooperative-network/browser-public-jwk";
 import type { GeneratedDeviceKey } from "@/types/application/cooperative-network/generated-device-key";
 
+import { base64UrlDecode, base64UrlEncode } from "../encoding/base64url";
+
+export { base64UrlDecode, base64UrlEncode };
+
 /**
  * Identidade criptográfica do dispositivo BROWSER (Etapa B).
  *
@@ -22,26 +26,6 @@ function subtle(): SubtleCrypto {
     throw new Error("WebCrypto indisponível neste navegador.");
   }
   return value;
-}
-
-export function base64UrlEncode(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
-
-export function base64UrlDecode(value: string): Uint8Array<ArrayBuffer> {
-  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
-  const padded =
-    normalized.length % 4 === 0
-      ? normalized
-      : normalized.padEnd(normalized.length + (4 - (normalized.length % 4)), "=");
-  const binary = atob(padded);
-  const bytes = new Uint8Array(new ArrayBuffer(binary.length));
-  for (let index = 0; index < binary.length; index += 1) {
-    bytes[index] = binary.charCodeAt(index);
-  }
-  return bytes;
 }
 
 function normalizeCoordinate(value: string): string {

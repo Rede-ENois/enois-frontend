@@ -1,15 +1,24 @@
 import type { BrowserCapabilities } from "@/types/application/cooperative-network/browser-capabilities";
 import type { BrowserCredential } from "@/types/application/cooperative-network/browser-credential";
 import type { BrowserDeviceIdentity } from "@/types/application/cooperative-network/browser-device-identity";
+import type { BrowserExecutionJob } from "@/types/application/cooperative-network/browser-execution-job";
+import type { BrowserExecutionPolicy } from "@/types/application/cooperative-network/browser-execution-policy";
+import type { BrowserExecutionStore } from "@/types/application/cooperative-network/browser-execution-store";
 import type { BrowserHeartbeat } from "@/types/application/cooperative-network/browser-heartbeat";
 import type { BrowserIdentityStore } from "@/types/application/cooperative-network/browser-identity-store";
 import type { BrowserNode } from "@/types/application/cooperative-network/browser-node";
 import type { BrowserNodeApi } from "@/types/application/cooperative-network/browser-node-api";
 import type { BrowserNodeLimits } from "@/types/application/cooperative-network/browser-node-limits";
 import type { BrowserRuntimeSnapshot } from "@/types/application/cooperative-network/browser-runtime-snapshot";
+import type { BrowserTaskEnvelope } from "@/types/application/cooperative-network/browser-task-envelope";
+import type { BrowserWorkerFactory } from "@/types/application/cooperative-network/browser-worker-factory";
 import type { GeneratedDeviceKey } from "@/types/application/cooperative-network/generated-device-key";
 
 import { detectCapabilities, supportsBrowserIdentity } from "../capabilities/detect-capabilities";
+import { BrowserTaskExecutor } from "../execution/browser-task-executor";
+import { DEFAULT_EXECUTION_POLICY } from "../execution/execution-policy";
+import { MemoryBrowserExecutionStore } from "../execution/memory-execution-store";
+import { createBrowserWorker } from "../execution/worker-factory";
 import { generateDeviceKey, signChallengePayload } from "../identity/device-key";
 import { CooperativeNetworkError } from "./cooperative-error";
 
@@ -88,6 +97,8 @@ export class BrowserNodeRuntime {
   private readonly heartbeatIntervalMs: number;
   private readonly renewWindowMs: number;
   private readonly isVisible: () => boolean;
+  private readonly executor: BrowserTaskExecutor;
+  private disposed = false;
 
   private snapshot: BrowserRuntimeSnapshot = {
     phase: "initializing",
@@ -101,6 +112,15 @@ export class BrowserNodeRuntime {
     capabilities: null,
     serverStatus: null,
     errorCode: null,
+    execution: {
+      state: "paused",
+      workerSupported: false,
+      queued: 0,
+      running: false,
+      completed: 0,
+      failed: 0,
+      lastErrorCode: null,
+    },
   };
   private readonly listeners = new Set<(snapshot: BrowserRuntimeSnapshot) => void>();
   private identity: BrowserDeviceIdentity | null = null;
@@ -119,6 +139,9 @@ export class BrowserNodeRuntime {
     heartbeatIntervalMs?: number;
     renewWindowMs?: number;
     isVisible?: () => boolean;
+    executionStore?: BrowserExecutionStore;
+    executionPolicy?: BrowserExecutionPolicy;
+    workerFactory?: BrowserWorkerFactory;
   }) {
     this.api = options.api;
     this.store = options.store;
@@ -130,14 +153,27 @@ export class BrowserNodeRuntime {
     this.isVisible =
       options.isVisible ??
       (() => typeof document === "undefined" || document.visibilityState !== "hidden");
+    const workerSupported = this.capabilities.webWorker && this.capabilities.webCrypto;
+    this.executor = new BrowserTaskExecutor({
+      store: options.executionStore ?? new MemoryBrowserExecutionStore(),
+      createWorker: workerSupported ? (options.workerFactory ?? createBrowserWorker) : null,
+      policy: options.executionPolicy ?? DEFAULT_EXECUTION_POLICY,
+      now: this.now,
+      onChange: (execution) => {
+        if (!this.disposed) this.replaceSnapshot({ execution });
+      },
+    });
+    this.snapshot = { ...this.snapshot, execution: this.executor.getSnapshot() };
 
     if (typeof document !== "undefined") {
       this.visibilityHandler = () => {
         if (document.visibilityState === "hidden") {
           this.stopLoop();
+          this.syncExecution();
           return;
         }
         if (!this.suspended && this.identity?.optedIn && this.snapshot.phase === "active") {
+          this.syncExecution();
           this.startLoop();
           void this.tick();
         }
@@ -167,14 +203,37 @@ export class BrowserNodeRuntime {
   suspend(): void {
     this.suspended = true;
     this.stopLoop();
+    this.syncExecution();
   }
 
   dispose(): void {
+    this.disposed = true;
     this.stopLoop();
     if (this.visibilityHandler && typeof document !== "undefined") {
       document.removeEventListener("visibilitychange", this.visibilityHandler);
     }
+    this.executor.dispose();
     this.listeners.clear();
+  }
+
+  private executionSupported(): boolean {
+    return this.capabilities.webWorker && this.capabilities.webCrypto;
+  }
+
+  private syncExecution(): void {
+    if (this.disposed) return;
+    const identity = this.identity;
+    const enabled = Boolean(
+      !this.suspended &&
+      this.isVisible() &&
+      identity?.optedIn &&
+      identity.nodeId &&
+      identity.serverStatus !== "REVOKED" &&
+      this.snapshot.phase === "active" &&
+      identity.limits.processingEnabled,
+    );
+    if (enabled) this.executor.resume();
+    else this.executor.pause();
   }
 
   /**
@@ -187,6 +246,7 @@ export class BrowserNodeRuntime {
       this.stopLoop();
       this.bootstrappedOwner = null;
       this.identity = null;
+      this.executor.detach();
       this.replaceSnapshot({
         phase: "inactive",
         ownerUserId: null,
@@ -207,6 +267,7 @@ export class BrowserNodeRuntime {
       this.stopLoop();
       this.bootstrappedOwner = ownerUserId;
       this.identity = null;
+      this.executor.detach();
       this.replaceSnapshot({
         phase: "unsupported",
         ownerUserId,
@@ -225,8 +286,12 @@ export class BrowserNodeRuntime {
 
     if (this.bootstrappedOwner === ownerUserId && this.identity?.ownerUserId === ownerUserId) {
       if (this.snapshot.phase === "active" && this.identity.optedIn) {
+        this.syncExecution();
         if (!this.heartbeatTimer) this.startLoop();
         await this.tick();
+        this.syncExecution();
+      } else {
+        this.syncExecution();
       }
       return this.snapshot;
     }
@@ -240,6 +305,7 @@ export class BrowserNodeRuntime {
       const loaded = await this.store.load(ownerUserId);
       this.bootstrappedOwner = ownerUserId;
       this.identity = loaded;
+      await this.executor.load(ownerUserId);
       if (!loaded) {
         this.replaceSnapshot({
           phase: "inactive",
@@ -254,16 +320,23 @@ export class BrowserNodeRuntime {
           serverStatus: null,
           errorCode: null,
         });
+        this.syncExecution();
         return this.snapshot;
       }
       const phase = this.phaseForIdentity(loaded);
       this.replaceSnapshot({ ...this.snapshotFromIdentity(loaded, phase), errorCode: null });
       if (phase === "active" && loaded.optedIn) {
+        this.syncExecution();
         this.startLoop();
         await this.tick();
+        this.syncExecution();
+      } else {
+        this.syncExecution();
       }
       return this.snapshot;
     } catch (error) {
+      this.stopLoop();
+      this.executor.detach();
       this.replaceSnapshot({
         phase: "error",
         ownerUserId,
@@ -324,8 +397,10 @@ export class BrowserNodeRuntime {
         await this.ensureCredential();
         await this.store.save(existing);
         this.replaceSnapshot(this.snapshotFromIdentity(existing, "active"));
+        this.syncExecution();
         this.startLoop();
         await this.tick();
+        this.syncExecution();
         return this.snapshot;
       }
 
@@ -392,8 +467,10 @@ export class BrowserNodeRuntime {
       this.identity = identity;
       await this.store.save(identity);
       this.replaceSnapshot(this.snapshotFromIdentity(identity, "active"));
+      this.syncExecution();
       this.startLoop();
       await this.tick();
+      this.syncExecution();
       return this.snapshot;
     } catch (error) {
       const code = errorCode(error);
@@ -425,6 +502,7 @@ export class BrowserNodeRuntime {
     this.stopLoop();
     const identity = this.identity?.ownerUserId === ownerUserId ? this.identity : null;
     if (!identity) {
+      this.syncExecution();
       this.replaceSnapshot({
         phase: this.isSupported() ? "inactive" : "unsupported",
         ownerUserId,
@@ -435,6 +513,7 @@ export class BrowserNodeRuntime {
     }
     identity.optedIn = false;
     identity.limits = { ...identity.limits, processingEnabled: false, storageEnabled: false };
+    this.syncExecution();
     await this.store.save(identity);
     this.replaceSnapshot(
       this.snapshotFromIdentity(
@@ -442,6 +521,7 @@ export class BrowserNodeRuntime {
         identity.serverStatus === "REVOKED" ? "revoked" : "inactive",
       ),
     );
+    this.syncExecution();
     if (identity.nodeId && identity.serverStatus !== "REVOKED") {
       try {
         const updated = await this.api.updateLimits(identity.nodeId, {
@@ -453,6 +533,7 @@ export class BrowserNodeRuntime {
         await this.store.save(identity);
         if (this.identity === identity) {
           this.replaceSnapshot(this.snapshotFromIdentity(identity, "inactive"));
+          this.syncExecution();
         }
       } catch {
         // O desligamento local já vale; o PATCH de consentimentos é reconciliação best-effort.
@@ -483,6 +564,7 @@ export class BrowserNodeRuntime {
     await this.store.save(identity);
     const phase = this.phaseForIdentity(identity);
     this.replaceSnapshot({ ...this.snapshotFromIdentity(identity, phase), errorCode: null });
+    this.syncExecution();
     return updated;
   }
 
@@ -492,6 +574,7 @@ export class BrowserNodeRuntime {
     if (this.identity?.ownerUserId === ownerUserId && this.identity.nodeId === nodeId) {
       this.stopLoop();
       this.identity = null;
+      await this.executor.clear(ownerUserId);
       await this.store.clear(ownerUserId);
       this.replaceSnapshot({
         phase: "inactive",
@@ -521,6 +604,7 @@ export class BrowserNodeRuntime {
     if (this.identity?.ownerUserId === ownerUserId) {
       this.identity = null;
     }
+    await this.executor.clear(ownerUserId);
     await this.store.clear(ownerUserId);
     this.replaceSnapshot({
       phase: this.isSupported() ? "inactive" : "unsupported",
@@ -535,6 +619,69 @@ export class BrowserNodeRuntime {
       serverStatus: null,
       errorCode: null,
     });
+    this.syncExecution();
+  }
+
+  /**
+   * Enfileira uma tarefa local tipada (Etapa C). Exige dispositivo ativo, opt-in explícito,
+   * processamento permitido por consentimento e Web Worker + WebCrypto disponíveis; o pedido é
+   * validado contra a allowlist e os tetos locais antes de qualquer execução.
+   */
+  async submitTask(ownerUserId: string, input: BrowserTaskEnvelope): Promise<BrowserExecutionJob> {
+    const identity = this.identity;
+    if (!identity || identity.ownerUserId !== ownerUserId) {
+      throw new CooperativeNetworkError(
+        "NOT_REGISTERED",
+        "Ative este dispositivo antes de enviar tarefas locais.",
+      );
+    }
+    if (this.snapshot.phase === "revoked" || identity.serverStatus === "REVOKED") {
+      throw new CooperativeNetworkError(
+        "REVOKED",
+        "Dispositivo revogado não aceita novas tarefas.",
+      );
+    }
+    if (this.snapshot.phase !== "active" || !identity.optedIn || !identity.nodeId) {
+      throw new CooperativeNetworkError(
+        "NOT_ACTIVE",
+        "A participação deste navegador precisa estar ativa para executar tarefas.",
+      );
+    }
+    if (!identity.limits.processingEnabled) {
+      throw new CooperativeNetworkError(
+        "PROCESSING_DISABLED",
+        "Permita processamento neste dispositivo antes de enviar tarefas.",
+      );
+    }
+    if (!this.executionSupported()) {
+      throw new CooperativeNetworkError(
+        "WORKER_UNSUPPORTED",
+        "Este navegador não oferece Web Worker com WebCrypto para execução isolada.",
+      );
+    }
+    this.syncExecution();
+    return this.executor.enqueue(ownerUserId, input);
+  }
+
+  /** Lista os jobs locais da conta (metadados e resultado; nada de chave). */
+  listTasks(ownerUserId: string): BrowserExecutionJob[] {
+    return this.executor.list(ownerUserId);
+  }
+
+  getTask(ownerUserId: string, jobId: string): BrowserExecutionJob | null {
+    return this.executor.get(ownerUserId, jobId);
+  }
+
+  /** Cancela uma tarefa local; se estiver executando, encerra o worker na hora. */
+  async cancelTask(ownerUserId: string, jobId: string): Promise<BrowserExecutionJob> {
+    const identity = this.identity;
+    if (!identity || identity.ownerUserId !== ownerUserId) {
+      throw new CooperativeNetworkError(
+        "NOT_REGISTERED",
+        "Nenhuma tarefa local desta conta está carregada.",
+      );
+    }
+    return this.executor.cancel(ownerUserId, jobId);
   }
 
   /** Um passo de heartbeat; renova a credencial quando perto de expirar ou quando o 401 pede. */
@@ -555,8 +702,10 @@ export class BrowserNodeRuntime {
       identity.serverStatus === "REVOKED" ||
       !this.isVisible()
     ) {
+      this.syncExecution();
       return;
     }
+    this.syncExecution();
     try {
       if (this.credentialNeedsRenewal(identity.credential)) {
         await this.renewCredential();
@@ -582,6 +731,7 @@ export class BrowserNodeRuntime {
       }
       await this.store.save(identity);
       this.replaceSnapshot({ ...this.snapshotFromIdentity(identity, "active"), errorCode: null });
+      this.syncExecution();
     } catch (error) {
       const code = errorCode(error);
       if (code === "BROWSER_NODE_REVOKED") {
@@ -589,6 +739,7 @@ export class BrowserNodeRuntime {
         return;
       }
       this.replaceSnapshot({ errorCode: code ?? "HEARTBEAT_FAILED" });
+      this.syncExecution();
     }
   }
 
@@ -647,17 +798,21 @@ export class BrowserNodeRuntime {
     this.stopLoop();
     const identity = this.identity;
     if (!identity) {
+      this.syncExecution();
       this.replaceSnapshot({ phase: "revoked", errorCode: "BROWSER_NODE_REVOKED" });
       return;
     }
     identity.optedIn = false;
     identity.credential = null;
     identity.serverStatus = "REVOKED";
+    this.syncExecution();
+    await this.executor.clear(identity.ownerUserId);
     await this.store.save(identity).catch(() => undefined);
     this.replaceSnapshot({
       ...this.snapshotFromIdentity(identity, "revoked"),
       errorCode: "BROWSER_NODE_REVOKED",
     });
+    this.syncExecution();
   }
 
   private startLoop(): void {
@@ -684,7 +839,7 @@ export class BrowserNodeRuntime {
   private snapshotFromIdentity(
     identity: BrowserDeviceIdentity,
     phase: BrowserRuntimeSnapshot["phase"],
-  ): BrowserRuntimeSnapshot {
+  ): Omit<BrowserRuntimeSnapshot, "execution"> {
     return {
       phase,
       ownerUserId: identity.ownerUserId,
