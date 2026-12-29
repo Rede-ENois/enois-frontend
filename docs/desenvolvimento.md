@@ -105,6 +105,13 @@ Vitest para lógica pura (parser, formatação, cálculo, inserção no cursor):
 Componente com tela e sessão se verifica no navegador, com backend de verdade — é o que a PR deve
 descrever.
 
+## Capa do perfil
+
+A capa pessoal pode exibir uma foto ou o conteúdo salvo em `bannerHtml`. A última escolha salva
+define o que fica ativo: salvar HTML preenche `bannerHtml`; concluir o envio de uma foto (recortada
+ou GIF) atualiza `banner` e limpa `bannerHtml`. A limpeza só acontece depois que o upload termina
+com sucesso. O envio de avatar atualiza apenas `avatar` e não interfere na capa.
+
 ## Design system
 
 A interface é construída sobre `@rede-enois/design-system` (repositório `enois-design-system`). Ele é
