@@ -7,7 +7,7 @@ import { texts } from "@/texts";
 import type { AdminHistoryRowView } from "@/types/application/moderation/admin-history-row-view";
 import type { AdminHistoryView } from "@/types/application/moderation/admin-history-view";
 import type { AdminProfilePanelProps } from "@/types/components/admin/admin-profile-panel-props";
-import type { AdminHistoryRowData, AdminProfileAction } from "@rede-enois/design-system/domain";
+import type { AdminHistoryRowData } from "@rede-enois/design-system/domain";
 import {
   AdminProfileActionsSection,
   type AdminProfileActionsSectionProps,
@@ -88,8 +88,18 @@ export function AdminProfilePanel({ username }: { username: string }) {
   });
 
   const sanction = useMutation({
-    mutationFn: ({ type, reason }: { type: Exclude<AdminProfileAction, "WARN">; reason: string }) =>
-      moderationApi.adminSanctionUser(username, type, reason),
+    mutationFn: ({
+      type,
+      days,
+      reason,
+    }: {
+      type: "SUSPENDED" | "PERMABAN";
+      days?: number;
+      reason: string;
+    }) =>
+      days === undefined
+        ? moderationApi.adminSanctionUser(username, type, reason)
+        : moderationApi.adminSanctionUser(username, type, reason, days),
     onSuccess: () => {
       setError(null);
       toast(copy.sanction, "success");
@@ -162,6 +172,7 @@ export function AdminProfilePanel({ username }: { username: string }) {
       error={history.isError}
       pending={warn.isPending || sanction.isPending || revoke.isPending || deleteAccount.isPending}
       onWarn={async (reason) => {
+        if (reason.trim().length < 10) return false;
         try {
           await warn.mutateAsync(reason);
           return true;
@@ -170,14 +181,24 @@ export function AdminProfilePanel({ username }: { username: string }) {
         }
       }}
       onSanction={async (punishment, reason) => {
+        if (reason.trim().length < 10) return false;
         try {
-          await sanction.mutateAsync({ type: punishment.type, reason });
+          if (punishment.type === "BAN") {
+            await sanction.mutateAsync({
+              type: "SUSPENDED",
+              days: punishment.days,
+              reason,
+            });
+          } else {
+            await sanction.mutateAsync({ type: "PERMABAN", reason });
+          }
           return true;
         } catch {
           return false;
         }
       }}
       onDeleteAccount={async (reason) => {
+        if (reason.trim().length < 10) return false;
         try {
           await deleteAccount.mutateAsync(reason);
           return true;
@@ -186,6 +207,7 @@ export function AdminProfilePanel({ username }: { username: string }) {
         }
       }}
       onRevokeWarning={async (warningId, reason) => {
+        if (reason.trim().length < 10) return false;
         try {
           await revoke.mutateAsync({ warningId, reason });
           return true;

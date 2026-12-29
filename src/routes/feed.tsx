@@ -138,8 +138,10 @@ import { ogMetas } from "@/lib/seo";
 import { uploadComposerMedia } from "@/lib/upload-composer-media";
 import { useIsAuthenticated } from "@/lib/use-auth";
 import { useComposerImagePipeline } from "@/lib/use-composer-image-pipeline";
+import { useLiteMode } from "@/lib/use-lite-mode";
 import { VideoLimitError } from "@/lib/use-media-upload";
 import { useMediaUpload } from "@/lib/use-media-upload";
+import { usePersonalization } from "@/lib/use-personalization";
 import { cn } from "@/lib/utils";
 
 import { AppContainer } from "@/components/app-container";
@@ -173,6 +175,7 @@ import { PortfolioFeedEntry } from "@/components/portfolio/portfolio-feed-entry"
 import { PdfAttachmentCard } from "@/components/post/pdf-attachment-card";
 import { PollComposer } from "@/components/post/poll-composer";
 import { ProfilePeek } from "@/components/profile/profile-peek";
+import { FeaturedProjectCard } from "@/components/projects/featured-project-card";
 
 /** Abas válidas da tela inicial (a URL carrega a escolhida). */
 const HOME_TABS: HomeTab[] = ["ALL", "FOR_YOU", "UNSEEN", "TRENDING", "INTERACTED", "CORPORATE"];
@@ -377,6 +380,8 @@ function Home() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const authenticated = useIsAuthenticated();
+  const lite = useLiteMode();
+  const personalization = usePersonalization();
   const [isDesktop, setIsDesktop] = useState(false);
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return;
@@ -443,6 +448,18 @@ function Home() {
   const { data: profile } = useProfile();
   const { data: suggestions } = useSuggestions(isDesktop);
   const { data: eventsData } = useEvents(isDesktop);
+  // O destaque é opcional: só busca quando o rail está visível, o módulo está ligado nas
+  // preferências (já carregadas) e o modo econômico não está ativo. Módulo desligado não busca.
+  // O lite/BATATA da conta entra pela preferência além do espelho local: o espelho só é lido
+  // depois da montagem e, numa hidratação, a consulta poderia disparar antes de o hook atualizar.
+  const featuredProjectsEnabled =
+    authenticated &&
+    isDesktop &&
+    !lite &&
+    personalization.isSuccess &&
+    !personalization.data?.liteMode &&
+    !personalization.data?.batataMode &&
+    !(personalization.data?.disabledModules ?? []).includes("COMMUNITY_PROJECTS");
   const {
     data: corporate,
     isError: corporateError,
@@ -1769,32 +1786,18 @@ function Home() {
             )}
 
             <div className="space-y-4">
+              {/* Fora do map: a chave de cada fileira é sempre o id do post. Antes, o primeiro
+                  card de "Para você" trocava de chave quando um post novo chegava ao topo,
+                  remontando o PostCard e fechando os comentários abertos. */}
+              {!feedLoading && tab === "FOR_YOU" && feedPosts.length > 0 && <PortfolioFeedEntry />}
               {!feedLoading &&
-                feedPosts.map((p, index) => {
-                  const row = (
-                    <Fragment key={p.id}>
-                      {index === caughtUpAt && <CaughtUpDivider />}
+                feedPosts.map((p, index) => (
+                  <Fragment key={p.id}>
+                    {index === caughtUpAt && <CaughtUpDivider />}
 
-                      <FeedPostRow
-                        post={p}
-                        index={index}
-                        feedTab={tab}
-                        firstPostRef={firstPostRef}
-                      />
-                    </Fragment>
-                  );
-
-                  // A entrada do feed principal, logo depois do compositor: a vitrine de quem está
-                  // lendo, ou o convite para montar a dela, antes de qualquer publicação.
-                  return tab === "FOR_YOU" && index === 0 ? (
-                    <Fragment key={`portfolio-${p.id}`}>
-                      <PortfolioFeedEntry />
-                      {row}
-                    </Fragment>
-                  ) : (
-                    row
-                  );
-                })}
+                    <FeedPostRow post={p} index={index} feedTab={tab} firstPostRef={firstPostRef} />
+                  </Fragment>
+                ))}
 
               {!feedLoading &&
                 feedPosts.length === 0 &&
@@ -1888,6 +1891,7 @@ function Home() {
             </div>
           )}
           <TodayGamesCard enabled={isDesktop} />
+          <FeaturedProjectCard enabled={featuredProjectsEnabled} />
 
           {suggestionList.length > 0 && (
             <div className="surface-card p-4 sm:p-5">

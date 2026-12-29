@@ -1,0 +1,22 @@
+import { HttpBrowserNodeApi } from "../api/http-browser-node-api";
+import { IndexedDbBrowserExecutionStore } from "../execution/indexeddb-execution-store";
+import { IndexedDbBrowserIdentityStore } from "../identity/indexeddb-identity-store";
+import { BrowserNodeRuntime } from "./browser-node-runtime";
+
+let singleton: BrowserNodeRuntime | null = null;
+
+/**
+ * Runtime único da aba para a participação cooperativa. A UI só monta e desmonta a tela; o
+ * ciclo de vida (opt-in persistido, heartbeat enquanto visível, renovação e revogação) mora no
+ * runtime.
+ */
+export function getCooperativeNetworkRuntime(): BrowserNodeRuntime {
+  if (!singleton) {
+    singleton = new BrowserNodeRuntime({
+      api: new HttpBrowserNodeApi(),
+      store: new IndexedDbBrowserIdentityStore(),
+      executionStore: new IndexedDbBrowserExecutionStore(),
+    });
+  }
+  return singleton;
+}

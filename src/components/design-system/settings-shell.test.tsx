@@ -52,6 +52,7 @@ describe("casca da central de configurações", () => {
     expect(html).toContain('href="/configuracoes/bem-estar"');
     expect(html).toContain('href="/configuracoes/notificacoes"');
     expect(html).toContain('href="/configuracoes/privacidade"');
+    expect(html).toContain('href="/configuracoes/rede-cooperativa"');
     expect(html).toContain('href="/configuracoes/conta"');
     expect(html).toContain("<p>conteúdo</p>");
   });
@@ -106,6 +107,7 @@ describe("visão geral das configurações", () => {
       "/configuracoes/bem-estar",
       "/configuracoes/notificacoes",
       "/configuracoes/privacidade",
+      "/configuracoes/rede-cooperativa",
       "/configuracoes/conta",
     ]);
 
@@ -122,6 +124,7 @@ describe("visão geral das configurações", () => {
       "wellbeing",
       "notifications",
       "privacy",
+      "cooperative",
       "account",
     ] as const) {
       expect(html).toContain(texts.settings.categories[key].title);

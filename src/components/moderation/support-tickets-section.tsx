@@ -11,12 +11,12 @@ import {
   TicketReply as TicketReplyView,
   TicketThread as TicketThreadView,
 } from "@rede-enois/design-system/domain";
-import { useToast } from "@rede-enois/design-system/ui";
+import { Button, useToast } from "@rede-enois/design-system/ui";
 
 import { supportApi } from "@/lib/api";
 import { dataHora } from "@/lib/date/format";
 
-const CATEGORIES: SupportCategory[] = ["BUG", "ACCOUNT", "CONTENT", "IDEA", "OTHER"];
+const CATEGORIES: SupportCategory[] = ["BUG", "ACCOUNT", "CONTENT", "IDEA", "BOOSTER", "OTHER"];
 
 /** Filtros da fila ATIVA: o que está resolvido foi para a aba Histórico. */
 const ACTIVE_STATUS_FILTERS: (SupportStatus | "ALL")[] = ["ALL", "OPEN", "IN_PROGRESS"];
@@ -97,23 +97,44 @@ export function SupportTicketsSection({
 
 /** Conversa do ticket: respostas do painel + comentários da issue do GitHub, em ordem. */
 function TicketThread({ ticket }: { ticket: SupportTicketData }) {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
   const { data, isError } = useQuery({
     queryKey: ["moderator", "support", ticket.id, "messages"],
     queryFn: () => supportApi.adminMessages(ticket.id),
     retry: false,
   });
+  const approveBooster = useMutation({
+    mutationFn: () => supportApi.approveBooster(ticket.id),
+    onSuccess: (result) => {
+      toast(`Pix do Booster aprovado: ${result.pixelAmount} pixels creditados.`, "success");
+      void queryClient.invalidateQueries({ queryKey: ["moderator", "support"] });
+    },
+    onError: () => toast("Não foi possível aprovar o Pix do Booster.", "error"),
+  });
 
   return (
-    <TicketThreadView
-      messages={(data ?? []).map((message) => ({
-        ...message,
-        createdAtLabel: dataHora(message.createdAt),
-      }))}
-      mirrored={ticket.githubIssueNumber != null}
-      legacyReply={ticket.adminReply}
-      legacyRepliedAtLabel={ticket.repliedAtLabel}
-      error={isError}
-    />
+    <>
+      {ticket.category === "BOOSTER" && ticket.status !== "CLOSED" && (
+        <Button
+          size="sm"
+          disabled={approveBooster.isPending}
+          onClick={() => approveBooster.mutate()}
+        >
+          {approveBooster.isPending ? "Aprovando…" : "Aprovar Pix do Booster"}
+        </Button>
+      )}
+      <TicketThreadView
+        messages={(data ?? []).map((message) => ({
+          ...message,
+          createdAtLabel: dataHora(message.createdAt),
+        }))}
+        mirrored={ticket.githubIssueNumber != null}
+        legacyReply={ticket.adminReply}
+        legacyRepliedAtLabel={ticket.repliedAtLabel}
+        error={isError}
+      />
+    </>
   );
 }
 

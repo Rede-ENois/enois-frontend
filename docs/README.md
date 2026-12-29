@@ -25,6 +25,7 @@ Plataforma de networking profissional focada em conexões humanas autênticas, m
 | [Configuração](configuracao.md)                                       | Arquivos de configuração do projeto                        |
 | [Integração de jogos](jogos-integracao.md)                            | Jogos externos no player do Énóis Games                    |
 | [Desenvolvimento](desenvolvimento.md)                                 | Regras de código, lint, testes e contrato do design system |
+| [Projetos da comunidade](community-projects.md)                       | Edição pelo dono, capa, destaque no feed e dependências    |
 
 ## Scripts
 

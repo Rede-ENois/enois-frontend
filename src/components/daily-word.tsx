@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import type { WordDoubleState } from "@/types/application/daily-games/word-double-state";
 import {
   DailyWord as DailyWordView,
   type UserWordStats,
@@ -11,6 +12,8 @@ import {
 import { randomUUID } from "@/lib/api-client";
 import { dailyWordsApi, previousChallengeDate } from "@/lib/api/daily-games";
 import { dailyDateLabel, useDailyShare } from "@/lib/daily-share";
+
+import { WordDoubleView } from "@/components/design-system/word-double-view";
 
 // ─── Estatísticas e Persistência Local ─────────────────────────────────────────
 
@@ -97,7 +100,10 @@ export function DailyWord() {
   const [localError, setLocalError] = useState<string | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
   const [stats, setStats] = useState<UserWordStats>(loadWordStats);
+  const [doubleDraft, setDoubleDraft] = useState("");
+  const [doubleLocalError, setDoubleLocalError] = useState<string | null>(null);
   const requestIdRef = useRef<string>(randomUUID());
+  const doubleRequestIdRef = useRef<string>(randomUUID());
 
   const today = useQuery({
     queryKey: TODAY_KEY,
@@ -115,6 +121,14 @@ export function DailyWord() {
   });
 
   const state = showPrevious ? previous.data : today.data;
+  const finished = state?.status === "WON" || state?.status === "LOST";
+
+  const doubleQuery = useQuery({
+    queryKey: ["daily-games", "words", "double", state?.date],
+    queryFn: () => dailyWordsApi.doubleToday(state!.date),
+    enabled: Boolean(state?.date) && finished,
+    retry: false,
+  });
 
   const start = useMutation({
     mutationFn: dailyWordsApi.start,
@@ -160,6 +174,69 @@ export function DailyWord() {
       triggerShake(state?.guesses.length ?? 0);
     },
   });
+
+  const startDouble = useMutation({
+    mutationFn: () => dailyWordsApi.startDouble(state?.date),
+    onSuccess: (data) => {
+      client.setQueryData(["daily-games", "words", "double", data.date], data);
+      setDoubleDraft("");
+      setDoubleLocalError(null);
+    },
+    onError: (error) => {
+      setDoubleLocalError(
+        error instanceof Error ? error.message : "Não foi possível iniciar o Dobrar aposta.",
+      );
+    },
+  });
+
+  const guessDouble = useMutation({
+    mutationFn: ({ word, requestId, date }: { word: string; requestId: string; date?: string }) =>
+      dailyWordsApi.guessDouble(word, requestId, date),
+    onSuccess: (data, { date }) => {
+      client.setQueryData(["daily-games", "words", "double", data.date], data);
+      setDoubleDraft("");
+      setDoubleLocalError(null);
+      doubleRequestIdRef.current = randomUUID();
+      if (data.status === "WON" || data.status === "LOST") {
+        void client.invalidateQueries({ queryKey: ["daily-games", "words", "leaderboard"] });
+        void client.invalidateQueries({ queryKey: ["daily-games", "words", "today"] });
+        if (date) {
+          void client.invalidateQueries({ queryKey: ["daily-games", "words", "previous", date] });
+        }
+      }
+    },
+    onError: (error) => {
+      setDoubleLocalError(
+        error instanceof Error ? error.message : "Não foi possível registrar o palpite.",
+      );
+    },
+  });
+
+  const handleDoubleKey = useCallback(
+    (key: string) => {
+      const doubleState: WordDoubleState | undefined = doubleQuery.data;
+      if (!doubleState || doubleState.status !== "IN_PROGRESS" || guessDouble.isPending) return;
+      setDoubleLocalError(null);
+      if (key === "ENTER") {
+        if (!WORD_PATTERN.test(doubleDraft)) {
+          setDoubleLocalError("A palavra precisa ter 5 letras.");
+          return;
+        }
+        guessDouble.mutate({
+          word: doubleDraft,
+          requestId: doubleRequestIdRef.current,
+          date: state?.date,
+        });
+        return;
+      }
+      if (key === "⌫") {
+        setDoubleDraft((value) => value.slice(0, -1));
+      } else if (/^[A-Z]$/.test(key) && doubleDraft.length < WORD_LENGTH) {
+        setDoubleDraft((value) => value + key);
+      }
+    },
+    [doubleDraft, doubleQuery.data, guessDouble, state?.date],
+  );
 
   const submit = useCallback(() => {
     if (!state || state.status === "WON" || state.status === "LOST" || guess.isPending) return;
@@ -220,42 +297,65 @@ export function DailyWord() {
   };
 
   return (
-    <DailyWordView
-      loading={showPrevious ? previous.isPending : today.isPending}
-      loadError={showPrevious ? previous.isError : today.isError}
-      onRetryLoad={() => void (showPrevious ? previous.refetch() : today.refetch())}
-      canTogglePrevious={previous.data?.status === "IN_PROGRESS" || showPrevious}
-      showPrevious={showPrevious}
-      onTogglePrevious={() => {
-        setShowPrevious(!showPrevious);
-        setDraft("");
-        setLastConfirmedRow(null);
-        setLocalError(null);
-      }}
-      state={state}
-      onStart={() => start.mutate()}
-      startPending={start.isPending}
-      startError={start.isError}
-      draft={draft}
-      shakeRow={shakeRow}
-      lastConfirmedRow={lastConfirmedRow}
-      localError={localError}
-      guessPending={guess.isPending}
-      onKey={handleKey}
-      stats={stats}
-      statsOpen={statsOpen}
-      onStatsOpenChange={setStatsOpen}
-      onShare={share}
-      shareStatus={dailyShare.status}
-      ranking={{
-        loading: ranking.isPending,
-        error: ranking.isError,
-        onRetry: () => void ranking.refetch(),
-        items: ranking.data?.items.map((item) => ({
-          ...item,
-          href: `/perfil/${item.username}`,
-        })),
-      }}
-    />
+    <>
+      <DailyWordView
+        loading={showPrevious ? previous.isPending : today.isPending}
+        loadError={showPrevious ? previous.isError : today.isError}
+        onRetryLoad={() => void (showPrevious ? previous.refetch() : today.refetch())}
+        canTogglePrevious={previous.data?.status === "IN_PROGRESS" || showPrevious}
+        showPrevious={showPrevious}
+        onTogglePrevious={() => {
+          setShowPrevious(!showPrevious);
+          setDraft("");
+          setLastConfirmedRow(null);
+          setLocalError(null);
+          setDoubleDraft("");
+          setDoubleLocalError(null);
+          doubleRequestIdRef.current = randomUUID();
+        }}
+        state={state}
+        onStart={() => start.mutate()}
+        startPending={start.isPending}
+        startError={start.isError}
+        draft={draft}
+        shakeRow={shakeRow}
+        lastConfirmedRow={lastConfirmedRow}
+        localError={localError}
+        guessPending={guess.isPending}
+        onKey={handleKey}
+        stats={stats}
+        statsOpen={statsOpen}
+        onStatsOpenChange={setStatsOpen}
+        onShare={share}
+        shareStatus={dailyShare.status}
+        ranking={{
+          loading: ranking.isPending,
+          error: ranking.isError,
+          onRetry: () => void ranking.refetch(),
+          items: ranking.data?.items.map((item) => ({
+            ...item,
+            href: `/perfil/${item.username}`,
+          })),
+        }}
+      />
+      {finished && (
+        <WordDoubleView
+          state={doubleQuery.data}
+          loading={doubleQuery.isPending}
+          error={doubleQuery.isError}
+          onRetry={() => void doubleQuery.refetch()}
+          onStart={() => {
+            setDoubleLocalError(null);
+            startDouble.mutate();
+          }}
+          startPending={startDouble.isPending}
+          startError={startDouble.isError ? doubleLocalError : null}
+          draft={doubleDraft}
+          onKey={handleDoubleKey}
+          guessPending={guessDouble.isPending}
+          localError={doubleLocalError}
+        />
+      )}
+    </>
   );
 }

@@ -49,6 +49,17 @@ export function mensagensDoDesignSystem(): MessagesOverride {
       clear: texts.moderator.workspaceClear,
       chooseDestination: texts.moderator.workspaceChooseDestination,
     },
+    supportTicketsSection: {
+      categories: {
+        BUG: "Problema (bug)",
+        ACCOUNT: "Conta e acesso",
+        CONTENT: "Conteúdo e denúncia",
+        IDEA: "Ideia ou sugestão",
+        API_ACCESS: "Acesso à API de produção",
+        BOOSTER: "Booster (Pix)",
+        OTHER: "Outro",
+      },
+    },
     // A fila de denúncias usa o texto do painel de moderador (que diz o que punir e descartar
     // fazem de fato no Énóis), não o genérico do pacote.
     reportsSection: {

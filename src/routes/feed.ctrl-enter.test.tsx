@@ -49,6 +49,10 @@ vi.mock("@/lib/use-auth", () => ({
   useIsAuthenticated: () => true,
 }));
 vi.mock("@/lib/use-lite-mode", () => ({ useLiteMode: () => false }));
+vi.mock("@/lib/use-personalization", () => ({
+  usePersonalization: () => ({ data: { disabledModules: [] }, isSuccess: true }),
+}));
+vi.mock("@/components/projects/featured-project-card", () => ({ FeaturedProjectCard: () => null }));
 vi.mock("@/lib/feed/video-autoplay", () => ({ autoplayVideoRef: vi.fn() }));
 vi.mock("@/lib/feed-scroll-restoration", () => ({
   saveFeedScroll: vi.fn(),

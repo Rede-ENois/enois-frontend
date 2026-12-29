@@ -30,6 +30,7 @@ import { Route as DesafiosRouteImport } from './routes/desafios'
 import { Route as DevelopersRouteImport } from './routes/developers'
 import { Route as DiretrizesRouteImport } from './routes/diretrizes'
 import { Route as DocumentosRouteImport } from './routes/documentos'
+import { Route as EdrawRouteImport } from './routes/edraw'
 import { Route as EmpresasRouteImport } from './routes/empresas'
 import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as EventosRouteImport } from './routes/eventos'
@@ -91,6 +92,7 @@ import { Route as ConfiguracoesExperienciaRouteImport } from './routes/configura
 import { Route as ConfiguracoesNotificacoesRouteImport } from './routes/configuracoes.notificacoes'
 import { Route as ConfiguracoesPerfilRouteImport } from './routes/configuracoes.perfil'
 import { Route as ConfiguracoesPrivacidadeRouteImport } from './routes/configuracoes.privacidade'
+import { Route as ConfiguracoesRedeCooperativaRouteImport } from './routes/configuracoes.rede-cooperativa'
 import { Route as ContaAparenciaRouteImport } from './routes/conta_.aparencia'
 import { Route as ContaJogosRouteImport } from './routes/conta_.jogos'
 import { Route as EmpresaSlugRouteImport } from './routes/empresa.$slug'
@@ -226,6 +228,11 @@ const DiretrizesRoute = DiretrizesRouteImport.update({
 const DocumentosRoute = DocumentosRouteImport.update({
   id: '/documentos',
   path: '/documentos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EdrawRoute = EdrawRouteImport.update({
+  id: '/edraw',
+  path: '/edraw',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EmpresasRoute = EmpresasRouteImport.update({
@@ -536,6 +543,12 @@ const ConfiguracoesPrivacidadeRoute =
     path: '/privacidade',
     getParentRoute: () => ConfiguracoesRoute,
   } as any)
+const ConfiguracoesRedeCooperativaRoute =
+  ConfiguracoesRedeCooperativaRouteImport.update({
+    id: '/rede-cooperativa',
+    path: '/rede-cooperativa',
+    getParentRoute: () => ConfiguracoesRoute,
+  } as any)
 const ContaAparenciaRoute = ContaAparenciaRouteImport.update({
   id: '/conta_/aparencia',
   path: '/conta/aparencia',
@@ -718,6 +731,7 @@ export interface FileRoutesByFullPath {
   '/developers': typeof DevelopersRoute
   '/diretrizes': typeof DiretrizesRoute
   '/documentos': typeof DocumentosRoute
+  '/edraw': typeof EdrawRoute
   '/empresas': typeof EmpresasRoute
   '/entrar': typeof EntrarRoute
   '/eventos': typeof EventosRoute
@@ -779,6 +793,7 @@ export interface FileRoutesByFullPath {
   '/configuracoes/notificacoes': typeof ConfiguracoesNotificacoesRoute
   '/configuracoes/perfil': typeof ConfiguracoesPerfilRoute
   '/configuracoes/privacidade': typeof ConfiguracoesPrivacidadeRoute
+  '/configuracoes/rede-cooperativa': typeof ConfiguracoesRedeCooperativaRoute
   '/conta/aparencia': typeof ContaAparenciaRoute
   '/conta/jogos': typeof ContaJogosRoute
   '/empresa/$slug': typeof EmpresaSlugRoute
@@ -833,6 +848,7 @@ export interface FileRoutesByTo {
   '/developers': typeof DevelopersRoute
   '/diretrizes': typeof DiretrizesRoute
   '/documentos': typeof DocumentosRoute
+  '/edraw': typeof EdrawRoute
   '/empresas': typeof EmpresasRoute
   '/entrar': typeof EntrarRoute
   '/eventos': typeof EventosRoute
@@ -894,6 +910,7 @@ export interface FileRoutesByTo {
   '/configuracoes/notificacoes': typeof ConfiguracoesNotificacoesRoute
   '/configuracoes/perfil': typeof ConfiguracoesPerfilRoute
   '/configuracoes/privacidade': typeof ConfiguracoesPrivacidadeRoute
+  '/configuracoes/rede-cooperativa': typeof ConfiguracoesRedeCooperativaRoute
   '/conta/aparencia': typeof ContaAparenciaRoute
   '/conta/jogos': typeof ContaJogosRoute
   '/empresa/$slug': typeof EmpresaSlugRoute
@@ -949,6 +966,7 @@ export interface FileRoutesById {
   '/developers': typeof DevelopersRoute
   '/diretrizes': typeof DiretrizesRoute
   '/documentos': typeof DocumentosRoute
+  '/edraw': typeof EdrawRoute
   '/empresas': typeof EmpresasRoute
   '/entrar': typeof EntrarRoute
   '/eventos': typeof EventosRoute
@@ -1010,6 +1028,7 @@ export interface FileRoutesById {
   '/configuracoes/notificacoes': typeof ConfiguracoesNotificacoesRoute
   '/configuracoes/perfil': typeof ConfiguracoesPerfilRoute
   '/configuracoes/privacidade': typeof ConfiguracoesPrivacidadeRoute
+  '/configuracoes/rede-cooperativa': typeof ConfiguracoesRedeCooperativaRoute
   '/conta_/aparencia': typeof ContaAparenciaRoute
   '/conta_/jogos': typeof ContaJogosRoute
   '/empresa/$slug': typeof EmpresaSlugRoute
@@ -1066,6 +1085,7 @@ export interface FileRouteTypes {
     | '/developers'
     | '/diretrizes'
     | '/documentos'
+    | '/edraw'
     | '/empresas'
     | '/entrar'
     | '/eventos'
@@ -1127,6 +1147,7 @@ export interface FileRouteTypes {
     | '/configuracoes/notificacoes'
     | '/configuracoes/perfil'
     | '/configuracoes/privacidade'
+    | '/configuracoes/rede-cooperativa'
     | '/conta/aparencia'
     | '/conta/jogos'
     | '/empresa/$slug'
@@ -1181,6 +1202,7 @@ export interface FileRouteTypes {
     | '/developers'
     | '/diretrizes'
     | '/documentos'
+    | '/edraw'
     | '/empresas'
     | '/entrar'
     | '/eventos'
@@ -1242,6 +1264,7 @@ export interface FileRouteTypes {
     | '/configuracoes/notificacoes'
     | '/configuracoes/perfil'
     | '/configuracoes/privacidade'
+    | '/configuracoes/rede-cooperativa'
     | '/conta/aparencia'
     | '/conta/jogos'
     | '/empresa/$slug'
@@ -1296,6 +1319,7 @@ export interface FileRouteTypes {
     | '/developers'
     | '/diretrizes'
     | '/documentos'
+    | '/edraw'
     | '/empresas'
     | '/entrar'
     | '/eventos'
@@ -1357,6 +1381,7 @@ export interface FileRouteTypes {
     | '/configuracoes/notificacoes'
     | '/configuracoes/perfil'
     | '/configuracoes/privacidade'
+    | '/configuracoes/rede-cooperativa'
     | '/conta_/aparencia'
     | '/conta_/jogos'
     | '/empresa/$slug'
@@ -1412,6 +1437,7 @@ export interface RootRouteChildren {
   DevelopersRoute: typeof DevelopersRoute
   DiretrizesRoute: typeof DiretrizesRoute
   DocumentosRoute: typeof DocumentosRoute
+  EdrawRoute: typeof EdrawRoute
   EmpresasRoute: typeof EmpresasRoute
   EntrarRoute: typeof EntrarRoute
   EventosRoute: typeof EventosRoute
@@ -1629,6 +1655,13 @@ declare module '@tanstack/react-router' {
       path: '/documentos'
       fullPath: '/documentos'
       preLoaderRoute: typeof DocumentosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/edraw': {
+      id: '/edraw'
+      path: '/edraw'
+      fullPath: '/edraw'
+      preLoaderRoute: typeof EdrawRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/empresas': {
@@ -2058,6 +2091,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConfiguracoesPrivacidadeRouteImport
       parentRoute: typeof ConfiguracoesRoute
     }
+    '/configuracoes/rede-cooperativa': {
+      id: '/configuracoes/rede-cooperativa'
+      path: '/rede-cooperativa'
+      fullPath: '/configuracoes/rede-cooperativa'
+      preLoaderRoute: typeof ConfiguracoesRedeCooperativaRouteImport
+      parentRoute: typeof ConfiguracoesRoute
+    }
     '/conta_/aparencia': {
       id: '/conta_/aparencia'
       path: '/conta/aparencia'
@@ -2347,6 +2387,7 @@ interface ConfiguracoesRouteChildren {
   ConfiguracoesNotificacoesRoute: typeof ConfiguracoesNotificacoesRoute
   ConfiguracoesPerfilRoute: typeof ConfiguracoesPerfilRoute
   ConfiguracoesPrivacidadeRoute: typeof ConfiguracoesPrivacidadeRoute
+  ConfiguracoesRedeCooperativaRoute: typeof ConfiguracoesRedeCooperativaRoute
 }
 
 const ConfiguracoesRouteChildren: ConfiguracoesRouteChildren = {
@@ -2357,6 +2398,7 @@ const ConfiguracoesRouteChildren: ConfiguracoesRouteChildren = {
   ConfiguracoesNotificacoesRoute: ConfiguracoesNotificacoesRoute,
   ConfiguracoesPerfilRoute: ConfiguracoesPerfilRoute,
   ConfiguracoesPrivacidadeRoute: ConfiguracoesPrivacidadeRoute,
+  ConfiguracoesRedeCooperativaRoute: ConfiguracoesRedeCooperativaRoute,
 }
 
 const ConfiguracoesRouteWithChildren = ConfiguracoesRoute._addFileChildren(
@@ -2502,6 +2544,7 @@ const rootRouteChildren: RootRouteChildren = {
   DevelopersRoute: DevelopersRoute,
   DiretrizesRoute: DiretrizesRoute,
   DocumentosRoute: DocumentosRoute,
+  EdrawRoute: EdrawRoute,
   EmpresasRoute: EmpresasRoute,
   EntrarRoute: EntrarRoute,
   EventosRoute: EventosRoute,

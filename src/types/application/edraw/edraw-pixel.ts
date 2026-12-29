@@ -1,0 +1,10 @@
+export type EdrawPixel = {
+  x: number;
+  y: number;
+  colorRgb: number;
+  colorHex: string;
+  userId: string | null;
+  username: string | null;
+  origin: string;
+  changedAt: string | null;
+};

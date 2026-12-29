@@ -216,10 +216,14 @@ export function DailyBlocks() {
     queueRef.current.push({ action, requestId: randomUUID(), attempts: 0 });
     setFrame((value) => value + 1);
     // A peça que travou o jogo não está no servidor (o bag local não está lá): o replay dele
-    // continuaria em PLAYING e as jogadas seguintes iriam para outro tabuleiro.
-    if (game.status !== "PLAYING") return;
-    if (game.actions >= BLOCKS_MAX_ACTIONS) endLocal();
-    else void pumpRef.current();
+    // continuaria em PLAYING e as jogadas seguintes iriam para outro tabuleiro. A linha concluída
+    // (ou o fim da partida) já foi aplicada no tabuleiro local; a validação assíncrona precisa
+    // drenar a fila mesmo quando o loop local acabou de encerrar.
+    if (game.status !== "PLAYING" || game.actions >= BLOCKS_MAX_ACTIONS) {
+      endLocal();
+      return;
+    }
+    void pumpRef.current();
   }
 
   function retrySync() {

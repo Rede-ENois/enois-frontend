@@ -28,6 +28,16 @@ describe("contentSecurityPolicy", () => {
     const policy = contentSecurityPolicy(null);
     expect(policy).toContain("http://localhost:* http://127.0.0.1:*");
   });
+
+  it("libera Worker dedicado só da própria origem e não abre WASM", () => {
+    for (const nonce of ["n", null]) {
+      const policy = contentSecurityPolicy(nonce);
+      expect(policy).toContain("worker-src 'self'");
+      expect(policy).not.toContain("worker-src 'self' blob:");
+      expect(policy).not.toContain("'wasm-unsafe-eval'");
+      expect(policy).not.toContain("'unsafe-eval'");
+    }
+  });
 });
 
 describe("createCspNonce", () => {
