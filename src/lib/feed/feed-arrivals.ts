@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { PageResponse } from "@/types/application/api/page-response";
 import type { PostView } from "@/types/application/feed/post-view";
@@ -12,6 +12,9 @@ import { withoutRepeatedPosts } from "./repeated-posts";
  * arrived there are announced instead of appearing on their own.
  */
 export const NEW_POSTS_NOTICE_SCROLL = 200;
+
+/** Layout effect only on the client: segura a primeira página antes do primeiro paint. */
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /**
  * Whether the first page, rewritten by a refresh, may be put in front of the reader's list without
@@ -83,7 +86,7 @@ export function useFeedArrivals(data: FeedPages | undefined, tab: string, scope:
   const [notice, setNotice] = useState(false);
   const lastData = useRef<FeedPages | undefined>(undefined);
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const previous = lastData.current;
     lastData.current = data;
     if (held !== null || !data || data.pages.length === 0) return;
@@ -98,7 +101,7 @@ export function useFeedArrivals(data: FeedPages | undefined, tab: string, scope:
     setHeld({ pages: previous?.pages ?? [first], count });
   }, [data, tab, held]);
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     // Another tab or filter: whatever is held belongs to the one that left.
     setHeld(null);
   }, [scope]);
