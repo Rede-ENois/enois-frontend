@@ -9,7 +9,9 @@ import {
 import { useToast } from "@rede-enois/design-system/ui";
 
 import { communityProjectsApi } from "@/lib/api";
+import { randomUUID } from "@/lib/api-client";
 import { projectQueries } from "@/lib/query-options/projects";
+import { useMediaUpload } from "@/lib/use-media-upload";
 
 /** Criar/editar projeto: mesma ficha do card e da página, sem mexer nos campos de jogo. */
 export function ProjectFormDialog({
@@ -25,6 +27,7 @@ export function ProjectFormDialog({
 }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const upload = useMediaUpload();
 
   const save = useMutation({
     mutationFn: (form: ProjectFormValues) => {
@@ -53,6 +56,16 @@ export function ProjectFormDialog({
       toast(error instanceof Error ? error.message : texts.projects.editor.error, "error"),
   });
 
+  const uploadCover = async (file: File): Promise<string | null> => {
+    try {
+      const result = await upload.upload(file, "COVER", randomUUID());
+      return result.cdnUrl;
+    } catch (error) {
+      toast(error instanceof Error ? error.message : texts.projects.editor.uploadError, "error");
+      return null;
+    }
+  };
+
   return (
     <ProjectFormDialogView
       open={open}
@@ -60,6 +73,7 @@ export function ProjectFormDialog({
       project={project}
       savePending={save.isPending}
       onSave={(form) => save.mutate(form)}
+      onUploadImage={uploadCover}
     />
   );
 }

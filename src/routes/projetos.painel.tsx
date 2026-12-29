@@ -56,7 +56,7 @@ function ProjectsPanel() {
       toast(texts.projects.panel.removed, "success");
       refresh();
     },
-    onError: () => toast(texts.projects.editor.error, "error"),
+    onError: () => toast(texts.projects.panel.removeError, "error"),
   });
 
   if (mine.isLoading) {

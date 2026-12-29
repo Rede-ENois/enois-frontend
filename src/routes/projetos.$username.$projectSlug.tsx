@@ -1,15 +1,21 @@
-import { useQuery } from "@tanstack/react-query";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { texts } from "@/texts";
-import { EmptyState, LoadingState } from "@rede-enois/design-system/ui";
+import { ProjectOwnerActions } from "@rede-enois/design-system/domain";
+import { ConfirmDialog, EmptyState, LoadingState, useToast } from "@rede-enois/design-system/ui";
 import { ArrowLeft, Code2, Globe } from "lucide-react";
 
 import { communityProjectsApi } from "@/lib/api";
+import { projectQueries } from "@/lib/query-options/projects";
 import { safeHref } from "@/lib/safe-url";
 
 import { AppContainer } from "@/components/app-container";
+import { ProjectsPanelLink } from "@/components/design-system/projects-panel-link";
 import { ProjectCover } from "@/components/projects/project-cover";
+import { ProjectFormDialog } from "@/components/projects/project-form-dialog";
 
 export const Route = createFileRoute("/projetos/$username/$projectSlug")({
   head: ({ params }) => ({
@@ -20,10 +26,26 @@ export const Route = createFileRoute("/projetos/$username/$projectSlug")({
 
 function ProjectDetail() {
   const { username, projectSlug } = Route.useParams();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [formOpen, setFormOpen] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const project = useQuery({
     queryKey: ["projects", "detail", username, projectSlug],
     queryFn: () => communityProjectsApi.bySlug(username, projectSlug),
     retry: false,
+  });
+
+  const remove = useMutation({
+    mutationFn: (projectId: string) => communityProjectsApi.remove(projectId),
+    onSuccess: () => {
+      setRemoving(false);
+      void queryClient.invalidateQueries({ queryKey: projectQueries.all });
+      toast(texts.projects.panel.removed, "success");
+      void navigate({ to: "/projetos", replace: true });
+    },
+    onError: () => toast(texts.projects.panel.removeError, "error"),
   });
 
   if (project.isLoading) {
@@ -136,6 +158,40 @@ function ProjectDetail() {
             )}
           </div>
         </article>
+
+        {data.owned && (
+          <>
+            <ProjectOwnerActions
+              onEdit={() => setFormOpen(true)}
+              onDelete={() => setRemoving(true)}
+            />
+            <ProjectsPanelLink />
+            <ProjectFormDialog
+              open={formOpen}
+              onOpenChange={setFormOpen}
+              project={data}
+              onSaved={(saved) => {
+                if (saved.username && (saved.username !== username || saved.slug !== projectSlug)) {
+                  void navigate({
+                    to: "/projetos/$username/$projectSlug",
+                    params: { username: saved.username, projectSlug: saved.slug },
+                    replace: true,
+                  });
+                }
+              }}
+            />
+            <ConfirmDialog
+              open={removing}
+              onOpenChange={(open) => !open && setRemoving(false)}
+              title={texts.projects.panel.remove}
+              description={data.title}
+              confirmLabel={texts.projects.panel.remove}
+              destructive
+              pending={remove.isPending}
+              onConfirm={() => remove.mutate(data.id)}
+            />
+          </>
+        )}
       </div>
     </AppContainer>
   );
