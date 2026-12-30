@@ -252,4 +252,25 @@ describe("PostCard container", () => {
     expect(communitiesApi.get).not.toHaveBeenCalled();
     expect(mocks.card?.post.community).toBeUndefined();
   });
+
+  it("mostra o selo de apoiador ao lado do nome quando o autor é apoiador", async () => {
+    const { renderToStaticMarkup } = await import("react-dom/server");
+
+    await render(<PostCard post={{ ...post, authorApoiador: true }} />);
+    const trigger = mocks.card?.renderAuthorTrigger;
+    expect(trigger).toBeTypeOf("function");
+    const nome = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        {trigger!(<span>Ana</span>, "name")}
+      </QueryClientProvider>,
+    );
+    const avatar = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        {trigger!(<span>Ana</span>, "avatar")}
+      </QueryClientProvider>,
+    );
+
+    expect(nome).toContain("Apoiador");
+    expect(avatar).not.toContain("Apoiador");
+  });
 });

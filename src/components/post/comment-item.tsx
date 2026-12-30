@@ -9,6 +9,7 @@ import type { ReactionType } from "@/types/application/reaction/reaction-type";
 import type { CommentItemProps } from "@/types/components/post/comment-item-props";
 import {
   CommentItem as CommentItemView,
+  SupporterSeal,
   applyReactionToSummary,
   removeReactionFromSummary,
 } from "@rede-enois/design-system/domain";
@@ -207,10 +208,13 @@ export function CommentItem({
       renderLinkPreview={renderLinkPreview}
       renderAuthorTrigger={
         comment.authorUsername
-          ? (content) => (
-              <ProfilePeek username={comment.authorUsername} name={comment.authorName}>
-                {content}
-              </ProfilePeek>
+          ? (content, part) => (
+              <>
+                <ProfilePeek username={comment.authorUsername} name={comment.authorName}>
+                  {content}
+                </ProfilePeek>
+                {part === "name" && comment.authorApoiador && <SupporterSeal />}
+              </>
             )
           : undefined
       }

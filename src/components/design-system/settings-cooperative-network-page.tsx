@@ -603,6 +603,74 @@ export function SettingsCooperativeNetworkPage({
                 ) : null}
               </div>
 
+              <div className="space-y-2 border-t border-border pt-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-xs font-medium uppercase tracking-wide text-text-subtle">
+                    {copy.networkTitle}
+                  </p>
+
+                  <Badge
+                    variant={
+                      snapshot.network.state === "error"
+                        ? "destructive"
+                        : snapshot.network.state === "unsupported"
+                          ? "outline"
+                          : snapshot.network.state === "idle"
+                            ? "secondary"
+                            : "default"
+                    }
+                  >
+                    {copy.networkState[snapshot.network.state]}
+                  </Badge>
+                </div>
+
+                <p className="text-sm text-text-strong">
+                  {snapshot.network.supported ? copy.networkSupported : copy.networkUnsupported}
+                </p>
+
+                <dl className="grid gap-3 sm:grid-cols-4">
+                  <div className="min-w-0">
+                    <dt className="text-xs text-text-subtle">{copy.networkDirectLabel}</dt>
+
+                    <dd className="mt-1 text-base font-semibold text-text-strong">
+                      {snapshot.network.directMessages}
+                    </dd>
+                  </div>
+
+                  <div className="min-w-0">
+                    <dt className="text-xs text-text-subtle">{copy.networkRelayLabel}</dt>
+
+                    <dd className="mt-1 text-base font-semibold text-text-strong">
+                      {snapshot.network.relayMessages}
+                    </dd>
+                  </div>
+
+                  <div className="min-w-0">
+                    <dt className="text-xs text-text-subtle">{copy.networkPeersLabel}</dt>
+
+                    <dd className="mt-1 text-base font-semibold text-text-strong">
+                      {snapshot.network.peers.filter((peer) => peer.state === "connected").length}
+                    </dd>
+                  </div>
+
+                  <div className="min-w-0">
+                    <dt className="text-xs text-text-subtle">{copy.networkDiscoveredLabel}</dt>
+
+                    <dd className="mt-1 text-base font-semibold text-text-strong">
+                      {snapshot.network.discovered.length}
+                    </dd>
+                  </div>
+                </dl>
+
+                <p className="text-xs leading-relaxed text-text-subtle">{copy.networkHint}</p>
+
+                {snapshot.network.lastErrorCode ? (
+                  <p role="alert" className="text-sm text-destructive">
+                    {copy.networkError(snapshot.network.lastErrorCode)}
+                  </p>
+                ) : null}
+              </div>
+
               <p className="text-xs leading-relaxed text-text-subtle">{copy.countersNote}</p>
             </SettingsCard>
           </SettingsSection>

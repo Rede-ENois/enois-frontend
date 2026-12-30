@@ -1,5 +1,6 @@
 import type { BrowserCapabilities } from "./browser-capabilities";
 import type { BrowserExecutionSnapshot } from "./browser-execution-snapshot";
+import type { BrowserNetworkSnapshot } from "./browser-network-snapshot";
 import type { BrowserNodeLimits } from "./browser-node-limits";
 import type { BrowserNodeStatus } from "./browser-node-status";
 import type { BrowserPermission } from "./browser-permission";
@@ -24,4 +25,5 @@ export type BrowserRuntimeSnapshot = {
     lastGenerationByScope: Record<string, number>;
   } | null;
   execution: BrowserExecutionSnapshot;
+  network: BrowserNetworkSnapshot;
 };

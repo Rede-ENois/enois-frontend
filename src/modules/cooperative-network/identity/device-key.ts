@@ -110,3 +110,46 @@ export async function signChallengePayload(
   }
   return base64UrlEncode(bytes);
 }
+
+/** Assinatura P1363 genérica com a chave do dispositivo (handshake P2P da etapa F). */
+export function signDevicePayload(privateKey: CryptoKey, payload: string): Promise<string> {
+  return signChallengePayload(privateKey, payload);
+}
+
+/** Verifica uma assinatura P1363 de outro dispositivo com o JWK público P-256. */
+export async function verifyDeviceSignature(
+  publicJwk: BrowserPublicJwk,
+  payload: string,
+  signature: string,
+): Promise<boolean> {
+  let signatureBytes: Uint8Array<ArrayBuffer>;
+  try {
+    signatureBytes = base64UrlDecode(signature);
+  } catch {
+    return false;
+  }
+  if (signatureBytes.length !== SIGNATURE_BYTES) return false;
+  try {
+    const key = await subtle().importKey(
+      "jwk",
+      {
+        kty: "EC",
+        crv: "P-256",
+        x: normalizeCoordinate(publicJwk.x),
+        y: normalizeCoordinate(publicJwk.y),
+        ext: true,
+      },
+      { name: "ECDSA", namedCurve: "P-256" },
+      false,
+      ["verify"],
+    );
+    return await subtle().verify(
+      { name: "ECDSA", hash: "SHA-256" },
+      key,
+      signatureBytes,
+      new TextEncoder().encode(payload),
+    );
+  } catch {
+    return false;
+  }
+}

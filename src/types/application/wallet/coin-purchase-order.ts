@@ -1,0 +1,22 @@
+export type CoinPurchaseOrder = {
+  id: string;
+  status: string;
+  amountCents: number;
+  feeBps: number;
+  feeCents: number;
+  netCents: number;
+  baseRateMicros: number;
+  effectiveRateMicros: number;
+  impactBps: number;
+  shareBps: number;
+  sparkAmountMf: number;
+  txid: string;
+  pixCopyAndPaste: string;
+  paymentExpiresAt: string;
+  paidAt: string | null;
+  e2eId: string | null;
+  approvedAt: string | null;
+  approvedBy: string | null;
+  supportTicketId: string | null;
+  createdAt: string;
+};

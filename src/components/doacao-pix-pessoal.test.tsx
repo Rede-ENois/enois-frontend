@@ -20,18 +20,27 @@ const mocks = vi.hoisted(() => ({
   desenhar: vi.fn(),
   mine: vi.fn(),
   current: vi.fn(),
+  openSupport: vi.fn(),
+  upload: vi.fn(),
 }));
 
 vi.mock("@/lib/api", () => ({
-  doacoesApi: { mine: mocks.mine, open: mocks.open, current: mocks.current, confirm: vi.fn() },
+  doacoesApi: {
+    mine: mocks.mine,
+    open: mocks.open,
+    current: mocks.current,
+    confirm: vi.fn(),
+    openSupport: mocks.openSupport,
+  },
 }));
 vi.mock("@/lib/current-user", () => ({ useCurrentUser: () => ({ data: { id: "u1" } }) }));
+vi.mock("@/lib/use-media-upload", () => ({ useMediaUpload: () => ({ upload: mocks.upload }) }));
 vi.mock("qrcode", () => ({ default: { toDataURL: mocks.desenhar } }));
 
-/** O card do DS vira um espião: o que está em teste é o que o container entrega a ele. */
+/** O card vira um espião: o que está em teste é o que o container entrega a ele. */
 const estado = { props: null as null | Record<string, unknown> };
-vi.mock("@rede-enois/design-system/domain", () => ({
-  DoacaoPessoalCard: (props: Record<string, unknown>) => {
+vi.mock("@/components/design-system/doacao-pix-pessoal-card", () => ({
+  DoacaoPixPessoalCard: (props: Record<string, unknown>) => {
     estado.props = props;
     return <div data-qr={String(props.qrCodeDataUrl ?? "")} />;
   },
@@ -54,6 +63,8 @@ beforeEach(() => {
   mocks.current.mockReset();
   mocks.current.mockRejectedValue(new Error("sem doacao aberta"));
   mocks.open.mockReset();
+  mocks.openSupport.mockReset();
+  mocks.upload.mockReset();
   mocks.desenhar.mockResolvedValue("data:image/png;base64,QR");
   estado.props = null;
 });
@@ -151,6 +162,46 @@ describe("DoacaoPixPessoal", () => {
       amountCents: 300,
       pixCopyAndPaste: "00020128...",
     });
+  });
+
+  it("sobe o print do comprovante e abre o chamado no suporte com a imagem", async () => {
+    mocks.current.mockResolvedValue({ id: "d5", amountCents: 500, pixCopyAndPaste: "00020125..." });
+    mocks.upload.mockResolvedValue({ cdnUrl: "https://cdn.enois.ia.br/print-pix.png" });
+    mocks.openSupport.mockResolvedValue({
+      ticketId: "support_ticket_1",
+      status: "OPEN",
+      donationId: "d5",
+      alreadyOpened: false,
+    });
+    await renderizar();
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await renderizar();
+
+    await act(async () => {
+      (estado.props?.onEscolherImagem as (file: File) => void)(
+        new File(["png"], "comprovante.png", { type: "image/png" }),
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(mocks.upload).toHaveBeenCalledWith(expect.any(File), "POST_IMAGE", expect.any(String));
+    expect(estado.props?.imageUrl).toBe("https://cdn.enois.ia.br/print-pix.png");
+
+    await act(async () => {
+      (estado.props?.onEnviarSuporte as () => void)();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(mocks.openSupport).toHaveBeenCalledWith("d5", {
+      proof: "",
+      imageUrl: "https://cdn.enois.ia.br/print-pix.png",
+    });
+    expect(estado.props?.ticketId).toBe("support_ticket_1");
   });
 
   it("open que falha depois de um sucesso não deixa QR/código da doação anterior na tela", async () => {

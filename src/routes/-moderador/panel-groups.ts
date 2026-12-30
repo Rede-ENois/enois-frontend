@@ -117,6 +117,11 @@ export const PANEL_TABS: PanelTab[] = [
     adminOnly: true,
   },
   {
+    id: "browsers",
+    label: texts.moderator.tabs.browsers,
+    adminOnly: true,
+  },
+  {
     id: "economy",
     label: texts.moderator.tabs.economy,
     adminOnly: true,
@@ -151,6 +156,7 @@ export const TAB_GROUP_OF: Record<ModeratorTabId, ModeratorGroupId> = {
   githubContributions: "admin",
   identityRelease: "admin",
   network: "admin",
+  browsers: "admin",
   economy: "admin",
 };
 

@@ -4,14 +4,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { DoacaoCopiaECola } from "@/types/application/doacoes/doacao-copia-e-cola";
 import type { DoacaoPixView } from "@/types/application/doacoes/doacao-pix-view";
-import type { ResultadoDoacao } from "@/types/application/doacoes/resultado-doacao";
-import { DoacaoPessoalCard } from "@rede-enois/design-system/domain";
 import { useToast } from "@rede-enois/design-system/ui";
 import QRCode from "qrcode";
 
 import { doacoesApi } from "@/lib/api";
-import { ApiError } from "@/lib/api-client";
+import { ApiError, randomUUID } from "@/lib/api-client";
 import { useCurrentUser } from "@/lib/current-user";
+import { useMediaUpload } from "@/lib/use-media-upload";
+
+import { DoacaoPixPessoalCard } from "@/components/design-system/doacao-pix-pessoal-card";
 
 /**
  * O QR é dado desenhado no canvas, não estilo de tela: o leitor de banco não segue o tema da
@@ -27,19 +28,26 @@ const paraCodigo = (doacao: DoacaoCopiaECola): DoacaoPixView => ({
 });
 
 /**
- * A doação com QR Code próprio de quem está logado: o card desenha, este componente faz a
- * requisição, desenha o QR e copia o código. Sem sessão devolve `null` e a página mostra a chave
- * estática de sempre.
+ * A doação com QR Code próprio de quem está logado: o card desenha, este componente faz as
+ * requisições, sobe o print do comprovante para o suporte e desenha o QR. Sem sessão devolve
+ * `null` e a página mostra a chave estática de sempre.
  */
 export function DoacaoPixPessoal() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { data: conta } = useCurrentUser();
+  const upload = useMediaUpload();
 
   const [valorCents, setValorCents] = useState<number | null>(null);
-  const [comprovante, setComprovante] = useState("");
+  const [observacao, setObservacao] = useState("");
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [ticketAberto, setTicketAberto] = useState<{
+    doacaoId: string;
+    ticketId: string;
+  } | null>(null);
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string | null>(null);
-  const [confirmada, setConfirmada] = useState(false);
   const [copiado, setCopiado] = useState(false);
   // O QR é do pedido vivo, não do último `onSuccess`: sem esta marca, a resposta de um valor que o
   // usuário já trocou chega depois do reset e desenha um QR de doação que ele não quer mais.
@@ -60,8 +68,14 @@ export function DoacaoPixPessoal() {
     queryKey: ["doacoes", "minhas"],
     queryFn: () => doacoesApi.mine(),
     enabled: !!conta,
-    staleTime: 5 * 60_000,
   });
+
+  const limparEnvio = () => {
+    setTicketAberto(null);
+    setObservacao("");
+    setImageUrl(null);
+    setUploadError(null);
+  };
 
   const abrir = useMutation({
     mutationFn: (centavos: number) => {
@@ -73,7 +87,7 @@ export function DoacaoPixPessoal() {
       // pedido está em voo descarta a resposta: o servidor aposenta a doação anterior a cada
       // abertura, e desenhar o QR dela seria mostrar um código que não paga o que a tela diz.
       if (pedidoDe.current !== doacao.amountCents) return;
-      setConfirmada(false);
+      limparEnvio();
       const desenho = await QRCode.toDataURL(doacao.pixCopyAndPaste, {
         width: 360,
         margin: 1,
@@ -116,18 +130,17 @@ export function DoacaoPixPessoal() {
     [],
   );
 
-  const confirmar = useMutation({
-    mutationFn: (dados: { id: string; comprovante: string }) =>
-      doacoesApi.confirm(dados.id, dados.comprovante),
-    onSuccess: (resultado: ResultadoDoacao) => {
-      setConfirmada(true);
-      setComprovante("");
-      setValorCents(null);
-      setQrCodeDataUrl(null);
+  const enviarSuporte = useMutation({
+    mutationFn: (dados: { id: string; proof: string; imageUrl: string }) =>
+      doacoesApi.openSupport(dados.id, { proof: dados.proof, imageUrl: dados.imageUrl }),
+    onSuccess: (ticket, dados) => {
+      setTicketAberto({ doacaoId: dados.id, ticketId: ticket.ticketId });
+      setObservacao("");
+      setUploadError(null);
       toast(
-        resultado.situacao === "CONFIRMADA"
-          ? "Doação confirmada. Obrigado por manter o Énóis de pé!"
-          : "Comprovante recebido. A doação entra na fila do extrato e o selo aparece quando ela for confirmada.",
+        ticket.alreadyOpened
+          ? `O chamado ${ticket.ticketId} já estava aberto para esta doação.`
+          : `Chamado ${ticket.ticketId} aberto no suporte. O time confere o print e libera o selo de apoiador.`,
         "success",
       );
       void queryClient.invalidateQueries({ queryKey: ["doacoes", "minhas"] });
@@ -135,6 +148,24 @@ export function DoacaoPixPessoal() {
       void queryClient.invalidateQueries({ queryKey: ["apoiador-selo"] });
     },
   });
+
+  async function escolherImagem(file: File) {
+    setUploading(true);
+    setUploadError(null);
+    enviarSuporte.reset();
+    try {
+      const uploaded = await upload.upload(file, "POST_IMAGE", randomUUID());
+      setImageUrl(uploaded.cdnUrl);
+    } catch (error) {
+      setUploadError(
+        error instanceof ApiError && error.message
+          ? error.message
+          : "Não foi possível enviar o print do comprovante. Tente de novo.",
+      );
+    } finally {
+      setUploading(false);
+    }
+  }
 
   if (!conta) return null;
 
@@ -150,6 +181,13 @@ export function DoacaoPixPessoal() {
       : aberta.data
         ? paraCodigo(aberta.data)
         : null;
+  const ticketDaAberta =
+    aberta.data && codigo && aberta.data.id === codigo.id ? aberta.data.supportTicketId : null;
+  const ticketId = codigo
+    ? ticketAberto?.doacaoId === codigo.id
+      ? ticketAberto.ticketId
+      : (ticketDaAberta ?? null)
+    : null;
 
   const copiar = async () => {
     if (!codigo) return;
@@ -164,21 +202,23 @@ export function DoacaoPixPessoal() {
   };
 
   return (
-    <DoacaoPessoalCard
+    <DoacaoPixPessoalCard
       apoiador={minhas.data ? minhas.data.selo.apoiador : null}
       codigo={codigo}
       qrCodeDataUrl={qrCodeDataUrl}
       valorCents={valorCents}
-      comprovante={comprovante}
+      observacao={observacao}
+      imageUrl={imageUrl}
+      uploading={uploading}
+      ticketId={ticketId}
       erro={abrir.isError ? erroDe(abrir.error, "Não deu para gerar o QR Code agora.") : null}
-      erroConfirmar={
-        confirmar.isError
-          ? erroDe(confirmar.error, "Não foi possível confirmar o comprovante.")
-          : null
+      erroEnvio={
+        enviarSuporte.isError
+          ? erroDe(enviarSuporte.error, "Não foi possível enviar o comprovante ao suporte.")
+          : uploadError
       }
       abrindo={abrir.isPending}
-      confirmando={confirmar.isPending}
-      confirmada={confirmada}
+      enviando={enviarSuporte.isPending}
       copiado={copiado}
       onValorChange={(centavos) => {
         setValorCents(centavos);
@@ -186,17 +226,25 @@ export function DoacaoPixPessoal() {
         pedidoDe.current = centavos;
         abrir.reset();
         setQrCodeDataUrl(null);
+        limparEnvio();
+        enviarSuporte.reset();
       }}
       onAbrir={() => {
         if (valorCents) abrir.mutate(valorCents);
       }}
-      onComprovanteChange={(texto) => {
-        setComprovante(texto);
-        confirmar.reset();
+      onObservacaoChange={(texto) => {
+        setObservacao(texto);
+        enviarSuporte.reset();
       }}
-      onConfirmar={() => {
-        if (codigo && comprovante.trim()) {
-          confirmar.mutate({ id: codigo.id, comprovante });
+      onEscolherImagem={(file) => void escolherImagem(file)}
+      onRemoverImagem={() => {
+        setImageUrl(null);
+        setUploadError(null);
+        enviarSuporte.reset();
+      }}
+      onEnviarSuporte={() => {
+        if (codigo && imageUrl) {
+          enviarSuporte.mutate({ id: codigo.id, proof: observacao.trim(), imageUrl });
         }
       }}
       onCopiar={() => void copiar()}
@@ -204,6 +252,8 @@ export function DoacaoPixPessoal() {
         pedidoDe.current = null;
         abrir.reset();
         setQrCodeDataUrl(null);
+        limparEnvio();
+        enviarSuporte.reset();
       }}
     />
   );
