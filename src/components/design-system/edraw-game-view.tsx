@@ -19,7 +19,9 @@ import {
   EDRAW_SELECTION_INNER,
   EDRAW_SELECTION_STROKE,
 } from "@/lib/edraw/colors";
+import { clampEdrawZoom, isEdrawTap, pinchEdrawZoom } from "@/lib/edraw/gesture";
 import { useIsAuthenticated } from "@/lib/use-auth";
+import { cn } from "@/lib/utils";
 
 const VIEW_W = 1280;
 const VIEW_H = 720;
@@ -98,15 +100,27 @@ export function EdrawGame() {
   const [selected, setSelected] = useState<{ x: number; y: number } | null>(null);
   const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 0.333333 });
   const [chunks, setChunks] = useState<Record<string, EdrawChunk>>({});
+  const [fullscreen, setFullscreen] = useState(false);
   const loadingChunksRef = useRef(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const canvasShellRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{
     pointerId: number;
+    startClientX: number;
+    startClientY: number;
     startX: number;
     startY: number;
     cameraX: number;
     cameraY: number;
     moved: boolean;
+  } | null>(null);
+  const pointersRef = useRef<Map<number, { clientX: number; clientY: number }>>(new Map());
+  const pinchRef = useRef<{
+    pointerIds: [number, number];
+    startDistance: number;
+    startZoom: number;
+    worldX: number;
+    worldY: number;
   } | null>(null);
 
   const selectedInfo = useQuery({
@@ -121,6 +135,38 @@ export function EdrawGame() {
     const zoom = Math.min(VIEW_W / state.width, VIEW_H / state.height);
     setCamera({ x: 0, y: 0, zoom });
   }, [state]);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const close = () => {
+      setFullscreen(false);
+      if (
+        document.fullscreenElement === canvasShellRef.current &&
+        typeof document.exitFullscreen === "function"
+      ) {
+        try {
+          void document.exitFullscreen();
+        } catch {
+          // Sem Fullscreen API nativa: o overlay fixo ja cobre a tela.
+        }
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+    };
+    const onFullscreenChange = () => {
+      if (!document.fullscreenElement) setFullscreen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
+    };
+  }, [fullscreen]);
 
   const visibleChunks = useMemo(() => {
     if (!state) return [] as [number, number][];
@@ -217,7 +263,7 @@ export function EdrawGame() {
 
   function zoomBy(factor: number) {
     setCamera((current) => {
-      const nextZoom = Math.max(0.05, Math.min(16, current.zoom * factor));
+      const nextZoom = clampEdrawZoom(current.zoom * factor);
       const centerX = current.x + VIEW_W / 2 / current.zoom;
       const centerY = current.y + VIEW_H / 2 / current.zoom;
       return {
@@ -228,36 +274,158 @@ export function EdrawGame() {
     });
   }
 
+  function resetCamera() {
+    if (!state) return;
+    setCamera({
+      x: 0,
+      y: 0,
+      zoom: Math.min(VIEW_W / state.width, VIEW_H / state.height),
+    });
+  }
+
+  function openCanvasFullscreen() {
+    setFullscreen(true);
+    const element = canvasShellRef.current as
+      (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> | void }) | null;
+    const request = element?.requestFullscreen ?? element?.webkitRequestFullscreen;
+    if (!element || typeof request !== "function") return;
+    try {
+      const result = request.call(element);
+      if (result && typeof result.catch === "function") result.catch(() => undefined);
+    } catch {
+      // Sem Fullscreen API: o overlay fixo ocupa a tela toda mesmo assim.
+    }
+  }
+
+  function closeCanvasFullscreen() {
+    setFullscreen(false);
+    if (
+      document.fullscreenElement === canvasShellRef.current &&
+      typeof document.exitFullscreen === "function"
+    ) {
+      try {
+        const result = document.exitFullscreen();
+        if (result && typeof result.catch === "function") result.catch(() => undefined);
+      } catch {
+        // O navegador ja saiu do fullscreen nativo.
+      }
+    }
+  }
+
+  function capturePointer(element: HTMLCanvasElement, pointerId: number) {
+    try {
+      element.setPointerCapture(pointerId);
+    } catch {
+      // Alguns navegadores moveis recusam a captura; os eventos continuam chegando ao canvas.
+    }
+  }
+
+  function releasePointer(element: HTMLCanvasElement, pointerId: number) {
+    try {
+      element.releasePointerCapture(pointerId);
+    } catch {
+      // A captura ja pode ter sido liberada pelo navegador.
+    }
+  }
+
+  function beginPinch() {
+    const entries = [...pointersRef.current.entries()].slice(-2);
+    if (entries.length < 2) return;
+    const [[idA, a], [idB, b]] = entries;
+    const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    const mid = screenToWorld((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+    pinchRef.current = {
+      pointerIds: [idA, idB],
+      startDistance: distance,
+      startZoom: camera.zoom,
+      worldX: camera.x + mid.mx / camera.zoom,
+      worldY: camera.y + mid.my / camera.zoom,
+    };
+    dragRef.current = null;
+  }
+
   function onPointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    pointersRef.current.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
+    capturePointer(event.currentTarget, event.pointerId);
+    if (pointersRef.current.size === 2) {
+      beginPinch();
+      return;
+    }
+    if (pointersRef.current.size > 2) return;
     const point = screenToWorld(event.clientX, event.clientY);
     dragRef.current = {
       pointerId: event.pointerId,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
       startX: point.mx,
       startY: point.my,
       cameraX: camera.x,
       cameraY: camera.y,
       moved: false,
     };
-    event.currentTarget.setPointerCapture(event.pointerId);
   }
 
   function onPointerMove(event: React.PointerEvent<HTMLCanvasElement>) {
+    const tracked = pointersRef.current.get(event.pointerId);
+    if (tracked) {
+      tracked.clientX = event.clientX;
+      tracked.clientY = event.clientY;
+    }
+    const pinch = pinchRef.current;
+    if (pinch) {
+      const a = pointersRef.current.get(pinch.pointerIds[0]);
+      const b = pointersRef.current.get(pinch.pointerIds[1]);
+      if (!a || !b) return;
+      const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      const zoom = pinchEdrawZoom(pinch.startZoom, pinch.startDistance, distance);
+      const mid = screenToWorld((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+      setCamera({
+        zoom,
+        x: pinch.worldX - mid.mx / zoom,
+        y: pinch.worldY - mid.my / zoom,
+      });
+      return;
+    }
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
+    if (!drag.moved) {
+      if (isEdrawTap(drag.startClientX, drag.startClientY, event.clientX, event.clientY)) {
+        return;
+      }
+      drag.moved = true;
+    }
     const point = screenToWorld(event.clientX, event.clientY);
     const dx = point.mx - drag.startX;
     const dy = point.my - drag.startY;
-    if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
-    if (drag.moved) {
-      setCamera((current) => ({
-        ...current,
-        x: drag.cameraX - dx / current.zoom,
-        y: drag.cameraY - dy / current.zoom,
-      }));
+    setCamera((current) => ({
+      ...current,
+      x: drag.cameraX - dx / current.zoom,
+      y: drag.cameraY - dy / current.zoom,
+    }));
+  }
+
+  function finishPointer(event: React.PointerEvent<HTMLCanvasElement>) {
+    pointersRef.current.delete(event.pointerId);
+    releasePointer(event.currentTarget, event.pointerId);
+  }
+
+  function finishPinchIfNeeded() {
+    const pinch = pinchRef.current;
+    if (!pinch) return false;
+    const [idA, idB] = pinch.pointerIds;
+    if (!pointersRef.current.has(idA) || !pointersRef.current.has(idB)) {
+      pinchRef.current = null;
     }
+    return true;
   }
 
   function onPointerUp(event: React.PointerEvent<HTMLCanvasElement>) {
+    finishPointer(event);
+    if (finishPinchIfNeeded()) {
+      dragRef.current = null;
+      return;
+    }
     const drag = dragRef.current;
     dragRef.current = null;
     if (!drag || drag.pointerId !== event.pointerId) return;
@@ -266,6 +434,17 @@ export function EdrawGame() {
       if (point.wx >= 0 && point.wy >= 0 && point.wx < state.width && point.wy < state.height) {
         setSelected({ x: point.wx, y: point.wy });
       }
+    }
+  }
+
+  function onPointerCancel(event: React.PointerEvent<HTMLCanvasElement>) {
+    finishPointer(event);
+    if (finishPinchIfNeeded()) {
+      dragRef.current = null;
+      return;
+    }
+    if (dragRef.current?.pointerId === event.pointerId) {
+      dragRef.current = null;
     }
   }
 
@@ -306,6 +485,37 @@ export function EdrawGame() {
       ),
   });
 
+  const paintDisabled =
+    !selected ||
+    paint.isPending ||
+    (energyQuery.data?.available ?? 0) + (energyQuery.data?.boosterPixels ?? 0) < 1;
+
+  const colorPicker = (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-sm font-medium text-text-strong">Cor</span>
+
+      <input
+        type="color"
+        value={color}
+        onChange={(event) => setColor(event.target.value.toUpperCase())}
+        aria-label="Escolher cor"
+        className="h-9 w-11 cursor-pointer rounded border border-border-soft bg-transparent"
+      />
+      {EDRAW_PALETTE.map((swatch) => (
+        <button
+          key={swatch}
+          type="button"
+          aria-label={`Cor ${swatch}`}
+          onClick={() => setColor(swatch)}
+          className={`h-8 w-8 rounded-full border ${
+            color === swatch ? "border-text-strong ring-2 ring-primary" : "border-border-soft"
+          }`}
+          style={{ backgroundColor: swatch }}
+        />
+      ))}
+    </div>
+  );
+
   return (
     <section className="space-y-5" aria-label="Édraw">
       <div className="surface-card space-y-3 p-4 sm:p-5">
@@ -322,7 +532,7 @@ export function EdrawGame() {
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <button
               type="button"
-              className="rounded-full border border-border-soft px-3 py-1.5 font-medium hover:bg-surface-2"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border-soft text-base font-medium hover:bg-surface-2"
               onClick={() => zoomBy(1.25)}
               aria-label="Aumentar zoom"
             >
@@ -331,7 +541,7 @@ export function EdrawGame() {
 
             <button
               type="button"
-              className="rounded-full border border-border-soft px-3 py-1.5 font-medium hover:bg-surface-2"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border-soft text-base font-medium hover:bg-surface-2"
               onClick={() => zoomBy(0.8)}
               aria-label="Diminuir zoom"
             >
@@ -340,17 +550,19 @@ export function EdrawGame() {
 
             <button
               type="button"
-              className="rounded-full border border-border-soft px-3 py-1.5 font-medium hover:bg-surface-2"
-              onClick={() => {
-                if (!state) return;
-                setCamera({
-                  x: 0,
-                  y: 0,
-                  zoom: Math.min(VIEW_W / state.width, VIEW_H / state.height),
-                });
-              }}
+              className="inline-flex h-10 items-center rounded-full border border-border-soft px-4 text-sm font-medium hover:bg-surface-2"
+              onClick={resetCamera}
             >
               Ver tudo
+            </button>
+
+            <button
+              type="button"
+              className="inline-flex h-10 items-center rounded-full border border-border-soft px-4 text-sm font-medium hover:bg-surface-2"
+              onClick={openCanvasFullscreen}
+              aria-label="Abrir canvas em tela cheia"
+            >
+              Tela cheia
             </button>
           </div>
         </div>
@@ -364,28 +576,139 @@ export function EdrawGame() {
 
         {state && (
           <>
-            <div className="overflow-hidden rounded-2xl border border-border-soft bg-white">
-              <canvas
-                ref={canvasRef}
-                width={VIEW_W}
-                height={VIEW_H}
-                className="block w-full touch-none select-none"
-                style={{
-                  aspectRatio: "16 / 9",
-                  cursor: dragRef.current?.moved ? "grabbing" : "crosshair",
-                }}
-                onPointerDown={onPointerDown}
-                onPointerMove={onPointerMove}
-                onPointerUp={onPointerUp}
-                onPointerCancel={() => {
-                  dragRef.current = null;
-                }}
-                onWheel={(event) => {
-                  event.preventDefault();
-                  zoomBy(event.deltaY < 0 ? 1.15 : 0.87);
-                }}
-                aria-label="Canvas colaborativo do Édraw"
-              />
+            <div
+              ref={canvasShellRef}
+              className={cn(
+                "overflow-hidden rounded-2xl border border-border-soft bg-white",
+                fullscreen &&
+                  "fixed inset-0 z-[60] flex h-[100dvh] w-screen flex-col gap-2 rounded-none border-0 bg-background p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+              )}
+              role={fullscreen ? "dialog" : undefined}
+              aria-modal={fullscreen || undefined}
+              aria-label={fullscreen ? "Édraw em tela cheia" : undefined}
+            >
+              <div
+                className={
+                  fullscreen
+                    ? "flex shrink-0 flex-wrap items-center justify-between gap-2"
+                    : "hidden"
+                }
+              >
+                <span className="text-sm font-medium text-text-strong">
+                  Édraw · {(camera.zoom * 100).toFixed(0)}%
+                  {selected ? ` · pixel (${selected.x}, ${selected.y})` : ""}
+                </span>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border-soft text-base font-medium hover:bg-surface-2"
+                    onClick={() => zoomBy(0.8)}
+                    aria-label="Diminuir zoom"
+                  >
+                    −
+                  </button>
+
+                  <button
+                    type="button"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border-soft text-base font-medium hover:bg-surface-2"
+                    onClick={() => zoomBy(1.25)}
+                    aria-label="Aumentar zoom"
+                  >
+                    +
+                  </button>
+
+                  <button
+                    type="button"
+                    className="inline-flex h-10 items-center rounded-full border border-border-soft px-4 text-sm font-medium hover:bg-surface-2"
+                    onClick={resetCamera}
+                  >
+                    Ver tudo
+                  </button>
+
+                  <button
+                    type="button"
+                    className="inline-flex h-10 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
+                    onClick={closeCanvasFullscreen}
+                  >
+                    Sair
+                  </button>
+                </div>
+              </div>
+
+              <div
+                className={
+                  fullscreen
+                    ? "flex min-h-0 flex-1 items-center justify-center overflow-hidden"
+                    : undefined
+                }
+              >
+                <canvas
+                  ref={canvasRef}
+                  width={VIEW_W}
+                  height={VIEW_H}
+                  className={cn(
+                    "block touch-none select-none",
+                    fullscreen ? "h-auto max-h-full w-auto max-w-full" : "w-full",
+                  )}
+                  style={{
+                    aspectRatio: fullscreen ? undefined : "16 / 9",
+                    touchAction: "none",
+                    cursor: dragRef.current?.moved ? "grabbing" : "crosshair",
+                  }}
+                  onPointerDown={onPointerDown}
+                  onPointerMove={onPointerMove}
+                  onPointerUp={onPointerUp}
+                  onPointerCancel={onPointerCancel}
+                  onContextMenu={(event) => event.preventDefault()}
+                  onWheel={(event) => {
+                    event.preventDefault();
+                    zoomBy(event.deltaY < 0 ? 1.15 : 0.87);
+                  }}
+                  aria-label="Canvas colaborativo do Édraw"
+                />
+              </div>
+
+              <div
+                className={
+                  fullscreen
+                    ? "shrink-0 space-y-2 rounded-2xl border border-border-soft bg-surface-card p-3"
+                    : "hidden"
+                }
+              >
+                {colorPicker}
+
+                {authenticated ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs text-text-subtle">
+                      Energia: {energyQuery.data?.available ?? 0}/{energyQuery.data?.max ?? 50}
+                      {selected
+                        ? ` · pixel (${selected.x}, ${selected.y})`
+                        : " · toque em um pixel"}
+                    </span>
+
+                    <button
+                      type="button"
+                      disabled={paintDisabled}
+                      onClick={() => paint.mutate()}
+                      className="inline-flex h-11 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+                    >
+                      {paint.isPending ? "Pintando…" : "Pintar pixel"}
+                    </button>
+                  </div>
+                ) : (
+                  <p className="text-sm text-text-subtle">
+                    <Link
+                      to="/entrar"
+                      search={{ tab: "login" }}
+                      className="font-medium text-primary underline"
+                    >
+                      Entre
+                    </Link>{" "}
+                    para pintar no canvas.
+                  </p>
+                )}
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 text-xs text-text-subtle">
@@ -400,33 +723,14 @@ export function EdrawGame() {
               )}
             </div>
 
+            <p className="text-xs text-text-subtle">
+              Toque em um pixel para selecionar · arraste com um dedo para mover · use dois dedos
+              para ampliar e reduzir.
+            </p>
+
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
               <div className="space-y-3 rounded-2xl border border-border-soft p-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-medium text-text-strong">Cor</span>
-
-                  <input
-                    type="color"
-                    value={color}
-                    onChange={(event) => setColor(event.target.value.toUpperCase())}
-                    aria-label="Escolher cor"
-                    className="h-8 w-10 cursor-pointer rounded border border-border-soft bg-transparent"
-                  />
-                  {EDRAW_PALETTE.map((swatch) => (
-                    <button
-                      key={swatch}
-                      type="button"
-                      aria-label={`Cor ${swatch}`}
-                      onClick={() => setColor(swatch)}
-                      className={`h-6 w-6 rounded-full border ${
-                        color === swatch
-                          ? "border-text-strong ring-2 ring-primary"
-                          : "border-border-soft"
-                      }`}
-                      style={{ backgroundColor: swatch }}
-                    />
-                  ))}
-                </div>
+                {colorPicker}
 
                 {authenticated ? (
                   <div className="space-y-2">
@@ -447,21 +751,15 @@ export function EdrawGame() {
 
                     <button
                       type="button"
-                      disabled={
-                        !selected ||
-                        paint.isPending ||
-                        (energyQuery.data?.available ?? 0) +
-                          (energyQuery.data?.boosterPixels ?? 0) <
-                          1
-                      }
+                      disabled={paintDisabled}
                       onClick={() => paint.mutate()}
-                      className="inline-flex h-9 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+                      className="inline-flex h-10 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"
                     >
                       {paint.isPending ? "Pintando…" : "Pintar pixel selecionado"}
                     </button>
                     {!selected && (
                       <p className="text-xs text-text-subtle">
-                        Clique em um pixel do canvas para selecionar (arraste para mover).
+                        Toque em um pixel do canvas para selecionar (arraste para mover).
                       </p>
                     )}
                   </div>
