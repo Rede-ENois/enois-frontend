@@ -27,7 +27,8 @@ repositório do backend.
   de sessão.
 - `runtime/`: `BrowserNodeRuntime` (heartbeat e renovação só com aba visível e opt-in persistido) e
   o singleton `cooperative-network-runtime.ts`. O snapshot público reúne identidade, permissões,
-  execução local, rede P2P, processamento remoto e descoberta distribuída.
+  execução local, rede P2P, armazenamento cooperativo, processamento remoto e descoberta
+  distribuída.
 - `execution/`: fila local persistente, Web Worker dedicado com contrato fechado
   (`SHA256_DIGEST`), timeout/cancelamento, validação independente do resultado e locks entre abas.
 - `remote/`: processamento cooperativo remoto da etapa G sobre o canal `execution` da sessão P2P.
@@ -64,6 +65,20 @@ repositório do backend.
     terminal).
   - `memory-discovery-store.ts` e `indexeddb-discovery-store.ts`: persistência por dono da sessão
     em memória ou no banco próprio `enois-cooperative-discovery` v1.
+- `storage/`: armazenamento cooperativo da etapa H.
+  - `fragment-crypto.ts`: cifragem AES-GCM 256 com chave não exportável por `ownerUserId`, IV de
+    12 bytes, AAD canônico ligando dono/fragmento/criação/expiração e manifesto com SHA-256 do
+    ciphertext (limites: 32 KiB de plaintext, TTL máximo de 30 dias).
+  - `storage-protocol.ts`: envelope assinado `enois-storage:v1` (`{v, protocol, body, signature}`),
+    mensagens `PUT/ACK/GET/DATA/DELETE/DELETE_ACK/INVENTORY/INVENTORY_RESULT`, validação fechada
+    de campos, manifesto, TTL de 120 s e janela de skew de 120 s.
+  - `storage-rpc.ts`: RPC sobre o canal P2P `storage`, correlação por `requestId`, timeout,
+    respostas de falha assinadas e bloqueio de replay de requisição (`STORAGE_REPLAY`).
+  - `storage-coordinator.ts`: cifra, persiste, replica, recupera, libera, reconcilia com
+    inventário assinado e varre expirados; coordenador sempre pausado por padrão.
+  - Backends: OPFS quando `capabilities.opfs` e `navigator.storage.getDirectory` existem, depois
+    IndexedDB (`storage-fragments`, `storage-keys` e `storage-ledger` no banco v4) e stores em
+    memória injetáveis para testes; sem backend o snapshot fica `available=false`/`unavailable`.
 - `testing/`: servidor falso `createFakeBrowserNodeApi` (valida assinatura P1363 real, credenciais,
   permissões e sinalização) e hub `FakePeerHub` em memória para provar transferência direta,
   fallback relay, queda e reconexão sem navegador real.
@@ -73,9 +88,17 @@ repositório do backend.
 - A rede P2P só fica ativa quando o dispositivo está `active`, com opt-in persistido, credencial
   válida, aba visível e runtime não suspenso. Aba oculta, `suspend()`, `deactivate()`, revogação
   local/descoberta e `dispose()` pausam a rede e fecham as sessões.
-- Sem `RTCPeerConnection`/WebRTC a identidade e a execução local continuam funcionando; a rede
-  reporta `supported=false`, `state="unsupported"` e as operações P2P recusam com
-  `WEBRTC_UNSUPPORTED`.
+- O armazenamento cooperativo só opera com participação ativa, `limits.storageEnabled=true`,
+  `storageMb>0`, aba visível e runtime não suspenso. Cada escrita (local ou `PUT` remoto aceito)
+  consome uma permissão temporária `STORAGE_STORE`; a cota local (`storageMb * MiB`) considera
+  todos os fragmentos guardados, próprios e de pares. Fragmentos de pares ficam isolados pelo
+  `ownerNodeId` lógico e são apagados por expiração, `releaseFragment`, reconciliação, revogação
+  (local ou descoberta no servidor), `discardLocal` e `clearAll`; `deactivate` apenas desliga o
+  consentimento e pausa o coordenador.
+- Sem `RTCPeerConnection`/WebRTC a identidade, a execução local e o armazenamento local continuam
+  funcionando; a rede reporta `supported=false`, `state="unsupported"` e as operações P2P recusam
+  com `WEBRTC_UNSUPPORTED`. Sem OPFS/IndexedDB o backend de armazenamento reporta
+  `unavailable` e as operações falham com `STORAGE_UNAVAILABLE` sem derrubar o runtime.
 - O handshake mútuo exige a chave pública do par obtida no diretório do Control Plane, confere o
   thumbprint e a assinatura P1363 sobre o payload canônico ligado à sessão e recusa nonce repetido
   ou fora da janela de 120 s. Quadros de aplicação só são aceitos depois do handshake e apenas nos
@@ -142,26 +165,54 @@ repositório do backend.
 - `VITE_API_BACKEND` e `VITE_SITE_URL`: ver `docs/configuracao.md`.
 - CSP atual (`src/lib/csp.ts`) mantém `worker-src 'self'`; WebRTC não exige alteração de CSP.
 
+## Armazenamento cooperativo (etapa H)
+
+- O runtime expõe `storeFragment`, `getFragment`, `releaseFragment`, `listFragments`,
+  `sweepExpiredFragments` e `reconcileStorage`, e publica `snapshot.storage` com backend,
+  disponibilidade, fragmentos/bytes/cota, uploads, downloads, liberações, expirados, corrompidos,
+  reconciliados e `lastErrorCode`.
+- `storeFragment` replica para os pares conectados (ou `targetPeers`/`replicas` explícitos) com
+  `PUT` assinado; falha de um par entra em `failedPeers` sem perder a cópia local. `getFragment`
+  decifra localmente e, se a cópia local faltar ou estiver corrompida, tenta as réplicas do
+  ledger nos pares conectados, valida o manifesto e regrava a cópia local dentro da cota.
+- Replay/adulteração são recusados na borda do `StorageRpc` e no `enois-storage:v1`; mensagens
+  acima de 60 KiB, inventários acima de 100 manifestos e ciphertexts fora do limite são
+  rejeitados antes de qualquer escrita.
+- A tela de configurações (`/configuracoes/rede-cooperativa`) mostra o estado real do
+  armazenamento, backend, cota, contadores e último erro.
+
 ## Limitações conhecidas (etapas F–I)
 
 - Não há sinalização push: o polling de sinais usa intervalo fixo curto (`networkPollIntervalMs`,
   1500 ms por padrão) enquanto a aba está ativa; em segundo plano o polling para.
-- A transferência binária de arquivos grandes e o particionamento/cifragem de fragmentos entram na
-  etapa H; por enquanto os canais transportam quadros textuais opacos limitados a 64 KiB.
-- O coordenador remoto atende um par por vez e não faz replicação nem reatribuição automática de
-  tarefas quando o par cai; quem chamou recebe o erro e decide se reenvia. O cache de idempotência do
-  receptor é em memória (some ao fechar a aba), e o resultado de uma tarefa interrompida por queda
-  do par não é recuperado.
-- O receptor só processa enquanto a aba está ativa e visível; em segundo plano ele não responde e a
-  tarefa expira no solicitante. Não há fila durável de tarefas remotas recebidas.
+- A transferência é por fragmentos cifrados de até 32 KiB em quadros textuais opacos de até
+  64 KiB; não há pipeline/paralelismo entre pares nem streaming de arquivos grandes nesta etapa.
+- O ledger local guarda apenas os fragmentos do dono local (`ownerUserId`); fragmentos aceitos de
+  pares são encontrados por `ownerNodeId`/inventário e não são restaurados entre abas além do que
+  o backend local persistir. O cache do ledger em memória é reconciliado sob demanda.
+- O coordenador remoto (etapa G) atende um par por vez e não faz replicação nem reatribuição
+  automática de tarefas quando o par cai; quem chamou recebe o erro e decide se reenvia. O cache
+  de idempotência do receptor é em memória (some ao fechar a aba), e o resultado de uma tarefa
+  interrompida por queda do par não é recuperado.
+- O receptor só processa enquanto a aba está ativa e visível; em segundo plano ele não responde e
+  a tarefa expira no solicitante. Não há fila durável de tarefas remotas recebidas.
+- A migração IndexedDB v4 para os novos stores e a migração backend V409/V413 ainda não foram
+  exercitadas em MariaDB 11.4 real; os testes de store IndexedDB cobrem o contrato sem IndexedDB
+  nativo (o fallback OPFS/IndexedDB real depende do navegador).
 - TURN depende de infraestrutura configurada pelo operador; sem TURN, redes que bloqueiam UDP/direto
   podem não conectar (o erro aparece no snapshot, não há fallback pelo Control Plane).
 - A autorização do par depende do diretório do Control Plane (heartbeat recente, status `ACTIVE` e
   capability `webRtc`); um Control Plane comprometido ainda pode negar ou trocar a lista de pares,
   mas não consegue forjar o handshake sem a chave privada do dispositivo.
-- O canal ainda não deriva chaves simétricas de sessão para cifrar quadros: a confidencialidade do
-  Data Channel vem do DTLS-SRTP nativo do WebRTC; cifragem adicional por fragmento entra em H.
-
+- O canal não deriva chaves simétricas de sessão: a confidencialidade em trânsito vem do
+  DTLS-SRTP nativo do WebRTC; os fragmentos ainda são cifrados ponta a ponta com AES-GCM no
+  armazenamento (chave local do dono), mas o canal RPC em si não tem cifragem de aplicação extra.
+- A chave AES-GCM é persistida como `CryptoKey` não exportável no store `storage-keys` do
+  IndexedDB (ou em memória quando IndexedDB não existe). Sem IndexedDB, fragmentos em OPFS
+  continuam no disco mas a chave se perde ao recarregar a aba. Limpar os dados do site (ou
+  `clearAll`) perde a chave e torna réplicas antigas ilegíveis, o que é intencional. Um par
+  malicioso pode negar serviço ou descartar réplicas, mas não consegue forjar `PUT`/`GET`
+  assinados sem a chave P-256 do dispositivo dono.
 - Descoberta (etapa I): o primeiro contato entre dois dispositivos ainda usa a sinalização do
   Control Plane para abrir a sessão WebRTC; depois de conectados, anúncios e logs de terceiros são
   replicados pelo par sem nova chamada ao backend, desde que a chave do autor já esteja nas

@@ -7,6 +7,7 @@ import type { BrowserDiscoveryStore } from "@/types/application/cooperative-netw
 import type { BrowserExecutionJob } from "@/types/application/cooperative-network/browser-execution-job";
 import type { BrowserExecutionPolicy } from "@/types/application/cooperative-network/browser-execution-policy";
 import type { BrowserExecutionStore } from "@/types/application/cooperative-network/browser-execution-store";
+import type { BrowserFragmentStore } from "@/types/application/cooperative-network/browser-fragment-store";
 import type { BrowserHeartbeat } from "@/types/application/cooperative-network/browser-heartbeat";
 import type { BrowserIdentityStore } from "@/types/application/cooperative-network/browser-identity-store";
 import type { BrowserNode } from "@/types/application/cooperative-network/browser-node";
@@ -20,6 +21,13 @@ import type { BrowserRemoteTaskResult } from "@/types/application/cooperative-ne
 import type { BrowserRuntimeSnapshot } from "@/types/application/cooperative-network/browser-runtime-snapshot";
 import type { BrowserSecurityState } from "@/types/application/cooperative-network/browser-security-state";
 import type { BrowserSecurityStore } from "@/types/application/cooperative-network/browser-security-store";
+import type { BrowserStorageBackend } from "@/types/application/cooperative-network/browser-storage-backend";
+import type { BrowserStorageKeyStore } from "@/types/application/cooperative-network/browser-storage-key-store";
+import type { BrowserStorageLedgerStore } from "@/types/application/cooperative-network/browser-storage-ledger-store";
+import type { BrowserStorageManifest } from "@/types/application/cooperative-network/browser-storage-manifest";
+import type { BrowserStoragePutInput } from "@/types/application/cooperative-network/browser-storage-put-input";
+import type { BrowserStorageReconcileReport } from "@/types/application/cooperative-network/browser-storage-reconcile-report";
+import type { BrowserStorageStoreResult } from "@/types/application/cooperative-network/browser-storage-store-result";
 import type { BrowserTaskEnvelope } from "@/types/application/cooperative-network/browser-task-envelope";
 import type { BrowserWorkerFactory } from "@/types/application/cooperative-network/browser-worker-factory";
 import type { GeneratedDeviceKey } from "@/types/application/cooperative-network/generated-device-key";
@@ -41,6 +49,13 @@ import { PeerNetwork } from "../p2p/peer-network";
 import { createWebRtcTransportFactory } from "../p2p/web-rtc-transport";
 import { RemoteTaskCoordinator } from "../remote/remote-task-coordinator";
 import { MemoryBrowserSecurityStore } from "../security/memory-security-store";
+import { IndexedDbBrowserFragmentStore } from "../storage/indexeddb-fragment-store";
+import { IndexedDbBrowserStorageKeyStore } from "../storage/indexeddb-key-store";
+import { IndexedDbBrowserStorageLedgerStore } from "../storage/indexeddb-ledger-store";
+import { MemoryBrowserStorageKeyStore } from "../storage/memory-fragment-store";
+import { MemoryBrowserStorageLedgerStore } from "../storage/memory-ledger-store";
+import { OpfsBrowserFragmentStore } from "../storage/opfs-fragment-store";
+import { BrowserStorageCoordinator } from "../storage/storage-coordinator";
 import { CooperativeNetworkError } from "./cooperative-error";
 
 export const BROWSER_RUNTIME_VERSION = "0.1.0";
@@ -140,7 +155,9 @@ export class BrowserNodeRuntime {
   private readonly remote: RemoteTaskCoordinator;
   private readonly discovery: DiscoveryCoordinator;
   private readonly unsubscribeNetwork: () => void;
+  private readonly storage: BrowserStorageCoordinator;
   private readonly unsubscribeExecution: () => void;
+  private readonly unsubscribeFrames: () => void;
   private readonly unsubscribeRemoteFrames: () => void;
   private readonly unsubscribeDiscoveryFrames: () => void;
   private disposed = false;
@@ -175,6 +192,12 @@ export class BrowserNodeRuntime {
     networkMaxReconnectAttempts?: number;
     networkConnectTimeoutMs?: number;
     networkSchedule?: (fn: () => void, ms: number) => () => void;
+    fragmentStore?: BrowserFragmentStore;
+    storageKeyStore?: BrowserStorageKeyStore;
+    storageLedgerStore?: BrowserStorageLedgerStore;
+    storageBackend?: BrowserStorageBackend;
+    storageTimeoutMs?: number;
+    storageSchedule?: (fn: () => void, ms: number) => () => void;
     remoteResponseGraceMs?: number;
     discoveryStore?: BrowserDiscoveryStore;
     discoverySyncIntervalMs?: number;
@@ -227,6 +250,74 @@ export class BrowserNodeRuntime {
       maxReconnectAttempts: options.networkMaxReconnectAttempts,
       connectTimeoutMs: options.networkConnectTimeoutMs,
       schedule: options.networkSchedule,
+    });
+    let fragmentStore: BrowserFragmentStore | null = null;
+    let storageBackend: BrowserStorageBackend = "unavailable";
+    if (options.fragmentStore) {
+      fragmentStore = options.fragmentStore;
+      storageBackend = options.storageBackend ?? "memory";
+    } else if (this.capabilities.opfs && OpfsBrowserFragmentStore.isAvailable()) {
+      fragmentStore = new OpfsBrowserFragmentStore();
+      storageBackend = "opfs";
+    } else if (this.capabilities.indexedDb && typeof indexedDB !== "undefined") {
+      fragmentStore = new IndexedDbBrowserFragmentStore();
+      storageBackend = "indexeddb";
+    }
+    const idbAvailable = this.capabilities.indexedDb && typeof indexedDB !== "undefined";
+    const storageKeyStore =
+      options.storageKeyStore ??
+      (idbAvailable ? new IndexedDbBrowserStorageKeyStore() : new MemoryBrowserStorageKeyStore());
+    const storageLedgerStore =
+      options.storageLedgerStore ??
+      (idbAvailable
+        ? new IndexedDbBrowserStorageLedgerStore()
+        : new MemoryBrowserStorageLedgerStore());
+    this.storage = new BrowserStorageCoordinator({
+      store: fragmentStore,
+      backend: storageBackend,
+      keyStore: storageKeyStore,
+      ledgerStore: storageLedgerStore,
+      getLocal: () => {
+        const identity = this.identity;
+        if (!identity?.nodeId || !identity.optedIn || identity.serverStatus === "REVOKED") {
+          return null;
+        }
+        return {
+          ownerUserId: identity.ownerUserId,
+          nodeId: identity.nodeId,
+          privateKey: identity.privateKey,
+        };
+      },
+      canOperate: () => this.storageOperational(),
+      isStorageEnabled: () => {
+        const limits = this.identity?.limits;
+        return Boolean(limits?.storageEnabled && limits.storageMb > 0);
+      },
+      getBytesLimit: () => Math.max(0, this.identity?.limits.storageMb ?? 0) * 1024 * 1024,
+      consumePermission: async () => {
+        if (!this.identity?.limits.storageEnabled || this.identity.limits.storageMb <= 0) {
+          throw new CooperativeNetworkError(
+            "STORAGE_CONSENT_REQUIRED",
+            "Armazenamento cooperativo desligado ou sem cota.",
+          );
+        }
+        const permission = this.requirePermission("STORAGE_STORE");
+        await this.consumePermission({
+          permissionId: permission.id,
+          scope: "STORAGE_STORE",
+          generation: permission.generation,
+          useNonce: crypto.randomUUID(),
+        });
+      },
+      getConnectedPeers: () => this.network.getConnectedPeerIds(),
+      getPeerJwk: (peerNodeId) => this.network.getConnectedPeerPublicJwk(peerNodeId),
+      sendFrame: (peerNodeId, payload) => this.network.send(peerNodeId, "storage", payload),
+      now: this.now,
+      timeoutMs: options.storageTimeoutMs,
+      schedule: options.storageSchedule,
+      onChange: (storage) => {
+        if (!this.disposed) this.replaceSnapshot({ storage });
+      },
     });
     this.remote = new RemoteTaskCoordinator({
       now: this.now,
@@ -314,6 +405,7 @@ export class BrowserNodeRuntime {
       security: null,
       execution: this.executor.getSnapshot(),
       network: this.network.getSnapshot(),
+      storage: this.storage.getSnapshot(),
       remote: this.remote.getSnapshot(),
       discovery: this.discovery.getSnapshot(),
     };
@@ -324,6 +416,9 @@ export class BrowserNodeRuntime {
         .filter((peer) => peer.state === "connected")
         .map((peer) => peer.peerNodeId);
       this.discovery.handlePeersChanged(connected);
+    });
+    this.unsubscribeFrames = this.network.onFrame((fromNodeId, channel, payload) => {
+      if (channel === "storage") this.storage.handleFrame(fromNodeId, payload);
     });
 
     if (typeof document !== "undefined") {
@@ -371,8 +466,10 @@ export class BrowserNodeRuntime {
   dispose(): void {
     this.disposed = true;
     this.stopLoop();
+    this.storage.setActive(false);
     this.network.pause();
     this.unsubscribeNetwork();
+    this.unsubscribeFrames();
     this.unsubscribeExecution();
     this.unsubscribeRemoteFrames();
     this.unsubscribeDiscoveryFrames();
@@ -416,6 +513,7 @@ export class BrowserNodeRuntime {
   private syncExecution(): void {
     if (this.disposed) return;
     this.syncNetwork();
+    this.syncStorage();
     const identity = this.identity;
     const enabled = Boolean(
       !this.suspended &&
@@ -428,6 +526,30 @@ export class BrowserNodeRuntime {
     );
     if (enabled) this.executor.resume();
     else this.executor.pause();
+  }
+
+  /** Armazenamento cooperativo só opera com participação ativa, consentimento e aba visível. */
+  private syncStorage(): void {
+    if (this.disposed) return;
+    const enabled = this.storageOperational();
+    this.storage.setActive(enabled);
+    if (enabled) void this.storage.refresh();
+  }
+
+  private storageOperational(): boolean {
+    const identity = this.identity;
+    return Boolean(
+      !this.disposed &&
+      !this.suspended &&
+      this.isVisible() &&
+      identity?.optedIn &&
+      identity.nodeId &&
+      identity.serverStatus !== "REVOKED" &&
+      this.snapshot.phase === "active" &&
+      identity.credential?.token &&
+      identity.limits.storageEnabled &&
+      identity.limits.storageMb > 0,
+    );
   }
 
   /**
@@ -456,6 +578,8 @@ export class BrowserNodeRuntime {
         serverStatus: null,
         errorCode: null,
       });
+      this.storage.setActive(false);
+      await this.storage.refresh();
       return this.snapshot;
     }
 
@@ -478,6 +602,8 @@ export class BrowserNodeRuntime {
         serverStatus: null,
         errorCode: null,
       });
+      this.storage.setActive(false);
+      await this.storage.refresh();
       return this.snapshot;
     }
 
@@ -495,6 +621,7 @@ export class BrowserNodeRuntime {
 
     if (this.bootstrappedOwner !== ownerUserId) {
       this.stopLoop();
+      this.storage.setActive(false);
       this.identity = null;
       this.remote.reset("NOT_ACTIVE");
     }
@@ -521,6 +648,7 @@ export class BrowserNodeRuntime {
           errorCode: null,
         });
         this.syncExecution();
+        await this.storage.refresh();
         return this.snapshot;
       }
       const phase = this.phaseForIdentity(loaded);
@@ -530,13 +658,19 @@ export class BrowserNodeRuntime {
         this.startLoop();
         await this.tick();
         this.syncExecution();
+        if (this.storageOperational()) {
+          await this.storage.sweepExpired(ownerUserId).catch(() => undefined);
+        }
       } else {
         this.syncExecution();
       }
+      await this.storage.refresh();
       return this.snapshot;
     } catch (error) {
       this.stopLoop();
       this.executor.detach();
+      this.storage.setActive(false);
+      await this.storage.refresh().catch(() => undefined);
       this.replaceSnapshot({
         phase: "error",
         ownerUserId,
@@ -791,6 +925,7 @@ export class BrowserNodeRuntime {
       await this.executor.clear(ownerUserId);
       await this.store.clear(ownerUserId);
       await this.securityStore.clear(ownerUserId);
+      await this.storage.clearAll();
       await this.discovery.clear(ownerUserId);
       this.replaceSnapshot({
         phase: "inactive",
@@ -955,6 +1090,7 @@ export class BrowserNodeRuntime {
     await this.executor.clear(ownerUserId);
     await this.store.clear(ownerUserId);
     await this.securityStore.clear(ownerUserId);
+    await this.storage.clearAll();
     await this.discovery.clear(ownerUserId);
     this.replaceSnapshot({
       phase: this.isSupported() ? "inactive" : "unsupported",
@@ -1030,6 +1166,82 @@ export class BrowserNodeRuntime {
 
   getTask(ownerUserId: string, jobId: string): BrowserExecutionJob | null {
     return this.executor.get(ownerUserId, jobId);
+  }
+
+  /** Armazena um fragmento cifrado localmente e replica para pares conectados (etapa H). */
+  async storeFragment(
+    ownerUserId: string,
+    input: BrowserStoragePutInput,
+  ): Promise<BrowserStorageStoreResult> {
+    this.requireStorageReady(ownerUserId);
+    return this.storage.storeFragment(ownerUserId, input);
+  }
+
+  /** Recupera e decifra um fragmento; tenta réplicas em pares se o local faltar/corromper. */
+  async getFragment(ownerUserId: string, fragmentId: string): Promise<Uint8Array> {
+    this.requireStorageReady(ownerUserId);
+    return this.storage.getFragment(ownerUserId, fragmentId);
+  }
+
+  /** Libera um fragmento local e pede aos pares que confirmaram réplica que o apaguem. */
+  async releaseFragment(ownerUserId: string, fragmentId: string): Promise<void> {
+    this.requireStorageReady(ownerUserId);
+    return this.storage.releaseFragment(ownerUserId, fragmentId);
+  }
+
+  /** Lista os manifestos dos fragmentos próprios guardados localmente (sem expirados). */
+  async listFragments(ownerUserId: string): Promise<BrowserStorageManifest[]> {
+    this.requireStorageReady(ownerUserId);
+    return this.storage.listFragments(ownerUserId);
+  }
+
+  /** Remove fragmentos expirados localmente e nos pares conectados que tinham réplica. */
+  async sweepExpiredFragments(ownerUserId: string): Promise<number> {
+    this.requireStorageReady(ownerUserId);
+    return this.storage.sweepExpired(ownerUserId);
+  }
+
+  /** Reconcilia o inventário de fragmentos próprios com um par conectado (determinístico). */
+  async reconcileStorage(
+    ownerUserId: string,
+    peerNodeId: string,
+  ): Promise<BrowserStorageReconcileReport> {
+    this.requireStorageReady(ownerUserId);
+    return this.storage.reconcileWithPeer(ownerUserId, peerNodeId);
+  }
+
+  private requireStorageReady(ownerUserId: string): void {
+    const identity = this.identity;
+    if (!identity || identity.ownerUserId !== ownerUserId) {
+      throw new CooperativeNetworkError(
+        "NOT_REGISTERED",
+        "Ative este dispositivo antes de usar o armazenamento cooperativo.",
+      );
+    }
+    if (this.snapshot.phase === "revoked" || identity.serverStatus === "REVOKED") {
+      throw new CooperativeNetworkError(
+        "REVOKED",
+        "Dispositivo revogado não participa do armazenamento cooperativo.",
+      );
+    }
+    if (this.snapshot.phase !== "active" || !identity.optedIn || !identity.nodeId) {
+      throw new CooperativeNetworkError(
+        "NOT_ACTIVE",
+        "A participação deste navegador precisa estar ativa para armazenar fragmentos.",
+      );
+    }
+    if (this.suspended || !this.isVisible()) {
+      throw new CooperativeNetworkError(
+        "STORAGE_INACTIVE",
+        "O armazenamento cooperativo só opera com a aba visível e o runtime ativo.",
+      );
+    }
+    if (!identity.limits.storageEnabled || identity.limits.storageMb <= 0) {
+      throw new CooperativeNetworkError(
+        "STORAGE_CONSENT_REQUIRED",
+        "Ative o armazenamento cooperativo e defina uma cota neste dispositivo.",
+      );
+    }
   }
 
   /** Descobre pares BROWSER autorizados no Control Plane (credencial bearer curta). */
@@ -1328,6 +1540,7 @@ export class BrowserNodeRuntime {
     this.securityState = null;
     this.syncExecution();
     await this.executor.clear(identity.ownerUserId);
+    await this.storage.clearAll();
     await this.discovery.clear(identity.ownerUserId);
     await this.store.save(identity).catch(() => undefined);
     this.replaceSnapshot({
@@ -1362,7 +1575,7 @@ export class BrowserNodeRuntime {
   private snapshotFromIdentity(
     identity: BrowserDeviceIdentity,
     phase: BrowserRuntimeSnapshot["phase"],
-  ): Omit<BrowserRuntimeSnapshot, "execution" | "network" | "remote" | "discovery"> {
+  ): Omit<BrowserRuntimeSnapshot, "execution" | "network" | "storage" | "remote" | "discovery"> {
     return {
       phase,
       ownerUserId: identity.ownerUserId,

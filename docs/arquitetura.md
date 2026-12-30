@@ -64,6 +64,8 @@ O limite da navegação é único: 1024px (`lg`). Abaixo dele o menu abre pelo h
 
 - **TanStack Query** para todo estado de servidor (cache, refetch, mutations)
 - **localStorage** para sessão (session_token, refresh_token, current_user)
+- **Cache Storage** para navegação offline (shell das rotas e dados de leitura permitidos; ver
+  [`cache-offline.md`](cache-offline.md))
 - **Estado local (useState)** para UI components (modais, abas, formulários)
 
 As consultas compartilhadas ficam em `src/lib/query-options/` por domínio. A chave inclui os

@@ -9,8 +9,9 @@ falta é o lado Android e a verificação de domínio.
 
 - `public/manifest.webmanifest`: `name`/`short_name` "Énóis", `start_url: /feed`, `scope: /`,
   `display: standalone`, `orientation: portrait`, ícones 192/512 `any` e 512 `maskable`.
-- `public/sw.js`: precache mínimo (offline, manifest, ícones), navegação network-only com
-  fallback para `offline.html`, e push/notificationclick.
+- `public/sw.js`: precache mínimo (offline, manifest, ícones), navegação network-first com
+  `no-store` (HTML atual sempre vence online), shell das rotas visitadas e dados de leitura em
+  cache para uso offline, e push/notificationclick. Ver [`cache-offline.md`](cache-offline.md).
 - `public/.well-known/assetlinks.json`: **rastro** do Digital Asset Links. Hoje tem o pacote
   sugerido `br.ia.enois.twa` e o fingerprint de exemplo `REPLACE_WITH_YOUR_SIGNING_KEY_SHA256`.
   **Antes de publicar o app na Play Store, troque o fingerprint pelo da chave que assina o AAB**
@@ -18,6 +19,13 @@ falta é o lado Android e a verificação de domínio.
   continua mostrando a barra do Chrome até a verificação passar.
 - `src/server.ts`: `cacheControlFor` responde `assetlinks.json` com cache curto
   (`public, max-age=300`), para a troca de fingerprint valer sem esperar dias.
+
+## Offline no PWA e no TWA
+
+Como o TWA roda o mesmo site no Chrome, ele herda o service worker e o cache do app. Depois de
+abrir o app online, o feed, os posts, os perfis e as comunidades já visitados continuam abrindo
+sem conexão; o detalhe do que é guardado, por quanto tempo e o que é limpo ao sair está em
+[`cache-offline.md`](cache-offline.md).
 
 ## Como gerar o TWA (Bubblewrap)
 

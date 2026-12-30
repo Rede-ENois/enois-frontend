@@ -4,6 +4,7 @@ import { act } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import type { BrowserCapabilities } from "@/types/application/cooperative-network/browser-capabilities";
+import type { BrowserFragmentStore } from "@/types/application/cooperative-network/browser-fragment-store";
 import type { BrowserIdentityStore } from "@/types/application/cooperative-network/browser-identity-store";
 import type { BrowserNodeApi } from "@/types/application/cooperative-network/browser-node-api";
 import { type Root, createRoot } from "react-dom/client";
@@ -48,6 +49,8 @@ const { BrowserNodeRuntime } =
   await import("@/modules/cooperative-network/runtime/browser-node-runtime");
 const { MemoryBrowserIdentityStore } =
   await import("@/modules/cooperative-network/identity/memory-identity-store");
+const { MemoryBrowserFragmentStore } =
+  await import("@/modules/cooperative-network/storage/memory-fragment-store");
 const { createFakeBrowserNodeApi } =
   await import("@/modules/cooperative-network/testing/fake-browser-node-api");
 const { SettingsCooperativeNetworkPage } = await import("./settings-cooperative-network-page");
@@ -84,6 +87,7 @@ function makeRuntime(
   options: {
     capabilities?: BrowserCapabilities;
     store?: BrowserIdentityStore;
+    fragmentStore?: BrowserFragmentStore;
     mutateApi?: (api: BrowserNodeApi) => BrowserNodeApi;
   } = {},
 ) {
@@ -98,6 +102,7 @@ function makeRuntime(
     heartbeatIntervalMs: 3_600_000,
     renewWindowMs: 120_000,
     isVisible: () => true,
+    fragmentStore: options.fragmentStore,
   });
   return {
     runtime,
@@ -182,6 +187,9 @@ describe("tela Rede cooperativa", () => {
     expect(host.textContent).toContain(copy.networkTitle);
     expect(host.textContent).toContain(copy.networkState.unsupported);
     expect(host.textContent).toContain(copy.networkUnsupported);
+    expect(host.textContent).toContain(copy.storageTitle);
+    expect(host.textContent).toContain(copy.storageUnavailable);
+    expect(host.textContent).toContain(copy.storageBackend.unavailable);
     expect(button(copy.activate)).toBeDefined();
     expect(button(copy.revoke)).toBeUndefined();
     expect(mocks.toast).not.toHaveBeenCalled();
@@ -393,6 +401,45 @@ describe("tela Rede cooperativa", () => {
     expect(host.textContent).toContain(copy.errorNotice("STORE_UNAVAILABLE"));
     expect(fake.calls).toEqual(["list"]);
     expect(button(copy.activate)).toBeDefined();
+  });
+
+  it("mostra o armazenamento cooperativo disponível, backend, cota e fragmentos guardados", async () => {
+    const fragments = new MemoryBrowserFragmentStore();
+    const { runtime } = makeRuntime({ fragmentStore: fragments });
+    await runtime.bootstrap(OWNER);
+    const active = await runtime.activate(OWNER, {
+      displayName: "Notebook com armazenamento",
+      limits: {
+        storageMb: 64,
+        bandwidthMbps: 5,
+        storageEnabled: true,
+        processingEnabled: false,
+      },
+    });
+    await runtime.grantPermission(active.nodeId!, "STORAGE_STORE", 900);
+    await runtime.storeFragment(OWNER, {
+      data: new Uint8Array([102, 114, 97, 103, 109, 101, 110, 116, 111]),
+      ttlMs: 60_000,
+      targetPeers: [],
+    });
+
+    await render(runtime);
+
+    await waitFor(() => Boolean(host.textContent?.includes(copy.storageTitle)));
+    expect(host.textContent).toContain(copy.storageAvailable);
+    expect(host.textContent).toContain(copy.storageBackend.memory);
+    expect(host.textContent).toContain(copy.storageLimitValue(64));
+    expect(host.textContent).toContain(copy.storageSectionHint);
+
+    const labels = [...document.querySelectorAll("dt")];
+    const fragmentsLabel = labels.find(
+      (element) => element.textContent?.trim() === copy.storageFragmentsLabel,
+    );
+    expect(fragmentsLabel?.nextElementSibling?.textContent?.trim()).toBe("1");
+    const limitLabel = labels.find(
+      (element) => element.textContent?.trim() === copy.storageLimitLabel,
+    );
+    expect(limitLabel?.nextElementSibling?.textContent?.trim()).toBe(copy.storageLimitValue(64));
   });
 
   it("mostra falha ao listar dispositivos e permite tentar de novo", async () => {
