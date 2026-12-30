@@ -15,7 +15,8 @@ Depois de abrir o Énóis com internet ao menos uma vez, o app instalado (PWA) e
 - **Dados de leitura** (`src/lib/offline-cache.ts`): respostas JSON de GET passam a ser guardadas
   em Cache Storage para abrir o app com conteúdo. A allowlist cobre feed, post e comentários,
   perfis públicos (perfil, publicações, respostas, diário, projeto/experiência e selos),
-  comunidades e canais, avisos, resumo da rede e o próprio perfil (`/me`, `/auth/me`).
+  comunidades e canais, avisos, resumo da rede, a lista de servidores do participante usada
+  pela aba `/rede` (`/network/participant/nodes`) e o próprio perfil (`/me`, `/auth/me`).
 - **Continuidade entre pares** (`src/modules/cooperative-network/continuity/`): se a rede falhar,
   o cache local não tiver a leitura e existir um Browser Node ativo com pares conectados, o app
   pede a resposta pública (`/feed/public` ou `/users/:username`) a todos os pares em paralelo e

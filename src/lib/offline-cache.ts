@@ -57,7 +57,8 @@ export function isOfflineCacheablePath(path: string): boolean {
     pathname === "/network/summary" ||
     pathname === "/network/users" ||
     pathname === "/network/suggestions" ||
-    pathname === "/network/requests"
+    pathname === "/network/requests" ||
+    pathname === "/network/participant/nodes"
   ) {
     return true;
   }
