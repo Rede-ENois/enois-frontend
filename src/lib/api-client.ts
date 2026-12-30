@@ -7,8 +7,14 @@ import { notifyBirthDateRequired, notifyParentalConsentRequired } from "./age-re
 import { clientOriginHeader } from "./api/client-origin";
 import { apiBaseForHost, parseSiteDomains } from "./api/site-api-base";
 import { clearAuthHint } from "./auth-hint";
+import { readPeerCachedBody } from "./continuity-bridge";
 import { getDeviceId } from "./device-id";
-import { clearOfflineCache, readOfflineResponse, storeOfflineResponse } from "./offline-cache";
+import {
+  clearOfflineCache,
+  isPeerShareablePath,
+  readOfflineResponse,
+  storeOfflineResponse,
+} from "./offline-cache";
 import { resetSessionScopedData } from "./query-client";
 import { dropLegacyTokens, hasSessionFlag, legacyRefreshToken, storeSession } from "./session";
 import { SESSION_FLAG_KEY, dropSessionKey } from "./session-key";
@@ -389,9 +395,22 @@ async function storeResponseOffline(path: string, response: Response): Promise<v
   }
 }
 
+/** Cache local do escopo e, na falta, a última cópia pública vinda de um par conectado. */
+async function cachedOrPeerResponse(path: string): Promise<Response | null> {
+  const local = await readOfflineResponse(path);
+  if (local) return local;
+  if (!isPeerShareablePath(path)) return null;
+  const body = await readPeerCachedBody(path);
+  if (!body) return null;
+  return new Response(body, {
+    status: 200,
+    headers: { "content-type": "application/json", "x-enois-offline": "1" },
+  });
+}
+
 /** Última resposta permitida no cache offline ou o mesmo erro de rede de sempre. */
 async function offlineResponseOrNetworkError(path: string): Promise<Response> {
-  const cached = await readOfflineResponse(path);
+  const cached = await cachedOrPeerResponse(path);
   if (cached) return cached;
   throw new ApiError(
     0,
@@ -528,7 +547,7 @@ async function request<T>(
       // Servidor instavel (429/5xx/rede). NAO encerra a sessao: a proxima tentativa pode dar certo
       // e o token continua no storage. Antes, qualquer falha aqui virava logout na hora.
       if (method === "GET") {
-        const cached = await readOfflineResponse(path);
+        const cached = await cachedOrPeerResponse(path);
         if (cached) return parseBody<T>(cached);
       }
       throw new ApiError(
@@ -580,7 +599,7 @@ async function request<T>(
       }
       if (response.status !== HttpStatus.UNAUTHORIZED) {
         if (method === "GET" && response.status >= 500) {
-          const cached = await readOfflineResponse(path);
+          const cached = await cachedOrPeerResponse(path);
           if (cached) return parseBody<T>(cached);
         }
         // A sessão está boa; o erro é da operação. Passa pelo mesmo tratamento do fluxo comum
@@ -620,7 +639,7 @@ async function request<T>(
   // "É necessário entrar para ver isso" — a resposta de 401 ja dizia "Email ou senha invalidos".
   if (!response.ok) {
     if (method === "GET" && response.status >= 500) {
-      const cached = await readOfflineResponse(path);
+      const cached = await cachedOrPeerResponse(path);
       if (cached) return parseBody<T>(cached);
     }
     return fail<T>(response, path, hadSession);

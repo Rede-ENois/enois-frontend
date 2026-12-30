@@ -9,8 +9,11 @@ import {
   OFFLINE_SHELL_CACHE,
   clearOfflineCache,
   isOfflineCacheablePath,
+  isPeerShareablePath,
   readOfflineResponse,
+  readSharedOfflineBody,
   storeOfflineResponse,
+  storeSharedOfflineBody,
 } from "./offline-cache";
 
 function keyOf(input: unknown): string {
@@ -282,6 +285,79 @@ describe("cache offline de dados", () => {
     expect(fake.stores.has(OFFLINE_DATA_CACHE)).toBe(false);
     expect(fake.stores.has(OFFLINE_SHELL_CACHE)).toBe(false);
     expect(fake.stores.has("enois-v17-static")).toBe(true);
+  });
+
+  it("só compartilha com pares o feed público e o perfil público", () => {
+    expect(isPeerShareablePath("/feed/public")).toBe(true);
+    expect(isPeerShareablePath("/feed/public?limit=20")).toBe(true);
+    expect(isPeerShareablePath("/users/ana")).toBe(true);
+    for (const path of [
+      "/feed",
+      "/feed/corporate",
+      "/feed/posts/p1",
+      "/me",
+      "/auth/me",
+      "/notifications",
+      "/network/summary",
+      "/users/search?q=ana",
+      "/users/by-id/u1",
+      "/users/ana/followers",
+      "/users/ana/posts",
+      "/communities/c1",
+      "/communities/c1/channels",
+      "/mensagens",
+    ]) {
+      expect(isPeerShareablePath(path)).toBe(false);
+    }
+  });
+
+  it("guarda cópia pública compartilhada de perfil/feed público e deixa rota privada fora", async () => {
+    await storeOfflineResponse("/users/ana", Response.json({ body: { id: "ana" } }));
+    await storeOfflineResponse("/feed", Response.json({ body: { owner: "u1" } }));
+    const cache = fake.stores.get(OFFLINE_DATA_CACHE)!;
+    const sharedKeys = [...cache.keys()].filter((key) => key.includes("scope=shared"));
+    expect(sharedKeys).toHaveLength(1);
+    expect(sharedKeys[0]).toContain("path=%2Fusers%2Fana");
+    expect(await readSharedOfflineBody("/users/ana")).toContain('"ana"');
+    expect(await readSharedOfflineBody("/feed")).toBeNull();
+
+    // Outra conta do mesmo aparelho aproveita o perfil público compartilhado, mas nunca o /feed.
+    storage.set("current_user", JSON.stringify({ id: "u2" }));
+    expect(await (await readOfflineResponse("/users/ana"))?.json()).toEqual({
+      body: { id: "ana" },
+    });
+    expect(await readOfflineResponse("/feed")).toBeNull();
+  });
+
+  it("recebe e valida corpo público de um par no escopo compartilhado com expiração curta", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(2_000_000);
+    expect(await storeSharedOfflineBody("/feed/public", JSON.stringify({ items: [1] }))).toBe(true);
+    expect(await readSharedOfflineBody("/feed/public")).toBe(JSON.stringify({ items: [1] }));
+    expect(await storeSharedOfflineBody("/me", "{}")).toBe(false);
+    expect(await storeSharedOfflineBody("/feed/public", "{quebrado")).toBe(false);
+    expect(
+      await storeSharedOfflineBody("/feed/public", JSON.stringify({ texto: "x".repeat(32_001) })),
+    ).toBe(false);
+    expect(await readSharedOfflineBody("/feed/public")).toBe(JSON.stringify({ items: [1] }));
+
+    now.mockReturnValue(2_000_000 + 24 * 60 * 60 * 1000 + 1);
+    expect(await readSharedOfflineBody("/feed/public")).toBeNull();
+  });
+
+  it("não compartilha resposta pública grande demais para o quadro entre pares", async () => {
+    const big = JSON.stringify({ texto: "x".repeat(40_000) });
+    await storeOfflineResponse(
+      "/feed/public",
+      new Response(big, { status: 200, headers: { "content-type": "application/json" } }),
+    );
+    expect(await readSharedOfflineBody("/feed/public")).toBeNull();
+    expect(await (await readOfflineResponse("/feed/public"))?.text()).toBe(big);
+  });
+
+  it("limpar o cache offline também apaga a cópia compartilhada entre pares", async () => {
+    await storeSharedOfflineBody("/users/ana", JSON.stringify({ id: "ana" }));
+    await clearOfflineCache();
+    expect(fake.stores.has(OFFLINE_DATA_CACHE)).toBe(false);
   });
 
   it("mantém a versão e a mensagem em sincronia com public/sw.js", () => {

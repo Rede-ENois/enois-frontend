@@ -103,8 +103,12 @@ export function SettingsCooperativeNetworkPage({
   useEffect(() => {
     if (!ownerUserId) return;
     void runtime.bootstrap(ownerUserId);
-    return () => runtime.suspend();
-  }, [runtime, ownerUserId]);
+    // O runtime único é mantido vivo pelo ponto de montagem global enquanto houver sessão; só o
+    // runtime injetado (testes/telas isoladas) é suspenso quando esta tela sai.
+    return () => {
+      if (providedRuntime) runtime.suspend();
+    };
+  }, [providedRuntime, runtime, ownerUserId]);
 
   const syncKey = `${snapshot.ownerUserId ?? ""}|${snapshot.nodeId ?? ""}|${snapshot.phase}`;
   useEffect(() => {

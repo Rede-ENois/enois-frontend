@@ -15,7 +15,10 @@ export const OFFLINE_SHELL_CACHE = `${OFFLINE_CACHE_VERSION}-shell`;
 export const OFFLINE_SESSION_CLEARED_MESSAGE = "enois:session-cleared";
 
 const OFFLINE_DATA_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const SHARED_DATA_TTL_MS = 24 * 60 * 60 * 1000;
+const SHARED_CACHE_SCOPE = "shared";
 const MAX_CACHED_BODY_CHARS = 500_000;
+const MAX_SHARED_BODY_CHARS = 32_000;
 const MAX_CACHED_RESPONSES = 60;
 const MAX_CACHED_TOTAL_CHARS = 4_000_000;
 
@@ -62,6 +65,19 @@ export function isOfflineCacheablePath(path: string): boolean {
   return false;
 }
 
+const PUBLIC_PROFILE_PATH = /^\/users\/(?!search$|by-id$)[^/]+$/;
+
+/**
+ * Rotas públicas que um par da rede cooperativa pode servir a outro sem expor dados da conta:
+ * somente o feed público e o perfil público. Qualquer rota privada (feed pessoal, `/me`,
+ * notificações, rede, comunidades privadas, posts etc.) fica de fora mesmo que esteja no cache.
+ */
+export function isPeerShareablePath(path: string): boolean {
+  const pathname = pathnameOf(path);
+  if (pathname === "/feed/public") return true;
+  return PUBLIC_PROFILE_PATH.test(pathname) && !isPrivatePath(path);
+}
+
 function isPrivatePath(path: string): boolean {
   const pathname = pathnameOf(path);
   if (pathname === "/auth/me" || pathname === "/me") return true;
@@ -79,13 +95,49 @@ function isPrivatePath(path: string): boolean {
   return false;
 }
 
-function offlineCacheKey(path: string): string {
+function offlineCacheKeyForScope(path: string, scope: string): string {
   const origin =
     (typeof window !== "undefined" && window.location?.origin) || "https://enois.ia.br";
   const url = new URL("/__enois-offline-data", origin);
-  url.searchParams.set("scope", offlineCacheScope());
+  url.searchParams.set("scope", scope);
   url.searchParams.set("path", path);
   return url.href;
+}
+
+function offlineCacheKey(path: string): string {
+  return offlineCacheKeyForScope(path, offlineCacheScope());
+}
+
+async function putCacheBody(cache: Cache, key: string, body: string): Promise<void> {
+  const headers = new Headers({
+    "content-type": "application/json",
+    "x-enois-offline-cached-at": String(Date.now()),
+    "x-enois-offline-size": String(body.length),
+  });
+  await cache.delete(key);
+  await cache.put(key, new Response(body, { status: 200, headers }));
+}
+
+async function readCacheBody(cache: Cache, key: string, ttlMs: number): Promise<string | null> {
+  const cached = await cache.match(key);
+  if (!cached) return null;
+  const cachedAt = Number(cached.headers.get("x-enois-offline-cached-at") ?? "");
+  if (!Number.isFinite(cachedAt) || Date.now() - cachedAt > ttlMs) {
+    await cache.delete(key);
+    return null;
+  }
+  const body = await cached.text();
+  if (!body) {
+    await cache.delete(key);
+    return null;
+  }
+  try {
+    JSON.parse(body);
+  } catch {
+    await cache.delete(key);
+    return null;
+  }
+  return body;
 }
 
 /** Os mais antigos saem primeiro; a entrada recém-gravada fica no fim. */
@@ -122,14 +174,10 @@ export async function storeOfflineResponse(path: string, response: Response): Pr
     const body = await response.clone().text();
     if (!body || body.length > MAX_CACHED_BODY_CHARS) return;
     const cache = await caches.open(OFFLINE_DATA_CACHE);
-    const key = offlineCacheKey(path);
-    const headers = new Headers({
-      "content-type": "application/json",
-      "x-enois-offline-cached-at": String(Date.now()),
-      "x-enois-offline-size": String(body.length),
-    });
-    await cache.delete(key);
-    await cache.put(key, new Response(body, { status: 200, headers }));
+    await putCacheBody(cache, offlineCacheKey(path), body);
+    if (isPeerShareablePath(path) && body.length <= MAX_SHARED_BODY_CHARS) {
+      await putCacheBody(cache, offlineCacheKeyForScope(path, SHARED_CACHE_SCOPE), body);
+    }
     await trimCache(cache);
   } catch {
     // Sem Cache Storage (ou cota estourada) o app continua online normalmente.
@@ -142,31 +190,55 @@ export async function readOfflineResponse(path: string): Promise<Response | null
   if (isPrivatePath(path) && !offlineSessionActive()) return null;
   try {
     const cache = await caches.open(OFFLINE_DATA_CACHE);
-    const key = offlineCacheKey(path);
-    const cached = await cache.match(key);
-    if (!cached) return null;
-    const cachedAt = Number(cached.headers.get("x-enois-offline-cached-at") ?? "");
-    if (!Number.isFinite(cachedAt) || Date.now() - cachedAt > OFFLINE_DATA_TTL_MS) {
-      await cache.delete(key);
-      return null;
+    let body = await readCacheBody(cache, offlineCacheKey(path), OFFLINE_DATA_TTL_MS);
+    if (!body && isPeerShareablePath(path)) {
+      body = await readCacheBody(
+        cache,
+        offlineCacheKeyForScope(path, SHARED_CACHE_SCOPE),
+        SHARED_DATA_TTL_MS,
+      );
     }
-    const body = await cached.text();
-    if (!body) {
-      await cache.delete(key);
-      return null;
-    }
-    try {
-      JSON.parse(body);
-    } catch {
-      await cache.delete(key);
-      return null;
-    }
+    if (!body) return null;
     return new Response(body, {
       status: 200,
       headers: { "content-type": "application/json", "x-enois-offline": "1" },
     });
   } catch {
     return null;
+  }
+}
+
+/** Lê a cópia pública compartilhável do cache (usada para responder a um par da rede). */
+export async function readSharedOfflineBody(path: string): Promise<string | null> {
+  if (!cacheAvailable() || !isPeerShareablePath(path)) return null;
+  try {
+    const cache = await caches.open(OFFLINE_DATA_CACHE);
+    return await readCacheBody(
+      cache,
+      offlineCacheKeyForScope(path, SHARED_CACHE_SCOPE),
+      SHARED_DATA_TTL_MS,
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** Guarda uma resposta pública recebida de um par (mesmo cache, escopo `shared`). */
+export async function storeSharedOfflineBody(path: string, body: string): Promise<boolean> {
+  if (!cacheAvailable() || !isPeerShareablePath(path)) return false;
+  if (!body || body.length > MAX_SHARED_BODY_CHARS) return false;
+  try {
+    JSON.parse(body);
+  } catch {
+    return false;
+  }
+  try {
+    const cache = await caches.open(OFFLINE_DATA_CACHE);
+    await putCacheBody(cache, offlineCacheKeyForScope(path, SHARED_CACHE_SCOPE), body);
+    await trimCache(cache);
+    return true;
+  } catch {
+    return false;
   }
 }
 
