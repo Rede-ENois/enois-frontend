@@ -1,9 +1,12 @@
 const DATABASE_NAME = "enois-cooperative-network";
-const DATABASE_VERSION = 3;
+const DATABASE_VERSION = 4;
 const IDENTITY_STORE = "browser-identities";
 const EXECUTION_STORE = "execution-jobs";
 const SECURITY_STORE = "security-state";
 const EXECUTION_LEASES_STORE = "execution-leases";
+const STORAGE_FRAGMENTS_STORE = "storage-fragments";
+const STORAGE_KEYS_STORE = "storage-keys";
+const STORAGE_LEDGER_STORE = "storage-ledger";
 
 function indexedDb(): IDBFactory {
   const value = globalThis.indexedDB;
@@ -14,9 +17,9 @@ function indexedDb(): IDBFactory {
 }
 
 /**
- * Abre o banco local do Browser Node (identidade + fila de execução + estado de segurança).
- * A versão 3 adiciona os stores `security-state` (estado de segurança da Etapa D) e
- * `execution-leases` (coordenação entre abas) sem tocar nos stores já gravados.
+ * Abre o banco local do Browser Node (identidade + fila + segurança + armazenamento cooperativo).
+ * A versão 3 adicionou `security-state` e `execution-leases`; a versão 4 adiciona os stores da
+ * Etapa H (`storage-fragments`, `storage-keys` e `storage-ledger`) sem tocar nos já gravados.
  */
 export function openCooperativeDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -34,6 +37,15 @@ export function openCooperativeDatabase(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(EXECUTION_LEASES_STORE)) {
         db.createObjectStore(EXECUTION_LEASES_STORE);
+      }
+      if (!db.objectStoreNames.contains(STORAGE_FRAGMENTS_STORE)) {
+        db.createObjectStore(STORAGE_FRAGMENTS_STORE);
+      }
+      if (!db.objectStoreNames.contains(STORAGE_KEYS_STORE)) {
+        db.createObjectStore(STORAGE_KEYS_STORE);
+      }
+      if (!db.objectStoreNames.contains(STORAGE_LEDGER_STORE)) {
+        db.createObjectStore(STORAGE_LEDGER_STORE);
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -63,4 +75,7 @@ export const COOPERATIVE_DATABASE_STORES = {
   execution: EXECUTION_STORE,
   security: SECURITY_STORE,
   executionLeases: EXECUTION_LEASES_STORE,
+  storageFragments: STORAGE_FRAGMENTS_STORE,
+  storageKeys: STORAGE_KEYS_STORE,
+  storageLedger: STORAGE_LEDGER_STORE,
 } as const;

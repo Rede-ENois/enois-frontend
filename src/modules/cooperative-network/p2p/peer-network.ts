@@ -201,6 +201,20 @@ export class PeerNetwork {
     this.emit();
   }
 
+  /** IDs dos pares com sessão P2P autenticada e conectada neste momento. */
+  getConnectedPeerIds(): string[] {
+    return [...this.links.values()]
+      .filter((link) => link.getState() === "connected")
+      .map((link) => link.getPeerNodeId());
+  }
+
+  /** JWK público do par conectado, ou null se não houver sessão autenticada ativa. */
+  getConnectedPeerPublicJwk(peerNodeId: string): BrowserPublicJwk | null {
+    const link = this.links.get(peerNodeId);
+    if (!link || link.getState() !== "connected") return null;
+    return link.getRemotePublicJwk();
+  }
+
   /** Chave pública do par autorizado (da sessão ativa ou do último diretório descoberto). */
   peerPublicJwk(peerNodeId: string): BrowserPublicJwk | null {
     const link = this.links.get(peerNodeId);
