@@ -1441,7 +1441,7 @@ export const texts = {
       experience: {
         title: "Experiência",
         description: "O que você quer ver, assuntos que prefere evitar e áreas que não quer ver.",
-        items: "O que quero ver · Assuntos que não gosto · O que não quero ver",
+        items: "O que quero ver · Assuntos que não gosto · O que não quero ver · Novidades",
       },
       wellbeing: {
         title: "Bem-estar",
@@ -1510,13 +1510,18 @@ export const texts = {
       seoTitle: "Experiência · Configurações · Énóis",
       title: "Experiência",
       description:
-        "Escolha o que você quer ver, os assuntos que prefere evitar e as áreas que não quer ver no Énóis.",
+        "Escolha o que você quer ver, os assuntos que prefere evitar, as áreas que não quer ver e se quer receber o resumo de novidades.",
       loadError: "Não foi possível carregar suas preferências de conteúdo.",
       retry: "Tentar de novo",
       save: "Salvar preferências",
       recommendationGroup: "Recomendação",
       recommendationHint:
         "Escolha assuntos para priorizar ou evitar nos feeds personalizados. O mesmo assunto não pode ficar nos dois lados: marcar num tira do outro.",
+      whatsNewTitle: "Novidades",
+      whatsNewHint: "O resumo do que mudou no Énóis é opcional e fica desligado por padrão.",
+      whatsNewToggle: "Mostrar o que há de novo",
+      whatsNewToggleHint:
+        "Quando ligado, abre um aviso com as novidades da versão uma vez a cada atualização publicada.",
       summary: (liked: number, blocked: number, hidden: number) =>
         `${liked} ${liked === 1 ? "assunto preferido" : "assuntos preferidos"} · ${blocked} ${blocked === 1 ? "evitado" : "evitados"} · ${hidden} ${hidden === 1 ? "área oculta" : "áreas ocultas"}`,
       topics: {

@@ -384,11 +384,6 @@
       "count": 4
     }
   },
-  "src/lib/whats-new.ts": {
-    "no-restricted-globals": {
-      "count": 2
-    }
-  },
   "src/routes/__root.tsx": {
     "local/no-front-markup": {
       "count": 28

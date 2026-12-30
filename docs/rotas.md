@@ -243,12 +243,14 @@ Página pública (mostra layout mesmo sem auth, mas sem funcionalidade).
 ### What's new popup
 
 `WhatsNewGate` (`src/components/whats-new/whats-new-gate.tsx`, mounted on the root) opens the DS
-`WhatsNewDialog` on `/feed` once per release, only after the onboarding is done and never on top of
-an admin notice popup. The release is written by an admin in `/moderador` (tab "Novidades",
-`ReleaseNotesSection` over the DS `ReleaseNotesEditor`) and read from `GET /novidades/atual`; nothing
-on air means no popup. Its `updatedAt` is the version: the last seen one is kept in `localStorage`
-(`whats-new-seen`), so each browser shows a release once and a republish opens it again. It is
-separate from the platform notice (tab "Avisos", free HTML), which keeps working as before.
+`WhatsNewDialog` on `/feed` once per release, only when the account preference `whatsNewEnabled` is
+on (off by default for everyone; the toggle lives in `/configuracoes/experiencia`), after the
+onboarding is done and never on top of an admin notice popup. The release is written by an admin in
+`/moderador` (tab "Novidades", `ReleaseNotesSection` over the DS `ReleaseNotesEditor`) and read from
+`GET /novidades/atual`; nothing on air means no popup. Its `updatedAt` is the version: closing the
+popup records `whatsNewLastSeen` in the account (`POST /me/preferences/whats-new/dismissed`), so each
+account shows a release once and a republish opens it again. It is separate from the platform notice
+(tab "Avisos", free HTML), which keeps working as before.
 
 ## `/notificacoes` - Notices (`src/routes/notificacoes.index.tsx`)
 
