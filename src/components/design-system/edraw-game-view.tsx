@@ -19,7 +19,14 @@ import {
   EDRAW_SELECTION_INNER,
   EDRAW_SELECTION_STROKE,
 } from "@/lib/edraw/colors";
-import { clampEdrawZoom, isEdrawTap, pinchEdrawZoom } from "@/lib/edraw/gesture";
+import {
+  EDRAW_MIN_ZOOM,
+  clampEdrawCamera,
+  clampEdrawZoom,
+  fitEdrawZoom,
+  isEdrawTap,
+  pinchEdrawZoom,
+} from "@/lib/edraw/gesture";
 import { useIsAuthenticated } from "@/lib/use-auth";
 import { cn } from "@/lib/utils";
 
@@ -63,6 +70,7 @@ export function EdrawGame() {
     staleTime: 5 * 60_000,
   });
   const state = stateQuery.data;
+  const fitZoom = state ? fitEdrawZoom(state.width, state.height, VIEW_W, VIEW_H) : EDRAW_MIN_ZOOM;
 
   const energyQuery = useQuery({
     queryKey: ["edraw", "energy"],
@@ -132,8 +140,8 @@ export function EdrawGame() {
   // Ajusta a câmera para o canvas inteiro quando o estado chega.
   useEffect(() => {
     if (!state) return;
-    const zoom = Math.min(VIEW_W / state.width, VIEW_H / state.height);
-    setCamera({ x: 0, y: 0, zoom });
+    const zoom = fitEdrawZoom(state.width, state.height, VIEW_W, VIEW_H);
+    setCamera(clampEdrawCamera({ x: 0, y: 0, zoom }, state.width, state.height, VIEW_W, VIEW_H));
   }, [state]);
 
   useEffect(() => {
@@ -261,16 +269,21 @@ export function EdrawGame() {
     };
   }
 
+  function clampCameraForState(next: { x: number; y: number; zoom: number }) {
+    if (!state) return { ...next, zoom: clampEdrawZoom(next.zoom) };
+    return clampEdrawCamera(next, state.width, state.height, VIEW_W, VIEW_H);
+  }
+
   function zoomBy(factor: number) {
     setCamera((current) => {
-      const nextZoom = clampEdrawZoom(current.zoom * factor);
+      const nextZoom = clampEdrawZoom(current.zoom * factor, fitZoom);
       const centerX = current.x + VIEW_W / 2 / current.zoom;
       const centerY = current.y + VIEW_H / 2 / current.zoom;
-      return {
+      return clampCameraForState({
         zoom: nextZoom,
         x: centerX - VIEW_W / 2 / nextZoom,
         y: centerY - VIEW_H / 2 / nextZoom,
-      };
+      });
     });
   }
 
@@ -279,7 +292,7 @@ export function EdrawGame() {
     setCamera({
       x: 0,
       y: 0,
-      zoom: Math.min(VIEW_W / state.width, VIEW_H / state.height),
+      zoom: fitZoom,
     });
   }
 
@@ -378,13 +391,15 @@ export function EdrawGame() {
       const b = pointersRef.current.get(pinch.pointerIds[1]);
       if (!a || !b) return;
       const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-      const zoom = pinchEdrawZoom(pinch.startZoom, pinch.startDistance, distance);
+      const zoom = pinchEdrawZoom(pinch.startZoom, pinch.startDistance, distance, fitZoom);
       const mid = screenToWorld((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
-      setCamera({
-        zoom,
-        x: pinch.worldX - mid.mx / zoom,
-        y: pinch.worldY - mid.my / zoom,
-      });
+      setCamera(
+        clampCameraForState({
+          zoom,
+          x: pinch.worldX - mid.mx / zoom,
+          y: pinch.worldY - mid.my / zoom,
+        }),
+      );
       return;
     }
     const drag = dragRef.current;
@@ -398,11 +413,13 @@ export function EdrawGame() {
     const point = screenToWorld(event.clientX, event.clientY);
     const dx = point.mx - drag.startX;
     const dy = point.my - drag.startY;
-    setCamera((current) => ({
-      ...current,
-      x: drag.cameraX - dx / current.zoom,
-      y: drag.cameraY - dy / current.zoom,
-    }));
+    setCamera((current) =>
+      clampCameraForState({
+        ...current,
+        x: drag.cameraX - dx / current.zoom,
+        y: drag.cameraY - dy / current.zoom,
+      }),
+    );
   }
 
   function finishPointer(event: React.PointerEvent<HTMLCanvasElement>) {
@@ -430,6 +447,13 @@ export function EdrawGame() {
     dragRef.current = null;
     if (!drag || drag.pointerId !== event.pointerId) return;
     if (!drag.moved && state) {
+      const rect = event.currentTarget.getBoundingClientRect();
+      const insideCanvas =
+        event.clientX >= rect.left &&
+        event.clientX <= rect.right &&
+        event.clientY >= rect.top &&
+        event.clientY <= rect.bottom;
+      if (!insideCanvas) return;
       const point = screenToWorld(event.clientX, event.clientY);
       if (point.wx >= 0 && point.wy >= 0 && point.wx < state.width && point.wy < state.height) {
         setSelected({ x: point.wx, y: point.wy });
@@ -451,6 +475,15 @@ export function EdrawGame() {
   const paint = useMutation({
     mutationFn: () => {
       if (!selected) throw new Error("Selecione um pixel.");
+      if (
+        state &&
+        (selected.x < 0 ||
+          selected.y < 0 ||
+          selected.x >= state.width ||
+          selected.y >= state.height)
+      ) {
+        throw new Error("Pixel fora do canvas.");
+      }
       return edrawApi.paint(randomUUID(), [{ x: selected.x, y: selected.y, colorHex: color }]);
     },
     onSuccess: (result) => {
