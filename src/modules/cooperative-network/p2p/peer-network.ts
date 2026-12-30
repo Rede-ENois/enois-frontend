@@ -1,6 +1,7 @@
 import type { BrowserNetworkSnapshot } from "@/types/application/cooperative-network/browser-network-snapshot";
 import type { BrowserNodeApi } from "@/types/application/cooperative-network/browser-node-api";
 import type { BrowserPeer } from "@/types/application/cooperative-network/browser-peer";
+import type { BrowserPublicJwk } from "@/types/application/cooperative-network/browser-public-jwk";
 import type { BrowserSignal } from "@/types/application/cooperative-network/browser-signal";
 import type { BrowserSignalKind } from "@/types/application/cooperative-network/browser-signal-kind";
 import type { PeerChannel } from "@/types/application/cooperative-network/peer-channel";
@@ -198,6 +199,20 @@ export class PeerNetwork {
     if (!link) return;
     this.dropLink(link);
     this.emit();
+  }
+
+  /** IDs dos pares com sessão P2P autenticada e conectada neste momento. */
+  getConnectedPeerIds(): string[] {
+    return [...this.links.values()]
+      .filter((link) => link.getState() === "connected")
+      .map((link) => link.getPeerNodeId());
+  }
+
+  /** JWK público do par conectado, ou null se não houver sessão autenticada ativa. */
+  getConnectedPeerPublicJwk(peerNodeId: string): BrowserPublicJwk | null {
+    const link = this.links.get(peerNodeId);
+    if (!link || link.getState() !== "connected") return null;
+    return link.getRemotePublicJwk();
   }
 
   /** Envia um quadro já multiplexado no canal lógico; devolve false se o par não está conectado. */
