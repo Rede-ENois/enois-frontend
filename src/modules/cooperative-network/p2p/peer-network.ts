@@ -1,6 +1,7 @@
 import type { BrowserNetworkSnapshot } from "@/types/application/cooperative-network/browser-network-snapshot";
 import type { BrowserNodeApi } from "@/types/application/cooperative-network/browser-node-api";
 import type { BrowserPeer } from "@/types/application/cooperative-network/browser-peer";
+import type { BrowserPublicJwk } from "@/types/application/cooperative-network/browser-public-jwk";
 import type { BrowserSignal } from "@/types/application/cooperative-network/browser-signal";
 import type { BrowserSignalKind } from "@/types/application/cooperative-network/browser-signal-kind";
 import type { PeerChannel } from "@/types/application/cooperative-network/peer-channel";
@@ -198,6 +199,14 @@ export class PeerNetwork {
     if (!link) return;
     this.dropLink(link);
     this.emit();
+  }
+
+  /** Chave pública do par autorizado (da sessão ativa ou do último diretório descoberto). */
+  peerPublicJwk(peerNodeId: string): BrowserPublicJwk | null {
+    const link = this.links.get(peerNodeId);
+    if (link) return link.getRemotePublicJwk();
+    const discovered = this.discovered.find((peer) => peer.nodeId === peerNodeId);
+    return discovered?.publicKey ?? null;
   }
 
   /** Envia um quadro já multiplexado no canal lógico; devolve false se o par não está conectado. */

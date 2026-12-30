@@ -105,6 +105,7 @@ export class BrowserTaskExecutor {
   private readonly now: () => number;
   private readonly verifyDigest: (bytes: Uint8Array<ArrayBuffer>) => Promise<string>;
   private readonly onChange: ((snapshot: BrowserExecutionSnapshot) => void) | null;
+  private readonly jobListeners = new Set<(job: BrowserExecutionJob) => void>();
 
   private ownerUserId: string | null = null;
   private jobs: BrowserExecutionJob[] = [];
@@ -142,6 +143,21 @@ export class BrowserTaskExecutor {
     this.now = options.now ?? (() => Date.now());
     this.verifyDigest = options.verifyDigest ?? sha256Base64Url;
     this.onChange = options.onChange ?? null;
+  }
+
+  /** Observa jobs que chegam a estado terminal (para o coordenador remoto responder ao par). */
+  onJobChange(listener: (job: BrowserExecutionJob) => void): () => void {
+    this.jobListeners.add(listener);
+    return () => {
+      this.jobListeners.delete(listener);
+    };
+  }
+
+  private notifyJobChange(job: BrowserExecutionJob): void {
+    if (this.disposed) return;
+    for (const listener of this.jobListeners) {
+      listener(copyExecutionJob(job));
+    }
   }
 
   getSnapshot(): BrowserExecutionSnapshot {
@@ -357,6 +373,7 @@ export class BrowserTaskExecutor {
     });
     this.replaceJob(cancelled);
     const saved = await this.persist(cancelled);
+    this.notifyJobChange(cancelled);
     const running = this.running;
     if (running?.jobId === jobId) {
       this.parkOnCancel = false;
@@ -703,6 +720,7 @@ export class BrowserTaskExecutor {
     this.running = null;
     const saved = await this.persist(finished);
     if (this.disposed || token !== this.runToken || this.ownerUserId !== ownerUserId) return;
+    this.notifyJobChange(finished);
     if (saved) await this.pruneTerminal(ownerUserId);
     if (this.disposed || token !== this.runToken || this.ownerUserId !== ownerUserId) return;
     this.pumping = false;
