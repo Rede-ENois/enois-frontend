@@ -27,6 +27,7 @@ import {
   ProfileReplyCard,
   ProfileThemeScope,
   StyledName,
+  SupporterSeal,
   UserAvatar,
 } from "@rede-enois/design-system/domain";
 import type { ProfileContentTab, ProfilePhoto } from "@rede-enois/design-system/domain";
@@ -74,6 +75,7 @@ import { useIsPlatformAdmin } from "@/lib/admin/use-is-platform-admin";
 import {
   ApiError,
   contributorSealsApi,
+  doacoesApi,
   feedApi,
   gamesApi,
   messagesApi,
@@ -295,6 +297,13 @@ function Profile() {
     retry: false,
   });
   const isContributor = (contributorSeals?.length ?? 0) > 0;
+
+  // Selo de apoiador: booleano público, sem valor nem data da doação.
+  const { data: apoiador } = useQuery({
+    queryKey: ["apoiador-selo", user.username],
+    queryFn: () => doacoesApi.apoiador(user.username),
+    retry: false,
+  });
 
   // A preferência local do nome (deste dispositivo) vale primeiro no próprio perfil.
   const localNameFont = usePreferencesStore((state) => state.displayNameFont);
@@ -734,6 +743,9 @@ function Profile() {
             bio={
               <div className="space-y-3">
                 {isOwnProfile && <ProfileActionsRow>{ownProfileActions}</ProfileActionsRow>}
+
+                {/* Selo "Apoiador": booleano público de quem já teve uma doação confirmada. */}
+                {apoiador?.apoiador && <SupporterSeal variant="badge" />}
 
                 {/* Selo "Humanidade Comprovada": so quando o backend confirma a verificacao. */}
                 {user.humanityVerified && <HumanitySeal variant="full" />}

@@ -41,4 +41,21 @@ export const supportApi = {
       `/admin/support/${encodeURIComponent(ticketId)}/approve-booster`,
       {},
     ),
+  /** Aprova o Pix de uma compra de faíscas a partir do chamado de suporte. */
+  approveSparks: (ticketId: string) =>
+    api.post<{
+      status: string;
+      purchaseId: string;
+      purchaseStatus: string;
+      sparkAmountMf: number;
+    }>(`/admin/support/${encodeURIComponent(ticketId)}/approve-sparks`, {}),
+  /** Aprova o Pix de uma doação pelo chamado de suporte e libera o selo de apoiador. */
+  approveDonation: (ticketId: string) =>
+    api.post<{
+      status: string;
+      donationId: string;
+      donationStatus: string;
+      amountCents: number;
+      supporter: boolean;
+    }>(`/admin/support/${encodeURIComponent(ticketId)}/approve-donation`, {}),
 };

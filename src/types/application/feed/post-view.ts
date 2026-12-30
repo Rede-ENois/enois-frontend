@@ -20,6 +20,8 @@ export type PostView = {
   authorContributor?: AuthorContributorTag | null;
   /** Selo "Humanidade Comprovada" do autor (em lote, uma consulta por página). */
   authorHumanityVerified?: boolean;
+  /** Selo "Apoiador" do autor: tem doação confirmada (em lote, uma consulta por página). */
+  authorApoiador?: boolean;
   /** Tag "Aniversariante" quando o autor faz aniversário hoje; ausente = não faz. */
   authorBirthdayToday?: boolean;
   /** Fixado no topo do próprio perfil (#1139); só a listagem do perfil marca. */

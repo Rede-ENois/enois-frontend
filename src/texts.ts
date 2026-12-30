@@ -5305,6 +5305,7 @@ export const texts = {
       TRANSFER_IN: "Transferência recebida",
       REWARD: "Recompensa",
       PURCHASE: "Compra",
+      SPARK_PURCHASE: "Compra de faíscas",
       SALE: "Venda",
       REFUND: "Reembolso",
       ADJUSTMENT: "Ajuste",

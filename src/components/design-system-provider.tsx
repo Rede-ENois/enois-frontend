@@ -57,6 +57,8 @@ export function mensagensDoDesignSystem(): MessagesOverride {
         IDEA: "Ideia ou sugestão",
         API_ACCESS: "Acesso à API de produção",
         BOOSTER: "Booster (Pix)",
+        SPARKS: "Faíscas (Pix)",
+        DONATION: "Doação (Pix)",
         OTHER: "Outro",
       },
     },

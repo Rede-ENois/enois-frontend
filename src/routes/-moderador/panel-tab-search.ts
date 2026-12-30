@@ -23,3 +23,18 @@ export function parsePanelTab(raw: unknown): PanelTabSearch {
 export function panelTabFromSearch(search: PanelTabSearch, isAdmin: boolean): ModeratorTabId {
   return resolveActiveTab(search.tab ?? "reports", isAdmin);
 }
+
+/**
+ * Lê a busca inteira do painel. Além da aba, aceita `ticket=<id>` — a notificação de aprovação
+ * de Pix abre `/moderador?tab=support&ticket=...` direto no chamado. Sem aba, o ticket implica a
+ * aba de suporte.
+ */
+export function parsePanelSearch(search: Record<string, unknown>): PanelTabSearch {
+  const tab = parsePanelTab(search.tab);
+  const ticket =
+    typeof search.ticket === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(search.ticket)
+      ? search.ticket
+      : undefined;
+  if (!ticket) return tab;
+  return { tab: tab.tab ?? "support", ticket };
+}

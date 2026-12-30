@@ -99,7 +99,10 @@ afterEach(() => {
   container.remove();
 });
 
-async function render(tickets: SupportAdminView[], props?: { mode?: "history" }) {
+async function render(
+  tickets: SupportAdminView[],
+  props?: { mode?: "history"; focusTicketId?: string; onClearFocus?: () => void },
+) {
   mocks.adminList.mockResolvedValue(tickets);
   await act(async () =>
     root.render(
@@ -144,5 +147,16 @@ describe("SupportTicketsSection", () => {
     });
 
     expect(tickets.map((t) => t.accountHref)).toEqual(["/perfil/ana"]);
+  });
+
+  it("notificação com ticket na URL mostra só o chamado em foco para aprovar", async () => {
+    const tickets = await render([COMPLETA, { ...COMPLETA, id: "tk_2" }], {
+      focusTicketId: "tk_2",
+      onClearFocus: vi.fn(),
+    });
+
+    expect(tickets.map((t) => t.id)).toEqual(["tk_2"]);
+    expect(container.textContent).toContain("tk_2");
+    expect(container.textContent).toContain("Mostrando o chamado");
   });
 });

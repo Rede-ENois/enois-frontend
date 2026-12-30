@@ -23,6 +23,7 @@ import {
   CarteiraPagamentoDialog,
   CarteiraSaldoCard,
 } from "@/components/design-system/carteira-views";
+import { ComprarFaiscasDialog } from "@/components/design-system/comprar-faiscas-dialog";
 import { CotacaoCard } from "@/components/design-system/cotacao-card";
 import { SaciSpot } from "@/components/events/saci-spot";
 import { MarketplaceSection } from "@/components/marketplace/marketplace-section";
@@ -64,6 +65,7 @@ function Carteira() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [payOpen, setPayOpen] = useState(false);
+  const [buyOpen, setBuyOpen] = useState(false);
   const [form, setForm] = useState({ toUsername: "", amount: "", message: "" });
 
   const {
@@ -216,6 +218,7 @@ function Carteira() {
               error={isError}
               onRetry={() => refetch()}
               onPay={() => setPayOpen(true)}
+              onBuy={() => setBuyOpen(true)}
             />
             <CotacaoCard mf={wallet?.balance ?? 0} />
 
@@ -270,6 +273,16 @@ function Carteira() {
             pending={contestarMutation.isPending}
             onCancel={() => setContestar(null)}
             onConfirm={() => contestarMutation.mutate()}
+          />
+        )}
+
+        {buyOpen && (
+          <ComprarFaiscasDialog
+            onClose={() => {
+              setBuyOpen(false);
+              void queryClient.invalidateQueries({ queryKey: walletQueries.wallet().queryKey });
+              void queryClient.invalidateQueries({ queryKey: ["cotacao"] });
+            }}
           />
         )}
       </div>

@@ -7,6 +7,7 @@ import type { EdrawBooster } from "@/types/application/edraw/edraw-booster";
 import type { EdrawChunk } from "@/types/application/edraw/edraw-chunk";
 import type { EdrawPixel } from "@/types/application/edraw/edraw-pixel";
 import { useToast } from "@rede-enois/design-system/ui";
+import { Paperclip, X } from "lucide-react";
 import QRCode from "qrcode";
 
 import { edrawApi } from "@/lib/api";
@@ -28,6 +29,7 @@ import {
   pinchEdrawZoom,
 } from "@/lib/edraw/gesture";
 import { useIsAuthenticated } from "@/lib/use-auth";
+import { useMediaUpload } from "@/lib/use-media-upload";
 import { cn } from "@/lib/utils";
 
 const VIEW_W = 1280;
@@ -55,6 +57,7 @@ function originLabel(origin: string) {
   if (origin === "USER") return "Pessoa";
   if (origin === "MODERATION") return "Moderação";
   if (origin === "CANVAS") return "Canvas";
+  if (origin === "UNDO") return "Desfazer";
   return origin;
 }
 
@@ -130,6 +133,8 @@ export function EdrawGame() {
     worldX: number;
     worldY: number;
   } | null>(null);
+  // Duplo toque/clique no mesmo pixel (dentro de ~350ms) pinta direto com a cor escolhida.
+  const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
 
   const selectedInfo = useQuery({
     queryKey: ["edraw", "pixel", selected?.x, selected?.y],
@@ -355,6 +360,7 @@ export function EdrawGame() {
       worldY: camera.y + mid.my / camera.zoom,
     };
     dragRef.current = null;
+    lastTapRef.current = null;
   }
 
   function onPointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
@@ -409,6 +415,7 @@ export function EdrawGame() {
         return;
       }
       drag.moved = true;
+      lastTapRef.current = null;
     }
     const point = screenToWorld(event.clientX, event.clientY);
     const dx = point.mx - drag.startX;
@@ -456,12 +463,25 @@ export function EdrawGame() {
       if (!insideCanvas) return;
       const point = screenToWorld(event.clientX, event.clientY);
       if (point.wx >= 0 && point.wy >= 0 && point.wx < state.width && point.wy < state.height) {
-        setSelected({ x: point.wx, y: point.wy });
+        const target = { x: point.wx, y: point.wy };
+        const now = event.timeStamp;
+        const last = lastTapRef.current;
+        setSelected(target);
+        if (last && last.x === target.x && last.y === target.y && now - last.time <= 350) {
+          lastTapRef.current = null;
+          const total = (energyQuery.data?.available ?? 0) + (energyQuery.data?.boosterPixels ?? 0);
+          if (authenticated && total >= 1 && !paint.isPending) {
+            paint.mutate(target);
+          }
+        } else {
+          lastTapRef.current = { time: now, x: target.x, y: target.y };
+        }
       }
     }
   }
 
   function onPointerCancel(event: React.PointerEvent<HTMLCanvasElement>) {
+    lastTapRef.current = null;
     finishPointer(event);
     if (finishPinchIfNeeded()) {
       dragRef.current = null;
@@ -473,37 +493,32 @@ export function EdrawGame() {
   }
 
   const paint = useMutation({
-    mutationFn: () => {
-      if (!selected) throw new Error("Selecione um pixel.");
+    mutationFn: (target: { x: number; y: number }) => {
       if (
         state &&
-        (selected.x < 0 ||
-          selected.y < 0 ||
-          selected.x >= state.width ||
-          selected.y >= state.height)
+        (target.x < 0 || target.y < 0 || target.x >= state.width || target.y >= state.height)
       ) {
         throw new Error("Pixel fora do canvas.");
       }
-      return edrawApi.paint(randomUUID(), [{ x: selected.x, y: selected.y, colorHex: color }]);
+      return edrawApi.paint(randomUUID(), [{ x: target.x, y: target.y, colorHex: color }]);
     },
     onSuccess: (result) => {
-      if (state) {
-        const cx = Math.floor((selected?.x ?? 0) / state.chunkSize);
-        const cy = Math.floor((selected?.y ?? 0) / state.chunkSize);
+      const painted = result.pixels[0];
+      if (state && painted) {
+        const cx = Math.floor(painted.x / state.chunkSize);
+        const cy = Math.floor(painted.y / state.chunkSize);
         const key = chunkKey(cx, cy);
         setChunks((current) => {
           const existing = current[key] ?? { cx, cy, size: state.chunkSize, pixels: [] };
-          const painted = result.pixels[0];
-          if (!painted) return current;
           const others = existing.pixels.filter((p) => !(p.x === painted.x && p.y === painted.y));
           return { ...current, [key]: { ...existing, pixels: [...others, painted] } };
+        });
+        void queryClient.invalidateQueries({
+          queryKey: ["edraw", "pixel", painted.x, painted.y],
         });
       }
       queryClient.setQueryData(["edraw", "energy"], result.energy);
       void queryClient.invalidateQueries({ queryKey: ["edraw", "stats"] });
-      void queryClient.invalidateQueries({
-        queryKey: ["edraw", "pixel", selected?.x, selected?.y],
-      });
       void queryClient.invalidateQueries({ queryKey: ["edraw", "ranking"] });
       void queryClient.invalidateQueries({ queryKey: ["edraw", "history"] });
       toast(
@@ -518,10 +533,41 @@ export function EdrawGame() {
       ),
   });
 
-  const paintDisabled =
-    !selected ||
-    paint.isPending ||
-    (energyQuery.data?.available ?? 0) + (energyQuery.data?.boosterPixels ?? 0) < 1;
+  const undo = useMutation({
+    mutationFn: () => edrawApi.undo(),
+    onSuccess: (result) => {
+      if (state) {
+        setChunks((current) => {
+          const next = { ...current };
+          for (const pixel of result.pixels) {
+            const cx = Math.floor(pixel.x / state.chunkSize);
+            const cy = Math.floor(pixel.y / state.chunkSize);
+            const key = chunkKey(cx, cy);
+            const existing = next[key];
+            if (!existing) continue;
+            const others = existing.pixels.filter((p) => !(p.x === pixel.x && p.y === pixel.y));
+            next[key] = { ...existing, pixels: [...others, pixel] };
+          }
+          return next;
+        });
+      }
+      queryClient.setQueryData(["edraw", "energy"], result.energy);
+      void queryClient.invalidateQueries({ queryKey: ["edraw", "stats"] });
+      void queryClient.invalidateQueries({ queryKey: ["edraw", "pixel"] });
+      void queryClient.invalidateQueries({ queryKey: ["edraw", "ranking"] });
+      void queryClient.invalidateQueries({ queryKey: ["edraw", "history"] });
+      toast("Última pintura desfeita. Os pixels voltaram para a sua conta.", "success");
+    },
+    onError: (error) =>
+      toast(
+        error instanceof ApiError ? error.message : "Não foi possível desfazer a pintura.",
+        "error",
+      ),
+  });
+
+  const energy = energyQuery.data;
+  const totalPixels = (energy?.available ?? 0) + (energy?.boosterPixels ?? 0);
+  const paintDisabled = !selected || paint.isPending || totalPixels < 1;
 
   const colorPicker = (
     <div className="flex flex-wrap items-center gap-2">
@@ -557,8 +603,9 @@ export function EdrawGame() {
             <h2 className="text-xl font-semibold text-text-strong">Édraw</h2>
 
             <p className="mt-1 max-w-2xl text-sm text-text-subtle">
-              Canvas colaborativo de 3840×2160 pixels. Cada pessoa recebe 1 pixel por hora (até 50)
-              e pode comprar pixels adicionais com Booster via Pix ou faíscas.
+              Canvas colaborativo de 3840×2160 pixels. Cada pessoa recebe 1 pixel por hora, mesmo
+              offline, até o teto de 50, e pode comprar pixels adicionais com Booster via Pix ou
+              faíscas.
             </p>
           </div>
 
@@ -714,20 +761,35 @@ export function EdrawGame() {
                 {authenticated ? (
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs text-text-subtle">
-                      Energia: {energyQuery.data?.available ?? 0}/{energyQuery.data?.max ?? 50}
+                      Pixels disponíveis:{" "}
+                      <strong className="text-text-strong">{totalPixels}</strong> (
+                      {energy?.available ?? 0} comuns + {energy?.boosterPixels ?? 0} de Booster)
                       {selected
                         ? ` · pixel (${selected.x}, ${selected.y})`
                         : " · toque em um pixel"}
                     </span>
 
-                    <button
-                      type="button"
-                      disabled={paintDisabled}
-                      onClick={() => paint.mutate()}
-                      className="inline-flex h-11 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-                    >
-                      {paint.isPending ? "Pintando…" : "Pintar pixel"}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={undo.isPending}
+                        onClick={() => undo.mutate()}
+                        className="inline-flex h-11 items-center rounded-full border border-border-soft px-4 text-sm font-medium hover:bg-surface-2 disabled:opacity-50"
+                      >
+                        {undo.isPending ? "Desfazendo…" : "Desfazer"}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={paintDisabled}
+                        onClick={() => {
+                          if (selected) paint.mutate(selected);
+                        }}
+                        className="inline-flex h-11 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+                      >
+                        {paint.isPending ? "Pintando…" : "Pintar pixel"}
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <p className="text-sm text-text-subtle">
@@ -757,8 +819,8 @@ export function EdrawGame() {
             </div>
 
             <p className="text-xs text-text-subtle">
-              Toque em um pixel para selecionar · arraste com um dedo para mover · use dois dedos
-              para ampliar e reduzir.
+              Toque em um pixel para selecionar · toque duas vezes (ou clique duplo) para pintar ·
+              arraste com um dedo para mover · use dois dedos para ampliar e reduzir.
             </p>
 
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -769,30 +831,45 @@ export function EdrawGame() {
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-3 text-sm">
                       <span className="font-medium text-text-strong">
-                        Energia: {energyQuery.data?.available ?? 0}/{energyQuery.data?.max ?? 50}
+                        Total de pixels: {totalPixels}
                       </span>
 
                       <span className="text-text-subtle">
-                        Pixels de Booster: {energyQuery.data?.boosterPixels ?? 0}
+                        {energy?.available ?? 0} comuns + {energy?.boosterPixels ?? 0} de Booster
                       </span>
-                      {energyQuery.data?.nextRegenAt && (
+                      {energy?.nextRegenAt && (
                         <span className="text-xs text-text-subtle">
-                          Próximo pixel: {dataHora(energyQuery.data.nextRegenAt)}
+                          Próximo pixel: {dataHora(energy.nextRegenAt)}
                         </span>
                       )}
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={paintDisabled}
-                      onClick={() => paint.mutate()}
-                      className="inline-flex h-10 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-                    >
-                      {paint.isPending ? "Pintando…" : "Pintar pixel selecionado"}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={undo.isPending}
+                        onClick={() => undo.mutate()}
+                        className="inline-flex h-10 items-center rounded-full border border-border-soft px-4 text-sm font-medium hover:bg-surface-2 disabled:opacity-50"
+                      >
+                        {undo.isPending ? "Desfazendo…" : "Desfazer último pixel"}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={paintDisabled}
+                        onClick={() => {
+                          if (selected) paint.mutate(selected);
+                        }}
+                        className="inline-flex h-10 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+                      >
+                        {paint.isPending ? "Pintando…" : "Pintar pixel selecionado"}
+                      </button>
+                    </div>
                     {!selected && (
                       <p className="text-xs text-text-subtle">
-                        Toque em um pixel do canvas para selecionar (arraste para mover).
+                        Toque em um pixel do canvas para selecionar (arraste para mover). Toque duas
+                        vezes para pintar direto; desfazer devolve pixels pintados nos últimos 5
+                        minutos.
                       </p>
                     )}
                   </div>
@@ -1019,9 +1096,13 @@ function BoosterPanel({
   onRefresh: () => void;
 }) {
   const { toast } = useToast();
+  const upload = useMediaUpload();
+  const fileRef = useRef<HTMLInputElement | null>(null);
   const [pixBooster, setPixBooster] = useState<EdrawBooster | null>(null);
   const [pixQr, setPixQr] = useState<string | null>(null);
   const [proof, setProof] = useState("");
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [pixels, setPixels] = useState(25);
 
   const quote = useQuery({
@@ -1057,16 +1138,36 @@ function BoosterPanel({
     onSuccess: (booster) => {
       setPixBooster(booster);
       setProof("");
+      setImageUrl(null);
+      setUploadError(null);
+      openSupport.reset();
       onRefresh();
     },
     onError: (error) =>
       toast(error instanceof ApiError ? error.message : "Não foi possível gerar o Pix.", "error"),
   });
 
+  async function anexarPrint(file: File) {
+    setUploadError(null);
+    openSupport.reset();
+    try {
+      const uploaded = await upload.upload(file, "POST_IMAGE", randomUUID());
+      setImageUrl(uploaded.cdnUrl);
+    } catch (error) {
+      const message =
+        error instanceof ApiError && error.message
+          ? error.message
+          : "Não foi possível enviar o print do comprovante. Tente de novo.";
+      setUploadError(message);
+      toast(message, "error");
+    }
+  }
+
   const openSupport = useMutation({
     mutationFn: () => {
       if (!pixBooster) throw new Error("Gere um Booster primeiro.");
-      return edrawApi.openBoosterSupport(pixBooster.id, { proof });
+      if (!imageUrl) throw new Error("Anexe o print do comprovante Pix.");
+      return edrawApi.openBoosterSupport(pixBooster.id, { proof: proof.trim(), imageUrl });
     },
     onSuccess: (ticket) => {
       toast(
@@ -1163,24 +1264,85 @@ function BoosterPanel({
                 <span className="font-mono">{pixBooster.supportTicketId}</span>
               </p>
             ) : (
-              <div className="space-y-1.5">
+              <div className="space-y-2 rounded-lg border border-border-soft p-2">
+                <p className="font-medium text-text-strong">
+                  Envie o print do comprovante Pix ao suporte
+                </p>
+
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) void anexarPrint(file);
+                    event.target.value = "";
+                  }}
+                />
+
+                {imageUrl ? (
+                  <div className="relative w-fit">
+                    <img
+                      src={imageUrl}
+                      alt="Print do comprovante Pix do Booster"
+                      className="max-h-40 rounded-lg border border-border-soft object-contain"
+                    />
+
+                    <button
+                      type="button"
+                      aria-label="Remover print do comprovante"
+                      title="Remover print do comprovante"
+                      onClick={() => {
+                        setImageUrl(null);
+                        openSupport.reset();
+                      }}
+                      className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-surface-card text-muted-foreground shadow-md transition hover:text-destructive"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={upload.status === "uploading"}
+                    onClick={() => fileRef.current?.click()}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border-soft px-3 text-xs font-medium disabled:opacity-50"
+                  >
+                    <Paperclip className="h-3.5 w-3.5" />
+
+                    {upload.status === "uploading"
+                      ? "Enviando print…"
+                      : "Anexar print do comprovante"}
+                  </button>
+                )}
+
                 <textarea
                   value={proof}
-                  onChange={(event) => setProof(event.target.value)}
+                  onChange={(event) => {
+                    setProof(event.target.value);
+                    openSupport.reset();
+                  }}
                   maxLength={2000}
-                  rows={3}
-                  placeholder="Cole aqui o comprovante Pix (identificador/e2e/valor)"
-                  aria-label="Comprovante Pix do Booster"
+                  rows={2}
+                  placeholder="Observação (opcional): banco, horário ou detalhe do Pix"
+                  aria-label="Observação sobre o comprovante Pix do Booster"
                   className="w-full rounded-lg border border-border-soft bg-surface-card p-2 text-xs text-text-strong"
                 />
 
+                {uploadError ? (
+                  <p role="alert" className="text-xs text-destructive">
+                    {uploadError}
+                  </p>
+                ) : null}
+
                 <button
                   type="button"
-                  disabled={openSupport.isPending || proof.trim().length < 10}
+                  disabled={openSupport.isPending || upload.status === "uploading" || !imageUrl}
                   onClick={() => openSupport.mutate()}
                   className="inline-flex h-8 items-center rounded-full border border-border-soft px-3 text-xs font-medium disabled:opacity-50"
                 >
-                  {openSupport.isPending ? "Abrindo…" : "Abrir chamado no suporte com comprovante"}
+                  {openSupport.isPending ? "Abrindo…" : "Enviar comprovante ao suporte"}
                 </button>
               </div>
             )}

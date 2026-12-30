@@ -50,11 +50,21 @@ describe("edrawApi", () => {
     });
   });
 
-  it("abre chamado de suporte do Booster com o comprovante Pix", async () => {
-    await edrawApi.openBoosterSupport("boost_1", { proof: "Comprovante Pix E2E 123" });
+  it("desfaz a última pintura da conta", async () => {
+    await edrawApi.undo();
+
+    expect(post).toHaveBeenCalledWith("/edraw/undo", {});
+  });
+
+  it("abre chamado de suporte do Booster com o print do comprovante Pix", async () => {
+    await edrawApi.openBoosterSupport("boost_1", {
+      proof: "Comprovante Pix E2E 123",
+      imageUrl: "https://cdn.enois.ia.br/print.png",
+    });
 
     expect(post).toHaveBeenCalledWith("/edraw/boosters/boost_1/support", {
       proof: "Comprovante Pix E2E 123",
+      imageUrl: "https://cdn.enois.ia.br/print.png",
     });
   });
 });

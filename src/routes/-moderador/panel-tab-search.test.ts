@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { panelTabFromSearch, parsePanelTab } from "./panel-tab-search";
+import { panelTabFromSearch, parsePanelSearch, parsePanelTab } from "./panel-tab-search";
 
 /**
  * A aba do painel na URL: `?tab=identityRelease` volta para a mesma seção depois de atualizar,
@@ -28,5 +28,18 @@ describe("painel de moderador: aba na URL", () => {
     expect(panelTabFromSearch({ tab: "disputes" }, true)).toBe("disputes");
     expect(panelTabFromSearch({ tab: "identityRelease" }, false)).toBe("reports");
     expect(panelTabFromSearch({ tab: "identityRelease" }, true)).toBe("identityRelease");
+  });
+
+  it("preserva o chamado em foco vindo da notificação", () => {
+    expect(parsePanelSearch({ tab: "support", ticket: "support_abc123" })).toEqual({
+      tab: "support",
+      ticket: "support_abc123",
+    });
+    // Sem aba, o ticket implica suporte; valores inválidos são ignorados.
+    expect(parsePanelSearch({ ticket: "support_abc123" })).toEqual({
+      tab: "support",
+      ticket: "support_abc123",
+    });
+    expect(parsePanelSearch({ tab: "support", ticket: "../../etc" })).toEqual({ tab: "support" });
   });
 });
