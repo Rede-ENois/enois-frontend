@@ -48,7 +48,8 @@ repositório do backend.
   - `peer-link.ts`: negociação via sinais, handshake mútuo, multiplexação, detecção de replay,
     timeout de conexão e reconexão com backoff (lado iniciador).
   - `peer-network.ts`: descoberta de pares, polling/ack de sinais, roteamento por sessão, métricas
-    direto × relay e ciclo oportunístico (`resume`/`pause`).
+    direto × relay, ciclo oportunístico (`resume`/`pause`) e conexão automática com os pares mais
+    recentes do diretório (`autoConnectPeers`/`autoConnectLimit`).
   - `web-rtc-transport.ts`: `RTCPeerConnection` + Data Channel confiável/ordenado, ICE configurável
     por `VITE_WEBRTC_ICE_SERVERS`, detecção de ausência de WebRTC e classificação direto × relay
     por `getStats()` (qualquer candidato `relay`/TURN classifica a sessão como relay).
@@ -155,6 +156,24 @@ repositório do backend.
   (`browser-discovery-store`); falha de store vira `DISCOVERY_STORE_UNAVAILABLE` sem derrubar o
   runtime. Sem WebRTC o runtime continua ativo, mas a descoberta fica inativa.
 
+## Conexão automática entre pares
+
+- O runtime único da aba liga `autoConnectPeers` (padrão do singleton; instâncias criadas
+  diretamente em testes ficam desligadas por padrão). A cada `autoConnectIntervalMs` (30 s no
+  singleton, configurável) o ciclo consulta o diretório, mantém no máximo `autoConnectLimit`
+  sessões ativas (padrão 3) e abre as que faltam com os pares `ACTIVE` que declaram `webRtc`.
+- A escolha prioriza os pares vistos mais recentemente no diretório (`lastSeenAt` decrescente) e,
+  no empate, o menor `nodeId`; sessões `connected`/`signaling`/`connecting`/`handshaking`/
+  `reconnecting` ocupam vaga e não são reabertas. Falha de um par não interrompe o ciclo nem os
+  outros pares.
+- Para não haver ofertas simultâneas (glare), só o nó de menor `nodeId` inicia a sessão; o outro
+  lado aceita a oferta pelo polling de sinais já existente. A sessão criada já alimenta descoberta,
+  armazenamento, processamento remoto e continuidade do cache, conforme o consentimento de cada
+  etapa.
+- O ciclo segue o mesmo caráter oportunístico da rede: para em `suspend()`, aba oculta,
+  `deactivate()`, revogação, `dispose()` e `pause()`; sem WebRTC ou sem opt-in não há chamadas de
+  descoberta nem conexão.
+
 ## Configuração
 
 - `VITE_WEBRTC_ICE_SERVERS` (opcional): array JSON de `RTCIceServer`. Vazio por padrão (só
@@ -226,3 +245,10 @@ repositório do backend.
   de IndexedDB.
 - A descoberta ainda não está ligada à interface `/rede`, à seleção automática de servidor/pare
   nem ao cache offline do PWA/TWA (camada de continuidade seguinte).
+
+- A conexão automática só é iniciada pelo dispositivo de menor `nodeId`; se o nó de menor id
+  ainda for um cliente antigo sem conexão automática, a sessão não nasce sozinha até alguém
+  conectar manualmente ou atualizar o cliente. O ciclo depende do diretório do Control Plane para
+  descobrir pares (sem backend, só continua o que já estava conectado).
+- A escolha no ciclo de conexão usa recência do diretório, não latência medida; a corrida por
+  resposta mais rápida existe apenas na continuidade do cache público entre pares.

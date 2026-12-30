@@ -18,6 +18,9 @@ export function getCooperativeNetworkRuntime(): BrowserNodeRuntime {
       store: new IndexedDbBrowserIdentityStore(),
       executionStore: new IndexedDbBrowserExecutionStore(),
       securityStore: new IndexedDbBrowserSecurityStore(),
+      autoConnectPeers: true,
+      autoConnectIntervalMs: 30_000,
+      autoConnectLimit: 3,
     });
   }
   return singleton;
