@@ -122,7 +122,7 @@ export class PeerLink {
     return this.sessionId;
   }
 
-  /** Chave pública P-256 autenticada do par (vinda do diretório e conferida por thumbprint). */
+  /** JWK público do par vindo do diretório e já conferido por thumbprint no handshake. */
   getRemotePublicJwk(): BrowserPublicJwk {
     return this.options.remoteJwk;
   }

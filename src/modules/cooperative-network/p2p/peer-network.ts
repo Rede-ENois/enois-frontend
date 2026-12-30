@@ -215,6 +215,14 @@ export class PeerNetwork {
     return link.getRemotePublicJwk();
   }
 
+  /** Chave pública do par autorizado (da sessão ativa ou do último diretório descoberto). */
+  peerPublicJwk(peerNodeId: string): BrowserPublicJwk | null {
+    const link = this.links.get(peerNodeId);
+    if (link) return link.getRemotePublicJwk();
+    const discovered = this.discovered.find((peer) => peer.nodeId === peerNodeId);
+    return discovered?.publicKey ?? null;
+  }
+
   /** Envia um quadro já multiplexado no canal lógico; devolve false se o par não está conectado. */
   send(peerNodeId: string, channel: PeerChannel, payload: string): boolean {
     const link = this.links.get(peerNodeId);

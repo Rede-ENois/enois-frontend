@@ -30,6 +30,16 @@ repositório do backend.
   execução local, rede P2P e armazenamento cooperativo.
 - `execution/`: fila local persistente, Web Worker dedicado com contrato fechado
   (`SHA256_DIGEST`), timeout/cancelamento, validação independente do resultado e locks entre abas.
+- `remote/`: processamento cooperativo remoto da etapa G sobre o canal `execution` da sessão P2P.
+  - `remote-protocol.ts`: envelope fechado `enois-remote-task:v1` com mensagens `TASK`, `RESULT` e
+    `CANCEL`, assinatura P-256 P1363 do emissor, amarração em `fromNodeId`/`toNodeId`, `taskId`,
+    tentativa, prazo e tamanho máximo; allowlist de tarefa (`SHA256_DIGEST`) sem campo livre.
+  - `remote-result-check.ts`: validação independente do resultado pelo solicitante, comparando
+    forma, tipo, tamanho e SHA-256 do payload que ele próprio decodificou antes de enviar.
+  - `remote-task-coordinator.ts`: envia tarefas para um par conectado, correlaciona respostas,
+    responde duplicatas pelo cache ou job persistido com chave de idempotência derivada
+    (`sha256(fromNodeId + idempotencyKey)`), encaminha `CANCEL` ao worker e contabiliza o snapshot
+    `remote`.
 - `p2p/`: protocolo e transporte substituível da etapa F.
   - `wire.ts`: payload canônico do handshake (`HELLO` assinado com sessão, dispositivos,
     thumbprint, nonce e instante), regras de quadro e allowlist de canais
@@ -84,6 +94,28 @@ repositório do backend.
 - O iniciador reconecta com nova sessão e backoff exponencial (limite configurável); o respondente
   aceita a nova oferta quando a sessão anterior caiu.
 
+## Processamento cooperativo remoto (etapa G)
+
+- `BrowserNodeRuntime.submitRemoteTask(peerNodeId, input)` envia uma tarefa tipada para outro
+  navegador conectado e resolve com o `BrowserRemoteTaskResult` assinado pelo par. Exige runtime
+  ativo, aba visível, opt-in, `processingEnabled` local e sessão P2P conectada; o par ainda precisa
+  de permissão `TASK_EXECUTE` própria, que é consumida uma vez por tarefa nova.
+- O receptor verifica a assinatura do envelope contra a chave pública do diretório (nunca contra
+  uma chave enviada no quadro), valida limites locais, enfileira no `BrowserTaskExecutor` com chave
+  de idempotência derivada do remetente, executa em Web Worker e devolve `RESULT` assinado. Erros de
+  consentimento, permissão, limites ou validação viram `RESULT` `FAILED` assinado.
+- Duplicatas concluídas respondem pelo cache de resultados (TTL 5 min, até 128 entradas);
+  duplicatas em andamento compartilham o mesmo job/worker; mesma chave de idempotência com payload
+  diferente falha com `IDEMPOTENCY_CONFLICT` e nunca reexecuta nem consome nova permissão.
+- `cancelRemoteTask(taskId)` envia `CANCEL` assinado; o par cancela o job local e encerra o worker.
+  Timeout do worker devolve `TIMED_OUT`; timeout de resposta no solicitante rejeita com
+  `REMOTE_TASK_TIMEOUT` e dispara `CANCEL`.
+- Resultado com assinatura válida mas digest/tamanho divergente do payload local é rejeitado com
+  `REMOTE_RESULT_INVALID`. O snapshot público ganha `remote` (`sent`, `succeeded`, `failed`,
+  `received`, `completed`, `duplicates`, `lastErrorCode`).
+- Suspensão, perda de visibilidade, desativação, revogação ou `dispose()` rejeitam tarefas de saída
+  pendentes e limpam o estado remoto; o cache de idempotência do receptor fica apenas em memória.
+
 ## Configuração
 
 - `VITE_WEBRTC_ICE_SERVERS` (opcional): array JSON de `RTCIceServer`. Vazio por padrão (só
@@ -119,6 +151,12 @@ repositório do backend.
 - O ledger local guarda apenas os fragmentos do dono local (`ownerUserId`); fragmentos aceitos de
   pares são encontrados por `ownerNodeId`/inventário e não são restaurados entre abas além do que
   o backend local persistir. O cache do ledger em memória é reconciliado sob demanda.
+- O coordenador remoto (etapa G) atende um par por vez e não faz replicação nem reatribuição
+  automática de tarefas quando o par cai; quem chamou recebe o erro e decide se reenvia. O cache
+  de idempotência do receptor é em memória (some ao fechar a aba), e o resultado de uma tarefa
+  interrompida por queda do par não é recuperado.
+- O receptor só processa enquanto a aba está ativa e visível; em segundo plano ele não responde e
+  a tarefa expira no solicitante. Não há fila durável de tarefas remotas recebidas.
 - A migração IndexedDB v4 para os novos stores e a migração backend V409/V413 ainda não foram
   exercitadas em MariaDB 11.4 real; os testes de store IndexedDB cobrem o contrato sem IndexedDB
   nativo (o fallback OPFS/IndexedDB real depende do navegador).

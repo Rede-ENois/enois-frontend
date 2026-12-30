@@ -5,6 +5,7 @@ import type { BrowserNodeLimits } from "./browser-node-limits";
 import type { BrowserNodeStatus } from "./browser-node-status";
 import type { BrowserPermission } from "./browser-permission";
 import type { BrowserPermissionScope } from "./browser-permission-scope";
+import type { BrowserRemoteSnapshot } from "./browser-remote-snapshot";
 import type { BrowserRuntimePhase } from "./browser-runtime-phase";
 import type { BrowserStorageSnapshot } from "./browser-storage-snapshot";
 
@@ -28,4 +29,5 @@ export type BrowserRuntimeSnapshot = {
   execution: BrowserExecutionSnapshot;
   network: BrowserNetworkSnapshot;
   storage: BrowserStorageSnapshot;
+  remote: BrowserRemoteSnapshot;
 };
