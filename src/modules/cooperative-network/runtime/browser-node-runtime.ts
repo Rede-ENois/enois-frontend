@@ -2,6 +2,8 @@ import type { BrowserCapabilities } from "@/types/application/cooperative-networ
 import type { BrowserConsumedPermission } from "@/types/application/cooperative-network/browser-consumed-permission";
 import type { BrowserCredential } from "@/types/application/cooperative-network/browser-credential";
 import type { BrowserDeviceIdentity } from "@/types/application/cooperative-network/browser-device-identity";
+import type { BrowserDiscoveredPeer } from "@/types/application/cooperative-network/browser-discovered-peer";
+import type { BrowserDiscoveryStore } from "@/types/application/cooperative-network/browser-discovery-store";
 import type { BrowserExecutionJob } from "@/types/application/cooperative-network/browser-execution-job";
 import type { BrowserExecutionPolicy } from "@/types/application/cooperative-network/browser-execution-policy";
 import type { BrowserExecutionStore } from "@/types/application/cooperative-network/browser-execution-store";
@@ -26,6 +28,9 @@ import type { PeerIdentity } from "@/types/application/cooperative-network/peer-
 import type { PeerTransportFactory } from "@/types/application/cooperative-network/peer-transport-factory";
 
 import { detectCapabilities, supportsBrowserIdentity } from "../capabilities/detect-capabilities";
+import { DiscoveryCoordinator } from "../discovery/discovery-coordinator";
+import { IndexedDbBrowserDiscoveryStore } from "../discovery/indexeddb-discovery-store";
+import { MemoryBrowserDiscoveryStore } from "../discovery/memory-discovery-store";
 import { BrowserTaskExecutor } from "../execution/browser-task-executor";
 import { createBrowserExecutionLocks } from "../execution/execution-locks";
 import { DEFAULT_EXECUTION_POLICY } from "../execution/execution-policy";
@@ -133,9 +138,11 @@ export class BrowserNodeRuntime {
   private readonly securityStore: BrowserSecurityStore;
   private readonly network: PeerNetwork;
   private readonly remote: RemoteTaskCoordinator;
+  private readonly discovery: DiscoveryCoordinator;
   private readonly unsubscribeNetwork: () => void;
   private readonly unsubscribeExecution: () => void;
   private readonly unsubscribeRemoteFrames: () => void;
+  private readonly unsubscribeDiscoveryFrames: () => void;
   private disposed = false;
 
   private snapshot: BrowserRuntimeSnapshot;
@@ -169,6 +176,10 @@ export class BrowserNodeRuntime {
     networkConnectTimeoutMs?: number;
     networkSchedule?: (fn: () => void, ms: number) => () => void;
     remoteResponseGraceMs?: number;
+    discoveryStore?: BrowserDiscoveryStore;
+    discoverySyncIntervalMs?: number;
+    discoveryRequestTimeoutMs?: number;
+    discoveryAnnounceTtlMs?: number;
   }) {
     this.api = options.api;
     this.store = options.store;
@@ -262,6 +273,32 @@ export class BrowserNodeRuntime {
     this.unsubscribeRemoteFrames = this.network.onFrame((fromNodeId, channel, payload) => {
       this.remote.handleFrame(fromNodeId, channel, payload);
     });
+    const discoveryStore =
+      options.discoveryStore ??
+      (this.capabilities.indexedDb && typeof indexedDB !== "undefined"
+        ? new IndexedDbBrowserDiscoveryStore()
+        : new MemoryBrowserDiscoveryStore());
+    this.discovery = new DiscoveryCoordinator({
+      now: this.now,
+      syncIntervalMs: options.discoverySyncIntervalMs,
+      requestTimeoutMs: options.discoveryRequestTimeoutMs,
+      announceTtlMs: options.discoveryAnnounceTtlMs,
+      getLocal: () => this.discoveryLocalIdentity(),
+      getConnectedPeerIds: () =>
+        this.network
+          .getSnapshot()
+          .peers.filter((peer) => peer.state === "connected")
+          .map((peer) => peer.peerNodeId),
+      getPeerJwk: (peerNodeId) => this.network.peerPublicJwk(peerNodeId),
+      sendFrame: (peerNodeId, payload) => this.network.send(peerNodeId, "discovery", payload),
+      store: discoveryStore,
+      onChange: (discovery) => {
+        if (!this.disposed) this.replaceSnapshot({ discovery });
+      },
+    });
+    this.unsubscribeDiscoveryFrames = this.network.onFrame((fromNodeId, channel, payload) => {
+      if (channel === "discovery") void this.discovery.handleFrame(fromNodeId, payload);
+    });
     this.snapshot = {
       phase: "initializing",
       ownerUserId: null,
@@ -278,9 +315,15 @@ export class BrowserNodeRuntime {
       execution: this.executor.getSnapshot(),
       network: this.network.getSnapshot(),
       remote: this.remote.getSnapshot(),
+      discovery: this.discovery.getSnapshot(),
     };
     this.unsubscribeNetwork = this.network.subscribe((network) => {
-      if (!this.disposed) this.replaceSnapshot({ network });
+      if (this.disposed) return;
+      this.replaceSnapshot({ network });
+      const connected = network.peers
+        .filter((peer) => peer.state === "connected")
+        .map((peer) => peer.peerNodeId);
+      this.discovery.handlePeersChanged(connected);
     });
 
     if (typeof document !== "undefined") {
@@ -332,7 +375,9 @@ export class BrowserNodeRuntime {
     this.unsubscribeNetwork();
     this.unsubscribeExecution();
     this.unsubscribeRemoteFrames();
+    this.unsubscribeDiscoveryFrames();
     this.remote.dispose();
+    this.discovery.dispose();
     if (this.visibilityHandler && typeof document !== "undefined") {
       document.removeEventListener("visibilitychange", this.visibilityHandler);
     }
@@ -358,9 +403,12 @@ export class BrowserNodeRuntime {
       identity.credential?.token &&
       this.network.getSnapshot().supported,
     );
-    if (enabled) this.network.resume();
-    else {
+    if (enabled) {
+      this.network.resume();
+      this.discovery.resume();
+    } else {
       this.network.pause();
+      this.discovery.pause();
       this.remote.abortPending("NETWORK_INACTIVE");
     }
   }
@@ -393,6 +441,7 @@ export class BrowserNodeRuntime {
       this.bootstrappedOwner = null;
       this.identity = null;
       this.remote.reset("NOT_ACTIVE");
+      this.discovery.pause();
       this.executor.detach();
       this.replaceSnapshot({
         phase: "inactive",
@@ -414,6 +463,7 @@ export class BrowserNodeRuntime {
       this.stopLoop();
       this.bootstrappedOwner = ownerUserId;
       this.identity = null;
+      this.discovery.pause();
       this.executor.detach();
       this.replaceSnapshot({
         phase: "unsupported",
@@ -455,6 +505,7 @@ export class BrowserNodeRuntime {
       this.identity = loaded;
       await this.executor.load(ownerUserId);
       await this.loadSecurityState(ownerUserId);
+      await this.discovery.load(ownerUserId);
       if (!loaded) {
         this.replaceSnapshot({
           phase: "inactive",
@@ -740,6 +791,7 @@ export class BrowserNodeRuntime {
       await this.executor.clear(ownerUserId);
       await this.store.clear(ownerUserId);
       await this.securityStore.clear(ownerUserId);
+      await this.discovery.clear(ownerUserId);
       this.replaceSnapshot({
         phase: "inactive",
         ownerUserId,
@@ -903,6 +955,7 @@ export class BrowserNodeRuntime {
     await this.executor.clear(ownerUserId);
     await this.store.clear(ownerUserId);
     await this.securityStore.clear(ownerUserId);
+    await this.discovery.clear(ownerUserId);
     this.replaceSnapshot({
       phase: this.isSupported() ? "inactive" : "unsupported",
       ownerUserId,
@@ -982,7 +1035,26 @@ export class BrowserNodeRuntime {
   /** Descobre pares BROWSER autorizados no Control Plane (credencial bearer curta). */
   async discoverPeers(): Promise<BrowserPeer[]> {
     this.requireNetworkReady();
-    return this.network.discoverPeers();
+    const peers = await this.network.discoverPeers();
+    await this.discovery.rememberTrustedPeers(
+      peers.map((peer) => ({
+        nodeId: peer.nodeId,
+        publicKey: peer.publicKey,
+        keyThumbprint: peer.keyThumbprint,
+      })),
+    );
+    return peers;
+  }
+
+  /** Anúncios válidos do log replicado (etapa I), sem depender do diretório a cada leitura. */
+  listDiscoveredPeers(): BrowserDiscoveredPeer[] {
+    return this.discovery.listPeers();
+  }
+
+  /** Sincroniza o log replicado com um par conectado; resolve quando a resposta chega. */
+  async syncDiscoveryWithPeer(peerNodeId: string): Promise<void> {
+    this.requireNetworkReady();
+    await this.discovery.syncWithPeer(peerNodeId);
   }
 
   /**
@@ -1042,6 +1114,31 @@ export class BrowserNodeRuntime {
       return false;
     }
     return this.remote.cancel(taskId);
+  }
+
+  /** Identidade local para assinar anúncios de descoberta enquanto a aba está ativa e visível. */
+  private discoveryLocalIdentity(): {
+    identity: PeerIdentity;
+    displayName: string;
+    runtimeVersion: string;
+    capabilities: BrowserCapabilities;
+  } | null {
+    if (this.disposed || this.suspended || !this.isVisible()) return null;
+    const identity = this.identity;
+    if (
+      !identity?.nodeId ||
+      !identity.optedIn ||
+      identity.serverStatus === "REVOKED" ||
+      this.snapshot.phase !== "active"
+    ) {
+      return null;
+    }
+    return {
+      identity: peerIdentityOf(identity),
+      displayName: identity.displayName ?? DEFAULT_DISPLAY_NAME,
+      runtimeVersion: identity.runtimeVersion || this.runtimeVersion,
+      capabilities: identity.capabilities ?? this.capabilities,
+    };
   }
 
   /** Identidade local para assinar tarefas/resultados remotos enquanto a aba está ativa e visível. */
@@ -1231,6 +1328,7 @@ export class BrowserNodeRuntime {
     this.securityState = null;
     this.syncExecution();
     await this.executor.clear(identity.ownerUserId);
+    await this.discovery.clear(identity.ownerUserId);
     await this.store.save(identity).catch(() => undefined);
     this.replaceSnapshot({
       ...this.snapshotFromIdentity(identity, "revoked"),
@@ -1264,7 +1362,7 @@ export class BrowserNodeRuntime {
   private snapshotFromIdentity(
     identity: BrowserDeviceIdentity,
     phase: BrowserRuntimeSnapshot["phase"],
-  ): Omit<BrowserRuntimeSnapshot, "execution" | "network" | "remote"> {
+  ): Omit<BrowserRuntimeSnapshot, "execution" | "network" | "remote" | "discovery"> {
     return {
       phase,
       ownerUserId: identity.ownerUserId,

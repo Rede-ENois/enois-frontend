@@ -1,4 +1,5 @@
 import type { BrowserCapabilities } from "./browser-capabilities";
+import type { BrowserDiscoverySnapshot } from "./browser-discovery-snapshot";
 import type { BrowserExecutionSnapshot } from "./browser-execution-snapshot";
 import type { BrowserNetworkSnapshot } from "./browser-network-snapshot";
 import type { BrowserNodeLimits } from "./browser-node-limits";
@@ -28,4 +29,5 @@ export type BrowserRuntimeSnapshot = {
   execution: BrowserExecutionSnapshot;
   network: BrowserNetworkSnapshot;
   remote: BrowserRemoteSnapshot;
+  discovery: BrowserDiscoverySnapshot;
 };
