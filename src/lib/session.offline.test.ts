@@ -82,7 +82,8 @@ describe("sessão e cache offline", () => {
 
   it("apaga o cache ao entrar numa sessão nova", async () => {
     await storeOfflineResponse("/users/ana", Response.json({ body: { id: "ana" } }));
-    expect(fake.stores.get(OFFLINE_DATA_CACHE)?.size).toBe(1);
+    // Perfil público guarda duas entradas: a do dono da sessão e a cópia compartilhável.
+    expect(fake.stores.get(OFFLINE_DATA_CACHE)?.size).toBe(2);
 
     storeSession({ user: authUser("u1"), expiresAt: new Date().toISOString() });
     await vi.waitFor(() => expect(fake.stores.size).toBe(0));

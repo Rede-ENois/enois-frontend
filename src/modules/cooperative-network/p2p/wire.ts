@@ -11,7 +11,7 @@ export const MAX_WIRE_CHARS = 96 * 1024;
 export const MAX_FRAME_PAYLOAD_CHARS = 64 * 1024;
 export const HANDSHAKE_MAX_SKEW_MS = 120_000;
 
-const PEER_CHANNELS: PeerChannel[] = ["control", "execution", "storage", "discovery"];
+const PEER_CHANNELS: PeerChannel[] = ["control", "execution", "storage", "discovery", "continuity"];
 const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
 const NONCE_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
 
