@@ -149,9 +149,8 @@ describe("protocolo de descoberta (etapa I)", () => {
       }),
     ).rejects.toMatchObject({ code: "DISCOVERY_ENTRY_ID_MISMATCH" });
 
-    const flipped = entry.signature.endsWith("A")
-      ? `${entry.signature.slice(0, -1)}B`
-      : `${entry.signature.slice(0, -1)}A`;
+    const replacement = entry.signature[10] === "A" ? "B" : "A";
+    const flipped = `${entry.signature.slice(0, 10)}${replacement}${entry.signature.slice(11)}`;
     await expect(
       verifySignedDiscoveryEntry(
         { ...entry, signature: flipped },

@@ -214,6 +214,9 @@ export class BrowserNodeRuntime {
     discoverySyncIntervalMs?: number;
     discoveryRequestTimeoutMs?: number;
     discoveryAnnounceTtlMs?: number;
+    autoConnectPeers?: boolean;
+    autoConnectIntervalMs?: number;
+    autoConnectLimit?: number;
     continuityTimeoutMs?: number;
     readSharedBody?: (path: string) => Promise<string | null>;
     writeSharedBody?: (path: string, body: string) => Promise<boolean>;
@@ -264,6 +267,9 @@ export class BrowserNodeRuntime {
       maxReconnectAttempts: options.networkMaxReconnectAttempts,
       connectTimeoutMs: options.networkConnectTimeoutMs,
       schedule: options.networkSchedule,
+      autoConnectPeers: options.autoConnectPeers,
+      autoConnectIntervalMs: options.autoConnectIntervalMs,
+      autoConnectLimit: options.autoConnectLimit,
     });
     let fragmentStore: BrowserFragmentStore | null = null;
     let storageBackend: BrowserStorageBackend = "unavailable";
