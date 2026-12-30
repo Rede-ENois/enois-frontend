@@ -189,10 +189,19 @@ describe("BrowserNodeRuntime — etapa F (P2P WebRTC)", () => {
 
     const receivedByB: Array<{ from: string; channel: string; payload: string }> = [];
     const receivedByA: Array<{ from: string; channel: string; payload: string }> = [];
-    b.onPeerFrame((from, channel, payload) => receivedByB.push({ from, channel, payload }));
-    a.onPeerFrame((from, channel, payload) => receivedByA.push({ from, channel, payload }));
+    b.onPeerFrame((from, channel, payload) => {
+      if (channel !== "discovery") receivedByB.push({ from, channel, payload });
+    });
+    a.onPeerFrame((from, channel, payload) => {
+      if (channel !== "discovery") receivedByA.push({ from, channel, payload });
+    });
 
     await connectPair(pair);
+    await waitFor(
+      () =>
+        a.getSnapshot().discovery.logsReceived >= 1 && b.getSnapshot().discovery.logsReceived >= 1,
+      "troca inicial de descoberta não concluiu",
+    );
 
     const linkA = a.getSnapshot().network.peers.find((peer) => peer.peerNodeId === nodeB)!;
     expect(linkA.state).toBe("connected");
@@ -200,6 +209,8 @@ describe("BrowserNodeRuntime — etapa F (P2P WebRTC)", () => {
     expect(a.getSnapshot().network.state).toBe("idle");
     expect(b.getSnapshot().network.peers[0].peerNodeId).toBe(nodeA);
     expect(hub.activeConnections()).toBe(2);
+    const beforeA = a.getSnapshot().network;
+    const beforeB = b.getSnapshot().network;
 
     expect(a.sendPeerFrame(nodeB, "control", "ping-controle")).toBe(true);
     expect(a.sendPeerFrame(nodeB, "execution", "tarefa-simulada")).toBe(true);
@@ -212,11 +223,12 @@ describe("BrowserNodeRuntime — etapa F (P2P WebRTC)", () => {
     expect(receivedByA).toEqual([{ from: nodeB, channel: "storage", payload: "fragmento" }]);
 
     const afterSendA = a.getSnapshot().network;
-    expect(afterSendA.directMessages).toBe(2);
-    expect(afterSendA.relayMessages).toBe(0);
-    expect(b.getSnapshot().network.directMessages).toBe(1);
-    expect(a.getSnapshot().network.peers[0].sentMessages).toBe(2);
-    expect(b.getSnapshot().network.peers[0].receivedMessages).toBe(2);
+    const afterSendB = b.getSnapshot().network;
+    expect(afterSendA.directMessages - beforeA.directMessages).toBe(2);
+    expect(afterSendA.relayMessages - beforeA.relayMessages).toBe(0);
+    expect(afterSendB.directMessages - beforeB.directMessages).toBe(1);
+    expect(afterSendA.peers[0].sentMessages - beforeA.peers[0].sentMessages).toBe(2);
+    expect(afterSendB.peers[0].receivedMessages - beforeB.peers[0].receivedMessages).toBe(2);
     expect(fake.calls).toEqual(
       expect.arrayContaining(["listPeers", "getPeer", "sendSignal", "pollSignals", "ackSignal"]),
     );
@@ -231,17 +243,27 @@ describe("BrowserNodeRuntime — etapa F (P2P WebRTC)", () => {
     const { a, b, hub, nodeB } = pair;
     hub.path = "relay";
     const received: string[] = [];
-    b.onPeerFrame((_from, _channel, payload) => received.push(payload));
+    b.onPeerFrame((_from, channel, payload) => {
+      if (channel !== "discovery") received.push(payload);
+    });
 
     await connectPair(pair);
+    await waitFor(
+      () =>
+        a.getSnapshot().discovery.logsReceived >= 1 && b.getSnapshot().discovery.logsReceived >= 1,
+      "troca inicial de descoberta não concluiu",
+    );
     expect(a.getSnapshot().network.peers[0].path).toBe("relay");
     expect(b.getSnapshot().network.peers[0].path).toBe("relay");
+    const beforeA = a.getSnapshot().network;
+    const beforeB = b.getSnapshot().network;
 
     expect(a.sendPeerFrame(nodeB, "control", "via-turn")).toBe(true);
     await waitFor(() => received.length === 1);
-    expect(a.getSnapshot().network.directMessages).toBe(0);
-    expect(a.getSnapshot().network.relayMessages).toBe(1);
-    expect(b.getSnapshot().network.relayMessages).toBe(0);
+    const afterA = a.getSnapshot().network;
+    expect(afterA.directMessages - beforeA.directMessages).toBe(0);
+    expect(afterA.relayMessages - beforeA.relayMessages).toBe(1);
+    expect(b.getSnapshot().network.relayMessages - beforeB.relayMessages).toBe(0);
   });
 
   it("desconectar pelo iniciador encerra a sessão e o respondente observa desconexão", async () => {
@@ -282,7 +304,9 @@ describe("BrowserNodeRuntime — etapa F (P2P WebRTC)", () => {
     );
 
     const received: string[] = [];
-    b.onPeerFrame((_from, _channel, payload) => received.push(payload));
+    b.onPeerFrame((_from, channel, payload) => {
+      if (channel !== "discovery") received.push(payload);
+    });
     expect(a.sendPeerFrame(nodeB, "control", "depois-da-queda")).toBe(true);
     await waitFor(() => received.length === 1);
     expect(received).toEqual(["depois-da-queda"]);

@@ -27,7 +27,8 @@ repositório do backend.
   de sessão.
 - `runtime/`: `BrowserNodeRuntime` (heartbeat e renovação só com aba visível e opt-in persistido) e
   o singleton `cooperative-network-runtime.ts`. O snapshot público reúne identidade, permissões,
-  execução local, rede P2P e armazenamento cooperativo.
+  execução local, rede P2P, armazenamento cooperativo, processamento remoto e descoberta
+  distribuída.
 - `execution/`: fila local persistente, Web Worker dedicado com contrato fechado
   (`SHA256_DIGEST`), timeout/cancelamento, validação independente do resultado e locks entre abas.
 - `remote/`: processamento cooperativo remoto da etapa G sobre o canal `execution` da sessão P2P.
@@ -53,6 +54,17 @@ repositório do backend.
     por `getStats()` (qualquer candidato `relay`/TURN classifica a sessão como relay).
   - `ice-config.ts`: parse seguro da lista JSON de servidores ICE (`stun:`/`stuns:`/`turn:`/
     `turns:`).
+- `discovery/`: descoberta distribuída e log replicado da etapa I.
+  - `discovery-protocol.ts`: envelope fechado `enois-discovery:v1` e entradas de log assinadas
+    (`ANNOUNCE`/`REVOKE`) com id imutável (SHA-256 do corpo canônico), versão monotônica, validade
+    de até 7 dias, TTL de envelope de até 120 s, skew de 120 s e limites fechados (48 KiB e no
+    máximo 16 entradas por mensagem).
+  - `discovery-coordinator.ts`: anúncio próprio, troca `LOG_REQUEST`/`LOG` no canal lógico
+    `discovery`, cache de âncoras confiáveis, bloqueio de replay/rollback e reconciliação
+    determinística (maior versão; duplicata; conflito por revogação e menor id; revogação
+    terminal).
+  - `memory-discovery-store.ts` e `indexeddb-discovery-store.ts`: persistência por dono da sessão
+    em memória ou no banco próprio `enois-cooperative-discovery` v1.
 - `storage/`: armazenamento cooperativo da etapa H.
   - `fragment-crypto.ts`: cifragem AES-GCM 256 com chave não exportável por `ownerUserId`, IV de
     12 bytes, AAD canônico ligando dono/fragmento/criação/expiração e manifesto com SHA-256 do
@@ -116,6 +128,33 @@ repositório do backend.
 - Suspensão, perda de visibilidade, desativação, revogação ou `dispose()` rejeitam tarefas de saída
   pendentes e limpam o estado remoto; o cache de idempotência do receptor fica apenas em memória.
 
+## Descoberta distribuída (etapa I)
+
+- Cada dispositivo ativo publica anúncios assinados com sua chave P-256 no canal lógico
+  `discovery` e pede o log dos pares conectados (`LOG_REQUEST`/`LOG`). As mensagens são envelopes
+  assinados, amarrados a `fromNodeId`/`toNodeId`, `requestId` e prazo, com replay de `requestId`
+  recusado (`DISCOVERY_REPLAY`).
+- A chave pública do autor de cada entrada vem do diretório do Control Plane, da sessão P2P
+  autenticada ou do cache local de âncoras confiáveis — nunca de uma chave enviada dentro da
+  entrada. Entrada de dispositivo sem âncora é recusada com `DISCOVERY_UNTRUSTED_KEY`; troca de
+  chave de um `nodeId` conhecido é recusada com `DISCOVERY_KEY_MISMATCH`.
+- A reconciliação é local e determinística, sem consenso global nem blockchain: versão maior vence;
+  mesma versão com o mesmo id é duplicata idempotente; mesma versão com ids diferentes é conflito
+  resolvido por revogação > anúncio e, no mesmo tipo, pelo menor id; versão menor é rollback
+  bloqueado (`rollbacks`, `DISCOVERY_ROLLBACK`); `REVOKE` é terminal e remove o dispositivo dos
+  anúncios ativos.
+- O coordenador acompanha o ciclo oportunístico da rede: só opera com P2P ativo (opt-in, aba
+  visível, nó `ACTIVE`, credencial válida), pausa em suspensão/aba oculta/desativação/revogação e
+  sincroniza ao conectar um par e no intervalo configurável. O snapshot ganha `discovery`
+  (`active`, `knownNodes`, `trustedNodes`, `reconciled`, `duplicates`, `conflicts`, `rollbacks`,
+  `rejected`, `logsSent`, `logsReceived`, `lastErrorCode`).
+- `discoverPeers()` continua usando o diretório do Control Plane e passa a guardar as chaves
+  verificadas como âncoras; `listDiscoveredPeers()` devolve os anúncios válidos e não expirados do
+  log replicado; `syncDiscoveryWithPeer(peerNodeId)` pede o log atual de um par conectado.
+- Revogação local/descoberta, `discardLocal` e saída de sessão apagam log e âncoras locais
+  (`browser-discovery-store`); falha de store vira `DISCOVERY_STORE_UNAVAILABLE` sem derrubar o
+  runtime. Sem WebRTC o runtime continua ativo, mas a descoberta fica inativa.
+
 ## Configuração
 
 - `VITE_WEBRTC_ICE_SERVERS` (opcional): array JSON de `RTCIceServer`. Vazio por padrão (só
@@ -142,7 +181,7 @@ repositório do backend.
 - A tela de configurações (`/configuracoes/rede-cooperativa`) mostra o estado real do
   armazenamento, backend, cota, contadores e último erro.
 
-## Limitações conhecidas (etapas F–H)
+## Limitações conhecidas (etapas F–I)
 
 - Não há sinalização push: o polling de sinais usa intervalo fixo curto (`networkPollIntervalMs`,
   1500 ms por padrão) enquanto a aba está ativa; em segundo plano o polling para.
@@ -174,3 +213,16 @@ repositório do backend.
   `clearAll`) perde a chave e torna réplicas antigas ilegíveis, o que é intencional. Um par
   malicioso pode negar serviço ou descartar réplicas, mas não consegue forjar `PUT`/`GET`
   assinados sem a chave P-256 do dispositivo dono.
+- Descoberta (etapa I): o primeiro contato entre dois dispositivos ainda usa a sinalização do
+  Control Plane para abrir a sessão WebRTC; depois de conectados, anúncios e logs de terceiros são
+  replicados pelo par sem nova chamada ao backend, desde que a chave do autor já esteja nas
+  âncoras confiáveis (diretório anterior, sessão ou cache local).
+- O log replicado guarda a cabeça versionada por dispositivo (não o histórico completo de versões)
+  e envia no máximo 16 entradas por mensagem; em redes maiores a replicação completa depende de
+  novas rodadas/paginação. Não há compactação nem anti-entropia além do pedido periódico enquanto
+  há par conectado.
+- A persistência IndexedDB da descoberta (`enois-cooperative-discovery` v1) não foi exercitada em
+  navegador real nem em IndexedDB falso; os testes cobrem o store em memória e a ausência explícita
+  de IndexedDB.
+- A descoberta ainda não está ligada à interface `/rede`, à seleção automática de servidor/pare
+  nem ao cache offline do PWA/TWA (camada de continuidade seguinte).
