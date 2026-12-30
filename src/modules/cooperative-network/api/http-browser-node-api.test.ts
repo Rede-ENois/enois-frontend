@@ -240,7 +240,7 @@ describe("HttpBrowserNodeApi", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("manda myPermissions público sem cookie de sessão e sem bearer", async () => {
+  it("manda myPermissions público com Bearer do dispositivo e sem cookie de sessão", async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
         body: [
@@ -261,14 +261,92 @@ describe("HttpBrowserNodeApi", () => {
     );
     const api = new HttpBrowserNodeApi();
 
-    const permissions = await api.myPermissions();
+    const permissions = await api.myPermissions("bnc_token");
 
     expect(permissions).toHaveLength(1);
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toContain("/network/browser-nodes/me/permissions");
     expect(init.method).toBe("GET");
     expect(init.credentials).toBe("omit");
-    expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer bnc_token");
+  });
+
+  it("lista e busca pares com Bearer curto e sem cookie", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse([
+        {
+          nodeId: "nb_2",
+          displayName: "Outro",
+          publicKey: { kty: "EC", crv: "P-256", x: "x", y: "y" },
+          keyThumbprint: "tp",
+          capabilities: { webRtc: true },
+          runtimeVersion: "1",
+          lastSeenAt: "2026-12-29T12:00:00.000Z",
+        },
+      ]),
+    );
+    const api = new HttpBrowserNodeApi();
+
+    const peers = await api.listPeers("bnc_token");
+    expect(peers).toHaveLength(1);
+    let [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain("/network/browser-nodes/me/peers");
+    expect(init.method).toBe("GET");
+    expect(init.credentials).toBe("omit");
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer bnc_token");
+
+    fetchMock.mockResolvedValue(jsonResponse(peers[0]));
+    await api.getPeer("bnc_token", "nb_2");
+    [url, init] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(url).toContain("/network/browser-nodes/me/peers/nb_2");
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer bnc_token");
+  });
+
+  it("envia, consulta e confirma sinais de sinalização com Bearer curto", async () => {
+    const signal = {
+      id: "nbs_1",
+      fromNodeId: "nb_1",
+      toNodeId: "nb_2",
+      sessionId: "sess_1234567890abcdef",
+      kind: "OFFER",
+      payload: '{"type":"offer","sdp":"v=0"}',
+      createdAt: "2026-12-29T12:00:00.000Z",
+      expiresAt: "2026-12-29T12:02:00.000Z",
+    };
+    fetchMock.mockResolvedValueOnce(jsonResponse(signal));
+    const api = new HttpBrowserNodeApi();
+
+    await api.sendSignal("bnc_token", {
+      toNodeId: "nb_2",
+      sessionId: signal.sessionId,
+      kind: "OFFER",
+      payload: signal.payload,
+    });
+    let [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain("/network/browser-nodes/me/signals");
+    expect(init.method).toBe("POST");
+    expect(init.credentials).toBe("omit");
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer bnc_token");
+    expect(JSON.parse(String(init.body))).toEqual({
+      toNodeId: "nb_2",
+      sessionId: signal.sessionId,
+      kind: "OFFER",
+      payload: signal.payload,
+    });
+
+    fetchMock.mockResolvedValueOnce(jsonResponse([signal]));
+    const polled = await api.pollSignals("bnc_token", signal.sessionId);
+    expect(polled).toHaveLength(1);
+    [url, init] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(url).toContain("/signals?sessionId=sess_1234567890abcdef");
+    expect(init.method).toBe("GET");
+
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await api.ackSignal("bnc_token", "nbs_1");
+    [url, init] = fetchMock.mock.calls[2] as [string, RequestInit];
+    expect(url).toContain("/network/browser-nodes/me/signals/nbs_1");
+    expect(init.method).toBe("DELETE");
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer bnc_token");
   });
 
   it("manda consumePermission público com Bearer do dispositivo", async () => {

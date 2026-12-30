@@ -10,6 +10,7 @@ import type { BrowserIdentityStore } from "@/types/application/cooperative-netwo
 import type { BrowserNode } from "@/types/application/cooperative-network/browser-node";
 import type { BrowserNodeApi } from "@/types/application/cooperative-network/browser-node-api";
 import type { BrowserNodeLimits } from "@/types/application/cooperative-network/browser-node-limits";
+import type { BrowserPeer } from "@/types/application/cooperative-network/browser-peer";
 import type { BrowserPermission } from "@/types/application/cooperative-network/browser-permission";
 import type { BrowserPermissionScope } from "@/types/application/cooperative-network/browser-permission-scope";
 import type { BrowserRuntimeSnapshot } from "@/types/application/cooperative-network/browser-runtime-snapshot";
@@ -18,6 +19,9 @@ import type { BrowserSecurityStore } from "@/types/application/cooperative-netwo
 import type { BrowserTaskEnvelope } from "@/types/application/cooperative-network/browser-task-envelope";
 import type { BrowserWorkerFactory } from "@/types/application/cooperative-network/browser-worker-factory";
 import type { GeneratedDeviceKey } from "@/types/application/cooperative-network/generated-device-key";
+import type { PeerChannel } from "@/types/application/cooperative-network/peer-channel";
+import type { PeerIdentity } from "@/types/application/cooperative-network/peer-identity";
+import type { PeerTransportFactory } from "@/types/application/cooperative-network/peer-transport-factory";
 
 import { detectCapabilities, supportsBrowserIdentity } from "../capabilities/detect-capabilities";
 import { BrowserTaskExecutor } from "../execution/browser-task-executor";
@@ -26,6 +30,8 @@ import { DEFAULT_EXECUTION_POLICY } from "../execution/execution-policy";
 import { MemoryBrowserExecutionStore } from "../execution/memory-execution-store";
 import { createBrowserWorker } from "../execution/worker-factory";
 import { generateDeviceKey, signChallengePayload } from "../identity/device-key";
+import { PeerNetwork } from "../p2p/peer-network";
+import { createWebRtcTransportFactory } from "../p2p/web-rtc-transport";
 import { MemoryBrowserSecurityStore } from "../security/memory-security-store";
 import { CooperativeNetworkError } from "./cooperative-error";
 
@@ -81,6 +87,21 @@ function errorMessage(error: unknown): string {
   return error instanceof Error && error.message ? error.message : "Falha ao falar com o servidor.";
 }
 
+function peerIdentityOf(identity: BrowserDeviceIdentity): PeerIdentity {
+  if (!identity.nodeId) {
+    throw new CooperativeNetworkError(
+      "NOT_REGISTERED",
+      "Dispositivo sem identificador para a rede P2P.",
+    );
+  }
+  return {
+    nodeId: identity.nodeId,
+    privateKey: identity.privateKey,
+    publicJwk: identity.publicJwk,
+    thumbprint: identity.thumbprint,
+  };
+}
+
 /**
  * Runtime de identidade do nó BROWSER (Etapa B).
  *
@@ -106,31 +127,11 @@ export class BrowserNodeRuntime {
   private readonly isVisible: () => boolean;
   private readonly executor: BrowserTaskExecutor;
   private readonly securityStore: BrowserSecurityStore;
+  private readonly network: PeerNetwork;
+  private readonly unsubscribeNetwork: () => void;
   private disposed = false;
 
-  private snapshot: BrowserRuntimeSnapshot = {
-    phase: "initializing",
-    ownerUserId: null,
-    nodeId: null,
-    thumbprint: null,
-    displayName: null,
-    credentialExpiresAt: null,
-    lastHeartbeatAt: null,
-    limits: null,
-    capabilities: null,
-    serverStatus: null,
-    errorCode: null,
-    security: null,
-    execution: {
-      state: "paused",
-      workerSupported: false,
-      queued: 0,
-      running: false,
-      completed: 0,
-      failed: 0,
-      lastErrorCode: null,
-    },
-  };
+  private snapshot: BrowserRuntimeSnapshot;
   private readonly listeners = new Set<(snapshot: BrowserRuntimeSnapshot) => void>();
   private identity: BrowserDeviceIdentity | null = null;
   private bootstrappedOwner: string | null = null;
@@ -154,6 +155,12 @@ export class BrowserNodeRuntime {
     executionPolicy?: BrowserExecutionPolicy;
     workerFactory?: BrowserWorkerFactory;
     securityStore?: BrowserSecurityStore;
+    transportFactory?: PeerTransportFactory;
+    networkPollIntervalMs?: number;
+    networkReconnectBaseDelayMs?: number;
+    networkMaxReconnectAttempts?: number;
+    networkConnectTimeoutMs?: number;
+    networkSchedule?: (fn: () => void, ms: number) => () => void;
   }) {
     this.api = options.api;
     this.store = options.store;
@@ -177,7 +184,49 @@ export class BrowserNodeRuntime {
         if (!this.disposed) this.replaceSnapshot({ execution });
       },
     });
-    this.snapshot = { ...this.snapshot, execution: this.executor.getSnapshot() };
+    const transportFactory =
+      options.transportFactory ??
+      (this.capabilities.webRtc
+        ? createWebRtcTransportFactory()
+        : createWebRtcTransportFactory({ rtc: null }));
+    this.network = new PeerNetwork({
+      api: this.api,
+      getLocal: () => {
+        const identity = this.identity;
+        if (!identity?.nodeId || !identity.credential?.token) return null;
+        if (identity.serverStatus === "REVOKED" || !identity.optedIn) return null;
+        return {
+          identity: peerIdentityOf(identity),
+          token: identity.credential.token,
+        };
+      },
+      factory: transportFactory,
+      now: this.now,
+      pollIntervalMs: options.networkPollIntervalMs,
+      reconnectBaseDelayMs: options.networkReconnectBaseDelayMs,
+      maxReconnectAttempts: options.networkMaxReconnectAttempts,
+      connectTimeoutMs: options.networkConnectTimeoutMs,
+      schedule: options.networkSchedule,
+    });
+    this.snapshot = {
+      phase: "initializing",
+      ownerUserId: null,
+      nodeId: null,
+      thumbprint: null,
+      displayName: null,
+      credentialExpiresAt: null,
+      lastHeartbeatAt: null,
+      limits: null,
+      capabilities: null,
+      serverStatus: null,
+      errorCode: null,
+      security: null,
+      execution: this.executor.getSnapshot(),
+      network: this.network.getSnapshot(),
+    };
+    this.unsubscribeNetwork = this.network.subscribe((network) => {
+      if (!this.disposed) this.replaceSnapshot({ network });
+    });
 
     if (typeof document !== "undefined") {
       this.visibilityHandler = () => {
@@ -223,6 +272,8 @@ export class BrowserNodeRuntime {
   dispose(): void {
     this.disposed = true;
     this.stopLoop();
+    this.network.pause();
+    this.unsubscribeNetwork();
     if (this.visibilityHandler && typeof document !== "undefined") {
       document.removeEventListener("visibilitychange", this.visibilityHandler);
     }
@@ -234,8 +285,27 @@ export class BrowserNodeRuntime {
     return this.capabilities.webWorker && this.capabilities.webCrypto;
   }
 
+  /** A rede P2P acompanha o ciclo oportunístico: só ativa com opt-in, aba visível e nó ativo. */
+  private syncNetwork(): void {
+    if (this.disposed) return;
+    const identity = this.identity;
+    const enabled = Boolean(
+      !this.suspended &&
+      this.isVisible() &&
+      identity?.optedIn &&
+      identity.nodeId &&
+      identity.serverStatus !== "REVOKED" &&
+      this.snapshot.phase === "active" &&
+      identity.credential?.token &&
+      this.network.getSnapshot().supported,
+    );
+    if (enabled) this.network.resume();
+    else this.network.pause();
+  }
+
   private syncExecution(): void {
     if (this.disposed) return;
+    this.syncNetwork();
     const identity = this.identity;
     const enabled = Boolean(
       !this.suspended &&
@@ -618,6 +688,7 @@ export class BrowserNodeRuntime {
         errorCode: null,
         security: null,
       });
+      this.syncExecution();
     }
     return revoked;
   }
@@ -669,7 +740,7 @@ export class BrowserNodeRuntime {
         "Dispositivo sem credencial para listar permissões.",
       );
     }
-    this.permissions = await this.api.myPermissions();
+    this.permissions = await this.api.myPermissions(identity.credential.token);
     return this.permissions;
   }
 
@@ -839,6 +910,71 @@ export class BrowserNodeRuntime {
 
   getTask(ownerUserId: string, jobId: string): BrowserExecutionJob | null {
     return this.executor.get(ownerUserId, jobId);
+  }
+
+  /** Descobre pares BROWSER autorizados no Control Plane (credencial bearer curta). */
+  async discoverPeers(): Promise<BrowserPeer[]> {
+    this.requireNetworkReady();
+    return this.network.discoverPeers();
+  }
+
+  /**
+   * Abre uma sessão P2P autenticada com um par autorizado (WebRTC Data Channel + handshake mútuo).
+   * Resolve no fim do handshake; a conexão fica ativa até desconexão, suspensão ou revogação.
+   */
+  async connectPeer(peerNodeId: string): Promise<void> {
+    this.requireNetworkReady();
+    return this.network.connect(peerNodeId);
+  }
+
+  disconnectPeer(peerNodeId: string): void {
+    this.network.disconnect(peerNodeId);
+  }
+
+  /** Envia um quadro de aplicação no canal lógico multiplexado; false se o par não está conectado. */
+  sendPeerFrame(peerNodeId: string, channel: PeerChannel, payload: string): boolean {
+    return this.network.send(peerNodeId, channel, payload);
+  }
+
+  /** Escuta quadros de aplicação já autenticados e multiplexados de pares conectados. */
+  onPeerFrame(
+    listener: (fromNodeId: string, channel: PeerChannel, payload: string) => void,
+  ): () => void {
+    return this.network.onFrame(listener);
+  }
+
+  private requireNetworkReady(): void {
+    const identity = this.identity;
+    if (!identity?.nodeId || !identity.credential?.token) {
+      throw new CooperativeNetworkError(
+        "NOT_REGISTERED",
+        "Ative este dispositivo antes de usar a rede P2P.",
+      );
+    }
+    if (this.snapshot.phase === "revoked" || identity.serverStatus === "REVOKED") {
+      throw new CooperativeNetworkError(
+        "REVOKED",
+        "Dispositivo revogado não participa da rede P2P.",
+      );
+    }
+    if (this.snapshot.phase !== "active" || !identity.optedIn) {
+      throw new CooperativeNetworkError(
+        "NOT_ACTIVE",
+        "A participação deste navegador precisa estar ativa para a rede P2P.",
+      );
+    }
+    if (this.suspended || !this.isVisible()) {
+      throw new CooperativeNetworkError(
+        "NETWORK_INACTIVE",
+        "A rede P2P só opera com a aba visível e a participação ativa.",
+      );
+    }
+    if (!this.network.getSnapshot().supported) {
+      throw new CooperativeNetworkError(
+        "WEBRTC_UNSUPPORTED",
+        "Este navegador não oferece RTCPeerConnection para conexões P2P.",
+      );
+    }
   }
 
   /** Cancela uma tarefa local; se estiver executando, encerra o worker na hora. */
@@ -1011,7 +1147,7 @@ export class BrowserNodeRuntime {
   private snapshotFromIdentity(
     identity: BrowserDeviceIdentity,
     phase: BrowserRuntimeSnapshot["phase"],
-  ): Omit<BrowserRuntimeSnapshot, "execution"> {
+  ): Omit<BrowserRuntimeSnapshot, "execution" | "network"> {
     return {
       phase,
       ownerUserId: identity.ownerUserId,

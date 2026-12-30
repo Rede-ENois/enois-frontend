@@ -6,7 +6,12 @@
 VITE_API_BACKEND=https://api.enois.ia.br/api
 VITE_SITE_URL=https://enois.ia.br
 VITE_IMAGEKIT_URL_ENDPOINT=https://ik.imagekit.io/socialcoisa   # opcional, URLs antigas
+VITE_WEBRTC_ICE_SERVERS=                                          # opcional: array JSON de RTCIceServer (STUN/TURN)
 ```
+
+Sem `VITE_WEBRTC_ICE_SERVERS` o Browser Node usa apenas candidatos ICE locais. Para permitir
+fallback relay entre redes restritivas, configure STUN/TURN conforme
+`docs/rede-cooperativa-navegador.md`.
 
 **Variáveis VITE_** são públicas e enviadas ao cliente. O front não usa segredo: o envio pelo ImageKit
 está desativado e não há server function com chave privada.
