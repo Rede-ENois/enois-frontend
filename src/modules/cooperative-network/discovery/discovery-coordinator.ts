@@ -830,18 +830,22 @@ export class DiscoveryCoordinator {
       if (right.body.nodeId === ownNodeId) return 1;
       return left.body.nodeId.localeCompare(right.body.nodeId);
     });
-    const entries = all.slice(0, MAX_DISCOVERY_ENTRIES_PER_MESSAGE);
-    const raw = await createSignedDiscoveryMessage({
-      privateKey: local.identity.privateKey,
-      type: "LOG",
-      requestId: request.requestId,
-      fromNodeId: ownNodeId,
-      toNodeId: request.fromNodeId,
-      issuedAt: now,
-      entries,
-    });
-    if (!this.active || this.disposed) return;
-    if (this.options.sendFrame(request.fromNodeId, raw)) {
+    // Um LOG carrega no máximo 16 entradas (limite do protocolo). Com mais dispositivos o log é
+    // enviado em lotes assinados com o mesmo requestId: o solicitante resolve a pendência no
+    // primeiro e aceita os demais como entradas idempotentes, sem deixar nós fora da replicação.
+    for (let offset = 0; offset < all.length; offset += MAX_DISCOVERY_ENTRIES_PER_MESSAGE) {
+      const entries = all.slice(offset, offset + MAX_DISCOVERY_ENTRIES_PER_MESSAGE);
+      const raw = await createSignedDiscoveryMessage({
+        privateKey: local.identity.privateKey,
+        type: "LOG",
+        requestId: request.requestId,
+        fromNodeId: ownNodeId,
+        toNodeId: request.fromNodeId,
+        issuedAt: this.options.now(),
+        entries,
+      });
+      if (!this.active || this.disposed) return;
+      if (!this.options.sendFrame(request.fromNodeId, raw)) break;
       this.logsSent += 1;
       this.emit();
     }

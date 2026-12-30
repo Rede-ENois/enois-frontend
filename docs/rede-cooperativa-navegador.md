@@ -272,9 +272,9 @@ repositório do backend.
   replicados pelo par sem nova chamada ao backend, desde que a chave do autor já esteja nas
   âncoras confiáveis (diretório anterior, sessão ou cache local).
 - O log replicado guarda a cabeça versionada por dispositivo (não o histórico completo de versões)
-  e envia no máximo 16 entradas por mensagem; em redes maiores a replicação completa depende de
-  novas rodadas/paginação. Não há compactação nem anti-entropia além do pedido periódico enquanto
-  há par conectado.
+  e envia o log em lotes assinados de até 16 entradas por mensagem (o mesmo `requestId` em vários
+  `LOG`s quando há mais dispositivos). Não há compactação nem anti-entropia além do pedido
+  periódico enquanto há par conectado.
 - A persistência IndexedDB da descoberta (`enois-cooperative-discovery` v1) não foi exercitada em
   navegador real nem em IndexedDB falso; os testes cobrem o store em memória e a ausência explícita
   de IndexedDB.

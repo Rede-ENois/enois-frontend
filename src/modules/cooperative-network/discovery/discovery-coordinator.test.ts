@@ -1,7 +1,9 @@
 import type { BrowserCapabilities } from "@/types/application/cooperative-network/browser-capabilities";
 import type { BrowserDiscoveryStore } from "@/types/application/cooperative-network/browser-discovery-store";
 import type { DiscoveryStoreState } from "@/types/application/cooperative-network/discovery-store-state";
+import type { DiscoveryTrustedPeer } from "@/types/application/cooperative-network/discovery-trusted-peer";
 import type { GeneratedDeviceKey } from "@/types/application/cooperative-network/generated-device-key";
+import type { SignedDiscoveryEntry } from "@/types/application/cooperative-network/signed-discovery-entry";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { generateDeviceKey } from "../identity/device-key";
@@ -564,6 +566,56 @@ describe("DiscoveryCoordinator — log replicado e reconciliação (etapa I)", (
     await expect(b4.coordinator.announce()).resolves.toMatchObject({
       body: { nodeId: "node-b4", kind: "ANNOUNCE" },
     });
+    hub.dispose();
+  });
+
+  it("envia o log em lotes quando há mais de 16 entradas e replica todos os dispositivos", async () => {
+    const hub = new TestHub();
+    const a = hub.addNode("node-a", keys.a, "Alice");
+    const entries: SignedDiscoveryEntry[] = [];
+    const trusted: DiscoveryTrustedPeer[] = [];
+    for (let index = 1; index <= 18; index += 1) {
+      const nodeId = `peer-${String(index).padStart(2, "0")}`;
+      entries.push(
+        await createSignedDiscoveryEntry({
+          privateKey: keys.a.privateKey,
+          nodeId,
+          version: 1,
+          kind: "ANNOUNCE",
+          issuedAt: NOW,
+          displayName: `Peer ${index}`,
+          publicKey: keys.a.publicJwk,
+          keyThumbprint: keys.a.thumbprint,
+          capabilities: CAPABILITIES,
+          runtimeVersion: "test-1",
+        }),
+      );
+      trusted.push({ nodeId, publicKey: keys.a.publicJwk, keyThumbprint: keys.a.thumbprint });
+      await a.coordinator.rememberTrustedPeer({
+        nodeId,
+        publicKey: keys.a.publicJwk,
+        keyThumbprint: keys.a.thumbprint,
+      });
+    }
+    const b = hub.addNode("node-b", keys.b, "Bob", {
+      store: memoryStoreWithState({ version: 1, trusted, entries, updatedAt: NOW }),
+    });
+    b.coordinator.pause();
+    await b.coordinator.load("owner-log-batches");
+    b.coordinator.resume();
+    hub.connect(a, b);
+
+    const sync = a.coordinator.syncWithPeer("node-b");
+    await hub.drain();
+    await sync;
+
+    // 18 entradas + o anúncio do próprio Bob = 19 entradas em dois lotes (16 + 3).
+    expect(b.coordinator.getSnapshot().logsSent).toBe(2);
+    for (let index = 1; index <= 18; index += 1) {
+      const nodeId = `peer-${String(index).padStart(2, "0")}`;
+      expect(a.coordinator.getEntry(nodeId)?.body.displayName).toBe(`Peer ${index}`);
+    }
+    expect(a.coordinator.getEntry("node-b")?.body.displayName).toBe("Bob");
     hub.dispose();
   });
 
