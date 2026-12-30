@@ -46,6 +46,7 @@ import { AgeGate } from "@/components/age-gate";
 import { AppContainer } from "@/components/app-container";
 import { CallsProvider } from "@/components/calls/calls-provider";
 import { ChatDockMount } from "@/components/chat-dock/chat-dock-mount";
+import { CooperativeNetworkMount } from "@/components/cooperative-network-mount";
 import { DesignSystemProvider } from "@/components/design-system-provider";
 import { HealthyUsageGuard } from "@/components/healthy-usage/healthy-usage-guard";
 import { InstallPwaBanner } from "@/components/install-pwa-banner";
@@ -330,6 +331,7 @@ function RootInsideProvider() {
         </ModuleDisabledGate>
 
         <ChatDockMount />
+        <CooperativeNetworkMount />
         <PendingRewrapRetry />
         <MessageStream />
         <InstallPwaBanner />
