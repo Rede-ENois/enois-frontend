@@ -98,6 +98,7 @@ describe("cache offline de dados", () => {
     expect(isOfflineCacheablePath("/users/ana/diario")).toBe(true);
     expect(isOfflineCacheablePath("/users/by-id/u1")).toBe(true);
     expect(isOfflineCacheablePath("/network/summary")).toBe(true);
+    expect(isOfflineCacheablePath("/network/participant/nodes")).toBe(true);
     expect(isOfflineCacheablePath("/notifications?limit=20")).toBe(true);
     expect(isOfflineCacheablePath("/communities")).toBe(true);
     expect(isOfflineCacheablePath("/communities/c1")).toBe(true);
@@ -126,6 +127,9 @@ describe("cache offline de dados", () => {
     expect(isOfflineCacheablePath("/communities/search")).toBe(false);
     expect(isOfflineCacheablePath("/communities/c1/moderation")).toBe(false);
     expect(isOfflineCacheablePath("/network/blocks")).toBe(false);
+    expect(isOfflineCacheablePath("/network/participant/join")).toBe(false);
+    expect(isOfflineCacheablePath("/network/participant/nodes/nd_1/disconnect")).toBe(false);
+    expect(isOfflineCacheablePath("/network/participant/storage/quota")).toBe(false);
   });
 
   it("guarda e devolve a resposta JSON do mesmo caminho e escopo", async () => {
@@ -248,6 +252,26 @@ describe("cache offline de dados", () => {
     expect(await (await readOfflineResponse("/users/ana"))?.json()).toEqual({
       body: { id: "ana" },
     });
+  });
+
+  it("guarda os servidores do participante no cache privado sem compartilhar com pares", async () => {
+    await storeOfflineResponse(
+      "/network/participant/nodes",
+      Response.json({ body: [{ id: "nd_1", displayName: "vps-casa" }] }),
+    );
+
+    expect(await (await readOfflineResponse("/network/participant/nodes"))?.json()).toEqual({
+      body: [{ id: "nd_1", displayName: "vps-casa" }],
+    });
+    expect(await readSharedOfflineBody("/network/participant/nodes")).toBeNull();
+    expect(isPeerShareablePath("/network/participant/nodes")).toBe(false);
+
+    storage.set("current_user", JSON.stringify({ id: "u2" }));
+    expect(await readOfflineResponse("/network/participant/nodes")).toBeNull();
+
+    storage.delete("session_active");
+    storage.delete("current_user");
+    expect(await readOfflineResponse("/network/participant/nodes")).toBeNull();
   });
 
   it("isola o cache por dono da sessão", async () => {

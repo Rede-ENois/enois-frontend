@@ -97,6 +97,21 @@ describe("cliente de API com cache offline", () => {
     vi.useRealTimers();
   });
 
+  it("mantém /rede operacional offline com os servidores do participante em cache", async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ body: [{ id: "nd_1", displayName: "vps-casa" }] }),
+    );
+    await expect(api.get("/network/participant/nodes")).resolves.toEqual([
+      { id: "nd_1", displayName: "vps-casa" },
+    ]);
+
+    fetchMock.mockRejectedValueOnce(new TypeError("offline"));
+    await expect(api.get("/network/participant/nodes")).resolves.toEqual([
+      { id: "nd_1", displayName: "vps-casa" },
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("usa o cache quando o servidor responde 5xx em leitura permitida", async () => {
     fetchMock.mockResolvedValueOnce(Response.json({ body: { id: "ana" } }));
     await api.get("/users/ana");
