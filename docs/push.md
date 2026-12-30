@@ -45,3 +45,6 @@ A inscrição e o envio são testados no backend; no front, o fluxo visível é 
 a página de Notificações e a notificação do sistema operacional (testável em qualquer navegador com service
 worker). Os estados do interruptor têm teste em
 [`notification-preferences-panel.test.tsx`](../src/components/notifications/notification-preferences-panel.test.tsx).
+
+O mesmo service worker cuida da navegação offline (shell e estáticos); o cache de dados de leitura
+fica em [`offline-cache.ts`](../src/lib/offline-cache.ts). Ver [`cache-offline.md`](cache-offline.md).

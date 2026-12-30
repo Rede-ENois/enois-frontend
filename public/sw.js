@@ -1,20 +1,39 @@
 /**
  * Service worker do Énóis.
  *
- * Estratégia para não servir bundle antigo depois de um deploy:
- * - navegação: network-only **com `cache: "no-store"`**; sem rede cai na página offline. HTML
- *   nunca é guardado: páginas logadas não podem ser servidas do cache (aparelho compartilhado,
- *   sessão já encerrada) e cada HTML leva um nonce de CSP de uso único;
+ * Estratégia para permitir abrir o app (PWA/TWA) sem rede sem servir bundle antigo online:
+ * - navegação: network-first **com `cache: "no-store"`**; online o HTML do deploy atual sempre
+ *   vence. Cada documento 200 é guardado como shell no cache `-shell` e, offline (ou com 5xx do
+ *   servidor), é servido de volta com um nonce de CSP novo — o HTML guardado não vira documento
+ *   autenticado de outra sessão. Sem shell para a rota, cai na página offline;
  * - estáticos (script/style/imagem/fonte): stale-while-revalidate — são versionados por hash no
  *   nome, então o cache não fica velho por muito tempo;
- * - API (/api e requisições não-GET): nunca passa pelo cache.
+ * - API (/api e requisições não-GET): nunca passa pelo cache do service worker. O cache offline
+ *   de dados do app vive em `src/lib/offline-cache.ts`, com allowlist de GET e escopo por sessão;
+ * - `enois:session-cleared` (enviado ao sair/encerrar sessão) apaga os caches `-shell` e `-data`.
  *
  * IMPORTANTE: ao mudar este arquivo, incremente VERSION. O `activate` apaga os caches antigos e o
  * cliente recarrega sozinho quando o novo SW assume (ver src/lib/pwa.ts).
  */
 
-const VERSION = "enois-v16";
+const VERSION = "enois-v17";
 const STATIC_CACHE = `${VERSION}-static`;
+const SHELL_CACHE = `${VERSION}-shell`;
+const DATA_CACHE = `${VERSION}-data`;
+const SHELL_MAX_ENTRIES = 24;
+const NAVIGATION_TIMEOUT_MS = 10000;
+const SHELL_EXCLUDED_PATHS = ["/auth", "/entrar", "/responsavel"];
+const SENSITIVE_QUERY_PARAMS = [
+  "token",
+  "code",
+  "state",
+  "push",
+  "n",
+  "convite",
+  "invite",
+  "email",
+];
+const SHELL_DROPPED_HEADERS = ["content-encoding", "content-length", "transfer-encoding", "vary"];
 
 const PRECACHE = [
   "/offline.html",
@@ -55,6 +74,132 @@ self.addEventListener("activate", (event) => {
 function isApiRequest(url) {
   return url.pathname.startsWith("/api/") || url.pathname.includes("/api/");
 }
+
+function createNonce() {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+
+function shellKey(url) {
+  return `${url.origin}${url.pathname}`;
+}
+
+function isShellCacheable(url) {
+  if (url.origin !== self.location.origin) return false;
+  if (
+    SHELL_EXCLUDED_PATHS.some(
+      (path) => url.pathname === path || url.pathname.startsWith(`${path}/`),
+    )
+  ) {
+    return false;
+  }
+  return !SENSITIVE_QUERY_PARAMS.some((name) => url.searchParams.has(name));
+}
+
+/** Cache API guarda o corpo já decodificado; cabeçalhos de compressão não valem para o HTML remontado. */
+function cleanShellHeaders(response) {
+  const headers = new Headers(response.headers);
+  for (const name of SHELL_DROPPED_HEADERS) headers.delete(name);
+  return headers;
+}
+
+async function storeShell(request, response) {
+  try {
+    if (response.status !== 200) return;
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("text/html")) return;
+    const url = new URL(request.url);
+    if (!isShellCacheable(url)) return;
+    const html = await response.clone().text();
+    const cache = await caches.open(SHELL_CACHE);
+    await cache.put(
+      shellKey(url),
+      new Response(html, {
+        status: 200,
+        statusText: response.statusText,
+        headers: cleanShellHeaders(response),
+      }),
+    );
+    const keys = await cache.keys();
+    if (keys.length > SHELL_MAX_ENTRIES) {
+      const excess = keys.slice(0, keys.length - SHELL_MAX_ENTRIES);
+      await Promise.all(excess.map((key) => cache.delete(key)));
+    }
+  } catch {
+    // Cache é melhor esforço: falha de armazenamento não impede a navegação online.
+  }
+}
+
+/**
+ * O HTML guardado carrega o nonce da requisição original no CSP e nos scripts inline. Ao servir
+ * offline trocamos os dois lados pelo mesmo nonce novo, para o documento continuar executando sem
+ * reaproveitar o nonce de outra visita.
+ */
+async function cachedShell(request) {
+  try {
+    const cache = await caches.open(SHELL_CACHE);
+    const cached = await cache.match(shellKey(new URL(request.url)));
+    if (!cached) return undefined;
+    const html = await cached.text();
+    const headers = cleanShellHeaders(cached);
+    const csp = headers.get("content-security-policy") || "";
+    const match = csp.match(/'nonce-([^']+)'/);
+    let body = html;
+    if (match) {
+      const oldNonce = match[1];
+      const newNonce = createNonce();
+      headers.set(
+        "content-security-policy",
+        csp.split(`'nonce-${oldNonce}'`).join(`'nonce-${newNonce}'`),
+      );
+      body = html.split(oldNonce).join(newNonce);
+    }
+    return new Response(body, {
+      status: cached.status,
+      statusText: cached.statusText,
+      headers,
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+async function offlinePage() {
+  return (
+    (await caches.match("/offline.html")) ||
+    new Response("Offline", { status: 503, headers: { "Content-Type": "text/plain" } })
+  );
+}
+
+async function fetchNavigation(request) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), NAVIGATION_TIMEOUT_MS);
+  try {
+    return await fetch(request, { cache: "no-store", signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+self.addEventListener("message", (event) => {
+  const data = event.data || {};
+  if (data.type !== "enois:session-cleared") return;
+  const work = caches
+    .keys()
+    .then((keys) =>
+      Promise.all(
+        keys
+          .filter((key) => key.endsWith("-shell") || key.endsWith("-data"))
+          .map((key) => caches.delete(key)),
+      ),
+    )
+    .then(() => undefined)
+    .catch(() => undefined);
+  if (typeof event.waitUntil === "function") event.waitUntil(work);
+});
 
 /**
  * Web Push. O backend manda { title, body, url }; mostramos a notificacao e, no clique,
@@ -174,16 +319,24 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     event.respondWith(
-      // no-store: ignora o cache HTTP para o documento, garantindo o HTML do deploy atual.
-      fetch(request, { cache: "no-store" }).catch(() =>
-        caches
-          .match("/offline.html")
-          .then(
-            (fallback) =>
-              fallback ||
-              new Response("Offline", { status: 503, headers: { "Content-Type": "text/plain" } }),
-          ),
-      ),
+      (async () => {
+        let response;
+        try {
+          response = await fetchNavigation(request);
+        } catch {
+          return (await cachedShell(request)) || (await offlinePage());
+        }
+        if (response.status >= 500) {
+          const cached = await cachedShell(request);
+          if (cached) return cached;
+        }
+        if (response.status === 200) {
+          const storing = storeShell(request, response.clone());
+          if (typeof event.waitUntil === "function") event.waitUntil(storing);
+          else void storing;
+        }
+        return response;
+      })(),
     );
     return;
   }

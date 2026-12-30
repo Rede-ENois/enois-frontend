@@ -24,5 +24,6 @@
 | `jogos-integracao.md`            | Integração de jogos           | ✅                                          |
 | `temas.md` (novo)                | 60 coleções × 2 modos         | ✅                                          |
 | `push.md` (novo)                 | Web push e service worker     | ✅                                          |
+| `cache-offline.md` (novo)        | Navegação offline PWA/TWA     | ✅                                          |
 | `monitoramento-painel.md` (novo) | Abas, filtros, logs           | ✅                                          |
 | `modo-batata.md` (novo)          | Modo econômico e precedência  | ✅ (medições do build de produção)          |
