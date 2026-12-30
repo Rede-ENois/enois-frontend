@@ -13,6 +13,7 @@ import { moderationApi } from "@/lib/api";
 import { requireAuth } from "@/lib/require-auth";
 
 import { AppContainer } from "@/components/app-container";
+import { BrowserNodesSection } from "@/components/design-system/browser-nodes-section";
 import {
   ModeratorAdminDocsRow,
   ModeratorBackLink,
@@ -151,6 +152,7 @@ function Moderador() {
             {me.admin && activeTab === "releaseNotes" && <ReleaseNotesSection />}
             {me.admin && activeTab === "identityRelease" && <IdentityReleaseSection />}
             {me.admin && activeTab === "network" && <NetworkNodesSection />}
+            {me.admin && activeTab === "browsers" && <BrowserNodesSection />}
             {me.admin && <ModeratorAdminDocsRow />}
           </ModeratorWorkspaceView>
         ) : (
