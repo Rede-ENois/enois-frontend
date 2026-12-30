@@ -39,6 +39,7 @@ export function CarteiraSaldoCard(props: {
   entries?: CoinEntry[];
   onRetry: () => void;
   onPay: () => void;
+  onBuy: () => void;
 }) {
   const summary = walletSummary(props.entries ?? []);
   const stats = [
@@ -113,10 +114,21 @@ export function CarteiraSaldoCard(props: {
           )}
         </div>
 
-        <Button className="w-full shrink-0 rounded-full gap-2 sm:w-auto" onClick={props.onPay}>
-          <Send className="h-4 w-4" aria-hidden />
-          {texts.wallet.pay}
-        </Button>
+        <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row">
+          <Button
+            variant="outline"
+            className="w-full rounded-full gap-2 sm:w-auto"
+            onClick={props.onBuy}
+          >
+            <Sparkles className="h-4 w-4" aria-hidden />
+            Comprar faíscas
+          </Button>
+
+          <Button className="w-full rounded-full gap-2 sm:w-auto" onClick={props.onPay}>
+            <Send className="h-4 w-4" aria-hidden />
+            {texts.wallet.pay}
+          </Button>
+        </div>
       </div>
 
       {!props.loading && !props.error ? (

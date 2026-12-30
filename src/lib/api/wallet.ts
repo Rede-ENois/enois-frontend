@@ -1,5 +1,8 @@
 import type { CoinDisputeInvestigation } from "@/types/application/wallet/coin-dispute-investigation";
 import type { CoinDisputeView } from "@/types/application/wallet/coin-dispute-view";
+import type { CoinPurchaseOptions } from "@/types/application/wallet/coin-purchase-options";
+import type { CoinPurchaseOrder } from "@/types/application/wallet/coin-purchase-order";
+import type { CoinPurchaseSupportTicket } from "@/types/application/wallet/coin-purchase-support-ticket";
 import type { CoinQuote } from "@/types/application/wallet/coin-quote";
 import type { Wallet } from "@/types/application/wallet/wallet";
 
@@ -8,6 +11,19 @@ import { api } from "../api-client";
 export const walletApi = {
   wallet: () => api.get<Wallet>("/carteira"),
   cotacao: (historico = 90) => api.get<CoinQuote>(`/coin/cotacao?historico=${historico}`),
+  /** Opções de compra de faíscas com Pix (R$ 5/10/25/50/100) já com taxa e impacto. */
+  purchaseOptions: () => api.get<CoinPurchaseOptions>("/carteira/faiscas/compra/opcoes"),
+  /** Gera uma ordem de compra com Pix copia e cola (preço travado na cotação atual). */
+  createPurchase: (amountCents: number) =>
+    api.post<CoinPurchaseOrder>("/carteira/faiscas/compra", { amountCents }),
+  /** Minhas ordens de compra de faíscas, mais recentes primeiro. */
+  purchaseOrders: () => api.get<CoinPurchaseOrder[]>("/carteira/faiscas/compras"),
+  /** Abre chamado de suporte com comprovante Pix para liberação manual. */
+  openPurchaseSupport: (id: string, proof: string, imageUrl?: string | null) =>
+    api.post<CoinPurchaseSupportTicket>(
+      `/carteira/faiscas/compras/${encodeURIComponent(id)}/suporte`,
+      { proof, imageUrl: imageUrl ?? null },
+    ),
   /** A vítima contesta uma transferência (golpe) — vai para a fila de moderação. */
   contestar: (refId: string, reason: string, description: string) =>
     api.post<{ id: string; state: string }>(`/carteira/transacoes/${refId}/contestar`, {

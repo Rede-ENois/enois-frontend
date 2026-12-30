@@ -17,6 +17,7 @@ import {
   PostPage,
   PostSealPicker,
   type PostTypeOption,
+  SupporterSeal,
 } from "@rede-enois/design-system/domain";
 import { ConfirmDialog, useToast } from "@rede-enois/design-system/ui";
 
@@ -438,6 +439,7 @@ function PostCardContainer({
                 <ProfilePeek username={post.authorUsername} name={post.authorName}>
                   {content}
                 </ProfilePeek>
+                {part === "name" && post.authorApoiador && <SupporterSeal />}
                 {part === "name" && (
                   <PresenceIndicator username={post.authorUsername} isOwn={isOwner} />
                 )}

@@ -20,6 +20,8 @@ export type CommentView = {
   authorContributor?: AuthorContributorTag | null;
   /** Selo "Humanidade Comprovada" do autor (em lote, uma consulta por página). */
   authorHumanityVerified?: boolean;
+  /** Selo "Apoiador" do autor: tem doação confirmada (em lote, uma consulta por página). */
+  authorApoiador?: boolean;
   /** Tag "Aniversariante" quando o autor faz aniversário hoje; ausente = não faz. */
   authorBirthdayToday?: boolean;
   /** Todos os emblemas (até 5), na ordem escolhida. */

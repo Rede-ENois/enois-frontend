@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { visiblePanelGroups } from "@/routes/-moderador/panel-groups";
-import { panelTabFromSearch, parsePanelTab } from "@/routes/-moderador/panel-tab-search";
+import { panelTabFromSearch, parsePanelSearch } from "@/routes/-moderador/panel-tab-search";
 import { texts } from "@/texts";
 import type { ModeratorTabId } from "@/types/routes/moderador/moderator-tab-id";
 import type { PanelTabSearch } from "@/types/routes/moderador/panel-tab-search";
@@ -48,7 +48,7 @@ import { SuspiciousUsersSection } from "@/components/moderation/suspicious-users
 
 export const Route = createFileRoute("/moderador")({
   beforeLoad: requireAuth,
-  validateSearch: (search: Record<string, unknown>): PanelTabSearch => parsePanelTab(search.tab),
+  validateSearch: (search: Record<string, unknown>): PanelTabSearch => parsePanelSearch(search),
   head: () => ({ meta: [{ title: texts.moderator.seoTitle }] }),
   component: Moderador,
 });
@@ -82,9 +82,9 @@ function Moderador() {
 
   useEffect(() => {
     if (me && search.tab && search.tab !== activeTab) {
-      void navigate({ search: {}, replace: true });
+      void navigate({ search: search.ticket ? { ticket: search.ticket } : {}, replace: true });
     }
-  }, [me, search.tab, activeTab, navigate]);
+  }, [me, search.tab, search.ticket, activeTab, navigate]);
 
   if (isLoading) {
     return (
@@ -130,7 +130,13 @@ function Moderador() {
             {activeTab === "reports" && <ModeratorReportsSection admin={me.admin} />}
             {activeTab === "games" && <GamesReviewSection />}
             {activeTab === "projects" && <ProjectsReviewSection />}
-            {activeTab === "support" && <SupportTicketsSection mode="active" />}
+            {activeTab === "support" && (
+              <SupportTicketsSection
+                mode="active"
+                focusTicketId={search.ticket}
+                onClearFocus={() => void navigate({ search: { tab: "support" }, replace: true })}
+              />
+            )}
             {activeTab === "suggestions" && <SuggestionsSection />}
             {activeTab === "issues" && <SupportTicketsSection lockedCategory="BUG" mode="active" />}
             {activeTab === "history" && <SupportTicketsSection mode="history" />}
