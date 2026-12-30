@@ -13,6 +13,8 @@ import type { BrowserNodeLimits } from "@/types/application/cooperative-network/
 import type { BrowserPeer } from "@/types/application/cooperative-network/browser-peer";
 import type { BrowserPermission } from "@/types/application/cooperative-network/browser-permission";
 import type { BrowserPermissionScope } from "@/types/application/cooperative-network/browser-permission-scope";
+import type { BrowserRemoteTaskInput } from "@/types/application/cooperative-network/browser-remote-task-input";
+import type { BrowserRemoteTaskResult } from "@/types/application/cooperative-network/browser-remote-task-result";
 import type { BrowserRuntimeSnapshot } from "@/types/application/cooperative-network/browser-runtime-snapshot";
 import type { BrowserSecurityState } from "@/types/application/cooperative-network/browser-security-state";
 import type { BrowserSecurityStore } from "@/types/application/cooperative-network/browser-security-store";
@@ -32,6 +34,7 @@ import { createBrowserWorker } from "../execution/worker-factory";
 import { generateDeviceKey, signChallengePayload } from "../identity/device-key";
 import { PeerNetwork } from "../p2p/peer-network";
 import { createWebRtcTransportFactory } from "../p2p/web-rtc-transport";
+import { RemoteTaskCoordinator } from "../remote/remote-task-coordinator";
 import { MemoryBrowserSecurityStore } from "../security/memory-security-store";
 import { CooperativeNetworkError } from "./cooperative-error";
 
@@ -125,10 +128,14 @@ export class BrowserNodeRuntime {
   private readonly heartbeatIntervalMs: number;
   private readonly renewWindowMs: number;
   private readonly isVisible: () => boolean;
+  private readonly executionPolicy: BrowserExecutionPolicy;
   private readonly executor: BrowserTaskExecutor;
   private readonly securityStore: BrowserSecurityStore;
   private readonly network: PeerNetwork;
+  private readonly remote: RemoteTaskCoordinator;
   private readonly unsubscribeNetwork: () => void;
+  private readonly unsubscribeExecution: () => void;
+  private readonly unsubscribeRemoteFrames: () => void;
   private disposed = false;
 
   private snapshot: BrowserRuntimeSnapshot;
@@ -161,6 +168,7 @@ export class BrowserNodeRuntime {
     networkMaxReconnectAttempts?: number;
     networkConnectTimeoutMs?: number;
     networkSchedule?: (fn: () => void, ms: number) => () => void;
+    remoteResponseGraceMs?: number;
   }) {
     this.api = options.api;
     this.store = options.store;
@@ -174,11 +182,12 @@ export class BrowserNodeRuntime {
       options.isVisible ??
       (() => typeof document === "undefined" || document.visibilityState !== "hidden");
     const workerSupported = this.capabilities.webWorker && this.capabilities.webCrypto;
+    this.executionPolicy = options.executionPolicy ?? DEFAULT_EXECUTION_POLICY;
     this.executor = new BrowserTaskExecutor({
       store: options.executionStore ?? new MemoryBrowserExecutionStore(),
       createWorker: workerSupported ? (options.workerFactory ?? createBrowserWorker) : null,
       locks: createBrowserExecutionLocks(),
-      policy: options.executionPolicy ?? DEFAULT_EXECUTION_POLICY,
+      policy: this.executionPolicy,
       now: this.now,
       onChange: (execution) => {
         if (!this.disposed) this.replaceSnapshot({ execution });
@@ -208,6 +217,51 @@ export class BrowserNodeRuntime {
       connectTimeoutMs: options.networkConnectTimeoutMs,
       schedule: options.networkSchedule,
     });
+    this.remote = new RemoteTaskCoordinator({
+      now: this.now,
+      policy: this.executionPolicy,
+      getLocalIdentity: () => this.remoteLocalIdentity(),
+      getPeerPublicJwk: (peerNodeId) => this.network.peerPublicJwk(peerNodeId),
+      sendFrame: (peerNodeId, channel, payload) => this.network.send(peerNodeId, channel, payload),
+      enqueueIncoming: (envelope) => {
+        const identity = this.identity;
+        if (!identity) {
+          return Promise.reject(
+            new CooperativeNetworkError(
+              "NOT_REGISTERED",
+              "Dispositivo sem registro para executar tarefas remotas.",
+            ),
+          );
+        }
+        return this.submitTask(identity.ownerUserId, envelope);
+      },
+      cancelIncoming: (jobId) => {
+        const identity = this.identity;
+        if (!identity) {
+          return Promise.reject(
+            new CooperativeNetworkError(
+              "NOT_REGISTERED",
+              "Dispositivo sem registro para cancelar tarefa remota.",
+            ),
+          );
+        }
+        return this.executor.cancel(identity.ownerUserId, jobId);
+      },
+      listJobs: () => {
+        const identity = this.identity;
+        return identity ? this.executor.list(identity.ownerUserId) : [];
+      },
+      responseGraceMs: options.remoteResponseGraceMs,
+      onChange: (remote) => {
+        if (!this.disposed) this.replaceSnapshot({ remote });
+      },
+    });
+    this.unsubscribeExecution = this.executor.onJobChange((job) =>
+      this.remote.handleLocalJobChange(job),
+    );
+    this.unsubscribeRemoteFrames = this.network.onFrame((fromNodeId, channel, payload) => {
+      this.remote.handleFrame(fromNodeId, channel, payload);
+    });
     this.snapshot = {
       phase: "initializing",
       ownerUserId: null,
@@ -223,6 +277,7 @@ export class BrowserNodeRuntime {
       security: null,
       execution: this.executor.getSnapshot(),
       network: this.network.getSnapshot(),
+      remote: this.remote.getSnapshot(),
     };
     this.unsubscribeNetwork = this.network.subscribe((network) => {
       if (!this.disposed) this.replaceSnapshot({ network });
@@ -266,6 +321,7 @@ export class BrowserNodeRuntime {
   suspend(): void {
     this.suspended = true;
     this.stopLoop();
+    this.remote.abortPending("NETWORK_INACTIVE");
     this.syncExecution();
   }
 
@@ -274,6 +330,9 @@ export class BrowserNodeRuntime {
     this.stopLoop();
     this.network.pause();
     this.unsubscribeNetwork();
+    this.unsubscribeExecution();
+    this.unsubscribeRemoteFrames();
+    this.remote.dispose();
     if (this.visibilityHandler && typeof document !== "undefined") {
       document.removeEventListener("visibilitychange", this.visibilityHandler);
     }
@@ -300,7 +359,10 @@ export class BrowserNodeRuntime {
       this.network.getSnapshot().supported,
     );
     if (enabled) this.network.resume();
-    else this.network.pause();
+    else {
+      this.network.pause();
+      this.remote.abortPending("NETWORK_INACTIVE");
+    }
   }
 
   private syncExecution(): void {
@@ -330,6 +392,7 @@ export class BrowserNodeRuntime {
       this.stopLoop();
       this.bootstrappedOwner = null;
       this.identity = null;
+      this.remote.reset("NOT_ACTIVE");
       this.executor.detach();
       this.replaceSnapshot({
         phase: "inactive",
@@ -383,6 +446,7 @@ export class BrowserNodeRuntime {
     if (this.bootstrappedOwner !== ownerUserId) {
       this.stopLoop();
       this.identity = null;
+      this.remote.reset("NOT_ACTIVE");
     }
 
     try {
@@ -585,6 +649,7 @@ export class BrowserNodeRuntime {
    */
   async deactivate(ownerUserId: string): Promise<void> {
     this.stopLoop();
+    this.remote.reset("NOT_ACTIVE");
     const identity = this.identity?.ownerUserId === ownerUserId ? this.identity : null;
     if (!identity) {
       this.syncExecution();
@@ -668,6 +733,7 @@ export class BrowserNodeRuntime {
     const revoked = await this.api.revoke(nodeId);
     if (this.identity?.ownerUserId === ownerUserId && this.identity.nodeId === nodeId) {
       this.stopLoop();
+      this.remote.reset("REVOKED");
       this.identity = null;
       this.permissions = [];
       this.securityState = null;
@@ -828,6 +894,7 @@ export class BrowserNodeRuntime {
   /** Apaga a identidade local (ex.: depois de revogação descoberta no servidor) sem chamar a API. */
   async discardLocal(ownerUserId: string): Promise<void> {
     this.stopLoop();
+    this.remote.reset("NOT_ACTIVE");
     if (this.identity?.ownerUserId === ownerUserId) {
       this.identity = null;
     }
@@ -941,6 +1008,55 @@ export class BrowserNodeRuntime {
     listener: (fromNodeId: string, channel: PeerChannel, payload: string) => void,
   ): () => void {
     return this.network.onFrame(listener);
+  }
+
+  /**
+   * Envia uma tarefa tipada para processamento cooperativo em outro navegador conectado (etapa G).
+   * Exige participação ativa, aba visível, consentimento de processamento e sessão P2P conectada;
+   * o resultado só é aceito com assinatura do par e validação independente do digest local.
+   */
+  async submitRemoteTask(
+    peerNodeId: string,
+    input: BrowserRemoteTaskInput,
+  ): Promise<BrowserRemoteTaskResult> {
+    this.requireNetworkReady();
+    const identity = this.identity;
+    if (!identity?.limits.processingEnabled) {
+      throw new CooperativeNetworkError(
+        "PROCESSING_DISABLED",
+        "Permita processamento neste dispositivo antes de enviar tarefas cooperativas.",
+      );
+    }
+    return this.remote.submit(peerNodeId, input);
+  }
+
+  /** Envia cancelamento assinado de uma tarefa remota pendente; o worker do par é encerrado. */
+  cancelRemoteTask(taskId: string): boolean {
+    if (
+      this.disposed ||
+      this.suspended ||
+      !this.isVisible() ||
+      this.snapshot.phase !== "active" ||
+      !this.identity?.optedIn
+    ) {
+      return false;
+    }
+    return this.remote.cancel(taskId);
+  }
+
+  /** Identidade local para assinar tarefas/resultados remotos enquanto a aba está ativa e visível. */
+  private remoteLocalIdentity(): PeerIdentity | null {
+    if (this.disposed || this.suspended || !this.isVisible()) return null;
+    const identity = this.identity;
+    if (
+      !identity?.nodeId ||
+      !identity.optedIn ||
+      identity.serverStatus === "REVOKED" ||
+      this.snapshot.phase !== "active"
+    ) {
+      return null;
+    }
+    return peerIdentityOf(identity);
   }
 
   private requireNetworkReady(): void {
@@ -1101,6 +1217,7 @@ export class BrowserNodeRuntime {
 
   private async handleRevoked(): Promise<void> {
     this.stopLoop();
+    this.remote.reset("BROWSER_NODE_REVOKED");
     const identity = this.identity;
     if (!identity) {
       this.syncExecution();
@@ -1147,7 +1264,7 @@ export class BrowserNodeRuntime {
   private snapshotFromIdentity(
     identity: BrowserDeviceIdentity,
     phase: BrowserRuntimeSnapshot["phase"],
-  ): Omit<BrowserRuntimeSnapshot, "execution" | "network"> {
+  ): Omit<BrowserRuntimeSnapshot, "execution" | "network" | "remote"> {
     return {
       phase,
       ownerUserId: identity.ownerUserId,

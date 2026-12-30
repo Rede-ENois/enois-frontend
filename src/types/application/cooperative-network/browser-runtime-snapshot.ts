@@ -5,6 +5,7 @@ import type { BrowserNodeLimits } from "./browser-node-limits";
 import type { BrowserNodeStatus } from "./browser-node-status";
 import type { BrowserPermission } from "./browser-permission";
 import type { BrowserPermissionScope } from "./browser-permission-scope";
+import type { BrowserRemoteSnapshot } from "./browser-remote-snapshot";
 import type { BrowserRuntimePhase } from "./browser-runtime-phase";
 
 /** Estado observável pelo restante do app; a UI só lê, nunca decide o ciclo de vida. */
@@ -26,4 +27,5 @@ export type BrowserRuntimeSnapshot = {
   } | null;
   execution: BrowserExecutionSnapshot;
   network: BrowserNetworkSnapshot;
+  remote: BrowserRemoteSnapshot;
 };

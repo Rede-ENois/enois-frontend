@@ -30,6 +30,16 @@ repositório do backend.
   execução local e rede P2P.
 - `execution/`: fila local persistente, Web Worker dedicado com contrato fechado
   (`SHA256_DIGEST`), timeout/cancelamento, validação independente do resultado e locks entre abas.
+- `remote/`: processamento cooperativo remoto da etapa G sobre o canal `execution` da sessão P2P.
+  - `remote-protocol.ts`: envelope fechado `enois-remote-task:v1` com mensagens `TASK`, `RESULT` e
+    `CANCEL`, assinatura P-256 P1363 do emissor, amarração em `fromNodeId`/`toNodeId`, `taskId`,
+    tentativa, prazo e tamanho máximo; allowlist de tarefa (`SHA256_DIGEST`) sem campo livre.
+  - `remote-result-check.ts`: validação independente do resultado pelo solicitante, comparando
+    forma, tipo, tamanho e SHA-256 do payload que ele próprio decodificou antes de enviar.
+  - `remote-task-coordinator.ts`: envia tarefas para um par conectado, correlaciona respostas,
+    responde duplicatas pelo cache ou job persistido com chave de idempotência derivada
+    (`sha256(fromNodeId + idempotencyKey)`), encaminha `CANCEL` ao worker e contabiliza o snapshot
+    `remote`.
 - `p2p/`: protocolo e transporte substituível da etapa F.
   - `wire.ts`: payload canônico do handshake (`HELLO` assinado com sessão, dispositivos,
     thumbprint, nonce e instante), regras de quadro e allowlist de canais
@@ -62,6 +72,28 @@ repositório do backend.
 - O iniciador reconecta com nova sessão e backoff exponencial (limite configurável); o respondente
   aceita a nova oferta quando a sessão anterior caiu.
 
+## Processamento cooperativo remoto (etapa G)
+
+- `BrowserNodeRuntime.submitRemoteTask(peerNodeId, input)` envia uma tarefa tipada para outro
+  navegador conectado e resolve com o `BrowserRemoteTaskResult` assinado pelo par. Exige runtime
+  ativo, aba visível, opt-in, `processingEnabled` local e sessão P2P conectada; o par ainda precisa
+  de permissão `TASK_EXECUTE` própria, que é consumida uma vez por tarefa nova.
+- O receptor verifica a assinatura do envelope contra a chave pública do diretório (nunca contra
+  uma chave enviada no quadro), valida limites locais, enfileira no `BrowserTaskExecutor` com chave
+  de idempotência derivada do remetente, executa em Web Worker e devolve `RESULT` assinado. Erros de
+  consentimento, permissão, limites ou validação viram `RESULT` `FAILED` assinado.
+- Duplicatas concluídas respondem pelo cache de resultados (TTL 5 min, até 128 entradas);
+  duplicatas em andamento compartilham o mesmo job/worker; mesma chave de idempotência com payload
+  diferente falha com `IDEMPOTENCY_CONFLICT` e nunca reexecuta nem consome nova permissão.
+- `cancelRemoteTask(taskId)` envia `CANCEL` assinado; o par cancela o job local e encerra o worker.
+  Timeout do worker devolve `TIMED_OUT`; timeout de resposta no solicitante rejeita com
+  `REMOTE_TASK_TIMEOUT` e dispara `CANCEL`.
+- Resultado com assinatura válida mas digest/tamanho divergente do payload local é rejeitado com
+  `REMOTE_RESULT_INVALID`. O snapshot público ganha `remote` (`sent`, `succeeded`, `failed`,
+  `received`, `completed`, `duplicates`, `lastErrorCode`).
+- Suspensão, perda de visibilidade, desativação, revogação ou `dispose()` rejeitam tarefas de saída
+  pendentes e limpam o estado remoto; o cache de idempotência do receptor fica apenas em memória.
+
 ## Configuração
 
 - `VITE_WEBRTC_ICE_SERVERS` (opcional): array JSON de `RTCIceServer`. Vazio por padrão (só
@@ -72,12 +104,18 @@ repositório do backend.
 - `VITE_API_BACKEND` e `VITE_SITE_URL`: ver `docs/configuracao.md`.
 - CSP atual (`src/lib/csp.ts`) mantém `worker-src 'self'`; WebRTC não exige alteração de CSP.
 
-## Limitações conhecidas (etapa F)
+## Limitações conhecidas (etapa G)
 
 - Não há sinalização push: o polling de sinais usa intervalo fixo curto (`networkPollIntervalMs`,
   1500 ms por padrão) enquanto a aba está ativa; em segundo plano o polling para.
 - A transferência binária de arquivos grandes e o particionamento/cifragem de fragmentos entram na
   etapa H; por enquanto os canais transportam quadros textuais opacos limitados a 64 KiB.
+- O coordenador remoto atende um par por vez e não faz replicação nem reatribuição automática de
+  tarefas quando o par cai; quem chamou recebe o erro e decide se reenvia. O cache de idempotência do
+  receptor é em memória (some ao fechar a aba), e o resultado de uma tarefa interrompida por queda
+  do par não é recuperado.
+- O receptor só processa enquanto a aba está ativa e visível; em segundo plano ele não responde e a
+  tarefa expira no solicitante. Não há fila durável de tarefas remotas recebidas.
 - TURN depende de infraestrutura configurada pelo operador; sem TURN, redes que bloqueiam UDP/direto
   podem não conectar (o erro aparece no snapshot, não há fallback pelo Control Plane).
 - A autorização do par depende do diretório do Control Plane (heartbeat recente, status `ACTIVE` e
