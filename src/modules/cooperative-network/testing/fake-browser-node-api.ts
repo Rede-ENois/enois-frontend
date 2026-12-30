@@ -2,9 +2,12 @@ import type { BrowserConsumedPermission } from "@/types/application/cooperative-
 import type { BrowserCredential } from "@/types/application/cooperative-network/browser-credential";
 import type { BrowserNode } from "@/types/application/cooperative-network/browser-node";
 import type { BrowserNodeApi } from "@/types/application/cooperative-network/browser-node-api";
+import type { BrowserPeer } from "@/types/application/cooperative-network/browser-peer";
 import type { BrowserPermission } from "@/types/application/cooperative-network/browser-permission";
 import type { BrowserPermissionScope } from "@/types/application/cooperative-network/browser-permission-scope";
 import type { BrowserPublicJwk } from "@/types/application/cooperative-network/browser-public-jwk";
+import type { BrowserSignal } from "@/types/application/cooperative-network/browser-signal";
+import type { BrowserSignalKind } from "@/types/application/cooperative-network/browser-signal-kind";
 
 import { base64UrlDecode, canonicalChallengePayload, thumbprintOf } from "../identity/device-key";
 
@@ -45,6 +48,12 @@ function clonePermission(permission: BrowserPermission): BrowserPermission {
 }
 
 const USE_NONCE = /^[A-Za-z0-9._:-]{1,128}$/;
+const SESSION_ID = /^[A-Za-z0-9_-]{16,64}$/;
+const SIGNAL_KINDS: BrowserSignalKind[] = ["OFFER", "ANSWER", "ICE"];
+const SIGNAL_TTL_MS = 120_000;
+const MAX_SIGNAL_PAYLOAD_CHARS = 32 * 1024;
+const MAX_PENDING_SIGNALS = 100;
+const PEER_STALE_AFTER_MS = 180_000;
 
 /**
  * Servidor falso dos contratos BROWSER para testes do runtime e da tela: guarda desafios de uso
@@ -66,12 +75,15 @@ export function createFakeBrowserNodeApi(now: () => number) {
     }
   >();
   const nodes = new Map<string, BrowserNode>();
+  const publicKeys = new Map<string, BrowserPublicJwk>();
   const credentials = new Map<string, { nodeId: string; expiresAt: string }>();
   const permissions = new Map<string, BrowserPermission[]>();
   const permissionUses = new Map<string, Set<string>>(); // permissionId -> nonces
+  const signals = new Map<string, BrowserSignal>();
   let sequence = 0;
   let tokenSequence = 0;
   let permissionSequence = 0;
+  let signalSequence = 0;
   let verifiedProofs = 0;
 
   function issueCredential(nodeId: string): BrowserCredential {
@@ -139,6 +151,68 @@ export function createFakeBrowserNodeApi(now: () => number) {
     const node = nodeId ? nodes.get(nodeId) : undefined;
     if (!node) throw apiError(404, "BROWSER_NODE_UNKNOWN", "Dispositivo não encontrado.");
     return node;
+  }
+
+  function requireDevice(token: string | undefined | null): BrowserNode {
+    const record = token ? credentials.get(token) : undefined;
+    if (!record || Date.parse(record.expiresAt) <= now()) {
+      throw apiError(
+        401,
+        "BROWSER_CREDENTIAL_INVALID",
+        "Credencial de navegador inválida ou expirada.",
+      );
+    }
+    const node = nodes.get(record.nodeId);
+    if (!node) {
+      throw apiError(
+        401,
+        "BROWSER_CREDENTIAL_INVALID",
+        "Credencial de navegador inválida ou expirada.",
+      );
+    }
+    if (node.status === "REVOKED") {
+      throw apiError(403, "BROWSER_NODE_REVOKED", "Dispositivo revogado.");
+    }
+    if (node.status !== "ACTIVE") {
+      throw apiError(403, "BROWSER_NODE_INACTIVE", "Dispositivo não está ativo.");
+    }
+    return node;
+  }
+
+  function requireAuthorizedPeer(caller: BrowserNode, peerNodeId: string): BrowserNode {
+    if (typeof peerNodeId !== "string" || !peerNodeId.trim()) {
+      throw apiError(400, "BROWSER_SIGNAL_INVALID", "Destinatário ausente.");
+    }
+    if (peerNodeId === caller.id) {
+      throw apiError(400, "BROWSER_SIGNAL_SELF", "Não há sinalização para o próprio dispositivo.");
+    }
+    const peer = nodes.get(peerNodeId);
+    if (!peer) throw apiError(404, "BROWSER_PEER_UNKNOWN", "Par não encontrado.");
+    if (peer.status !== "ACTIVE") {
+      throw apiError(403, "BROWSER_PEER_NOT_AUTHORIZED", "Par não está autorizado a participar.");
+    }
+    const lastSeen = peer.lastSeenAt ? Date.parse(peer.lastSeenAt) : NaN;
+    if (!Number.isFinite(lastSeen) || lastSeen <= now() - PEER_STALE_AFTER_MS) {
+      throw apiError(403, "BROWSER_PEER_NOT_AUTHORIZED", "Par sem heartbeat recente.");
+    }
+    if (peer.capabilities?.webRtc !== true) {
+      throw apiError(409, "BROWSER_PEER_UNSUPPORTED", "Par não declarou WebRTC.");
+    }
+    return peer;
+  }
+
+  function peerView(node: BrowserNode): BrowserPeer {
+    const publicKey = publicKeys.get(node.id);
+    if (!publicKey) throw apiError(404, "BROWSER_PEER_UNKNOWN", "Par não encontrado.");
+    return {
+      nodeId: node.id,
+      displayName: node.displayName,
+      publicKey: { ...publicKey },
+      keyThumbprint: node.keyThumbprint,
+      capabilities: { ...node.capabilities },
+      runtimeVersion: node.runtimeVersion,
+      lastSeenAt: node.lastSeenAt,
+    };
   }
 
   function permissionById(nodeId: string, permissionId: string): BrowserPermission | undefined {
@@ -244,6 +318,7 @@ export function createFakeBrowserNodeApi(now: () => number) {
         credentialExpiresAt: null,
       };
       nodes.set(nodeId, node);
+      publicKeys.set(nodeId, input.publicKey);
       const credential = issueCredential(nodeId);
       return {
         nodeId,
@@ -449,14 +524,10 @@ export function createFakeBrowserNodeApi(now: () => number) {
       return permissionView(permission);
     },
 
-    async myPermissions() {
+    async myPermissions(token) {
       calls.push("myPermissions");
-      // Retorna permissões de todos os nós (simplificação do fake para testes de tela).
-      const all: BrowserPermission[] = [];
-      for (const nodePermissions of permissions.values()) {
-        all.push(...nodePermissions);
-      }
-      return all.map(permissionView);
+      const node = requireDevice(token);
+      return (permissions.get(node.id) ?? []).map(permissionView);
     },
 
     async consumePermission(token, input) {
@@ -552,12 +623,111 @@ export function createFakeBrowserNodeApi(now: () => number) {
         serverTime: new Date(now()).toISOString(),
       };
     },
+
+    async listPeers(token) {
+      calls.push("listPeers");
+      const caller = requireDevice(token);
+      const cutoff = now() - PEER_STALE_AFTER_MS;
+      return [...nodes.values()]
+        .filter((node) => node.id !== caller.id)
+        .filter((node) => node.status === "ACTIVE")
+        .filter((node) => {
+          const lastSeen = node.lastSeenAt ? Date.parse(node.lastSeenAt) : NaN;
+          return Number.isFinite(lastSeen) && lastSeen > cutoff;
+        })
+        .filter((node) => node.capabilities?.webRtc === true)
+        .slice(0, 200)
+        .map(peerView);
+    },
+
+    async getPeer(token, peerNodeId) {
+      calls.push("getPeer");
+      const caller = requireDevice(token);
+      return peerView(requireAuthorizedPeer(caller, peerNodeId));
+    },
+
+    async sendSignal(token, input) {
+      calls.push("sendSignal");
+      const caller = requireDevice(token);
+      if (!input || typeof input.sessionId !== "string" || !SESSION_ID.test(input.sessionId)) {
+        throw apiError(400, "BROWSER_SIGNAL_INVALID", "Sessão P2P inválida.");
+      }
+      if (!SIGNAL_KINDS.includes(input.kind)) {
+        throw apiError(400, "BROWSER_SIGNAL_INVALID", "Tipo de sinal inválido.");
+      }
+      if (
+        typeof input.payload !== "string" ||
+        !input.payload.trim() ||
+        input.payload.length > MAX_SIGNAL_PAYLOAD_CHARS
+      ) {
+        throw apiError(400, "BROWSER_SIGNAL_INVALID", "Payload do sinal ausente ou grande demais.");
+      }
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(input.payload);
+      } catch {
+        throw apiError(400, "BROWSER_SIGNAL_INVALID", "Payload do sinal não é JSON válido.");
+      }
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw apiError(400, "BROWSER_SIGNAL_INVALID", "Payload do sinal deve ser um objeto JSON.");
+      }
+      const target = requireAuthorizedPeer(caller, input.toNodeId);
+      for (const [id, pending] of signals) {
+        if (Date.parse(pending.expiresAt) <= now()) signals.delete(id);
+      }
+      let pendingCount = 0;
+      for (const pending of signals.values()) {
+        if (pending.toNodeId === target.id) pendingCount += 1;
+      }
+      if (pendingCount >= MAX_PENDING_SIGNALS) {
+        throw apiError(429, "BROWSER_SIGNAL_QUEUE_FULL", "Caixa de sinalização do par cheia.");
+      }
+      signalSequence += 1;
+      const createdAt = new Date(now()).toISOString();
+      const signal: BrowserSignal = {
+        id: `nbs_fake_${signalSequence}`,
+        fromNodeId: caller.id,
+        toNodeId: target.id,
+        sessionId: input.sessionId,
+        kind: input.kind,
+        payload: input.payload,
+        createdAt,
+        expiresAt: new Date(now() + SIGNAL_TTL_MS).toISOString(),
+      };
+      signals.set(signal.id, signal);
+      return { ...signal };
+    },
+
+    async pollSignals(token, sessionId) {
+      calls.push("pollSignals");
+      const caller = requireDevice(token);
+      if (sessionId !== undefined && !SESSION_ID.test(sessionId)) {
+        throw apiError(400, "BROWSER_SIGNAL_INVALID", "Sessão P2P inválida.");
+      }
+      return [...signals.values()]
+        .filter((signal) => signal.toNodeId === caller.id)
+        .filter((signal) => Date.parse(signal.expiresAt) > now())
+        .filter((signal) => sessionId === undefined || signal.sessionId === sessionId)
+        .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
+        .slice(0, 100)
+        .map((signal) => ({ ...signal }));
+    },
+
+    async ackSignal(token, signalId) {
+      calls.push("ackSignal");
+      const caller = requireDevice(token);
+      const signal = signals.get(signalId);
+      if (!signal || signal.toNodeId !== caller.id) {
+        throw apiError(404, "BROWSER_SIGNAL_UNKNOWN", "Sinal desconhecido ou já consumido.");
+      }
+      signals.delete(signalId);
+    },
   };
 
   return {
     api,
     calls,
-    state: { challenges, nodes, credentials, permissions, permissionUses },
+    state: { challenges, nodes, publicKeys, credentials, permissions, permissionUses, signals },
     verifiedProofs: () => verifiedProofs,
   };
 }

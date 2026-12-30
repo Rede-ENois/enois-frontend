@@ -103,6 +103,37 @@ async function publicGet<T>(path: string, bearerToken?: string): Promise<T> {
   return unwrap<T>(data);
 }
 
+async function publicDelete(path: string, bearerToken: string): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(apiUrl(path), {
+      method: "DELETE",
+      credentials: "omit",
+      headers: {
+        Accept: "application/json",
+        ...clientOriginHeader(),
+        Authorization: `Bearer ${bearerToken}`,
+      },
+    });
+  } catch {
+    throw new ApiError(
+      0,
+      "NETWORK_ERROR",
+      "Não foi possível conectar ao servidor. Verifique sua conexão e tente de novo.",
+      path,
+    );
+  }
+  if (!response.ok) {
+    const failure = parseJson(await response.text()) as { code?: string; message?: string } | null;
+    throw new ApiError(
+      response.status,
+      failure?.code,
+      failure?.message ?? "Não foi possível confirmar o sinal recebido.",
+      path,
+    );
+  }
+}
+
 /** Implementação HTTP dos contratos de identidade BROWSER (backend Etapa B, V409). */
 export class HttpBrowserNodeApi implements BrowserNodeApi {
   challenge(input: Parameters<BrowserNodeApi["challenge"]>[0]) {
@@ -170,9 +201,10 @@ export class HttpBrowserNodeApi implements BrowserNodeApi {
     );
   }
 
-  myPermissions() {
+  myPermissions(token: string) {
     return publicGet<Awaited<ReturnType<BrowserNodeApi["myPermissions"]>>>(
       "/network/browser-nodes/me/permissions",
+      token,
     );
   }
 
@@ -182,5 +214,40 @@ export class HttpBrowserNodeApi implements BrowserNodeApi {
       input,
       token,
     );
+  }
+
+  /** Etapa F: diretório de pares e caixa de sinalização WebRTC, sempre com bearer curto. */
+  listPeers(token: string) {
+    return publicGet<Awaited<ReturnType<BrowserNodeApi["listPeers"]>>>(
+      "/network/browser-nodes/me/peers",
+      token,
+    );
+  }
+
+  getPeer(token: string, peerNodeId: string) {
+    return publicGet<Awaited<ReturnType<BrowserNodeApi["getPeer"]>>>(
+      `/network/browser-nodes/me/peers/${encodeURIComponent(peerNodeId)}`,
+      token,
+    );
+  }
+
+  sendSignal(token: string, input: Parameters<BrowserNodeApi["sendSignal"]>[1]) {
+    return publicPost<Awaited<ReturnType<BrowserNodeApi["sendSignal"]>>>(
+      "/network/browser-nodes/me/signals",
+      input,
+      token,
+    );
+  }
+
+  pollSignals(token: string, sessionId?: string) {
+    const query = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : "";
+    return publicGet<Awaited<ReturnType<BrowserNodeApi["pollSignals"]>>>(
+      `/network/browser-nodes/me/signals${query}`,
+      token,
+    );
+  }
+
+  async ackSignal(token: string, signalId: string) {
+    await publicDelete(`/network/browser-nodes/me/signals/${encodeURIComponent(signalId)}`, token);
   }
 }

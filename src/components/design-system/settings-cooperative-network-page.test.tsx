@@ -179,6 +179,9 @@ describe("tela Rede cooperativa", () => {
     expect(host.textContent).toContain(copy.zeroStorage);
     expect(host.textContent).toContain(copy.executionState.unavailable);
     expect(host.textContent).toContain(copy.workerUnavailable);
+    expect(host.textContent).toContain(copy.networkTitle);
+    expect(host.textContent).toContain(copy.networkState.unsupported);
+    expect(host.textContent).toContain(copy.networkUnsupported);
     expect(button(copy.activate)).toBeDefined();
     expect(button(copy.revoke)).toBeUndefined();
     expect(mocks.toast).not.toHaveBeenCalled();
