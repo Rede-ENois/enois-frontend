@@ -1,3 +1,5 @@
+import { registerPeerCacheProvider } from "@/lib/continuity-bridge";
+
 import { HttpBrowserNodeApi } from "../api/http-browser-node-api";
 import { IndexedDbBrowserExecutionStore } from "../execution/indexeddb-execution-store";
 import { IndexedDbBrowserIdentityStore } from "../identity/indexeddb-identity-store";
@@ -13,7 +15,7 @@ let singleton: BrowserNodeRuntime | null = null;
  */
 export function getCooperativeNetworkRuntime(): BrowserNodeRuntime {
   if (!singleton) {
-    singleton = new BrowserNodeRuntime({
+    const runtime = new BrowserNodeRuntime({
       api: new HttpBrowserNodeApi(),
       store: new IndexedDbBrowserIdentityStore(),
       executionStore: new IndexedDbBrowserExecutionStore(),
@@ -22,6 +24,8 @@ export function getCooperativeNetworkRuntime(): BrowserNodeRuntime {
       autoConnectIntervalMs: 30_000,
       autoConnectLimit: 3,
     });
+    singleton = runtime;
+    registerPeerCacheProvider((path) => runtime.readPeerCachedBody(path));
   }
   return singleton;
 }

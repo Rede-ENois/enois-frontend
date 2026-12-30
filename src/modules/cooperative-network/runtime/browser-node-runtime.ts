@@ -35,7 +35,14 @@ import type { PeerChannel } from "@/types/application/cooperative-network/peer-c
 import type { PeerIdentity } from "@/types/application/cooperative-network/peer-identity";
 import type { PeerTransportFactory } from "@/types/application/cooperative-network/peer-transport-factory";
 
+import {
+  isPeerShareablePath,
+  readSharedOfflineBody,
+  storeSharedOfflineBody,
+} from "@/lib/offline-cache";
+
 import { detectCapabilities, supportsBrowserIdentity } from "../capabilities/detect-capabilities";
+import { ContinuityCoordinator } from "../continuity/continuity-coordinator";
 import { DiscoveryCoordinator } from "../discovery/discovery-coordinator";
 import { IndexedDbBrowserDiscoveryStore } from "../discovery/indexeddb-discovery-store";
 import { MemoryBrowserDiscoveryStore } from "../discovery/memory-discovery-store";
@@ -154,12 +161,16 @@ export class BrowserNodeRuntime {
   private readonly network: PeerNetwork;
   private readonly remote: RemoteTaskCoordinator;
   private readonly discovery: DiscoveryCoordinator;
+  private readonly continuity: ContinuityCoordinator;
+  private readonly readSharedBody: (path: string) => Promise<string | null>;
+  private readonly writeSharedBody: (path: string, body: string) => Promise<boolean>;
   private readonly unsubscribeNetwork: () => void;
   private readonly storage: BrowserStorageCoordinator;
   private readonly unsubscribeExecution: () => void;
   private readonly unsubscribeFrames: () => void;
   private readonly unsubscribeRemoteFrames: () => void;
   private readonly unsubscribeDiscoveryFrames: () => void;
+  private readonly unsubscribeContinuityFrames: () => void;
   private disposed = false;
 
   private snapshot: BrowserRuntimeSnapshot;
@@ -206,6 +217,9 @@ export class BrowserNodeRuntime {
     autoConnectPeers?: boolean;
     autoConnectIntervalMs?: number;
     autoConnectLimit?: number;
+    continuityTimeoutMs?: number;
+    readSharedBody?: (path: string) => Promise<string | null>;
+    writeSharedBody?: (path: string, body: string) => Promise<boolean>;
   }) {
     this.api = options.api;
     this.store = options.store;
@@ -396,6 +410,28 @@ export class BrowserNodeRuntime {
     this.unsubscribeDiscoveryFrames = this.network.onFrame((fromNodeId, channel, payload) => {
       if (channel === "discovery") void this.discovery.handleFrame(fromNodeId, payload);
     });
+    this.readSharedBody = options.readSharedBody ?? readSharedOfflineBody;
+    this.writeSharedBody = options.writeSharedBody ?? storeSharedOfflineBody;
+    this.continuity = new ContinuityCoordinator({
+      now: this.now,
+      timeoutMs: options.continuityTimeoutMs,
+      getLocal: () => this.continuityLocalIdentity(),
+      getConnectedPeerIds: () =>
+        this.network
+          .getSnapshot()
+          .peers.filter((peer) => peer.state === "connected")
+          .map((peer) => peer.peerNodeId),
+      getPeerJwk: (peerNodeId) => this.network.peerPublicJwk(peerNodeId),
+      sendFrame: (peerNodeId, payload) => this.network.send(peerNodeId, "continuity", payload),
+      readSharedBody: (path) => this.readSharedBody(path),
+      writeSharedBody: (path, body) => this.writeSharedBody(path, body),
+      onChange: (continuity) => {
+        if (!this.disposed) this.replaceSnapshot({ continuity });
+      },
+    });
+    this.unsubscribeContinuityFrames = this.network.onFrame((fromNodeId, channel, payload) => {
+      if (channel === "continuity") void this.continuity.handleFrame(fromNodeId, payload);
+    });
     this.snapshot = {
       phase: "initializing",
       ownerUserId: null,
@@ -414,6 +450,7 @@ export class BrowserNodeRuntime {
       storage: this.storage.getSnapshot(),
       remote: this.remote.getSnapshot(),
       discovery: this.discovery.getSnapshot(),
+      continuity: this.continuity.getSnapshot(),
     };
     this.unsubscribeNetwork = this.network.subscribe((network) => {
       if (this.disposed) return;
@@ -479,8 +516,10 @@ export class BrowserNodeRuntime {
     this.unsubscribeExecution();
     this.unsubscribeRemoteFrames();
     this.unsubscribeDiscoveryFrames();
+    this.unsubscribeContinuityFrames();
     this.remote.dispose();
     this.discovery.dispose();
+    this.continuity.dispose();
     if (this.visibilityHandler && typeof document !== "undefined") {
       document.removeEventListener("visibilitychange", this.visibilityHandler);
     }
@@ -509,9 +548,11 @@ export class BrowserNodeRuntime {
     if (enabled) {
       this.network.resume();
       this.discovery.resume();
+      this.continuity.resume();
     } else {
       this.network.pause();
       this.discovery.pause();
+      this.continuity.pause();
       this.remote.abortPending("NETWORK_INACTIVE");
     }
   }
@@ -1276,6 +1317,19 @@ export class BrowserNodeRuntime {
   }
 
   /**
+   * Leitura pública para continuidade: usa a cópia compartilhada do cache offline e, se faltar,
+   * pergunta aos pares conectados e regrava no cache. Devolve o corpo JSON ou null.
+   */
+  async readPeerCachedBody(path: string): Promise<string | null> {
+    if (!isPeerShareablePath(path)) return null;
+    const cached = await this.readSharedBody(path).catch(() => null);
+    if (cached) return cached;
+    if (this.disposed || this.suspended || !this.isVisible()) return null;
+    if (!this.continuity.isActive()) return null;
+    return this.continuity.fetchSharedFromPeers(path);
+  }
+
+  /**
    * Abre uma sessão P2P autenticada com um par autorizado (WebRTC Data Channel + handshake mútuo).
    * Resolve no fim do handshake; a conexão fica ativa até desconexão, suspensão ou revogação.
    */
@@ -1332,6 +1386,12 @@ export class BrowserNodeRuntime {
       return false;
     }
     return this.remote.cancel(taskId);
+  }
+
+  /** Identidade local para assinar pedidos/respostas de continuidade com a aba ativa e visível. */
+  private continuityLocalIdentity(): { nodeId: string; privateKey: CryptoKey } | null {
+    const local = this.discoveryLocalIdentity();
+    return local ? { nodeId: local.identity.nodeId, privateKey: local.identity.privateKey } : null;
   }
 
   /** Identidade local para assinar anúncios de descoberta enquanto a aba está ativa e visível. */
@@ -1581,7 +1641,10 @@ export class BrowserNodeRuntime {
   private snapshotFromIdentity(
     identity: BrowserDeviceIdentity,
     phase: BrowserRuntimeSnapshot["phase"],
-  ): Omit<BrowserRuntimeSnapshot, "execution" | "network" | "storage" | "remote" | "discovery"> {
+  ): Omit<
+    BrowserRuntimeSnapshot,
+    "execution" | "network" | "storage" | "remote" | "discovery" | "continuity"
+  > {
     return {
       phase,
       ownerUserId: identity.ownerUserId,

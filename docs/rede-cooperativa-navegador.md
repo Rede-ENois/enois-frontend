@@ -27,8 +27,8 @@ repositório do backend.
   de sessão.
 - `runtime/`: `BrowserNodeRuntime` (heartbeat e renovação só com aba visível e opt-in persistido) e
   o singleton `cooperative-network-runtime.ts`. O snapshot público reúne identidade, permissões,
-  execução local, rede P2P, armazenamento cooperativo, processamento remoto e descoberta
-  distribuída.
+  execução local, rede P2P, armazenamento cooperativo, processamento remoto, descoberta
+  distribuída e continuidade do cache offline.
 - `execution/`: fila local persistente, Web Worker dedicado com contrato fechado
   (`SHA256_DIGEST`), timeout/cancelamento, validação independente do resultado e locks entre abas.
 - `remote/`: processamento cooperativo remoto da etapa G sobre o canal `execution` da sessão P2P.
@@ -66,6 +66,14 @@ repositório do backend.
     terminal).
   - `memory-discovery-store.ts` e `indexeddb-discovery-store.ts`: persistência por dono da sessão
     em memória ou no banco próprio `enois-cooperative-discovery` v1.
+- `continuity/`: continuidade do cache offline entre pares (canal lógico `continuity`).
+  - `continuity-protocol.ts`: envelope fechado `enois-cache:v1` (`CACHE_REQUEST`/`CACHE_RESPONSE`)
+    assinado P-256 P1363, amarrado a origem/destino/requestId/prazo, TTL de até 120 s, corpo JSON
+    de até 32 mil caracteres e allowlist rígida de rotas públicas (`/feed/public` e
+    `/users/:username`).
+  - `continuity-coordinator.ts`: pede a leitura pública em paralelo aos pares conectados, aceita
+    a primeira resposta `OK`, regrava no cache compartilhado e responde somente o que existe no
+    cache público local; rotas privadas são recusadas com `CONTINUITY_PATH_FORBIDDEN`.
 - `storage/`: armazenamento cooperativo da etapa H.
   - `fragment-crypto.ts`: cifragem AES-GCM 256 com chave não exportável por `ownerUserId`, IV de
     12 bytes, AAD canônico ligando dono/fragmento/criação/expiração e manifesto com SHA-256 do
@@ -200,6 +208,33 @@ repositório do backend.
 - A tela de configurações (`/configuracoes/rede-cooperativa`) mostra o estado real do
   armazenamento, backend, cota, contadores e último erro.
 
+## Continuidade e cache offline entre pares (etapa I)
+
+- O `api-client` continua tentando a API primeiro. Em falha de rede, 5xx ou renovação de sessão
+  indisponível numa leitura, usa o cache local do dono da sessão e, se faltar, a cópia pública
+  compartilhada. Só depois disso, e apenas para rotas públicas (`isPeerShareablePath`), chama o
+  leitor de pares registrado pelo runtime (`src/lib/continuity-bridge.ts`).
+- O runtime único é montado uma vez na raiz do app (`CooperativeNetworkMount`, import dinâmico)
+  enquanto houver sessão: carrega a identidade/opt-in persistido, retoma rede e continuidade se a
+  pessoa já participava e registra o leitor de pares. A tela de configurações só suspende runtime
+  injetado (testes); o runtime único continua vivo ao navegar entre telas.
+- `readPeerCachedBody(path)` no runtime usa a cópia `shared` do Cache Storage (`enois-v17-data`,
+  TTL de 24 h, até 32 mil caracteres) e, na falta, pergunta em paralelo a todos os pares
+  conectados com `CACHE_REQUEST` assinado. A primeira resposta `OK` vence; o corpo é validado como
+  JSON, gravado na cópia `shared` e devolvido ao `api-client`. `MISSING`, timeout, par desconectado
+  ou ausência de pares caem no erro de rede original.
+- O par responde somente o que já está na cópia pública do cache dele e nunca lê o cache privado
+  para outro nó; a rota é validada no parser antes da assinatura. Replays de `requestId` são
+  recusados (`CONTINUITY_REPLAY`) e respostas fora de um pedido pendente do mesmo par/rota são
+  rejeitadas (`CONTINUITY_RESPONSE_INVALID`).
+- A cópia pública é gerada ao guardar um GET 200 de rota pública (além da cópia do dono) e ao
+  receber uma resposta de par; `clearOfflineCache` (logout, troca de conta ou sessão encerrada)
+  apaga o cache inteiro, incluindo o escopo `shared`. Escrita continua sem fila nem sincronização.
+- O snapshot público ganha `continuity` (`active`, `requestsSent`, `requestsReceived`,
+  `responsesReceived`, `servedToPeers`, `servedFromPeers`, `misses`, `rejected`,
+  `lastErrorCode`). Continuidade segue o mesmo ciclo oportunístico: pausa com rede/aba oculta,
+  suspensão, desativação, revogação e `dispose()`.
+
 ## Limitações conhecidas (etapas F–I)
 
 - Não há sinalização push: o polling de sinais usa intervalo fixo curto (`networkPollIntervalMs`,
@@ -243,9 +278,16 @@ repositório do backend.
 - A persistência IndexedDB da descoberta (`enois-cooperative-discovery` v1) não foi exercitada em
   navegador real nem em IndexedDB falso; os testes cobrem o store em memória e a ausência explícita
   de IndexedDB.
-- A descoberta ainda não está ligada à interface `/rede`, à seleção automática de servidor/pare
-  nem ao cache offline do PWA/TWA (camada de continuidade seguinte).
-
+- A continuidade entre pares cobre somente o feed público e o perfil público já presentes no
+  cache compartilhado; demais rotas offline dependem do cache local do próprio dono da sessão.
+  Respostas públicas podem ficar até 24 h defasadas e o par que responde pode ter uma cópia
+  antiga ou adulterada do próprio cache (a assinatura prova quem respondeu, não a veracidade do
+  conteúdo); não há votação nem consenso sobre dados de perfil/feed.
+- A escolha automática de nó mais rápido acontece entre os pares P2P conectados no momento
+  (corrida pela primeira resposta `OK`); ainda não há seleção de endpoint entre API central,
+  servidores colaborativos e pares, nem uso da descoberta/continuidade pela interface `/rede`.
+- A cópia compartilhada usa o mesmo Cache Storage do cache offline e some ao limpar dados do site,
+  sair da conta ou trocar de usuário; sem Cache Storage a continuidade entre pares não funciona.
 - A conexão automática só é iniciada pelo dispositivo de menor `nodeId`; se o nó de menor id
   ainda for um cliente antigo sem conexão automática, a sessão não nasce sozinha até alguém
   conectar manualmente ou atualizar o cliente. O ciclo depende do diretório do Control Plane para
