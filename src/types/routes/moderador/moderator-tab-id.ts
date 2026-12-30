@@ -22,4 +22,5 @@ export type ModeratorTabId =
   | "releaseNotes"
   | "identityRelease"
   | "network"
+  | "browsers"
   | "economy";

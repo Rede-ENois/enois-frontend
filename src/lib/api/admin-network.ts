@@ -1,3 +1,4 @@
+import type { BrowserAdminRow } from "@/types/application/network/browser-admin-row";
 import type { IssuedNodeKey } from "@/types/application/network/issued-node-key";
 import type { NetworkApiRequest } from "@/types/application/network/network-api-request";
 import type { NetworkAuditRecord } from "@/types/application/network/network-audit-record";
@@ -85,5 +86,24 @@ export const adminNetworkApi = {
   history: (nodeId: string, limit = 50) =>
     api.get<NetworkAuditRecord[]>(
       `/admin/network/nodes/${encodeURIComponent(nodeId)}/history?limit=${limit}`,
+    ),
+
+  /** Dispositivos BROWSER (navegadores voluntários), separados dos nós SERVER. */
+  browsers: (limit = 200) => api.get<BrowserAdminRow[]>(`/admin/network/browsers?limit=${limit}`),
+
+  /** BROWSER ativos que a descoberta de pares enxerga agora. */
+  discoverableBrowsers: () => api.get<BrowserAdminRow[]>("/admin/network/browsers/discoverable"),
+
+  suspendBrowser: (nodeId: string) =>
+    api.post<BrowserAdminRow>(`/admin/network/browsers/${encodeURIComponent(nodeId)}/suspend`),
+
+  resumeBrowser: (nodeId: string) =>
+    api.post<BrowserAdminRow>(`/admin/network/browsers/${encodeURIComponent(nodeId)}/resume`),
+
+  /** Quarentena com motivo e janela de revisão futura (ISO-8601). */
+  quarantineBrowser: (nodeId: string, data: { reason: string; until: string }) =>
+    api.post<BrowserAdminRow>(
+      `/admin/network/browsers/${encodeURIComponent(nodeId)}/quarantine`,
+      data,
     ),
 };
