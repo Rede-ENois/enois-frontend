@@ -18,4 +18,8 @@ export type Personalization = {
    * dois — BATATA implica os efeitos do lite.
    */
   batataMode: boolean;
+  /** "O que há de novo" automático: desligado por padrão e ativado nas configurações. */
+  whatsNewEnabled: boolean;
+  /** Versão (updatedAt) da última novidade vista na conta; null = nunca. */
+  whatsNewLastSeen: string | null;
 };

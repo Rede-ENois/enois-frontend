@@ -36,6 +36,8 @@ const BASE_PERSONALIZATION: Personalization = {
   nightRestDismissedOn: null,
   liteMode: false,
   batataMode: false,
+  whatsNewEnabled: false,
+  whatsNewLastSeen: null,
 };
 
 vi.mock("@tanstack/react-router", () => ({

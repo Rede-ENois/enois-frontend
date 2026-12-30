@@ -28,6 +28,8 @@ const BASE_PERSONALIZATION: Personalization = {
   nightRestDismissedOn: null,
   liteMode: false,
   batataMode: false,
+  whatsNewEnabled: false,
+  whatsNewLastSeen: null,
 };
 
 const copy = texts.settings.experience.topics;
@@ -271,6 +273,7 @@ describe("Experiência", () => {
       likedTopics: ["ENGENHARIA", "CIBERSEGURANCA"],
       blockedTopics: ["POLITICA"],
       disabledModules: ["BLOGS"],
+      whatsNewEnabled: false,
     });
   });
 
@@ -290,6 +293,7 @@ describe("Experiência", () => {
       likedTopics: [],
       blockedTopics: ["POLITICA"],
       disabledModules: ["BLOGS"],
+      whatsNewEnabled: false,
     });
   });
 
@@ -352,6 +356,7 @@ describe("Experiência", () => {
       likedTopics: ["TECNOLOGIA", "POLITICA"],
       blockedTopics: ["DESIGN"],
       disabledModules: ["BLOGS"],
+      whatsNewEnabled: false,
     });
   });
 
@@ -426,6 +431,21 @@ describe("Experiência", () => {
 
     expect(mocks.setPersonalization).toHaveBeenCalledWith(
       expect.objectContaining({ disabledModules: ["GROUPS"] }),
+    );
+  });
+
+  it("deixa o changelog automático desligado por padrão e permite ativar nas configurações", async () => {
+    await render();
+
+    const toggle = switchFor(texts.settings.experience.whatsNewToggle)!;
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+
+    await act(async () => toggle.click());
+    await act(async () => button(texts.settings.experience.save)!.click());
+    await flush();
+
+    expect(mocks.setPersonalization).toHaveBeenCalledWith(
+      expect.objectContaining({ whatsNewEnabled: true }),
     );
   });
 
