@@ -217,6 +217,7 @@ export class BrowserNodeRuntime {
     autoConnectPeers?: boolean;
     autoConnectIntervalMs?: number;
     autoConnectLimit?: number;
+    autoConnectFallbackMs?: number;
     continuityTimeoutMs?: number;
     readSharedBody?: (path: string) => Promise<string | null>;
     writeSharedBody?: (path: string, body: string) => Promise<boolean>;
@@ -270,6 +271,7 @@ export class BrowserNodeRuntime {
       autoConnectPeers: options.autoConnectPeers,
       autoConnectIntervalMs: options.autoConnectIntervalMs,
       autoConnectLimit: options.autoConnectLimit,
+      autoConnectFallbackMs: options.autoConnectFallbackMs,
     });
     let fragmentStore: BrowserFragmentStore | null = null;
     let storageBackend: BrowserStorageBackend = "unavailable";
