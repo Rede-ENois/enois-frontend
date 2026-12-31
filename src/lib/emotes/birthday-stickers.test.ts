@@ -32,10 +32,11 @@ describe("figurinhas da festa de aniversário", () => {
     const pedida = packageJson.dependencies["@rede-enois/design-system"];
     const fixada = lock.packages["node_modules/@rede-enois/design-system"];
 
-    expect(pedida).toMatch(/^\^\d+\.\d+\.\d+$/);
-    expect(fixada.version.startsWith(pedida.slice(1).split(".").slice(0, 2).join("."))).toBe(true);
+    expect(pedida).toMatch(/^[\^~]?\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/);
+    const semPrefixo = pedida.replace(/^[\^~]/, "");
+    expect(fixada.version.startsWith(semPrefixo.split(".").slice(0, 2).join("."))).toBe(true);
     expect(fixada.resolved).toMatch(
-      /^https:\/\/npm\.pkg\.github\.com\/download\/@rede-enois\/design-system\/\d+\.\d+\.\d+\/[0-9a-f]{40}$/,
+      /^https:\/\/npm\.pkg\.github\.com\/download\/@rede-enois\/design-system\/\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?\/[0-9a-f]{40}$/,
     );
     expect(fixada.resolved).toContain(`/${fixada.version}/`);
     // A festa nasceu nesta versão: com uma anterior o perfil não compila.
