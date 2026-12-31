@@ -3921,6 +3921,9 @@ export const texts = {
     dockLoadError:
       "Não foi possível carregar as conversas. A conexão falhou, não a caixa de entrada.",
     dockRetry: "Tentar de novo",
+    chatMinimize: "Minimizar conversa",
+    chatRestore: "Restaurar conversa",
+    chatWindowFallback: "Conversa",
     noConversationMatch:
       "Nenhuma conversa com esse nome nesta caixa. A busca olha o nome das pessoas e dos grupos.",
     noArchived: 'Nada arquivado. O que você apagar "para mim" aparece aqui.',
@@ -4386,6 +4389,14 @@ export const texts = {
       removeCompanyBody:
         "A página sai do diretório e deixa de existir para quem visita; a denúncia é marcada como resolvida. A conta do dono não é afetada — ele é avisado e pode recorrer.",
       removeCompanyDone: "Página empresarial removida; denúncia resolvida.",
+      recategorizeTitle: "Categoria do post",
+      recategorizeLabel: "Assunto do post",
+      recategorizeChoose: "Escolha o assunto…",
+      recategorizeApply: "Aplicar assunto",
+      recategorizeHint:
+        "Troca só o assunto da publicação; o texto e o autor continuam os mesmos. Posts de comunidade herdam o assunto da comunidade.",
+      recategorizeDone: "Assunto da publicação atualizado.",
+      recategorizeError: "Não foi possível alterar o assunto da publicação.",
       reviewPending: (pending: number) =>
         pending === 1 ? "1 denúncia para decidir" : `${pending} denúncias para decidir`,
       actionError: "Não foi possível concluir a ação.",

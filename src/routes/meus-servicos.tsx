@@ -26,6 +26,7 @@ import { formatBrlCents, formatFaisca, parseFaiscaInput } from "@/lib/faisca";
 import { requireAuth } from "@/lib/require-auth";
 
 import { AppContainer } from "@/components/app-container";
+import { LabeledField } from "@/components/design-system/labeled-field";
 
 export const Route = createFileRoute("/meus-servicos")({
   beforeLoad: requireAuth,
@@ -408,18 +409,20 @@ function ServiceFormDialog({
               />
             </div>
 
-            <div className="space-y-1">
-              <Label className="text-xs text-text-subtle">Prazo (dias)</Label>
-
+            <LabeledField
+              id="service-delivery-days"
+              label="Prazo (dias)"
+              hint="Dias corridos para entregar depois de aceitar o pedido (1 a 365)."
+            >
               <Input
-                aria-label="Prazo (dias)"
+                id="service-delivery-days"
                 type="number"
                 min={1}
                 max={365}
                 value={deliveryDays}
                 onChange={(e) => setDeliveryDays(e.target.value)}
               />
-            </div>
+            </LabeledField>
           </div>
 
           <p className="text-xs text-text-subtle">
