@@ -8,7 +8,7 @@ import { ExperienciasMinigames } from "./experiencias-minigames";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-describe("experiências interativas", () => {
+describe("experiências interativas reconstruídas", () => {
   let root: Root;
   let host: HTMLDivElement;
 
@@ -24,44 +24,58 @@ describe("experiências interativas", () => {
   });
 
   const render = () => act(() => root.render(<ExperienciasMinigames />));
-  const clickText = async (text: string) => {
+  const open = async (title: string) => {
+    await render();
     await act(async () => {
       const button = [...host.querySelectorAll("button")].find((item) =>
-        item.textContent?.includes(text),
+        item.textContent?.includes(title),
       );
       button?.click();
     });
   };
 
-  it("lista as quatro experiências e abre cada uma", async () => {
+  it("lista as 8 experiências com objetivo", async () => {
     await render();
-    expect(host.textContent).toContain("Senha do Inferno");
-    expect(host.textContent).toContain("Mistureba");
-    expect(host.textContent).toContain("Torrar Tudo");
-    expect(host.textContent).toContain("Na Mosca");
-    expect(host.textContent).toContain("E Agora, José?");
-    expect(host.textContent).toContain("Tá Ligado?");
-    expect(host.textContent).toContain("Que Loucura!");
-    expect(host.textContent).toContain("Mete Marcha");
-    expect(host.textContent).toContain("Boa Sorte Aí");
-    expect(host.textContent).toContain("Boca Livre");
-    expect(host.textContent).toContain("Deu Ruim");
-    expect(host.textContent).toContain("Se Vira!");
-    expect(host.textContent).toContain("Sem Caô");
-    expect(host.textContent).toContain("Tá Quente / Tá Frio");
-    expect(host.textContent).toContain("Vale a Pena?");
-
-    await clickText("Torrar Tudo");
-    expect(host.textContent).toContain("Começar torrada");
-    await clickText("Voltar");
-    await clickText("Na Mosca");
-    expect(host.textContent).toContain("Clique para começar");
+    for (const title of [
+      "Mistureba",
+      "Senha do Inferno",
+      "Na Mosca",
+      "Torrar Tudo",
+      "Mete Marcha",
+      "Tá Ligado?",
+      "Deu Ruim",
+      "Tá Quente / Tá Frio",
+    ]) {
+      expect(host.textContent).toContain(title);
+    }
+    expect(host.textContent).not.toContain("Boa Sorte Aí");
+    expect(host.textContent).toContain("Errar custa");
   });
 
-  it("abre a Senha do Inferno com a primeira regra visível", async () => {
-    await render();
-    await clickText("Senha do Inferno");
-    expect(host.textContent).toContain("Pelo menos 6 caracteres");
-    expect(host.textContent).toContain("Testar senha");
+  it("abre Mistureba e cobra combustível ao errar uma mistura", async () => {
+    await open("Mistureba");
+    await act(async () => {
+      [...host.querySelectorAll("button")]
+        .find((item) => item.textContent?.trim() === "Agua")
+        ?.click();
+    });
+    await act(async () => {
+      [...host.querySelectorAll("button")]
+        .find((item) => item.textContent?.trim() === "Fogo")
+        ?.click();
+    });
+    await act(async () => {
+      [...host.querySelectorAll("button")]
+        .find((item) => item.textContent?.includes("Misturar"))
+        ?.click();
+    });
+    expect(host.textContent).toContain("Descobriu Vapor");
+    expect(host.textContent).toContain("combustível 9/10");
+  });
+
+  it("abre Torrar Tudo com orçamento e ofertas", async () => {
+    await open("Torrar Tudo");
+    expect(host.textContent).toContain("saldo R$ 100");
+    expect(host.textContent).toContain("felicidade");
   });
 });
