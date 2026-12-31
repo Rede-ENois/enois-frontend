@@ -97,6 +97,7 @@ import { Route as ConfiguracoesRedeCooperativaRouteImport } from './routes/confi
 import { Route as ContaAparenciaRouteImport } from './routes/conta_.aparencia'
 import { Route as ContaJogosRouteImport } from './routes/conta_.jogos'
 import { Route as EmpresaSlugRouteImport } from './routes/empresa.$slug'
+import { Route as ExperienciasJogoRouteImport } from './routes/experiencias.$jogo'
 import { Route as GamesUsernameRouteImport } from './routes/games.$username'
 import { Route as GamesPainelRouteImport } from './routes/games.painel'
 import { Route as GruposSlugRouteImport } from './routes/grupos.$slug'
@@ -570,6 +571,11 @@ const EmpresaSlugRoute = EmpresaSlugRouteImport.update({
   path: '/empresa/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExperienciasJogoRoute = ExperienciasJogoRouteImport.update({
+  id: '/$jogo',
+  path: '/$jogo',
+  getParentRoute: () => ExperienciasRoute,
+} as any)
 const GamesUsernameRoute = GamesUsernameRouteImport.update({
   id: '/$username',
   path: '/$username',
@@ -740,7 +746,7 @@ export interface FileRoutesByFullPath {
   '/empresas': typeof EmpresasRoute
   '/entrar': typeof EntrarRoute
   '/eventos': typeof EventosRoute
-  '/experiencias': typeof ExperienciasRoute
+  '/experiencias': typeof ExperienciasRouteWithChildren
   '/explorar': typeof ExplorarRoute
   '/feed': typeof FeedRoute
   '/figurinhas': typeof FigurinhasRoute
@@ -803,6 +809,7 @@ export interface FileRoutesByFullPath {
   '/conta/aparencia': typeof ContaAparenciaRoute
   '/conta/jogos': typeof ContaJogosRoute
   '/empresa/$slug': typeof EmpresaSlugRoute
+  '/experiencias/$jogo': typeof ExperienciasJogoRoute
   '/games/$username': typeof GamesUsernameRouteWithChildren
   '/games/painel': typeof GamesPainelRoute
   '/grupos/$slug': typeof GruposSlugRoute
@@ -858,7 +865,7 @@ export interface FileRoutesByTo {
   '/empresas': typeof EmpresasRoute
   '/entrar': typeof EntrarRoute
   '/eventos': typeof EventosRoute
-  '/experiencias': typeof ExperienciasRoute
+  '/experiencias': typeof ExperienciasRouteWithChildren
   '/explorar': typeof ExplorarRoute
   '/feed': typeof FeedRoute
   '/figurinhas': typeof FigurinhasRoute
@@ -921,6 +928,7 @@ export interface FileRoutesByTo {
   '/conta/aparencia': typeof ContaAparenciaRoute
   '/conta/jogos': typeof ContaJogosRoute
   '/empresa/$slug': typeof EmpresaSlugRoute
+  '/experiencias/$jogo': typeof ExperienciasJogoRoute
   '/games/$username': typeof GamesUsernameRouteWithChildren
   '/games/painel': typeof GamesPainelRoute
   '/grupos/$slug': typeof GruposSlugRoute
@@ -977,7 +985,7 @@ export interface FileRoutesById {
   '/empresas': typeof EmpresasRoute
   '/entrar': typeof EntrarRoute
   '/eventos': typeof EventosRoute
-  '/experiencias': typeof ExperienciasRoute
+  '/experiencias': typeof ExperienciasRouteWithChildren
   '/explorar': typeof ExplorarRoute
   '/feed': typeof FeedRoute
   '/figurinhas': typeof FigurinhasRoute
@@ -1040,6 +1048,7 @@ export interface FileRoutesById {
   '/conta_/aparencia': typeof ContaAparenciaRoute
   '/conta_/jogos': typeof ContaJogosRoute
   '/empresa/$slug': typeof EmpresaSlugRoute
+  '/experiencias/$jogo': typeof ExperienciasJogoRoute
   '/games/$username': typeof GamesUsernameRouteWithChildren
   '/games/painel': typeof GamesPainelRoute
   '/grupos/$slug': typeof GruposSlugRoute
@@ -1160,6 +1169,7 @@ export interface FileRouteTypes {
     | '/conta/aparencia'
     | '/conta/jogos'
     | '/empresa/$slug'
+    | '/experiencias/$jogo'
     | '/games/$username'
     | '/games/painel'
     | '/grupos/$slug'
@@ -1278,6 +1288,7 @@ export interface FileRouteTypes {
     | '/conta/aparencia'
     | '/conta/jogos'
     | '/empresa/$slug'
+    | '/experiencias/$jogo'
     | '/games/$username'
     | '/games/painel'
     | '/grupos/$slug'
@@ -1396,6 +1407,7 @@ export interface FileRouteTypes {
     | '/conta_/aparencia'
     | '/conta_/jogos'
     | '/empresa/$slug'
+    | '/experiencias/$jogo'
     | '/games/$username'
     | '/games/painel'
     | '/grupos/$slug'
@@ -1452,7 +1464,7 @@ export interface RootRouteChildren {
   EmpresasRoute: typeof EmpresasRoute
   EntrarRoute: typeof EntrarRoute
   EventosRoute: typeof EventosRoute
-  ExperienciasRoute: typeof ExperienciasRoute
+  ExperienciasRoute: typeof ExperienciasRouteWithChildren
   ExplorarRoute: typeof ExplorarRoute
   FeedRoute: typeof FeedRoute
   FigurinhasRoute: typeof FigurinhasRoute
@@ -2141,6 +2153,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmpresaSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/experiencias/$jogo': {
+      id: '/experiencias/$jogo'
+      path: '/$jogo'
+      fullPath: '/experiencias/$jogo'
+      preLoaderRoute: typeof ExperienciasJogoRouteImport
+      parentRoute: typeof ExperienciasRoute
+    }
     '/games/$username': {
       id: '/games/$username'
       path: '/$username'
@@ -2416,6 +2435,18 @@ const ConfiguracoesRouteWithChildren = ConfiguracoesRoute._addFileChildren(
   ConfiguracoesRouteChildren,
 )
 
+interface ExperienciasRouteChildren {
+  ExperienciasJogoRoute: typeof ExperienciasJogoRoute
+}
+
+const ExperienciasRouteChildren: ExperienciasRouteChildren = {
+  ExperienciasJogoRoute: ExperienciasJogoRoute,
+}
+
+const ExperienciasRouteWithChildren = ExperienciasRoute._addFileChildren(
+  ExperienciasRouteChildren,
+)
+
 interface GamesUsernameRouteChildren {
   GamesUsernameGameSlugRoute: typeof GamesUsernameGameSlugRoute
 }
@@ -2546,7 +2577,7 @@ const rootRouteChildren: RootRouteChildren = {
   EmpresasRoute: EmpresasRoute,
   EntrarRoute: EntrarRoute,
   EventosRoute: EventosRoute,
-  ExperienciasRoute: ExperienciasRoute,
+  ExperienciasRoute: ExperienciasRouteWithChildren,
   ExplorarRoute: ExplorarRoute,
   FeedRoute: FeedRoute,
   FigurinhasRoute: FigurinhasRoute,

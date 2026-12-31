@@ -1,2 +1,2 @@
-/** Jogos do catálogo novo de /experiencias. Começa com um piloto; novos entram por etapa. */
-export type ExperienciasGameId = "na_mosca";
+/** Jogos do catálogo de /experiencias: cada um tem contrato e regras próprias no servidor. */
+export type ExperienciasGameId = "na_mosca" | "eco";

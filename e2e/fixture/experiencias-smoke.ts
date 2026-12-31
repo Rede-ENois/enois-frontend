@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@/styles.css";
 import { createRoot } from "react-dom/client";
 
-import { ExperienciasPage } from "@/components/experiencias/experiencias-page";
+import { ExperienciasNaMoscaPage } from "@/components/experiencias/experiencias-na-mosca-page";
 
 const client = new QueryClient({
   defaultOptions: {
@@ -16,6 +16,6 @@ const client = new QueryClient({
 const host = document.getElementById("experiencias-root");
 if (host) {
   createRoot(host).render(
-    createElement(QueryClientProvider, { client }, createElement(ExperienciasPage)),
+    createElement(QueryClientProvider, { client }, createElement(ExperienciasNaMoscaPage)),
   );
 }

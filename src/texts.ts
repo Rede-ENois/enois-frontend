@@ -24,6 +24,26 @@ const common = {
 export const texts = {
   common,
 
+  experiencias: {
+    seoTitle: "Experiências · Énóis",
+    jogos: {
+      na_mosca: {
+        title: "Na Mosca",
+        category: "Precisão",
+        tagline: "Moscas sem tempo limite",
+        description:
+          "Acerte moscas cada vez mais rápidas, fuja das vespas e sobreviva com três vidas. Moscas de ouro valem o triplo.",
+      },
+      eco: {
+        title: "Eco",
+        category: "Memória",
+        tagline: "Repita a sequência de luzes e sons",
+        description:
+          "Memorize a sequência crescente nos quatro pads. Cada erro custa 2 faíscas do seu saldo, que voltam para o cofre.",
+      },
+    },
+  },
+
   accessibility: {
     skipToContent: "Pular para o conteúdo",
     mainNavigation: "Navegação principal",
@@ -307,7 +327,7 @@ export const texts = {
       },
       experiencias: {
         label: "Experiências",
-        description: "Brincadeiras rápidas para jogar e ganhar faíscas",
+        description: "Brincadeiras rápidas: ganhe faíscas e encare o risco de perder",
       },
       projects: { label: "Projetos", description: "O que a comunidade está construindo" },
       marketplace: { label: "Loja", description: "Cosméticos e itens com faíscas" },
