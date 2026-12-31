@@ -61,25 +61,35 @@ function ProfilePeekCard({ username, userId }: ProfilePeekCardProps) {
 }
 
 /** Avatar or name of a person that opens their mini profile card in a popover. */
-export function ProfilePeek({ username, userId, name, children, className }: ProfilePeekProps) {
+export function ProfilePeek({
+  username,
+  userId,
+  name,
+  children,
+  className,
+  layout,
+}: ProfilePeekProps) {
   const [open, setOpen] = useState(false);
+  const layoutClass =
+    layout === "avatar"
+      ? "mx-auto block"
+      : layout === "name"
+        ? "mx-auto mt-3 block max-w-full break-words text-center font-semibold hover:underline"
+        : undefined;
+  const triggerClass = cn(
+    "min-w-0 max-w-full rounded-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+    layoutClass,
+    className,
+  );
   // Sem destino não há popover, mas o `className` continua sendo o contrato de layout de quem
   // chamou (truncar, tamanho de fonte, alinhamento). Devolver só `children` o descartava e o nome
   // vazava do card.
-  if (!username && !userId) return <span className={className}>{children}</span>;
+  if (!username && !userId) return <span className={cn(layoutClass, className)}>{children}</span>;
   const label = texts.cosmetics.peek.open(name);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
-          type="button"
-          title={label}
-          aria-label={label}
-          className={cn(
-            "min-w-0 max-w-full rounded-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-            className,
-          )}
-        >
+        <button type="button" title={label} aria-label={label} className={triggerClass}>
           {children}
         </button>
       </PopoverTrigger>
