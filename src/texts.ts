@@ -305,7 +305,10 @@ export const texts = {
         label: "Desafios diários",
         description: "Palavras, Labirinto e Blocos todo dia",
       },
-      experiencias: { label: "Experiências", description: "Brincadeiras rápidas do Énóis" },
+      experiencias: {
+        label: "Experiências",
+        description: "Brincadeiras rápidas para jogar e ganhar faíscas",
+      },
       projects: { label: "Projetos", description: "O que a comunidade está construindo" },
       marketplace: { label: "Loja", description: "Cosméticos e itens com faíscas" },
       developers: { label: "Developers", description: "API e integrações do Énóis" },

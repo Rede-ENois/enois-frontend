@@ -1,17 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { AppContainer } from "@/components/app-container";
-import { ExperienciasMinigames } from "@/components/design-system/experiencias-minigames";
+import { ExperienciasPage } from "@/components/experiencias/experiencias-page";
 
 export const Route = createFileRoute("/experiencias")({
   head: () => ({ meta: [{ title: "Experiências · Énóis" }] }),
-  component: ExperienciasPage,
+  component: ExperienciasRoute,
 });
 
-function ExperienciasPage() {
+function ExperienciasRoute() {
   return (
     <AppContainer>
-      <ExperienciasMinigames />
+      <ExperienciasPage />
     </AppContainer>
   );
 }
