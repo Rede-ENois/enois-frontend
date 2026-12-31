@@ -11,12 +11,16 @@ describe("experienciasApi", () => {
     mocks.post.mockReset();
   });
 
-  it("envia a pontuação e busca o ranking da experiência", async () => {
-    mocks.post.mockResolvedValue({ game: "senha", bestScore: 300 });
-    mocks.get.mockResolvedValue({ game: "senha", items: [] });
-    await experienciasApi.submitScore("senha", 300);
-    await experienciasApi.leaderboard("senha");
-    expect(mocks.post).toHaveBeenCalledWith("/experiences/scores", { game: "senha", score: 300 });
-    expect(mocks.get).toHaveBeenCalledWith("/experiences/leaderboard?game=senha");
+  it("busca regras e envia o resultado com jogo, pontuação e duração", async () => {
+    mocks.get.mockResolvedValue({ games: [] });
+    mocks.post.mockResolvedValue({ status: "GRANTED" });
+    await experienciasApi.rules();
+    await experienciasApi.submitResult({ game: "na_mosca", score: 1200, durationMs: 20000 });
+    expect(mocks.get).toHaveBeenCalledWith("/experiencias/regras");
+    expect(mocks.post).toHaveBeenCalledWith("/experiencias/resultado", {
+      game: "na_mosca",
+      score: 1200,
+      durationMs: 20000,
+    });
   });
 });

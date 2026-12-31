@@ -71,7 +71,7 @@ export const exploreItems: {
     icon: Sparkles,
     color: "var(--table-3)",
     module: null,
-    keywords: ["experiencias", "brincadeiras", "minigames", "jogos rapidos"],
+    keywords: ["experiencias", "na mosca", "brincadeiras", "minigames", "jogos rapidos"],
   },
   {
     section: "build",

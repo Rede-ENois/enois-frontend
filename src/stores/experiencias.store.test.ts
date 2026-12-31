@@ -12,12 +12,16 @@ vi.hoisted(() => {
 });
 
 describe("store das experiências", () => {
-  beforeEach(() => useExperienciasStore.setState({ best: {} }));
+  beforeEach(() => useExperienciasStore.setState({ best: {}, soundEnabled: true }));
 
   it("guarda o recorde só quando o novo é maior", () => {
-    useExperienciasStore.getState().recordScore("senha", 200);
-    useExperienciasStore.getState().recordScore("senha", 100);
-    useExperienciasStore.getState().recordScore("mosca", 60);
-    expect(useExperienciasStore.getState().best).toEqual({ senha: 200, mosca: 60 });
+    useExperienciasStore.getState().recordScore("na_mosca", 900);
+    useExperienciasStore.getState().recordScore("na_mosca", 400);
+    expect(useExperienciasStore.getState().best.na_mosca).toBe(900);
+  });
+
+  it("guarda a preferência de som", () => {
+    useExperienciasStore.getState().setSoundEnabled(false);
+    expect(useExperienciasStore.getState().soundEnabled).toBe(false);
   });
 });
