@@ -109,8 +109,10 @@ function ShareResultButton({ text }: { text: string }) {
         await navigator.share({ title: "Brincadeiras do Énóis", text });
         return;
       }
-      await navigator.clipboard?.writeText(text);
-      setCopied(true);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        setCopied(true);
+      }
     } catch {
       // Compartilhamento cancelado ou indisponível: o botão continua disponível.
     }
@@ -733,10 +735,10 @@ function TaLigado({ onExit }: { onExit: () => void }) {
 
 const ODD_GROUPS: { items: string[]; odd: number }[] = [
   { items: ["🍎", "🍌", "🍇", "🚗"], odd: 3 },
-  { items: ["🐶", "🐱", "🐸", "🍕"], odd: 3 },
-  { items: ["⚽", "🏀", "🎾", "🥕"], odd: 3 },
-  { items: ["🌧️", "☀️", "🌈", "🧦"], odd: 3 },
-  { items: ["🚲", "🚌", "🚀", "🥦"], odd: 3 },
+  { items: ["🍕", "🐶", "🐱", "🐸"], odd: 0 },
+  { items: ["⚽", "🥕", "🏀", "🎾"], odd: 1 },
+  { items: ["🌧️", "☀️", "🧦", "🌈"], odd: 2 },
+  { items: ["🚲", "🥦", "🚌", "🚀"], odd: 1 },
 ];
 
 function QueLoucura({ onExit }: { onExit: () => void }) {
@@ -1420,8 +1422,8 @@ export function ExperienciasMinigames() {
         </h1>
 
         <p className="mt-1 text-sm text-text-subtle">
-          Quatro desafios curtos, sem instalação e sem complicação. Escolha um e tente bater seu
-          recorde da sessão.
+          Quinze desafios curtos, sem instalação e sem complicação. Escolha um e tente bater seu
+          recorde neste aparelho.
         </p>
       </header>
 
