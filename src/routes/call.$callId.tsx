@@ -3,12 +3,14 @@ import { useEffect } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { texts } from "@/texts";
+import { PhoneOff, TriangleAlert } from "lucide-react";
 
 import { useCallSession } from "@/lib/calls/call-session";
 import { requireAuth } from "@/lib/require-auth";
 
 import { AppContainer } from "@/components/app-container";
 import { useCalls } from "@/components/calls/calls-provider";
+import { RouteFallbackView } from "@/components/design-system/route-fallback-view";
 
 /**
  * Link de chamada (`/call/{id}` — o endereço das notificações de chamada).
@@ -46,6 +48,28 @@ function CallLanding() {
       void navigate({ to: "/mensagens" });
     }
   }, [session.phase, session.call, callId, navigate]);
+
+  if (session.phase === "error") {
+    const notConfigured = session.notConfigured;
+    const description = notConfigured
+      ? texts.calls.notConfigured
+      : session.error && session.error !== texts.calls.loadError
+        ? session.error
+        : undefined;
+    return (
+      <AppContainer>
+        <RouteFallbackView
+          icon={notConfigured ? PhoneOff : TriangleAlert}
+          title={notConfigured ? texts.calls.notConfiguredTitle : texts.calls.loadError}
+          description={description}
+          backHref="/mensagens"
+          backLabel={texts.calls.backToMessages}
+          retryLabel={notConfigured ? undefined : texts.root.error.retry}
+          onRetry={notConfigured ? undefined : () => void calls.open(callId)}
+        />
+      </AppContainer>
+    );
+  }
 
   return (
     <AppContainer>

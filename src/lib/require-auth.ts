@@ -21,8 +21,12 @@ const PROTECTED_ROUTES = [
   // "/jogos-diarios" saiu de proposito: a rota virou um redirecionamento para a categoria
   // diaria dentro de /games, e o proprio painel e que pede a conta.
   "/feed",
+  // O editor de post só existe para quem tem blog: `/blog/$username` continua pública.
+  "/blog/post",
   // Link de chamada: a sala só abre para quem entra identificado.
   "/call",
+  // A vitrine e a inscrição no Banco de Talentos pedem conta dos dois lados.
+  "/bancos-de-talentos",
   "/boas-vindas",
   "/rede",
   "/salvos",
