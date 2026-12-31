@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { useExperienciasStore } from "@/stores/experiencias.store";
 import type { ExperienciasGameId } from "@/types/components/experiencias-game-id";
 import { Button, Input } from "@rede-enois/design-system/ui";
-import { Bomb, Flame, Target, Timer, Wand2 } from "lucide-react";
+import { Bomb, Brain, Flame, HelpCircle, Target, Timer, Wand2 } from "lucide-react";
 
 const GAMES: { id: ExperienciasGameId; title: string; tagline: string; icon: typeof Flame }[] = [
   {
@@ -29,23 +30,75 @@ const GAMES: { id: ExperienciasGameId; title: string; tagline: string; icon: typ
     tagline: "Clique no alvo enquanto ele ainda está grande o bastante.",
     icon: Target,
   },
+  {
+    id: "jose",
+    title: "E Agora, José?",
+    tagline: "Escolha entre dilemas do cotidiano e veja o desfecho de cada decisão.",
+    icon: HelpCircle,
+  },
+  {
+    id: "ligado",
+    title: "Tá Ligado?",
+    tagline: "Memorize a sequência de símbolos e repita sem vacilar.",
+    icon: Brain,
+  },
 ];
 
+function ShareResultButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const share = async () => {
+    try {
+      if (typeof navigator !== "undefined" && navigator.share) {
+        await navigator.share({ title: "Brincadeiras do Énóis", text });
+        return;
+      }
+      await navigator.clipboard?.writeText(text);
+      setCopied(true);
+    } catch {
+      // Compartilhamento cancelado ou indisponível: o botão continua disponível.
+    }
+  };
+  return (
+    <Button
+      variant="secondary"
+      size="sm"
+      className="w-auto rounded-full"
+      onClick={() => void share()}
+    >
+      {copied ? "Resultado copiado!" : "Compartilhar resultado"}
+    </Button>
+  );
+}
+
 function GameShell({
+  gameId,
   title,
   score,
   round,
   total,
+  done,
+  shareText,
+  hideScore,
   onExit,
   children,
 }: {
+  gameId: ExperienciasGameId;
   title: string;
   score: number;
   round: number;
   total: number;
+  done: boolean;
+  shareText: string;
+  hideScore?: boolean;
   onExit: () => void;
   children: React.ReactNode;
 }) {
+  const best = useExperienciasStore((state) => state.best[gameId] ?? 0);
+  const recordScore = useExperienciasStore((state) => state.recordScore);
+  useEffect(() => {
+    if (done) recordScore(gameId, score);
+  }, [done, gameId, recordScore, score]);
+
   return (
     <section className="surface-card space-y-4 p-5 sm:p-6" aria-label={title}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -53,13 +106,19 @@ function GameShell({
           <h2 className="text-xl font-semibold text-text-strong">{title}</h2>
 
           <p className="text-xs text-text-subtle">
-            Rodada {round} de {total} · Pontos: {score}
+            Rodada {round} de {total}
+            {hideScore ? "" : ` · Pontos: ${score}`}
+            {best > 0 ? ` · Recorde: ${best}` : ""}
           </p>
         </div>
 
-        <Button variant="outline" size="sm" className="rounded-full" onClick={onExit}>
-          Voltar
-        </Button>
+        <div className="flex items-center gap-2">
+          {done ? <ShareResultButton text={shareText} /> : null}
+
+          <Button variant="outline" size="sm" className="rounded-full" onClick={onExit}>
+            Voltar
+          </Button>
+        </div>
       </div>
       {children}
     </section>
@@ -103,6 +162,9 @@ function SenhaDoInferno({ onExit }: { onExit: () => void }) {
 
   return (
     <GameShell
+      gameId="senha"
+      done={done}
+      shareText={`Senha do Inferno: ${score} pontos no Énóis`}
       title="Senha do Inferno"
       score={score}
       round={Math.min(round, rules.length)}
@@ -195,6 +257,9 @@ function Mistureba({ onExit }: { onExit: () => void }) {
 
   return (
     <GameShell
+      gameId="mistureba"
+      done={done}
+      shareText={`Mistureba: ${score} pontos no Énóis`}
       title="Mistureba"
       score={score}
       round={Math.min(round + 1, words.length)}
@@ -284,7 +349,16 @@ function TorrarTudo({ onExit }: { onExit: () => void }) {
   };
 
   return (
-    <GameShell title="Torrar Tudo" score={score} round={round} total={5} onExit={onExit}>
+    <GameShell
+      gameId="torrar"
+      done={done}
+      shareText={`Torrar Tudo: ${score} pontos no Énóis`}
+      title="Torrar Tudo"
+      score={score}
+      round={round}
+      total={5}
+      onExit={onExit}
+    >
       {done ? (
         <p className="text-lg font-semibold text-text-strong">
           Cinco torradas depois: {score} pontos.
@@ -351,7 +425,16 @@ function NaMosca({ onExit }: { onExit: () => void }) {
   };
 
   return (
-    <GameShell title="Na Mosca" score={score} round={round} total={5} onExit={onExit}>
+    <GameShell
+      gameId="mosca"
+      done={done}
+      shareText={`Na Mosca: ${score} pontos no Énóis`}
+      title="Na Mosca"
+      score={score}
+      round={round}
+      total={5}
+      onExit={onExit}
+    >
       {done ? (
         <p className="text-lg font-semibold text-text-strong">Pontuação final: {score}.</p>
       ) : (
@@ -383,6 +466,194 @@ function NaMosca({ onExit }: { onExit: () => void }) {
   );
 }
 
+const DILEMMAS = [
+  {
+    pergunta: "O ônibus passa às 7h e são 7h02. O que você faz?",
+    opcoes: ["Corro atrás gritando", "Finjo que nem era esse", "Aceito que hoje não era meu dia"],
+  },
+  {
+    pergunta: "Achou R$ 20 na rua. E agora, José?",
+    opcoes: [
+      "Devolvo se tiver dono por perto",
+      "Guardo e agradeço ao universo",
+      "Divido com quem está do lado",
+    ],
+  },
+  {
+    pergunta: "O grupo da família mandou 47 bom-dias. Você:",
+    opcoes: ["Responde com figurinha", "Só olha de longe", "Silencia por uma semana"],
+  },
+  {
+    pergunta: "O pastel caiu no chão. Cinco segundos de regra...",
+    opcoes: ["Soprei, tá limpo", "Perdi o pastel, ganhei história", "Depende do sabor"],
+  },
+];
+
+function EagoraJose({ onExit }: { onExit: () => void }) {
+  const [index, setIndex] = useState(0);
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [done, setDone] = useState(false);
+  const dilemma = DILEMMAS[index]!;
+  const choose = (option: number) => {
+    setChosen(option);
+    window.setTimeout(() => {
+      setChosen(null);
+      if (index >= DILEMMAS.length - 1) setDone(true);
+      else setIndex((value) => value + 1);
+    }, 450);
+  };
+  return (
+    <GameShell
+      gameId="jose"
+      title="E Agora, José?"
+      score={0}
+      round={Math.min(index + 1, DILEMMAS.length)}
+      total={DILEMMAS.length}
+      done={done}
+      shareText="Joguei E Agora, José? no Énóis!"
+      hideScore
+      onExit={onExit}
+    >
+      {done ? (
+        <div className="space-y-2">
+          <p className="text-lg font-semibold text-text-strong">
+            Você decidiu tudo. O resto é consequência.
+          </p>
+
+          <Button className="rounded-full" onClick={onExit}>
+            Voltar ao início
+          </Button>
+        </div>
+      ) : (
+        <>
+          <p className="text-base font-semibold text-text-strong">{dilemma.pergunta}</p>
+
+          <div className="grid gap-2">
+            {dilemma.opcoes.map((option, optionIndex) => (
+              <Button
+                key={option}
+                variant={chosen === optionIndex ? "default" : "outline"}
+                className="h-auto justify-start whitespace-normal rounded-xl py-3 text-left"
+                disabled={chosen !== null}
+                onClick={() => choose(optionIndex)}
+              >
+                {option}
+              </Button>
+            ))}
+          </div>
+        </>
+      )}
+    </GameShell>
+  );
+}
+
+const SEQUENCES = [
+  [0, 1, 2],
+  [1, 0, 2, 1],
+  [2, 1, 0, 2, 0],
+];
+const SYMBOLS = ["🍕", "🍔", "🍟"];
+
+function TaLigado({ onExit }: { onExit: () => void }) {
+  const [round, setRound] = useState(0);
+  const [phase, setPhase] = useState<"ready" | "show" | "input">("ready");
+  const [input, setInput] = useState<number[]>([]);
+  const [score, setScore] = useState(0);
+  const [message, setMessage] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const sequence = SEQUENCES[round] ?? [];
+
+  useEffect(() => {
+    if (phase !== "show") return;
+    const timer = window.setTimeout(() => setPhase("input"), 1400);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
+
+  const startRound = () => {
+    setMessage(null);
+    setInput([]);
+    setPhase("show");
+  };
+
+  const clickSymbol = (value: number) => {
+    if (phase !== "input") return;
+    const next = [...input, value];
+    setInput(next);
+    if (next.some((item, index) => item !== sequence[index])) {
+      setMessage("Ops, a sequência era outra. Tente de novo!");
+      setPhase("ready");
+      setInput([]);
+      return;
+    }
+    if (next.length === sequence.length) {
+      const gained = 50 + round * 25;
+      setScore((current) => current + gained);
+      setMessage(`Boa! +${gained} pontos`);
+      if (round >= SEQUENCES.length - 1) setDone(true);
+      else {
+        setRound((value) => value + 1);
+        setPhase("ready");
+      }
+    }
+  };
+
+  return (
+    <GameShell
+      gameId="ligado"
+      title="Tá Ligado?"
+      score={score}
+      round={Math.min(round + 1, SEQUENCES.length)}
+      total={SEQUENCES.length}
+      done={done}
+      shareText={`Tá Ligado?: ${score} pontos no Énóis`}
+      onExit={onExit}
+    >
+      {done ? (
+        <p className="text-lg font-semibold text-text-strong">
+          Memória afiada! Pontuação final: {score}.
+        </p>
+      ) : (
+        <>
+          {phase === "show" ? (
+            <p className="text-center text-3xl tracking-[0.5em]" role="status">
+              {sequence.map((value, index) => (
+                <span key={index}>{SYMBOLS[value]}</span>
+              ))}
+            </p>
+          ) : phase === "input" ? (
+            <p className="text-center text-sm text-text-subtle">
+              Repita a sequência ({input.length}/{sequence.length})
+            </p>
+          ) : (
+            <Button className="rounded-full" onClick={startRound}>
+              Mostrar sequência
+            </Button>
+          )}
+          <div className="flex flex-wrap justify-center gap-3">
+            {SYMBOLS.map((symbol, index) => (
+              <Button
+                key={symbol}
+                variant="outline"
+                className="h-14 w-14 rounded-2xl p-0 text-2xl"
+                disabled={phase !== "input"}
+                onClick={() => clickSymbol(index)}
+                aria-label={`Símbolo ${symbol}`}
+              >
+                {symbol}
+              </Button>
+            ))}
+          </div>
+          {message ? (
+            <p role="status" className="text-sm text-text-subtle">
+              {message}
+            </p>
+          ) : null}
+        </>
+      )}
+    </GameShell>
+  );
+}
+
 export function ExperienciasMinigames() {
   const [active, setActive] = useState<ExperienciasGameId | null>(null);
   const exit = useCallback(() => setActive(null), []);
@@ -391,6 +662,8 @@ export function ExperienciasMinigames() {
   if (active === "mistureba") return <Mistureba onExit={exit} />;
   if (active === "torrar") return <TorrarTudo onExit={exit} />;
   if (active === "mosca") return <NaMosca onExit={exit} />;
+  if (active === "jose") return <EagoraJose onExit={exit} />;
+  if (active === "ligado") return <TaLigado onExit={exit} />;
 
   return (
     <section className="mx-auto w-full max-w-4xl space-y-4" aria-labelledby="experiencias-title">

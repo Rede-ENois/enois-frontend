@@ -1,1 +1,1 @@
-export type ExperienciasGameId = "senha" | "mistureba" | "torrar" | "mosca";
+export type ExperienciasGameId = "senha" | "mistureba" | "torrar" | "mosca" | "jose" | "ligado";
