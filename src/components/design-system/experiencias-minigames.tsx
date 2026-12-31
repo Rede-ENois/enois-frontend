@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useExperienciasStore } from "@/stores/experiencias.store";
+import type { ExperienceRankingEntry } from "@/types/application/experiencias/experience-ranking-entry";
 import type { ExperienciasGameId } from "@/types/components/experiencias-game-id";
 import { Button, Input } from "@rede-enois/design-system/ui";
 import { Bomb, Brain, Flame, HelpCircle, Sparkles, Target, Timer, Wand2, Zap } from "lucide-react";
+
+import { experienciasApi } from "@/lib/api/experiencias";
 
 const GAMES: { id: ExperienciasGameId; title: string; tagline: string; icon: typeof Flame }[] = [
   {
@@ -149,8 +152,15 @@ function GameShell({
 }) {
   const best = useExperienciasStore((state) => state.best[gameId] ?? 0);
   const recordScore = useExperienciasStore((state) => state.recordScore);
+  const [ranking, setRanking] = useState<ExperienceRankingEntry[]>([]);
   useEffect(() => {
-    if (done) recordScore(gameId, score);
+    if (!done) return;
+    recordScore(gameId, score);
+    void experienciasApi.submitScore(gameId, score).catch(() => undefined);
+    void experienciasApi
+      .leaderboard(gameId)
+      .then((result) => setRanking(result.items.slice(0, 3)))
+      .catch(() => undefined);
   }, [done, gameId, recordScore, score]);
 
   return (
@@ -175,6 +185,19 @@ function GameShell({
         </div>
       </div>
       {children}
+      {done && ranking.length > 0 ? (
+        <div className="rounded-xl border border-border-soft bg-surface-2 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-text-subtle">Top 3</p>
+
+          <ol className="mt-1 space-y-1 text-xs text-text-strong">
+            {ranking.map((entry, index) => (
+              <li key={entry.username}>
+                {index + 1}. {entry.name} — {entry.score} pts
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
     </section>
   );
 }
