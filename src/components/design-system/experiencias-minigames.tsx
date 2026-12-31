@@ -66,6 +66,36 @@ const GAMES: { id: ExperienciasGameId; title: string; tagline: string; icon: typ
     tagline: "Monte uma frase absurda escolhendo os blocos.",
     icon: Wand2,
   },
+  {
+    id: "deuruim",
+    title: "Deu Ruim",
+    tagline: "Monte a receita na ordem certa antes que a cozinha pegue fogo.",
+    icon: Flame,
+  },
+  {
+    id: "sevira",
+    title: "Se Vira!",
+    tagline: "Escolha o caminho certo em cada perrengue.",
+    icon: Zap,
+  },
+  {
+    id: "semcao",
+    title: "Sem Caô",
+    tagline: "Separe o fato do papo furado.",
+    icon: Brain,
+  },
+  {
+    id: "quente",
+    title: "Tá Quente / Tá Frio",
+    tagline: "Ache o número secreto com dicas de proximidade.",
+    icon: Target,
+  },
+  {
+    id: "vale",
+    title: "Vale a Pena?",
+    tagline: "Compare as ofertas e escolha a que compensa mais.",
+    icon: Sparkles,
+  },
 ];
 
 function ShareResultButton({ text }: { text: string }) {
@@ -926,6 +956,415 @@ function BocaLivre({ onExit }: { onExit: () => void }) {
   );
 }
 
+const RECIPE = ["Ligar o fogo", "Colocar a panela", "Jogar os ingredientes", "Mexer sem parar"];
+
+function DeuRuim({ onExit }: { onExit: () => void }) {
+  const order = useMemo(() => [2, 0, 3, 1], []);
+  const [progress, setProgress] = useState(0);
+  const [score, setScore] = useState(0);
+  const [message, setMessage] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const click = (step: number) => {
+    if (step === progress) {
+      setMessage(null);
+      if (progress === RECIPE.length - 1) {
+        setScore((value) => value + 100);
+        setDone(true);
+      } else {
+        setProgress((value) => value + 1);
+      }
+    } else {
+      setMessage("Deu ruim! Essa não é a próxima etapa.");
+      setScore((value) => Math.max(0, value - 20));
+    }
+  };
+  return (
+    <GameShell
+      gameId="deuruim"
+      title="Deu Ruim"
+      score={score}
+      round={Math.min(progress + 1, RECIPE.length)}
+      total={RECIPE.length}
+      done={done}
+      shareText={`Deu Ruim: ${score} pontos no Énóis`}
+      onExit={onExit}
+    >
+      {done ? (
+        <p className="text-lg font-semibold text-text-strong">
+          Receita completa sem queimar a cozinha! {score} pontos.
+        </p>
+      ) : (
+        <>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {order.map((step) => (
+              <Button
+                key={step}
+                variant="outline"
+                className="h-auto justify-start whitespace-normal rounded-xl py-3 text-left"
+                onClick={() => click(step)}
+              >
+                {RECIPE[step]}
+              </Button>
+            ))}
+          </div>
+          {message ? (
+            <p role="alert" className="text-sm text-destructive">
+              {message}
+            </p>
+          ) : null}
+        </>
+      )}
+    </GameShell>
+  );
+}
+
+const PERREGUES = [
+  {
+    cena: "Choveu e você está sem guarda-chuva. Se vira!",
+    opcoes: ["Corre debaixo da marquise", "Enfrenta a chuva cantando"],
+    certa: 0,
+  },
+  {
+    cena: "Acabou a bateria do celular e você está na rua.",
+    opcoes: ["Pergunta as horas para alguém", "Fica olhando para o céu"],
+    certa: 0,
+  },
+  {
+    cena: "O Wi-Fi caiu no meio de uma reunião.",
+    opcoes: ["Avisa pelo chat do celular", "Finge que travou de propósito"],
+    certa: 0,
+  },
+  {
+    cena: "O ingresso acabou de cair no chão da plateia.",
+    opcoes: ["Acende a lanterna e pede ajuda", "Desiste do show"],
+    certa: 0,
+  },
+];
+
+function SeVira({ onExit }: { onExit: () => void }) {
+  const [round, setRound] = useState(0);
+  const [score, setScore] = useState(0);
+  const [message, setMessage] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const scene = PERREGUES[round]!;
+  const choose = (index: number) => {
+    if (index === scene.certa) {
+      setScore((value) => value + 100);
+      setMessage("Se virou bem!");
+      window.setTimeout(() => {
+        setMessage(null);
+        if (round >= PERREGUES.length - 1) setDone(true);
+        else setRound((value) => value + 1);
+      }, 350);
+    } else {
+      setMessage("Essa escolha complicou mais o perrengue.");
+    }
+  };
+  return (
+    <GameShell
+      gameId="sevira"
+      title="Se Vira!"
+      score={score}
+      round={Math.min(round + 1, PERREGUES.length)}
+      total={PERREGUES.length}
+      done={done}
+      shareText={`Se Vira!: ${score} pontos no Énóis`}
+      onExit={onExit}
+    >
+      {done ? (
+        <p className="text-lg font-semibold text-text-strong">
+          Você se virou em todos! {score} pontos.
+        </p>
+      ) : (
+        <>
+          <p className="text-base font-semibold text-text-strong">{scene.cena}</p>
+
+          <div className="grid gap-2">
+            {scene.opcoes.map((option, index) => (
+              <Button
+                key={option}
+                variant="outline"
+                className="h-auto justify-start whitespace-normal rounded-xl py-3 text-left"
+                onClick={() => choose(index)}
+              >
+                {option}
+              </Button>
+            ))}
+          </div>
+          {message ? (
+            <p role="status" className="text-sm font-medium text-text-strong">
+              {message}
+            </p>
+          ) : null}
+        </>
+      )}
+    </GameShell>
+  );
+}
+
+const FACTS = [
+  {
+    texto: "O coração bombeia sangue pelo corpo.",
+    verdade: true,
+    porque: "Fato básico de biologia.",
+  },
+  {
+    texto: "Usamos só 10% do cérebro.",
+    verdade: false,
+    porque: "Mito famoso: usamos o cérebro inteiro.",
+  },
+  {
+    texto: "A água ferve a 100 °C ao nível do mar.",
+    verdade: true,
+    porque: "Depende da pressão atmosférica.",
+  },
+  {
+    texto: "Cabelo e unha continuam crescendo depois de morrer.",
+    verdade: false,
+    porque: "É impressão pela retração da pele.",
+  },
+  {
+    texto: "O Brasil fica no hemisfério ocidental.",
+    verdade: true,
+    porque: "Está a oeste de Greenwich.",
+  },
+];
+
+function SemCao({ onExit }: { onExit: () => void }) {
+  const [round, setRound] = useState(0);
+  const [score, setScore] = useState(0);
+  const [message, setMessage] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const fact = FACTS[round]!;
+  const answer = (value: boolean) => {
+    if (value === fact.verdade) {
+      setScore((current) => current + 100);
+      setMessage(`Boa! ${fact.porque}`);
+      window.setTimeout(() => {
+        setMessage(null);
+        if (round >= FACTS.length - 1) setDone(true);
+        else setRound((current) => current + 1);
+      }, 650);
+    } else {
+      setMessage(`Caô! ${fact.porque}`);
+    }
+  };
+  return (
+    <GameShell
+      gameId="semcao"
+      title="Sem Caô"
+      score={score}
+      round={Math.min(round + 1, FACTS.length)}
+      total={FACTS.length}
+      done={done}
+      shareText={`Sem Caô: ${score} pontos no Énóis`}
+      onExit={onExit}
+    >
+      {done ? (
+        <p className="text-lg font-semibold text-text-strong">Zero caô! {score} pontos.</p>
+      ) : (
+        <>
+          <p className="text-base font-semibold text-text-strong">“{fact.texto}”</p>
+
+          <div className="flex flex-wrap gap-2">
+            <Button className="rounded-full" onClick={() => answer(true)}>
+              É fato
+            </Button>
+
+            <Button variant="outline" className="rounded-full" onClick={() => answer(false)}>
+              É caô
+            </Button>
+          </div>
+          {message ? (
+            <p role="status" className="text-sm font-medium text-text-strong">
+              {message}
+            </p>
+          ) : null}
+        </>
+      )}
+    </GameShell>
+  );
+}
+
+const SECRETS = [37, 72, 15];
+
+function TaQuenteFrio({ onExit }: { onExit: () => void }) {
+  const [round, setRound] = useState(0);
+  const [guess, setGuess] = useState("");
+  const [tries, setTries] = useState(0);
+  const [score, setScore] = useState(0);
+  const [message, setMessage] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const secret = SECRETS[round]!;
+  const tryGuess = () => {
+    const value = Number(guess.trim());
+    if (!Number.isInteger(value) || value < 1 || value > 100) {
+      setMessage("Digite um número de 1 a 100.");
+      return;
+    }
+    const nextTries = tries + 1;
+    const distance = Math.abs(value - secret);
+    if (distance === 0) {
+      setScore((current) => current + Math.max(20, 120 - nextTries * 20));
+      setMessage("Acertou na mosca!");
+      window.setTimeout(() => {
+        setMessage(null);
+        setGuess("");
+        setTries(0);
+        if (round >= SECRETS.length - 1) setDone(true);
+        else setRound((current) => current + 1);
+      }, 450);
+      return;
+    }
+    setTries(nextTries);
+    setMessage(distance <= 8 ? "Tá quente!" : distance <= 25 ? "Tá morno." : "Tá frio.");
+    if (nextTries >= 6) {
+      setMessage(`Acabaram as tentativas: o número era ${secret}.`);
+      window.setTimeout(() => {
+        setMessage(null);
+        setGuess("");
+        setTries(0);
+        if (round >= SECRETS.length - 1) setDone(true);
+        else setRound((current) => current + 1);
+      }, 700);
+    }
+  };
+  return (
+    <GameShell
+      gameId="quente"
+      title="Tá Quente / Tá Frio"
+      score={score}
+      round={Math.min(round + 1, SECRETS.length)}
+      total={SECRETS.length}
+      done={done}
+      shareText={`Tá Quente / Tá Frio: ${score} pontos no Énóis`}
+      onExit={onExit}
+    >
+      {done ? (
+        <p className="text-lg font-semibold text-text-strong">
+          Terminou os três números! {score} pontos.
+        </p>
+      ) : (
+        <>
+          <p className="text-sm text-text-subtle">Tentativas: {tries}/6 · Número de 1 a 100</p>
+
+          <Input
+            aria-label="Seu palpite"
+            value={guess}
+            onChange={(event) => setGuess(event.target.value)}
+            placeholder="Digite um número"
+            inputMode="numeric"
+            maxLength={3}
+          />
+          {message ? (
+            <p role="status" className="text-sm font-medium text-text-strong">
+              {message}
+            </p>
+          ) : null}
+          <Button className="rounded-full" onClick={tryGuess}>
+            Chutar
+          </Button>
+        </>
+      )}
+    </GameShell>
+  );
+}
+
+const DEALS = [
+  {
+    pergunta: "100 g por R$ 4,00 ou 250 g por R$ 9,00?",
+    a: "100 g por R$ 4,00",
+    b: "250 g por R$ 9,00",
+    certa: "b",
+    porque: "R$ 36/kg contra R$ 40/kg.",
+  },
+  {
+    pergunta: "6 latas por R$ 18,00 ou 10 latas por R$ 28,00?",
+    a: "6 latas por R$ 18,00",
+    b: "10 latas por R$ 28,00",
+    certa: "b",
+    porque: "R$ 2,80 por lata contra R$ 3,00.",
+  },
+  {
+    pergunta: "1 kg por R$ 12,00 ou 3 kg por R$ 33,00?",
+    a: "1 kg por R$ 12,00",
+    b: "3 kg por R$ 33,00",
+    certa: "a",
+    porque: "R$ 12,00/kg contra R$ 11,00/kg no pacote de 3 kg.",
+  },
+  {
+    pergunta: "2 litros por R$ 7,00 ou 1 litro por R$ 3,20?",
+    a: "2 litros por R$ 7,00",
+    b: "1 litro por R$ 3,20",
+    certa: "b",
+    porque: "R$ 3,50/L contra R$ 3,20/L.",
+  },
+];
+
+function ValeAPena({ onExit }: { onExit: () => void }) {
+  const [round, setRound] = useState(0);
+  const [score, setScore] = useState(0);
+  const [message, setMessage] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const deal = DEALS[round]!;
+  const choose = (choice: "a" | "b") => {
+    if (choice === deal.certa) {
+      setScore((current) => current + 100);
+      setMessage(`Compensou! ${deal.porque}`);
+      window.setTimeout(() => {
+        setMessage(null);
+        if (round >= DEALS.length - 1) setDone(true);
+        else setRound((current) => current + 1);
+      }, 650);
+    } else {
+      setMessage(`Não compensou: ${deal.porque}`);
+    }
+  };
+  return (
+    <GameShell
+      gameId="vale"
+      title="Vale a Pena?"
+      score={score}
+      round={Math.min(round + 1, DEALS.length)}
+      total={DEALS.length}
+      done={done}
+      shareText={`Vale a Pena?: ${score} pontos no Énóis`}
+      onExit={onExit}
+    >
+      {done ? (
+        <p className="text-lg font-semibold text-text-strong">Economia feita! {score} pontos.</p>
+      ) : (
+        <>
+          <p className="text-base font-semibold text-text-strong">{deal.pergunta}</p>
+
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Button
+              variant="outline"
+              className="h-auto whitespace-normal rounded-xl py-3"
+              onClick={() => choose("a")}
+            >
+              {deal.a}
+            </Button>
+
+            <Button
+              variant="outline"
+              className="h-auto whitespace-normal rounded-xl py-3"
+              onClick={() => choose("b")}
+            >
+              {deal.b}
+            </Button>
+          </div>
+          {message ? (
+            <p role="status" className="text-sm font-medium text-text-strong">
+              {message}
+            </p>
+          ) : null}
+        </>
+      )}
+    </GameShell>
+  );
+}
+
 export function ExperienciasMinigames() {
   const [active, setActive] = useState<ExperienciasGameId | null>(null);
   const exit = useCallback(() => setActive(null), []);
@@ -940,6 +1379,11 @@ export function ExperienciasMinigames() {
   if (active === "marcha") return <MeteMarcha onExit={exit} />;
   if (active === "sorte") return <BoaSorteAi onExit={exit} />;
   if (active === "boca") return <BocaLivre onExit={exit} />;
+  if (active === "deuruim") return <DeuRuim onExit={exit} />;
+  if (active === "sevira") return <SeVira onExit={exit} />;
+  if (active === "semcao") return <SemCao onExit={exit} />;
+  if (active === "quente") return <TaQuenteFrio onExit={exit} />;
+  if (active === "vale") return <ValeAPena onExit={exit} />;
 
   return (
     <section className="mx-auto w-full max-w-4xl space-y-4" aria-labelledby="experiencias-title">

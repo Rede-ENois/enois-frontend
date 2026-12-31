@@ -8,4 +8,9 @@ export type ExperienciasGameId =
   | "loucura"
   | "marcha"
   | "sorte"
-  | "boca";
+  | "boca"
+  | "deuruim"
+  | "sevira"
+  | "semcao"
+  | "quente"
+  | "vale";
