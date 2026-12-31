@@ -21,7 +21,10 @@ Depois de abrir o Énóis com internet ao menos uma vez, o app instalado (PWA) e
   o cache local não tiver a leitura e existir um Browser Node ativo com pares conectados, o app
   pede a resposta pública (`/feed/public` ou `/users/:username`) a todos os pares em paralelo e
   aceita a primeira resposta assinada. A resposta recebida entra no mesmo cache, no escopo
-  público `shared`, para as próximas leituras offline.
+  público `shared`, para as próximas leituras offline. Posts públicos (`/feed/posts/:id`) também
+  entram na continuidade, mas só com `visibility === "PUBLIC"`, sem comunidade/canal e sem repost;
+  campos do leitor (reação, nota própria, voto da enquete, repost) são limpos na cópia
+  compartilhada.
 
 Escrita (`POST`, `PUT`, `PATCH`, `DELETE`) não é guardada nem enfileirada: sem rede, essas ações
 continuam falhando com erro de conexão.

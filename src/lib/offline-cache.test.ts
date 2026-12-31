@@ -311,14 +311,17 @@ describe("cache offline de dados", () => {
     expect(fake.stores.has("enois-v17-static")).toBe(true);
   });
 
-  it("só compartilha com pares o feed público e o perfil público", () => {
+  it("só compartilha com pares o feed público, o perfil público e posts públicos", () => {
     expect(isPeerShareablePath("/feed/public")).toBe(true);
     expect(isPeerShareablePath("/feed/public?limit=20")).toBe(true);
     expect(isPeerShareablePath("/users/ana")).toBe(true);
+    expect(isPeerShareablePath("/feed/posts/p1")).toBe(true);
+    expect(isPeerShareablePath("/feed/posts/p1/comments")).toBe(false);
+    expect(isPeerShareablePath("/feed/posts/p1/reactions")).toBe(false);
     for (const path of [
       "/feed",
       "/feed/corporate",
-      "/feed/posts/p1",
+      "/feed/posts/p1/comments",
       "/me",
       "/auth/me",
       "/notifications",
@@ -351,6 +354,48 @@ describe("cache offline de dados", () => {
       body: { id: "ana" },
     });
     expect(await readOfflineResponse("/feed")).toBeNull();
+  });
+
+  it("compartilha post público sanitizado e recusa post privado, de comunidade ou repost", async () => {
+    const postPublico = {
+      body: {
+        id: "p1",
+        visibility: "PUBLIC",
+        content: "oi",
+        communityId: null,
+        repostOf: null,
+        myNote: { id: "n1", body: "nota minha" },
+        currentUserReaction: "LIKE",
+        currentUserReposted: true,
+        poll: { options: ["a", "b"], counts: [1, 0], myVotes: [1], totalVotes: 1 },
+      },
+    };
+    await storeOfflineResponse("/feed/posts/p1", Response.json(postPublico));
+
+    const shared = JSON.parse((await readSharedOfflineBody("/feed/posts/p1")) ?? "null");
+    expect(shared.body).toMatchObject({
+      id: "p1",
+      visibility: "PUBLIC",
+      myNote: null,
+      currentUserReaction: null,
+      currentUserReposted: false,
+    });
+    expect(shared.body.poll.myVotes).toEqual([]);
+    const local = await readOfflineResponse("/feed/posts/p1");
+    expect(local).not.toBeNull();
+    expect((await local!.json()).body.myNote).toEqual({ id: "n1", body: "nota minha" });
+
+    for (const privado of [
+      { id: "p2", visibility: "CONNECTIONS" },
+      { id: "p3", visibility: "PUBLIC", communityId: "c1" },
+      { id: "p4", visibility: "PUBLIC", repostOf: "p1" },
+    ]) {
+      const path = `/feed/posts/${privado.id}`;
+      await storeOfflineResponse(path, Response.json({ body: privado }));
+      expect(await readSharedOfflineBody(path)).toBeNull();
+      expect(await storeSharedOfflineBody(path, JSON.stringify({ body: privado }))).toBe(false);
+      expect(await readOfflineResponse(path)).not.toBeNull();
+    }
   });
 
   it("recebe e valida corpo público de um par no escopo compartilhado com expiração curta", async () => {
