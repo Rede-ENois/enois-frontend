@@ -1,28 +1,28 @@
-# Experiências interativas — planejamento e ondas
+# Experiências interativas — auditoria e reconstrução
 
-## Propostas avaliadas (15)
+## Onda 1 — Auditoria dos 15 jogos anteriores
 
-1. **Senha do Inferno** — criar senha que sobrevive a regras acumulativas. Minigame de raciocínio; pontuação por rodada. **Implementada (Onda 2).**
-2. **Mistureba** — desembaralhar palavras e formar a palavra certa. Minigame de agilidade linguística. **Implementada (Onda 2).**
-3. **Torrar Tudo** — parar a barra na faixa dourada. Timing; 5 rodadas. **Implementada (Onda 2).**
-4. **Na Mosca** — clicar no alvo antes que encolha. Reflexo/timing. **Implementada (Onda 2).**
-5. **E Agora, José?** — dilemas cotidianos com escolhas e comentário. Experiência interativa sem ranking. **Implementada (Onda 3).**
-6. **Tá Ligado?** — memorizar sequências curtas de símbolos e repetir. Memória; progressão por rodada. **Implementada (Onda 3).**
-7. **Deu Ruim** — montar a receita clicando na ordem certa. **Implementada (Onda 3).**
-8. **Mete Marcha** — digitar palavras na velocidade do teclado. **Implementada (Onda 3).**
-9. **Que Loucura!** — achar o símbolo intruso. **Implementada (Onda 3).**
-10. **Boa Sorte Aí** — cara ou coroa em 3 rodadas. **Implementada (Onda 3).**
-11. **Se Vira!** — escolhas em perrengues do cotidiano. **Implementada (Onda 3).**
-12. **Sem Caô** — separar fato de caô. **Implementada (Onda 3).**
-13. **Tá Quente / Tá Frio** — achar o número por dicas de distância. **Implementada (Onda 3).**
-14. **Boca Livre** — montar frases engraçadas com blocos de palavras. **Implementada (Onda 3).**
-15. **Vale a Pena?** — comparar ofertas e achar a melhor compra. **Implementada (Onda 3).**
+| Jogo                | Veredito   | Motivo                                                                                                   |
+| ------------------- | ---------- | -------------------------------------------------------------------------------------------------------- |
+| Senha do Inferno    | REFAZER    | virou desafio progressivo de 7 regras com 3 tentativas e falha explícita por regra                       |
+| Mistureba           | REFAZER    | deixou de ser caça-palavras e virou crafting: 11 receitas, combustível limitado e descoberta progressiva |
+| Torrar Tudo         | REFAZER    | virou simulação de orçamento R$ 100 com 6 compras, felicidade, meta de gasto e ofertas variadas          |
+| Na Mosca            | REFAZER    | alvos encolhem com velocidade crescente, 10 rodadas e 3 vidas                                            |
+| Tá Ligado?          | REFAZER    | memória por níveis (sequência cresce), 3 vidas e pontuação por nível                                     |
+| Mete Marcha         | REFAZER    | corrida de 12 palavras em 30s; erro tira 2s e zera combo                                                 |
+| Deu Ruim            | REFAZER    | cozinha sob pressão: ordem da receita, 45s, 3 erros encerram                                             |
+| Tá Quente / Tá Frio | REFAZER    | 3 rodadas com faixas crescentes (100/200/500) e 6 palpites por rodada                                    |
+| E Agora, José?      | SUBSTITUIR | era só dilema sem consequência; removido da coleção                                                      |
+| Que Loucura!        | SUBSTITUIR | quiz de intruso simples demais; removido                                                                 |
+| Boa Sorte Aí        | SUBSTITUIR | cara ou coroa sem habilidade; removido                                                                   |
+| Boca Livre          | SUBSTITUIR | gerador de frases sem objetivo; removido                                                                 |
+| Se Vira!            | SUBSTITUIR | múltipla escolha com resposta óbvia; removido                                                            |
+| Sem Caô             | SUBSTITUIR | pergunta e resposta simples; removido                                                                    |
+| Vale a Pena?        | SUBSTITUIR | comparação de preços isolada; removido                                                                   |
 
-## Ondas
+## Ondas seguintes
 
-- **Onda 0/1**: auditoria e fundação — rota `/experiencias`, componente único, shell compartilhado, recordes locais e testes.
-- **Onda 2**: Senha do Inferno, Mistureba, Torrar Tudo, Na Mosca.
-- **Onda 3 (concluída)**: todas as 15 propostas avaliadas implementadas (as 4 iniciais + 11 adicionais).
-- **Onda 4**: compartilhamento de resultado (Web Share/clipboard) e recorde local por jogo. Ranking persistido/desafios ficam para integração backend futura.
-- **Onda 5**: sem recompensas em Faíscas nesta entrega; jogos rodam sem emissão econômica e sem mutar a economia global.
-- **Onda 6/7**: testes de lógica/UI, teclado (controles são botões/inputs nativos), mobile-first via CSS do design system.
+- **Onda 2–3:** mecânicas reconstruídas nos 8 jogos mantidos, com objetivo explícito, risco, progressão e reinício.
+- **Onda 4:** recorde local por jogo, ranking no backend (`/experiences/scores` e `/experiences/leaderboard`) e compartilhamento de resultado. A emissão de Faíscas para estas experiências não foi ligada (sem regra econômica aprovada); não há valores financeiros calculados no frontend.
+- **Onda 5–6:** regras puras isoladas em `src/lib/experiencias/regras.ts` com testes unitários; testes de UI para abertura e consequência de erro.
+- **Onda 7:** pendente de nova rodada de QA em navegador real e revisão de balanceamento com jogadores.

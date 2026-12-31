@@ -1,16 +1,2 @@
 export type ExperienciasGameId =
-  | "senha"
-  | "mistureba"
-  | "torrar"
-  | "mosca"
-  | "jose"
-  | "ligado"
-  | "loucura"
-  | "marcha"
-  | "sorte"
-  | "boca"
-  | "deuruim"
-  | "sevira"
-  | "semcao"
-  | "quente"
-  | "vale";
+  "mistureba" | "senha" | "mosca" | "torrar" | "marcha" | "ligado" | "deuruim" | "quente";
