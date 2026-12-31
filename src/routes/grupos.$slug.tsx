@@ -47,6 +47,7 @@ import {
   Share2,
   Smile,
   Trash2,
+  TriangleAlert,
   Users,
 } from "lucide-react";
 
@@ -56,6 +57,7 @@ import { resolveCdnUrl } from "@/lib/api/media";
 import { useCurrentUser } from "@/lib/current-user";
 import { dataHora, hora } from "@/lib/date/format";
 import { mediaPreviewUrl } from "@/lib/media-preview-url";
+import { isNotFoundError, throwNotFoundOn404 } from "@/lib/route-not-found";
 import { uploadComposerMedia } from "@/lib/upload-composer-media";
 import { useIsAuthenticated } from "@/lib/use-auth";
 import { useComposerImagePipeline } from "@/lib/use-composer-image-pipeline";
@@ -67,6 +69,7 @@ import { BannerHtmlFrame } from "@/components/banner-html-frame";
 import { TamoJuntoBar } from "@/components/calls/tamo-junto-bar";
 import { ComposerImageEditorHost } from "@/components/design-system/composer-image-editor-host";
 import { GroupBackLink } from "@/components/design-system/group-back-link";
+import { RouteFallbackView } from "@/components/design-system/route-fallback-view";
 import { HtmlEditor } from "@/components/html-editor";
 import { MentionTextarea } from "@/components/mention-textarea";
 import { formatTime } from "@/components/post/format-time";
@@ -76,7 +79,36 @@ import { RichText } from "@/components/post/rich-text";
 import { ProfilePeek } from "@/components/profile/profile-peek";
 
 export const Route = createFileRoute("/grupos/$slug")({
+  loader: async ({ params }) => {
+    try {
+      return await groupsApi.get(params.slug);
+    } catch (error) {
+      throwNotFoundOn404(error);
+    }
+  },
   head: () => ({ meta: [{ title: texts.groups.seoTitle }] }),
+  notFoundComponent: () => (
+    <AppContainer>
+      <RouteFallbackView
+        icon={Users}
+        title={texts.groups.notFound}
+        backHref="/grupos"
+        backLabel={texts.groupPage.back}
+      />
+    </AppContainer>
+  ),
+  errorComponent: () => (
+    <AppContainer>
+      <RouteFallbackView
+        icon={TriangleAlert}
+        title={texts.root.error.title}
+        description={texts.root.error.description}
+        retryLabel={texts.root.error.retry}
+        backHref="/grupos"
+        backLabel={texts.groupPage.back}
+      />
+    </AppContainer>
+  ),
   component: GrupoPage,
 });
 
@@ -93,13 +125,17 @@ function GrupoPage() {
   const authenticated = useIsAuthenticated();
   const [editOpen, setEditOpen] = useState(false);
 
+  const loaded = Route.useLoaderData();
   const {
     data: group,
     isLoading,
     isError,
+    error,
+    refetch,
   } = useQuery({
     queryKey: ["group", slug],
     queryFn: () => groupsApi.get(slug),
+    ...(loaded ? { initialData: loaded } : {}),
   });
 
   // Admin DA PLATAFORMA (users.is_admin), independente do papel local — inclusive para quem não
@@ -143,9 +179,18 @@ function GrupoPage() {
   }
 
   if (isError || !group) {
+    const missing = !isError || isNotFoundError(error);
     return (
       <AppContainer>
-        <p className="py-10 text-center text-sm text-text-subtle">{texts.groups.notFound}</p>
+        <RouteFallbackView
+          icon={missing ? Users : TriangleAlert}
+          title={missing ? texts.groups.notFound : texts.root.error.title}
+          description={missing ? undefined : texts.root.error.description}
+          retryLabel={missing ? undefined : texts.root.error.retry}
+          onRetry={missing ? undefined : () => void refetch()}
+          backHref="/grupos"
+          backLabel={texts.groupPage.back}
+        />
       </AppContainer>
     );
   }

@@ -38,13 +38,34 @@ import { SandboxedHtmlFrame } from "@/components/post/sandboxed-html-frame";
  * pessoa. O roteador reaproveita o componente quando só os parâmetros mudam, e a chave garante que
  * nada do jogo anterior (pedido aberto, identidade, sessão do quadro) sobreviva à troca de jogo.
  */
-export function GameDetail({ username, gameSlug }: { username: string; gameSlug: string }) {
+export function GameDetail({
+  username,
+  gameSlug,
+  initialGame,
+}: {
+  username: string;
+  gameSlug: string;
+  initialGame?: GameView | null;
+}) {
   return (
-    <GameDetailContent key={`${username}/${gameSlug}`} username={username} gameSlug={gameSlug} />
+    <GameDetailContent
+      key={`${username}/${gameSlug}`}
+      username={username}
+      gameSlug={gameSlug}
+      initialGame={initialGame}
+    />
   );
 }
 
-function GameDetailContent({ username, gameSlug }: { username: string; gameSlug: string }) {
+function GameDetailContent({
+  username,
+  gameSlug,
+  initialGame,
+}: {
+  username: string;
+  gameSlug: string;
+  initialGame?: GameView | null;
+}) {
   const { requireAuth } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -75,6 +96,7 @@ function GameDetailContent({ username, gameSlug }: { username: string; gameSlug:
     queryKey: slugKey,
     queryFn: () => gamesApi.bySlug(username, gameSlug),
     staleTime: 0,
+    ...(initialGame ? { initialData: initialGame } : {}),
   });
   const gameId = game.data?.id;
 

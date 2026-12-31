@@ -2840,6 +2840,7 @@ export const texts = {
     openProject: "Abrir projeto",
     openRepo: "Ver repositório",
     notFound: "Projeto não encontrado.",
+    creatorNotFound: "Criador não encontrado.",
     back: "Voltar",
     submittedBy: (name: string) => `por ${name}`,
     status: {
@@ -2943,6 +2944,7 @@ export const texts = {
     },
     /** Página do jogo e player. */
     game: {
+      notFound: "Jogo não encontrado.",
       play: "Jogar",
       playAgain: "Jogar de novo",
       fullscreen: "Tela cheia",
@@ -6009,6 +6011,7 @@ export const texts = {
     pending: "Pedido pendente",
     joinError: "Não foi possível entrar na campanha.",
     notFound: "Campanha não encontrada.",
+    back: "Voltar para o Éroleplay",
     master: "Mestre",
     player: "Jogador",
     visitor: "Visitante",

@@ -18,8 +18,10 @@ vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: Record<string, unknown>) => ({
     options,
     useParams: () => ({ slug: "empresa-testada" }),
+    useLoaderData: () => undefined,
   }),
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
+  useRouter: () => ({ invalidate: vi.fn() }),
 }));
 vi.mock("@/lib/api", () => ({
   companiesApi: {

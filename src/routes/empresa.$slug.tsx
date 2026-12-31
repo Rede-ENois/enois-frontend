@@ -17,25 +17,56 @@ import {
   NewMicroProjectDialog,
 } from "@rede-enois/design-system/domain";
 import { Button, LoadingState, useToast } from "@rede-enois/design-system/ui";
-import { ArrowLeft, Flag } from "lucide-react";
+import { Building2, Flag, TriangleAlert } from "lucide-react";
 
 import { companiesApi } from "@/lib/api";
 import { resolveCdnUrl } from "@/lib/api/media";
 import { dataCurta } from "@/lib/date/format";
 import { companyQueries } from "@/lib/query-options/companies";
+import { isNotFoundError, throwNotFoundOn404 } from "@/lib/route-not-found";
 import { useProfessionalIdentity } from "@/lib/use-professional-identity";
 
 import { AppContainer } from "@/components/app-container";
 import { CompanyEditDialog } from "@/components/company-edit-dialog";
+import { RouteFallbackView } from "@/components/design-system/route-fallback-view";
 import { MicroProjectManagement } from "@/components/micro-project-management";
 import { ReportDialog } from "@/components/post/report-dialog";
 import { RichText } from "@/components/post/rich-text";
 
 export const Route = createFileRoute("/empresa/$slug")({
   // Pagina PUBLICA: o link circula fora do app.
+  loader: async ({ params }) => {
+    try {
+      return await companiesApi.bySlug(params.slug);
+    } catch (error) {
+      throwNotFoundOn404(error);
+    }
+  },
   head: ({ params }) => ({
     meta: [{ title: texts.empresa.seoTitle(params.slug) }],
   }),
+  notFoundComponent: () => (
+    <AppContainer>
+      <RouteFallbackView
+        icon={Building2}
+        title={texts.empresa.notFound}
+        backHref="/empresas"
+        backLabel={texts.empresas.title}
+      />
+    </AppContainer>
+  ),
+  errorComponent: () => (
+    <AppContainer>
+      <RouteFallbackView
+        icon={TriangleAlert}
+        title={texts.root.error.title}
+        description={texts.root.error.description}
+        retryLabel={texts.root.error.retry}
+        backHref="/empresas"
+        backLabel={texts.empresas.title}
+      />
+    </AppContainer>
+  ),
   component: Empresa,
 });
 
@@ -95,7 +126,17 @@ function Empresa() {
   const { toast } = useToast();
   const { applicant } = useProfessionalIdentity();
   const detailKey = companyQueries.detail(slug).queryKey;
-  const { data: company, isPending, isError } = useQuery(companyQueries.detail(slug));
+  const loaded = Route.useLoaderData();
+  const {
+    data: company,
+    isPending,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
+    ...companyQueries.detail(slug),
+    ...(loaded ? { initialData: loaded } : {}),
+  });
 
   const [editOpen, setEditOpen] = useState(false);
   const [newProjectOpen, setNewProjectOpen] = useState(false);
@@ -178,20 +219,18 @@ function Empresa() {
   }
 
   if (isError || !company) {
+    const missing = !isError || isNotFoundError(error);
     return (
       <AppContainer>
-        <div className="mx-auto max-w-2xl space-y-4 py-10 text-center">
-          <p className="text-sm text-muted-foreground">{texts.empresa.notFound}</p>
-
-          <Link
-            to="/empresas"
-            className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden />
-
-            <>{texts.empresas.title}</>
-          </Link>
-        </div>
+        <RouteFallbackView
+          icon={missing ? Building2 : TriangleAlert}
+          title={missing ? texts.empresa.notFound : texts.root.error.title}
+          description={missing ? undefined : texts.root.error.description}
+          retryLabel={missing ? undefined : texts.root.error.retry}
+          onRetry={missing ? undefined : () => void refetch()}
+          backHref="/empresas"
+          backLabel={texts.empresas.title}
+        />
       </AppContainer>
     );
   }

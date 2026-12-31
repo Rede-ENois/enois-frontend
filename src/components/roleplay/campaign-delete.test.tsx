@@ -14,8 +14,10 @@ vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: { component: () => ReactNode }) => ({
     options,
     useParams: () => ({ slug: "campanha-teste-997" }),
+    useLoaderData: () => undefined,
   }),
   useNavigate: () => mocks.navigate,
+  useRouter: () => ({ invalidate: vi.fn() }),
 }));
 vi.mock("@/components/app-container", () => ({
   AppContainer: ({ children }: { children: ReactNode }) => <main>{children}</main>,
