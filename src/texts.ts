@@ -292,16 +292,20 @@ export const texts = {
   explore: {
     seoTitle: "Explorar · Énóis",
     sections: {
-      // A ordem das chaves é a ordem das seções no Explorar: Comunidade vem primeiro (é a
-      // casa do convívio), depois Brincar, Construir e Trabalho.
-      community: "Comunidade",
+      // A ordem das chaves é a ordem das seções no Explorar: Brincar primeiro (jogos e desafios),
+      // depois Comunidade, Construir e Trabalho.
       play: "Brincar",
+      community: "Comunidade",
       build: "Construir",
       work: "Trabalho",
     },
     items: {
-      games: { label: "Jogos", description: "Jogos indie feitos pela comunidade" },
-      dailyGames: { label: "Desafio do dia", description: "Um joguinho por dia, com a galera" },
+      games: { label: "Jogos da comunidade", description: "Jogos indie feitos pela comunidade" },
+      dailyGames: {
+        label: "Desafios diários",
+        description: "Palavras, Labirinto e Blocos todo dia",
+      },
+      experiencias: { label: "Experiências", description: "Brincadeiras rápidas do Énóis" },
       projects: { label: "Projetos", description: "O que a comunidade está construindo" },
       marketplace: { label: "Loja", description: "Cosméticos e itens com faíscas" },
       developers: { label: "Developers", description: "API e integrações do Énóis" },
