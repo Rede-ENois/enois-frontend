@@ -212,6 +212,14 @@ export function NavigationMenu({
         <NavRow key={item.href} item={item} collapsed={collapsed} onNavigate={onNavigate} />
       ))}
 
+      {explore.length > 0 && (
+        <div className="flex flex-col gap-0.5">
+          {explore.map((item) => (
+            <NavRow key={item.href} item={item} collapsed={collapsed} onNavigate={onNavigate} />
+          ))}
+        </div>
+      )}
+
       {community.length > 0 && (
         <div className="flex flex-col gap-0.5">
           <SectionHeading>{texts.navigation.sections.community}</SectionHeading>
@@ -227,14 +235,6 @@ export function NavigationMenu({
           <SectionHeading>{texts.navigation.sections.work}</SectionHeading>
 
           {work.map((item) => (
-            <NavRow key={item.href} item={item} collapsed={collapsed} onNavigate={onNavigate} />
-          ))}
-        </div>
-      )}
-
-      {explore.length > 0 && (
-        <div className="mt-3 flex flex-col gap-0.5">
-          {explore.map((item) => (
             <NavRow key={item.href} item={item} collapsed={collapsed} onNavigate={onNavigate} />
           ))}
         </div>
