@@ -63,6 +63,8 @@ export type PostView = {
     /** Reclamação: desabafo/denúncia de problema (pedido do painel de suporte). */
     | "COMPLAINT";
   content: string;
+  /** Idioma predominante detectado pelo backend (pt-BR, en, es ou und). */
+  language?: string | null;
   /** Assunto do post (taxonomia da plataforma); nulo quando não classificado. */
   topic?: string | null;
   /** Post original de uma republicação (null = post original). */

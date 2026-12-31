@@ -28,7 +28,10 @@ vi.mock("@/lib/api", () => ({
 vi.mock("@/lib/api/seals", () => ({
   sealsApi: { forPost: () => Promise.resolve({ seals: [] }) },
 }));
-vi.mock("@/lib/use-auth", () => ({ useAuth: () => ({ requireAuth: () => true, user: null }) }));
+vi.mock("@/lib/use-auth", () => ({
+  useAuth: () => ({ requireAuth: () => true, user: null }),
+  useIsAuthenticated: () => false,
+}));
 vi.mock("@/lib/use-lite-mode", () => ({ useLiteMode: () => false }));
 vi.mock("@/lib/feed/video-autoplay", () => ({ autoplayVideoRef: vi.fn() }));
 vi.mock("@/lib/feed-scroll-restoration", () => ({ saveFeedScroll: vi.fn() }));

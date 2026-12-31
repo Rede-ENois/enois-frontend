@@ -27,3 +27,4 @@
 | `cache-offline.md` (novo)        | Navegação offline PWA/TWA     | ✅                                          |
 | `monitoramento-painel.md` (novo) | Abas, filtros, logs           | ✅                                          |
 | `modo-batata.md` (novo)          | Modo econômico e precedência  | ✅ (medições do build de produção)          |
+| `I18N.md` (novo)                 | i18n e tradução de postagens  | ✅                                          |

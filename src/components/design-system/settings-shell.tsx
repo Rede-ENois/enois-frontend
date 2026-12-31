@@ -2,7 +2,8 @@ import { type ReactNode, useId } from "react";
 
 import { Link, useRouterState } from "@tanstack/react-router";
 
-import { texts } from "@/texts";
+import { useI18n } from "@/i18n/use-i18n";
+import type { MessageKey } from "@/types/i18n/message-key";
 import { Switch } from "@rede-enois/design-system/ui";
 import {
   ArrowLeft,
@@ -47,6 +48,18 @@ export const SETTINGS_SECTIONS: readonly {
   { key: "account", to: "/configuracoes/conta", icon: UserCog },
 ];
 
+const NAV_KEYS: Record<(typeof SETTINGS_SECTIONS)[number]["key"], MessageKey> = {
+  overview: "settings.nav.overview",
+  appearance: "settings.nav.appearance",
+  profile: "settings.nav.profile",
+  experience: "settings.nav.experience",
+  wellbeing: "settings.nav.wellbeing",
+  notifications: "settings.nav.notifications",
+  privacy: "settings.nav.privacy",
+  cooperative: "settings.nav.cooperative",
+  account: "settings.nav.account",
+};
+
 function isActivePath(pathname: string, to: string, exact?: boolean): boolean {
   if (exact) return pathname === to || pathname === `${to}/`;
   return pathname === to || pathname.startsWith(`${to}/`);
@@ -59,16 +72,17 @@ function isActivePath(pathname: string, to: string, exact?: boolean): boolean {
  */
 export function SettingsLayout({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const { t } = useI18n();
 
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
       <aside className="hidden lg:sticky lg:top-6 lg:block lg:w-60 lg:shrink-0">
         <nav
-          aria-label={texts.settings.navLabel}
+          aria-label={t("settings.navLabel")}
           className="surface-card rounded-2xl border border-border-soft p-3"
         >
           <p className="px-3 pb-2 pt-1 text-xs font-semibold uppercase tracking-widest text-text-subtle">
-            {texts.settings.title}
+            {t("settings.title")}
           </p>
 
           <ul className="space-y-1">
@@ -94,7 +108,7 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
                       aria-hidden
                     />
 
-                    <span className="min-w-0 break-words">{texts.settings.nav[key]}</span>
+                    <span className="min-w-0 break-words">{t(NAV_KEYS[key])}</span>
                   </Link>
                 </li>
               );
@@ -120,6 +134,7 @@ export function SettingsPageHeader({
   description: string;
   back?: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <header className="mb-6 space-y-2.5">
       {back ? (
@@ -129,7 +144,7 @@ export function SettingsPageHeader({
         >
           <ArrowLeft className="h-4 w-4" aria-hidden />
 
-          <>{texts.settings.back}</>
+          <>{t("settings.back")}</>
         </Link>
       ) : null}
 

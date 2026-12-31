@@ -22,4 +22,8 @@ export type Personalization = {
   whatsNewEnabled: boolean;
   /** Versão (updatedAt) da última novidade vista na conta; null = nunca. */
   whatsNewLastSeen: string | null;
+  /** Idioma da interface escolhido na conta; null = automático pelo aparelho. */
+  preferredLocale?: string | null;
+  /** Traduz automaticamente posts em outro idioma (consome recursos do servidor). */
+  autoTranslatePosts?: boolean;
 };

@@ -4,6 +4,7 @@ import { act } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { TOPICS, TOPIC_LABELS } from "@/constants/community-topics";
+import { translate } from "@/i18n/locale";
 import { texts } from "@/texts";
 import type { Personalization } from "@/types/application/preferences/personalization";
 import { type Root, createRoot } from "react-dom/client";
@@ -30,6 +31,8 @@ const BASE_PERSONALIZATION: Personalization = {
   batataMode: false,
   whatsNewEnabled: false,
   whatsNewLastSeen: null,
+  preferredLocale: null,
+  autoTranslatePosts: false,
 };
 
 const copy = texts.settings.experience.topics;
@@ -274,6 +277,8 @@ describe("Experiência", () => {
       blockedTopics: ["POLITICA"],
       disabledModules: ["BLOGS"],
       whatsNewEnabled: false,
+      preferredLocale: "",
+      autoTranslatePosts: false,
     });
   });
 
@@ -294,6 +299,8 @@ describe("Experiência", () => {
       blockedTopics: ["POLITICA"],
       disabledModules: ["BLOGS"],
       whatsNewEnabled: false,
+      preferredLocale: "",
+      autoTranslatePosts: false,
     });
   });
 
@@ -357,6 +364,8 @@ describe("Experiência", () => {
       blockedTopics: ["DESIGN"],
       disabledModules: ["BLOGS"],
       whatsNewEnabled: false,
+      preferredLocale: "",
+      autoTranslatePosts: false,
     });
   });
 
@@ -447,6 +456,55 @@ describe("Experiência", () => {
     expect(mocks.setPersonalization).toHaveBeenCalledWith(
       expect.objectContaining({ whatsNewEnabled: true }),
     );
+  });
+
+  it("salva o idioma da interface e a tradução automática de postagens", async () => {
+    await render();
+
+    const select = host.querySelector<HTMLSelectElement>("select")!;
+    expect(select.value).toBe("");
+    await act(async () => {
+      select.value = "en";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
+    const autoTitle = translate("pt-BR", "settings.experience.autoTranslateTitle");
+    const autoToggle = switchFor(autoTitle)!;
+    expect(autoToggle.getAttribute("aria-checked")).toBe("false");
+    await act(async () => autoToggle.click());
+    expect(autoToggle.getAttribute("aria-checked")).toBe("true");
+
+    await act(async () => button(texts.settings.experience.save)!.click());
+    await flush();
+
+    expect(mocks.setPersonalization).toHaveBeenCalledWith(
+      expect.objectContaining({ preferredLocale: "en", autoTranslatePosts: true }),
+    );
+    expect(mocks.toast).toHaveBeenCalledWith(
+      translate("pt-BR", "settings.experience.saved"),
+      "success",
+    );
+  });
+
+  it("carrega o idioma e a tradução automática já salvos na conta", async () => {
+    mocks.personalization = {
+      data: {
+        ...BASE_PERSONALIZATION,
+        preferredLocale: "es",
+        autoTranslatePosts: true,
+      },
+      isPending: false,
+      isError: false,
+      refetch: vi.fn(),
+    };
+    await render();
+
+    expect(host.querySelector<HTMLSelectElement>("select")!.value).toBe("es");
+    expect(
+      switchFor(translate("pt-BR", "settings.experience.autoTranslateTitle"))!.getAttribute(
+        "aria-checked",
+      ),
+    ).toBe("true");
   });
 
   it("avisa quando o salvamento falha", async () => {
