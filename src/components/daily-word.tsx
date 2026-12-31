@@ -1,7 +1,8 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { useWordAnswerStore } from "@/stores/word-answer.store";
 import type { WordDoubleState } from "@/types/application/daily-games/word-double-state";
 import {
   DailyWord as DailyWordView,
@@ -122,6 +123,15 @@ export function DailyWord() {
 
   const state = showPrevious ? previous.data : today.data;
   const finished = state?.status === "WON" || state?.status === "LOST";
+
+  // Ao perder, a resposta certa sai na mensagem de fim de jogo do próprio jogo (via override do
+  // provedor); ao sair da tela ou trocar de desafio a resposta antiga não fica pendurada.
+  const setLostWordAnswer = useWordAnswerStore((s) => s.setAnswer);
+  const lostAnswer = state?.status === "LOST" && state.answer ? state.answer : null;
+  useEffect(() => {
+    setLostWordAnswer(lostAnswer);
+    return () => setLostWordAnswer(null);
+  }, [lostAnswer, setLostWordAnswer]);
 
   const doubleQuery = useQuery({
     queryKey: ["daily-games", "words", "double", state?.date],
@@ -334,6 +344,9 @@ export function DailyWord() {
           onRetry: () => void ranking.refetch(),
           items: ranking.data?.items.map((item) => ({
             ...item,
+            // O DailyWord do pacote só conhece `attempts` e o repassa ao texto do placar; o objeto
+            // carrega também o selo de aposta dobrada para o override de mensagens desenhar.
+            attempts: { count: item.attempts, doubled: item.doubled } as unknown as number,
             href: `/perfil/${item.username}`,
           })),
         }}

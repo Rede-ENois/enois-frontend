@@ -1,4 +1,8 @@
+import type { ReactElement } from "react";
+
 import { texts } from "@/texts";
+import type { WordRankingAttempts } from "@/types/application/daily-games/word-ranking-attempts";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { mensagensDoDesignSystem } from "./design-system-provider";
@@ -33,6 +37,33 @@ describe("mensagensDoDesignSystem", () => {
   it("o item do menu da conta se chama Configurações", () => {
     expect(messages.accountMenu?.account).toBe(texts.settings.title);
     expect(messages.accountMenu?.account).toBe("Configurações");
+  });
+
+  it("ao perder a Palavra do dia, a mensagem diz qual era a palavra certa", () => {
+    expect(mensagensDoDesignSystem().dailyWord?.lost).toBeUndefined();
+    expect(mensagensDoDesignSystem("TERMO").dailyWord?.lost).toBe(
+      "Não foi dessa vez. A palavra era TERMO.",
+    );
+  });
+
+  it("o placar da Palavra ganha o selo dourado só para quem dobrou a aposta", () => {
+    const rankingDetail = mensagensDoDesignSystem().dailyWord?.rankingDetail as unknown as (
+      attempts: number | WordRankingAttempts,
+    ) => string | ReactElement;
+
+    expect(rankingDetail(4)).toBe("4 tentativas");
+
+    const doubledHtml = renderToStaticMarkup(
+      rankingDetail({ count: 4, doubled: true }) as ReactElement,
+    );
+    expect(doubledHtml).toContain("4 tentativas");
+    expect(doubledHtml).toContain("Dobrou a aposta");
+
+    const normalHtml = renderToStaticMarkup(
+      rankingDetail({ count: 1, doubled: false }) as ReactElement,
+    );
+    expect(normalHtml).toContain("1 tentativa");
+    expect(normalHtml).not.toContain("Dobrou a aposta");
   });
 
   it("o painel de moderação explica a fila e não promete um motivo digitado que o back ignora", () => {

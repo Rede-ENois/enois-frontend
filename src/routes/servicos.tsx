@@ -43,6 +43,7 @@ import { requireAuth } from "@/lib/require-auth";
 import { useIsAuthenticated } from "@/lib/use-auth";
 
 import { AppContainer } from "@/components/app-container";
+import { LabeledField } from "@/components/design-system/labeled-field";
 
 export const Route = createFileRoute("/servicos")({
   head: () => ({ meta: [{ title: "Serviços · Énóis" }] }),
@@ -668,54 +669,75 @@ function OfferFormDialog({
             : "O que você faz, por quanto (faíscas) e o que entrega. Você pode ter até 5 ofertas abertas."}
         </p>
 
-        <div className="space-y-2">
+        <div className="space-y-3">
           {/* Os tetos sao os mesmos da coluna e da API (que recusa com 400 dizendo o campo):
               sem eles aqui, a pessoa podia digitar mais e tomar 409 sem entender o motivo. */}
-          <Input
-            aria-label="Categoria (design, código, escrita…)"
-            placeholder="Categoria (design, código, escrita…)"
-            value={f.category}
-            maxLength={40}
-            onChange={(e) => setF({ ...f, category: e.target.value })}
-          />
-          <Input
-            aria-label="Título (mín. 5 caracteres)"
-            placeholder="Título (mín. 5 caracteres)"
-            value={f.title}
-            maxLength={160}
-            onChange={(e) => setF({ ...f, title: e.target.value })}
-          />
-          <Textarea
-            aria-label="Descrição (mín. 20 caracteres)"
-            rows={3}
-            placeholder="Descrição (mín. 20 caracteres)"
-            value={f.description}
-            maxLength={2000}
-            onChange={(e) => setF({ ...f, description: e.target.value })}
-          />
-          <Input
-            aria-label="Entregáveis (obrigatório)"
-            placeholder="Entregáveis (obrigatório)"
-            value={f.deliverables}
-            maxLength={1000}
-            onChange={(e) => setF({ ...f, deliverables: e.target.value })}
-          />
+          <LabeledField id="offer-category" label="Categoria (design, código, escrita…)">
+            <Input
+              id="offer-category"
+              placeholder="Ex.: design, código, escrita"
+              value={f.category}
+              maxLength={40}
+              onChange={(e) => setF({ ...f, category: e.target.value })}
+            />
+          </LabeledField>
+
+          <LabeledField id="offer-title" label="Título" hint="Mínimo de 5 caracteres.">
+            <Input
+              id="offer-title"
+              placeholder="Título (mín. 5 caracteres)"
+              value={f.title}
+              maxLength={160}
+              onChange={(e) => setF({ ...f, title: e.target.value })}
+            />
+          </LabeledField>
+
+          <LabeledField id="offer-description" label="Descrição" hint="Mínimo de 20 caracteres.">
+            <Textarea
+              id="offer-description"
+              rows={3}
+              placeholder="Descrição (mín. 20 caracteres)"
+              value={f.description}
+              maxLength={2000}
+              onChange={(e) => setF({ ...f, description: e.target.value })}
+            />
+          </LabeledField>
+
+          <LabeledField id="offer-deliverables" label="Entregáveis (obrigatório)">
+            <Input
+              id="offer-deliverables"
+              placeholder="Entregáveis (obrigatório)"
+              value={f.deliverables}
+              maxLength={1000}
+              onChange={(e) => setF({ ...f, deliverables: e.target.value })}
+            />
+          </LabeledField>
 
           <div className="flex gap-2">
-            <Input
-              aria-label="Preço"
-              type="number"
-              min={1}
-              value={f.price}
-              onChange={(e) => setF({ ...f, price: e.target.value })}
-            />
-            <Input
-              aria-label="Prazo (dias)"
-              type="number"
-              min={1}
-              value={f.deliveryDays}
-              onChange={(e) => setF({ ...f, deliveryDays: e.target.value })}
-            />
+            <LabeledField id="offer-price" label="Preço (faíscas)" hint="A partir de 1 faísca.">
+              <Input
+                id="offer-price"
+                type="number"
+                min={1}
+                value={f.price}
+                onChange={(e) => setF({ ...f, price: e.target.value })}
+              />
+            </LabeledField>
+
+            <LabeledField
+              id="offer-delivery-days"
+              label="Prazo (dias)"
+              hint="Dias corridos para entregar depois de aceitar o pedido (1 a 365)."
+            >
+              <Input
+                id="offer-delivery-days"
+                type="number"
+                min={1}
+                max={365}
+                value={f.deliveryDays}
+                onChange={(e) => setF({ ...f, deliveryDays: e.target.value })}
+              />
+            </LabeledField>
           </div>
         </div>
 

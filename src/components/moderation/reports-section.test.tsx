@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   warn: vi.fn(),
   deletePost: vi.fn(),
   removeCompany: vi.fn(),
+  setPostTopic: vi.fn(),
   toast: vi.fn(),
 }));
 
@@ -37,6 +38,7 @@ vi.mock("@/lib/api/reports-admin", () => ({
     warn: mocks.warn,
     deletePost: mocks.deletePost,
     removeCompany: mocks.removeCompany,
+    setPostTopic: mocks.setPostTopic,
   },
 }));
 vi.mock("@rede-enois/design-system/ui", async (importOriginal) => {
@@ -102,6 +104,7 @@ describe("fila de denúncias do painel de moderação", () => {
     mocks.warn.mockResolvedValue(undefined);
     mocks.deletePost.mockResolvedValue(undefined);
     mocks.removeCompany.mockResolvedValue(undefined);
+    mocks.setPostTopic.mockResolvedValue({ postId: "t-r-1", topic: "GAMES" });
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
@@ -171,6 +174,33 @@ describe("fila de denúncias do painel de moderação", () => {
     await settleMuito();
 
     expect(mocks.penalize).toHaveBeenCalledWith("r-1");
+  });
+
+  it("moderador recategoriza um post denunciado pela fila", async () => {
+    await render(false);
+
+    expect(document.body.textContent).toContain(texts.moderator.reports.recategorizeTitle);
+    const seletores = [...document.body.querySelectorAll("select")].filter((select) =>
+      [...select.options].some((option) => option.value === "GAMES"),
+    );
+    const seletor = seletores[0] as HTMLSelectElement | undefined;
+    expect(seletor).toBeDefined();
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call?.(
+        seletor,
+        "GAMES",
+      );
+      seletor!.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const aplicar = botoes(texts.moderator.reports.recategorizeApply)[0];
+    expect(aplicar).toBeDefined();
+    await act(async () => {
+      aplicar?.click();
+    });
+    await settleMuito();
+
+    expect(mocks.setPostTopic).toHaveBeenCalledWith("t-r-1", "GAMES");
+    expect(mocks.toast).toHaveBeenCalledWith(texts.moderator.reports.recategorizeDone, "success");
   });
 
   it("a busca recorta a fila pelo conteúdo do cartão", async () => {

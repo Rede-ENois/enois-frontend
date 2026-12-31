@@ -3,6 +3,7 @@ import { type ComponentProps, act } from "react";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
+import { useWordAnswerStore } from "@/stores/word-answer.store";
 import type { MazeState } from "@/types/application/daily-games/maze-state";
 import type { WordState } from "@/types/application/daily-games/word-state";
 import type {
@@ -222,6 +223,66 @@ describe("daily game responses keep their original challenge", () => {
   });
 });
 
+describe("palavra do dia: o placar leva o selo de aposta dobrada", () => {
+  let client: QueryClient;
+  let root: Root;
+  let host: HTMLDivElement;
+
+  beforeEach(() => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    localStorage.clear();
+    client = new QueryClient({
+      defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+    });
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+  });
+
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    host.remove();
+    client.clear();
+    localStorage.clear();
+    vi.unstubAllGlobals();
+  });
+
+  it("repassa tentativas e o selo de quem dobrou a aposta", async () => {
+    client.setQueryData(["daily-games", "words", "today"], wordState(TODAY));
+    client.setQueryData(["daily-games", "words", "leaderboard"], {
+      items: [
+        {
+          username: "ana",
+          name: "Ana",
+          attempts: 4,
+          completedAt: `${TODAY}T12:05:00Z`,
+          doubled: true,
+        },
+        {
+          username: "bia",
+          name: "Bia",
+          attempts: 5,
+          completedAt: `${TODAY}T12:06:00Z`,
+          doubled: false,
+        },
+      ],
+    });
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <DailyWord />
+        </QueryClientProvider>,
+      ),
+    );
+    await settle();
+
+    const items = mocks.words.ranking.items ?? [];
+    expect(items[0]?.attempts).toEqual({ count: 4, doubled: true });
+    expect(items[0]?.href).toBe("/perfil/ana");
+    expect(items[1]?.attempts).toEqual({ count: 5, doubled: false });
+  });
+});
+
 describe("palavra do dia: o desafio que não abre diz por quê", () => {
   let client: QueryClient;
   let root: Root;
@@ -270,6 +331,26 @@ describe("palavra do dia: o desafio que não abre diz por quê", () => {
   const type = async (word: string) => {
     for (const letter of word) await act(async () => mocks.words.onKey(letter));
   };
+
+  it("ao perder, guarda a resposta para a mensagem de fim de jogo mostrar a palavra certa", async () => {
+    useWordAnswerStore.setState({ answer: null });
+    client.setQueryData(["daily-games", "words", "today"], {
+      ...wordState(TODAY),
+      status: "LOST",
+      answer: "TERMO",
+    });
+    client.setQueryData(["daily-games", "words", "leaderboard"], { items: [] });
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <DailyWord />
+        </QueryClientProvider>,
+      ),
+    );
+    await settle();
+
+    expect(useWordAnswerStore.getState().answer).toBe("TERMO");
+  });
 
   it("um start recusado mostra o erro do servidor em vez de ficar em ‘Iniciando…’", async () => {
     mocks.start.mockRejectedValue(new Error("Desafio fora do prazo de retomada."));

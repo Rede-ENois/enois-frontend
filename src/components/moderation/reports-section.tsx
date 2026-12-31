@@ -15,6 +15,7 @@ import { reportsAdminApi } from "@/lib/api/reports-admin";
 
 import { AdminReportActions } from "@/components/design-system/admin-report-actions";
 import { ModeratorReportList } from "@/components/design-system/moderator-report-list";
+import { PostTopicForm } from "@/components/design-system/post-topic-form";
 
 /**
  * A aba "Denúncias" do painel de moderação: busca a fila, traduz para o cartão do design system
@@ -67,6 +68,20 @@ export function ModeratorReportsSection({
     },
   });
 
+  const recategorize = useMutation({
+    mutationFn: ({ targetId, topic }: { targetId: string; topic: string }) =>
+      reportsAdminApi.setPostTopic(targetId, topic),
+    onSuccess: () => {
+      toast(texts.moderator.reports.recategorizeDone, "success");
+      void queryClient.invalidateQueries({ queryKey: ["moderator", "reports"] });
+    },
+    onError: (error) =>
+      toast(
+        error instanceof Error ? error.message : texts.moderator.reports.recategorizeError,
+        "error",
+      ),
+  });
+
   const adminAction = useMutation({
     mutationFn: ({ reportId, action }: { reportId: string; action: AdminReportActionKind }) => {
       if (action === "remove")
@@ -99,7 +114,7 @@ export function ModeratorReportsSection({
       admin={admin}
       loading={isLoading}
       error={isError}
-      pending={vote.isPending || adminAction.isPending}
+      pending={vote.isPending || adminAction.isPending || recategorize.isPending}
       onRetry={() => void refetch()}
       onVote={(reportId, choice) => vote.mutate({ reportId, vote: choice })}
       blockedFor={(reportId) => {
@@ -117,6 +132,23 @@ export function ModeratorReportsSection({
               new Promise<boolean>((resolve) => {
                 adminAction.mutate(
                   { reportId: id, action },
+                  { onSuccess: () => resolve(true), onError: () => resolve(false) },
+                );
+              })
+            }
+          />
+        );
+      }}
+      topicControlsFor={(reportId) => {
+        const report = reports.find((item) => item.reportId === reportId);
+        if (!report || report.targetType !== "POST") return null;
+        return (
+          <PostTopicForm
+            pending={recategorize.isPending}
+            onApply={(topic) =>
+              new Promise<boolean>((resolve) => {
+                recategorize.mutate(
+                  { targetId: report.targetId, topic },
                   { onSuccess: () => resolve(true), onError: () => resolve(false) },
                 );
               })

@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
 
 import { usePreferencesStore } from "@/stores/preferences.store";
+import { useWordAnswerStore } from "@/stores/word-answer.store";
 import { texts } from "@/texts";
+import type { WordRankingAttempts } from "@/types/application/daily-games/word-ranking-attempts";
 import type { DesignSystemProviderProps } from "@/types/components/design-system-provider-props";
 import { EnoisProvider, type LinkProps, type MessagesOverride } from "@rede-enois/design-system";
 
@@ -10,13 +12,27 @@ import { clearFeedScroll } from "@/lib/feed-scroll-restoration";
 import { appPathOf } from "@/lib/link-preview/paths";
 import { mensagensDaCasca } from "@/lib/wrapped/casca";
 
+import { WordRankingDetail } from "@/components/design-system/word-ranking-detail";
+
 /**
  * Mensagens do design system que o app troca por texto próprio. O provedor funde por componente:
  * cada chave aqui substitui só aquela linha do pacote, o resto continua no padrão.
  */
-export function mensagensDoDesignSystem(): MessagesOverride {
+export function mensagensDoDesignSystem(lostWordAnswer?: string | null): MessagesOverride {
   return {
     wrapped: mensagensDaCasca(),
+    // A Palavra do dia já devolve a resposta quando termina em derrota e o selo de aposta dobrada
+    // no ranking; o pacote publicado ainda não tem esses campos na view. O provedor usa o gancho
+    // de mensagens do próprio jogo para mostrar a palavra certa e o selo dourado sem nova versão.
+    dailyWord: {
+      ...(lostWordAnswer ? { lost: `Não foi dessa vez. A palavra era ${lostWordAnswer}.` } : {}),
+      rankingDetail: ((attempts: number | WordRankingAttempts) =>
+        typeof attempts === "number" ? (
+          `${attempts} tentativa${attempts === 1 ? "" : "s"}`
+        ) : (
+          <WordRankingDetail attempts={attempts} />
+        )) as unknown as (attempts: number) => string,
+    },
     reportDialog: { reasons: { WRONG_CATEGORY: "Não concordo com a categoria do post" } },
     // O 3D do cartão de perfil vem desligado para todo mundo; o texto padrão do pacote
     // ("Desligue se preferir...") partia do contrário.
@@ -133,9 +149,10 @@ export function DesignSystemProvider({ children, resolveMediaUrl }: DesignSystem
   // Preferência salva neste dispositivo: com ela ligada, mídia sensível nasce revelada em
   // tudo que é desenhado pelo design system (feed, perfil, colagem).
   const revealSensitiveMedia = usePreferencesStore((state) => state.revealSensitiveMedia);
+  const lostWordAnswer = useWordAnswerStore((state) => state.answer);
   return (
     <EnoisProvider
-      messages={mensagensDoDesignSystem()}
+      messages={mensagensDoDesignSystem(lostWordAnswer)}
       Link={RouterLink}
       resolveMediaUrl={resolveMediaUrl ?? resolveCdnUrl}
       resolveMediaOriginalUrl={withImageKitOriginal}
