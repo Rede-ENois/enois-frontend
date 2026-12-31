@@ -1,0 +1,56 @@
+// @vitest-environment jsdom
+import { act } from "react";
+
+import { type Root, createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { ExperienciasMinigames } from "./experiencias-minigames";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+describe("experiências interativas", () => {
+  let root: Root;
+  let host: HTMLDivElement;
+
+  beforeEach(() => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    host.remove();
+  });
+
+  const render = () => act(() => root.render(<ExperienciasMinigames />));
+  const clickText = async (text: string) => {
+    await act(async () => {
+      const button = [...host.querySelectorAll("button")].find((item) =>
+        item.textContent?.includes(text),
+      );
+      button?.click();
+    });
+  };
+
+  it("lista as quatro experiências e abre cada uma", async () => {
+    await render();
+    expect(host.textContent).toContain("Senha do Inferno");
+    expect(host.textContent).toContain("Mistureba");
+    expect(host.textContent).toContain("Torrar Tudo");
+    expect(host.textContent).toContain("Na Mosca");
+
+    await clickText("Torrar Tudo");
+    expect(host.textContent).toContain("Começar torrada");
+    await clickText("Voltar");
+    await clickText("Na Mosca");
+    expect(host.textContent).toContain("Clique para começar");
+  });
+
+  it("abre a Senha do Inferno com a primeira regra visível", async () => {
+    await render();
+    await clickText("Senha do Inferno");
+    expect(host.textContent).toContain("Pelo menos 6 caracteres");
+    expect(host.textContent).toContain("Testar senha");
+  });
+});

@@ -33,6 +33,7 @@ import { Route as EdrawRouteImport } from './routes/edraw'
 import { Route as EmpresasRouteImport } from './routes/empresas'
 import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as EventosRouteImport } from './routes/eventos'
+import { Route as ExperienciasRouteImport } from './routes/experiencias'
 import { Route as ExplorarRouteImport } from './routes/explorar'
 import { Route as FeedRouteImport } from './routes/feed'
 import { Route as FigurinhasRouteImport } from './routes/figurinhas'
@@ -243,6 +244,11 @@ const EntrarRoute = EntrarRouteImport.update({
 const EventosRoute = EventosRouteImport.update({
   id: '/eventos',
   path: '/eventos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExperienciasRoute = ExperienciasRouteImport.update({
+  id: '/experiencias',
+  path: '/experiencias',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExplorarRoute = ExplorarRouteImport.update({
@@ -734,6 +740,7 @@ export interface FileRoutesByFullPath {
   '/empresas': typeof EmpresasRoute
   '/entrar': typeof EntrarRoute
   '/eventos': typeof EventosRoute
+  '/experiencias': typeof ExperienciasRoute
   '/explorar': typeof ExplorarRoute
   '/feed': typeof FeedRoute
   '/figurinhas': typeof FigurinhasRoute
@@ -851,6 +858,7 @@ export interface FileRoutesByTo {
   '/empresas': typeof EmpresasRoute
   '/entrar': typeof EntrarRoute
   '/eventos': typeof EventosRoute
+  '/experiencias': typeof ExperienciasRoute
   '/explorar': typeof ExplorarRoute
   '/feed': typeof FeedRoute
   '/figurinhas': typeof FigurinhasRoute
@@ -969,6 +977,7 @@ export interface FileRoutesById {
   '/empresas': typeof EmpresasRoute
   '/entrar': typeof EntrarRoute
   '/eventos': typeof EventosRoute
+  '/experiencias': typeof ExperienciasRoute
   '/explorar': typeof ExplorarRoute
   '/feed': typeof FeedRoute
   '/figurinhas': typeof FigurinhasRoute
@@ -1088,6 +1097,7 @@ export interface FileRouteTypes {
     | '/empresas'
     | '/entrar'
     | '/eventos'
+    | '/experiencias'
     | '/explorar'
     | '/feed'
     | '/figurinhas'
@@ -1205,6 +1215,7 @@ export interface FileRouteTypes {
     | '/empresas'
     | '/entrar'
     | '/eventos'
+    | '/experiencias'
     | '/explorar'
     | '/feed'
     | '/figurinhas'
@@ -1322,6 +1333,7 @@ export interface FileRouteTypes {
     | '/empresas'
     | '/entrar'
     | '/eventos'
+    | '/experiencias'
     | '/explorar'
     | '/feed'
     | '/figurinhas'
@@ -1440,6 +1452,7 @@ export interface RootRouteChildren {
   EmpresasRoute: typeof EmpresasRoute
   EntrarRoute: typeof EntrarRoute
   EventosRoute: typeof EventosRoute
+  ExperienciasRoute: typeof ExperienciasRoute
   ExplorarRoute: typeof ExplorarRoute
   FeedRoute: typeof FeedRoute
   FigurinhasRoute: typeof FigurinhasRoute
@@ -1678,6 +1691,13 @@ declare module '@tanstack/react-router' {
       path: '/eventos'
       fullPath: '/eventos'
       preLoaderRoute: typeof EventosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/experiencias': {
+      id: '/experiencias'
+      path: '/experiencias'
+      fullPath: '/experiencias'
+      preLoaderRoute: typeof ExperienciasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/explorar': {
@@ -2526,6 +2546,7 @@ const rootRouteChildren: RootRouteChildren = {
   EmpresasRoute: EmpresasRoute,
   EntrarRoute: EntrarRoute,
   EventosRoute: EventosRoute,
+  ExperienciasRoute: ExperienciasRoute,
   ExplorarRoute: ExplorarRoute,
   FeedRoute: FeedRoute,
   FigurinhasRoute: FigurinhasRoute,

@@ -5321,6 +5321,7 @@ export const texts = {
         motivos: {
           ELIGIBLE: "Elegíveis (receberam)",
           ACCOUNT_TOO_NEW: "Conta mais nova que a idade mínima",
+          INACTIVE: "Sem login no dia",
           IDENTITY_UNVERIFIED: "Identidade ainda não verificada",
           CREATED_DURING_PERIOD: "Conta criada durante o período",
           SUSPENDED: "Suspensa (recebe de novo quando volta)",
@@ -5347,9 +5348,9 @@ export const texts = {
         reservaRbu: "Reserva do RBU",
         criteriosTitle: "Como cada contribuição é avaliada",
         receiveRight:
-          "Toda pessoa com conta verificada recebe este valor por dia, use ou não a plataforma.",
+          "Toda pessoa com conta verificada que entra no Énóis no dia recebe este valor; quem não loga não ganha o dia.",
         receiveRightDynamic:
-          "O valor do dia sai do cofre da plataforma e da cotação da faísca: quando a faísca vale menos, o direito paga mais faíscas para continuar valendo o mesmo.",
+          "O valor do dia sai do cofre da plataforma e da cotação da faísca: quando a faísca vale menos, o direito paga mais faíscas para continuar valendo o mesmo. Só recebe quem loga no dia.",
       },
     },
     kind: {
