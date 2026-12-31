@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { type ComponentProps, act } from "react";
+import { type ComponentProps, type ReactElement, act } from "react";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -11,6 +11,7 @@ import type {
   DailyWord as WordView,
 } from "@rede-enois/design-system/domain";
 import { type Root, createRoot } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DailyMaze } from "./daily-maze";
@@ -247,7 +248,7 @@ describe("palavra do dia: o placar leva o selo de aposta dobrada", () => {
     vi.unstubAllGlobals();
   });
 
-  it("repassa tentativas e o selo de quem dobrou a aposta", async () => {
+  it("quem dobrou a aposta ganha o selo e as tentativas das duas palavras embaixo do nome", async () => {
     client.setQueryData(["daily-games", "words", "today"], wordState(TODAY));
     client.setQueryData(["daily-games", "words", "leaderboard"], {
       items: [
@@ -257,6 +258,8 @@ describe("palavra do dia: o placar leva o selo de aposta dobrada", () => {
           attempts: 4,
           completedAt: `${TODAY}T12:05:00Z`,
           doubled: true,
+          doubleAttemptsA: 2,
+          doubleAttemptsB: 4,
         },
         {
           username: "bia",
@@ -264,6 +267,8 @@ describe("palavra do dia: o placar leva o selo de aposta dobrada", () => {
           attempts: 5,
           completedAt: `${TODAY}T12:06:00Z`,
           doubled: false,
+          doubleAttemptsA: null,
+          doubleAttemptsB: null,
         },
       ],
     });
@@ -277,9 +282,15 @@ describe("palavra do dia: o placar leva o selo de aposta dobrada", () => {
     await settle();
 
     const items = mocks.words.ranking.items ?? [];
-    expect(items[0]?.attempts).toEqual({ count: 4, doubled: true });
+    expect(items[0]?.attempts).toBe(4);
     expect(items[0]?.href).toBe("/perfil/ana");
-    expect(items[1]?.attempts).toEqual({ count: 5, doubled: false });
+    const doubledHtml = renderToStaticMarkup(items[0]?.name as unknown as ReactElement);
+    expect(doubledHtml).toContain("Ana");
+    expect(doubledHtml).toContain("Dobrou a aposta");
+    expect(doubledHtml).toContain("Palavra 1: 2 tentativas");
+    expect(doubledHtml).toContain("Palavra 2: 4 tentativas");
+    expect(items[1]?.name).toBe("Bia");
+    expect(items[1]?.attempts).toBe(5);
   });
 });
 

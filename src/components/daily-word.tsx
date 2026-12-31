@@ -15,6 +15,7 @@ import { dailyWordsApi, previousChallengeDate } from "@/lib/api/daily-games";
 import { dailyDateLabel, useDailyShare } from "@/lib/daily-share";
 
 import { WordDoubleView } from "@/components/design-system/word-double-view";
+import { WordRankingName } from "@/components/design-system/word-ranking-name";
 
 // ─── Estatísticas e Persistência Local ─────────────────────────────────────────
 
@@ -344,9 +345,18 @@ export function DailyWord() {
           onRetry: () => void ranking.refetch(),
           items: ranking.data?.items.map((item) => ({
             ...item,
-            // O DailyWord do pacote só conhece `attempts` e o repassa ao texto do placar; o objeto
-            // carrega também o selo de aposta dobrada para o override de mensagens desenhar.
-            attempts: { count: item.attempts, doubled: item.doubled } as unknown as number,
+            // O pacote publicado só desenha o nome como texto no link do ranking; para quem
+            // dobrou a aposta, o nome vira o bloco com o selo dourado e as tentativas das duas
+            // palavras logo abaixo dele.
+            name: (item.doubled ? (
+              <WordRankingName
+                name={item.name}
+                doubleAttemptsA={item.doubleAttemptsA}
+                doubleAttemptsB={item.doubleAttemptsB}
+              />
+            ) : (
+              item.name
+            )) as unknown as string,
             href: `/perfil/${item.username}`,
           })),
         }}
