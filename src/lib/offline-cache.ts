@@ -27,6 +27,7 @@ const USER_PROFILE_PATH =
   /^\/users\/(?!search$|by-id$|by-id\/)[^/]+(?:\/(?:posts|pin|replies|diario|experiences|projects|seals|apoiador))?$/;
 const USER_PROFILE_BY_ID_PATH = /^\/users\/by-id\/[^/]+$/;
 const FEED_POST_PATH = /^\/feed\/posts\/[^/]+(?:\/.*)?$/;
+const SHAREABLE_POST_PATH = /^\/feed\/posts\/[^/]+$/;
 const COMMUNITY_PATH =
   /^\/communities(?:\/(?!search(?:\/|$))[^/]+(?:\/(?:feed|pin|members|channels))?|\/(?!search(?:\/|$))[^/]+\/channels\/[^/]+\/posts)?$/;
 const COMMUNITY_CHANNEL_PATH = /^\/communities\/[^/]+\/channels(?:\/.*)?$/;
@@ -76,7 +77,49 @@ const PUBLIC_PROFILE_PATH = /^\/users\/(?!search$|by-id$)[^/]+$/;
 export function isPeerShareablePath(path: string): boolean {
   const pathname = pathnameOf(path);
   if (pathname === "/feed/public") return true;
+  if (SHAREABLE_POST_PATH.test(pathname)) return true;
   return PUBLIC_PROFILE_PATH.test(pathname) && !isPrivatePath(path);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Cópia pública de um post único. Só passa post com `visibility === "PUBLIC"`, fora de
+ * comunidade/canal e que não seja repost apontando para outro post; campos que pertencem ao
+ * leitor (reação, nota própria, voto na enquete, marca de repost) são limpos para não vazar o
+ * estado de quem guardou a cópia.
+ */
+function sanitizeSharedPost(body: string): string | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return null;
+  }
+  if (!isRecord(parsed)) return null;
+  const wrapped = isRecord(parsed.body) ? parsed : null;
+  const post = wrapped ? (wrapped.body as Record<string, unknown>) : parsed;
+  if (post.visibility !== "PUBLIC") return null;
+  if (typeof post.id !== "string" || post.id.length === 0) return null;
+  if (typeof post.communityId === "string" && post.communityId.length > 0) return null;
+  if (typeof post.repostOf === "string" && post.repostOf.length > 0) return null;
+  const sanitizedPost: Record<string, unknown> = {
+    ...post,
+    myNote: null,
+    currentUserReaction: null,
+    currentUserReposted: false,
+    poll: isRecord(post.poll) ? { ...post.poll, myVotes: [] } : post.poll,
+  };
+  const sanitized = wrapped ? { ...wrapped, body: sanitizedPost } : sanitizedPost;
+  return JSON.stringify(sanitized);
+}
+
+function shareableBodyFor(path: string, body: string): string | null {
+  if (!isPeerShareablePath(path)) return null;
+  if (SHAREABLE_POST_PATH.test(pathnameOf(path))) return sanitizeSharedPost(body);
+  return body;
 }
 
 function isPrivatePath(path: string): boolean {
@@ -176,8 +219,11 @@ export async function storeOfflineResponse(path: string, response: Response): Pr
     if (!body || body.length > MAX_CACHED_BODY_CHARS) return;
     const cache = await caches.open(OFFLINE_DATA_CACHE);
     await putCacheBody(cache, offlineCacheKey(path), body);
-    if (isPeerShareablePath(path) && body.length <= MAX_SHARED_BODY_CHARS) {
-      await putCacheBody(cache, offlineCacheKeyForScope(path, SHARED_CACHE_SCOPE), body);
+    if (body.length <= MAX_SHARED_BODY_CHARS) {
+      const shared = shareableBodyFor(path, body);
+      if (shared !== null && shared.length <= MAX_SHARED_BODY_CHARS) {
+        await putCacheBody(cache, offlineCacheKeyForScope(path, SHARED_CACHE_SCOPE), shared);
+      }
     }
     await trimCache(cache);
   } catch {
@@ -228,14 +274,16 @@ export async function readSharedOfflineBody(path: string): Promise<string | null
 export async function storeSharedOfflineBody(path: string, body: string): Promise<boolean> {
   if (!cacheAvailable() || !isPeerShareablePath(path)) return false;
   if (!body || body.length > MAX_SHARED_BODY_CHARS) return false;
+  const shared = shareableBodyFor(path, body);
+  if (!shared || shared.length > MAX_SHARED_BODY_CHARS) return false;
   try {
-    JSON.parse(body);
+    JSON.parse(shared);
   } catch {
     return false;
   }
   try {
     const cache = await caches.open(OFFLINE_DATA_CACHE);
-    await putCacheBody(cache, offlineCacheKeyForScope(path, SHARED_CACHE_SCOPE), body);
+    await putCacheBody(cache, offlineCacheKeyForScope(path, SHARED_CACHE_SCOPE), shared);
     await trimCache(cache);
     return true;
   } catch {
