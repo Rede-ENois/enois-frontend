@@ -129,7 +129,7 @@ vi.mock("@/components/verified-contributor-prompt", () => ({ VerifiedContributor
 const { Route: PerfilRoute } = await import("./perfil.$username");
 // O perfil lê `Route.useLoaderData` no módulo: a rota falsa precisa ter o campo.
 Object.assign(PerfilRoute, { useLoaderData: () => perfilCarregado });
-const { Route: BancosRoute } = await import("./recrutador.bancos");
+const { Route: BancosRoute } = await import("./recrutador.bancos.index");
 const pagina = (route: unknown) =>
   (route as { options: { component: () => React.JSX.Element } }).options.component;
 const Perfil = pagina(PerfilRoute);
