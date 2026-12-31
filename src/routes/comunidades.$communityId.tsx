@@ -1,14 +1,7 @@
 import { type ChangeEvent, type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Link,
-  Outlet,
-  createFileRoute,
-  notFound,
-  useMatchRoute,
-  useNavigate,
-} from "@tanstack/react-router";
+import { Link, Outlet, createFileRoute, useMatchRoute, useNavigate } from "@tanstack/react-router";
 
 import { TOPICS, TOPIC_LABELS, topicLabel } from "@/constants/community-topics";
 import { postContentLimit } from "@/constants/post-content-limits";
@@ -67,6 +60,7 @@ import { mediaPreviewUrl } from "@/lib/media-preview-url";
 import { croppedFile } from "@/lib/media/cropped-file";
 import { buildShareTags } from "@/lib/open-graph";
 import { communityQueries } from "@/lib/query-options/communities";
+import { throwNotFoundOn404 } from "@/lib/route-not-found";
 import { uploadComposerMedia } from "@/lib/upload-composer-media";
 import { useAuth } from "@/lib/use-auth";
 import { cityStateErrorCode, useCityState } from "@/lib/use-city-state";
@@ -93,8 +87,8 @@ export const Route = createFileRoute("/comunidades/$communityId")({
   loader: async ({ params }) => {
     try {
       return await communitiesApi.get(params.communityId);
-    } catch {
-      throw notFound();
+    } catch (error) {
+      throwNotFoundOn404(error);
     }
   },
   head: ({ loaderData, params }) => {

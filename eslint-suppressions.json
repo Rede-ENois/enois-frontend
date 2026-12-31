@@ -384,11 +384,6 @@
       "count": 4
     }
   },
-  "src/lib/whats-new.ts": {
-    "no-restricted-globals": {
-      "count": 2
-    }
-  },
   "src/routes/__root.tsx": {
     "local/no-front-markup": {
       "count": 28
@@ -489,7 +484,7 @@
   },
   "src/routes/empresa.$slug.tsx": {
     "local/no-front-markup": {
-      "count": 11
+      "count": 5
     }
   },
   "src/routes/entrar.tsx": {
@@ -520,7 +515,7 @@
   },
   "src/routes/games.$username.tsx": {
     "local/no-front-markup": {
-      "count": 49
+      "count": 43
     }
   },
   "src/routes/games.painel.tsx": {
@@ -535,7 +530,7 @@
   },
   "src/routes/grupos.$slug.tsx": {
     "local/no-front-markup": {
-      "count": 264
+      "count": 262
     }
   },
   "src/routes/grupos.tsx": {
@@ -560,12 +555,12 @@
   },
   "src/routes/meus-servicos.tsx": {
     "local/no-front-markup": {
-      "count": 74
+      "count": 71
     }
   },
   "src/routes/moderacao.$reportId.tsx": {
     "local/no-front-markup": {
-      "count": 56
+      "count": 54
     }
   },
   "src/routes/moderacao.tsx": {
@@ -610,12 +605,12 @@
   },
   "src/routes/profissional_.$username.tsx": {
     "local/no-front-markup": {
-      "count": 20
+      "count": 14
     }
   },
   "src/routes/projetos.$username.$projectSlug.tsx": {
     "local/no-front-markup": {
-      "count": 41
+      "count": 37
     }
   },
   "src/routes/projetos.$username.tsx": {
@@ -631,11 +626,6 @@
   "src/routes/projetos.painel.tsx": {
     "local/no-front-markup": {
       "count": 40
-    }
-  },
-  "src/routes/rede.tsx": {
-    "local/no-front-markup": {
-      "count": 52
     }
   },
   "src/routes/responsavel.tsx": {
@@ -696,7 +686,7 @@
   },
   "src/routes/vagas.$jobId.tsx": {
     "local/no-front-markup": {
-      "count": 145
+      "count": 141
     }
   },
   "src/routes/vagas.minhas.tsx": {

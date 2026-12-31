@@ -292,16 +292,23 @@ export const texts = {
   explore: {
     seoTitle: "Explorar · Énóis",
     sections: {
-      // A ordem das chaves é a ordem das seções no Explorar: Comunidade vem primeiro (é a
-      // casa do convívio), depois Brincar, Construir e Trabalho.
-      community: "Comunidade",
+      // A ordem das chaves é a ordem das seções no Explorar: Brincar primeiro (jogos e desafios),
+      // depois Comunidade, Construir e Trabalho.
       play: "Brincar",
+      community: "Comunidade",
       build: "Construir",
       work: "Trabalho",
     },
     items: {
-      games: { label: "Jogos", description: "Jogos indie feitos pela comunidade" },
-      dailyGames: { label: "Desafio do dia", description: "Um joguinho por dia, com a galera" },
+      games: { label: "Jogos da comunidade", description: "Jogos indie feitos pela comunidade" },
+      dailyGames: {
+        label: "Desafios diários",
+        description: "Palavras, Labirinto e Blocos todo dia",
+      },
+      experiencias: {
+        label: "Experiências",
+        description: "Brincadeiras rápidas para jogar e ganhar faíscas",
+      },
       projects: { label: "Projetos", description: "O que a comunidade está construindo" },
       marketplace: { label: "Loja", description: "Cosméticos e itens com faíscas" },
       developers: { label: "Developers", description: "API e integrações do Énóis" },
@@ -441,6 +448,8 @@ export const texts = {
     loadMore: "Carregar mais bancas",
     retry: "Tentar de novo",
     bankError: "Não foi possível abrir esta banca. Tente de novo.",
+    bankNotFound: "Banca não encontrada.",
+    bankNotFoundDescription: "Ela pode ter sido fechada ou o link está errado.",
     enrollSuccess: "Inscrição confirmada: o recrutador vê só o que você autorizou.",
     enrollError: "Não foi possível confirmar sua inscrição. Tente de novo.",
     enrollRequestError: "Não foi possível registrar sua inscrição. Tente de novo.",
@@ -1155,6 +1164,8 @@ export const texts = {
     actionError: "Não foi possível aplicar a ação.",
     alreadyReviewed: "Esta denúncia já foi revisada.",
     forbidden: "Sessão sem acesso de admin para esta fila.",
+    notFound: "Denúncia não encontrada.",
+    notFoundDescription: "Ela pode ter sido removida ou o link está errado.",
     capture: "Captura da chamada no momento da denúncia",
     captureMissing: "Esta denúncia de chamada veio sem captura de tela.",
     participants: "Na sala quando a denúncia foi feita",
@@ -1441,7 +1452,7 @@ export const texts = {
       experience: {
         title: "Experiência",
         description: "O que você quer ver, assuntos que prefere evitar e áreas que não quer ver.",
-        items: "O que quero ver · Assuntos que não gosto · O que não quero ver",
+        items: "O que quero ver · Assuntos que não gosto · O que não quero ver · Novidades",
       },
       wellbeing: {
         title: "Bem-estar",
@@ -1510,13 +1521,18 @@ export const texts = {
       seoTitle: "Experiência · Configurações · Énóis",
       title: "Experiência",
       description:
-        "Escolha o que você quer ver, os assuntos que prefere evitar e as áreas que não quer ver no Énóis.",
+        "Escolha o que você quer ver, os assuntos que prefere evitar, as áreas que não quer ver e se quer receber o resumo de novidades.",
       loadError: "Não foi possível carregar suas preferências de conteúdo.",
       retry: "Tentar de novo",
       save: "Salvar preferências",
       recommendationGroup: "Recomendação",
       recommendationHint:
         "Escolha assuntos para priorizar ou evitar nos feeds personalizados. O mesmo assunto não pode ficar nos dois lados: marcar num tira do outro.",
+      whatsNewTitle: "Novidades",
+      whatsNewHint: "O resumo do que mudou no Énóis é opcional e fica desligado por padrão.",
+      whatsNewToggle: "Mostrar o que há de novo",
+      whatsNewToggleHint:
+        "Quando ligado, abre um aviso com as novidades da versão uma vez a cada atualização publicada.",
       summary: (liked: number, blocked: number, hidden: number) =>
         `${liked} ${liked === 1 ? "assunto preferido" : "assuntos preferidos"} · ${blocked} ${blocked === 1 ? "evitado" : "evitados"} · ${hidden} ${hidden === 1 ? "área oculta" : "áreas ocultas"}`,
       topics: {
@@ -1626,15 +1642,15 @@ export const texts = {
       displayNameHint: "Aparece só para você na lista de dispositivos da sua conta.",
       storageLabel: "Armazenamento máximo (MB)",
       storageLimitHint:
-        "Espaço em disco que este navegador aceita ceder no futuro. Zero desliga o limite.",
+        "Espaço em disco que este navegador aceita ceder para fragmentos cooperativos. Zero desliga o limite.",
       bandwidthLabel: "Banda máxima (Mbps)",
-      bandwidthLimitHint: "Teto de tráfego para futuras transferências. Zero desliga o limite.",
+      bandwidthLimitHint: "Teto de tráfego para as transferências P2P. Zero desliga o limite.",
       processingToggle: "Permitir processamento",
       processingHint:
-        "Consente executar tarefas locais tipadas em worker isolado. Nesta etapa nada vem da rede; tarefas cooperativas chegam nas próximas etapas.",
+        "Consente executar tarefas locais tipadas em worker isolado, incluindo tarefas remotas assinadas de pares autorizados.",
       storageToggle: "Permitir armazenamento",
       storageHint:
-        "Consente guardar fragmentos criptografados em etapas futuras; nada é guardado agora.",
+        "Consente guardar fragmentos criptografados próprios e de pares enquanto a aba estiver visível; o servidor nunca recebe os dados.",
       activate: "Ativar neste navegador",
       activating: "Ativando…",
       saveLimits: "Salvar limites",
@@ -1690,11 +1706,34 @@ export const texts = {
       networkPeersLabel: "Pares conectados",
       networkDiscoveredLabel: "Pares descobertos",
       networkError: (code: string) => `Último erro da rede P2P (${code}).`,
+      storageTitle: "Armazenamento cooperativo",
+      storageSectionHint:
+        "Fragmentos são cifrados com AES-GCM no navegador; o servidor nunca recebe os dados. O armazenamento só opera com a aba visível, participação ativa e pares conectados que aceitaram guardar réplicas.",
+      storageAvailable: "Backend local disponível neste navegador.",
+      storageUnavailable: "Nenhum backend de armazenamento disponível neste navegador.",
+      storageBackend: {
+        memory: "Memória",
+        opfs: "OPFS",
+        indexeddb: "IndexedDB",
+        unavailable: "Indisponível",
+      },
+      storageFragmentsLabel: "Fragmentos guardados",
+      storageUploadsLabel: "Réplicas enviadas",
+      storageDownloadsLabel: "Recuperações remotas",
+      storageReleasesLabel: "Liberações",
+      storageExpiredLabel: "Expirados",
+      storageCorruptedLabel: "Corrompidos",
+      storageReconciledLabel: "Reconciliados",
+      storageLimitLabel: "Cota local",
+      storageLimitValue: (limitMb: number) => `${limitMb} MB`,
+      storageUsedValue: (usedMb: string) => `${usedMb} MB`,
+      storageUsedOfLimit: (usedMb: string, limitMb: number) => `${usedMb} de ${limitMb} MB usados`,
+      storageError: (code: string) => `Último erro do armazenamento cooperativo (${code}).`,
       storageUsedLabel: "Espaço usado",
       zeroTasks: "Nenhuma tarefa executada",
       zeroStorage: "0 MB usados",
       countersNote:
-        "Os contadores de processamento vêm do executor local desta aba e contam só o que rodou neste navegador. O espaço usado continua zerado: armazenamento cooperativo entra em etapa futura.",
+        "Os contadores vêm do runtime local desta aba: processamento, rede P2P e armazenamento cooperativo só operam com participação ativa e aba visível.",
       devicesTitle: "Dispositivos da sua conta",
       devicesHint:
         "Cada navegador registrado tem uma chave própria. Revogar bloqueia novas operações e invalida a credencial.",
@@ -2697,6 +2736,8 @@ export const texts = {
       scheduleInvalid: "Escolha uma data pelo menos 1 minuto à frente.",
       updated: "Post atualizado.",
       editPost: "Editar post",
+      postNotFound: "Post não encontrado.",
+      postNotFoundDescription: "Ele pode ter sido excluído ou não pertence à sua conta.",
       deletePost: "Excluir post",
       deleteHint: "O post sai do seu blog e do feed de quem segue. Não dá para desfazer.",
       deleted: "Post excluído.",
@@ -2812,6 +2853,7 @@ export const texts = {
     openProject: "Abrir projeto",
     openRepo: "Ver repositório",
     notFound: "Projeto não encontrado.",
+    creatorNotFound: "Criador não encontrado.",
     back: "Voltar",
     submittedBy: (name: string) => `por ${name}`,
     status: {
@@ -2915,6 +2957,7 @@ export const texts = {
     },
     /** Página do jogo e player. */
     game: {
+      notFound: "Jogo não encontrado.",
       play: "Jogar",
       playAgain: "Jogar de novo",
       fullscreen: "Tela cheia",
@@ -3848,6 +3891,13 @@ export const texts = {
     mutual: (count: number) => `${count} ${count === 1 ? "conexão" : "conexões"} em comum`,
     connectionsTitle: (count: number) => `Suas conexões (${count})`,
     connectionsEmpty: "Você ainda não tem conexões. Comece pelos convites e pelas sugestões acima.",
+    searchPlaceholder: "Buscar por nome ou @usuário",
+    searchCount: (count: number) =>
+      `${count} ${count === 1 ? "conexão encontrada" : "conexões encontradas"}`,
+    searchEmptyTitle: "Nenhuma conexão encontrada",
+    searchEmptyDescription: "Tente buscar por outro nome ou @usuário.",
+    showing: (shown: number, total: number) => `Mostrando ${shown} de ${total}`,
+    loadMore: "Carregar mais conexões",
     connect: "Conectar",
     requested: "Convite enviado",
     connectFailed: "Não deu certo. Tente de novo.",
@@ -3878,6 +3928,9 @@ export const texts = {
     dockLoadError:
       "Não foi possível carregar as conversas. A conexão falhou, não a caixa de entrada.",
     dockRetry: "Tentar de novo",
+    chatMinimize: "Minimizar conversa",
+    chatRestore: "Restaurar conversa",
+    chatWindowFallback: "Conversa",
     noConversationMatch:
       "Nenhuma conversa com esse nome nesta caixa. A busca olha o nome das pessoas e dos grupos.",
     noArchived: 'Nada arquivado. O que você apagar "para mim" aparece aqui.',
@@ -4343,6 +4396,14 @@ export const texts = {
       removeCompanyBody:
         "A página sai do diretório e deixa de existir para quem visita; a denúncia é marcada como resolvida. A conta do dono não é afetada — ele é avisado e pode recorrer.",
       removeCompanyDone: "Página empresarial removida; denúncia resolvida.",
+      recategorizeTitle: "Categoria do post",
+      recategorizeLabel: "Assunto do post",
+      recategorizeChoose: "Escolha o assunto…",
+      recategorizeApply: "Aplicar assunto",
+      recategorizeHint:
+        "Troca só o assunto da publicação; o texto e o autor continuam os mesmos. Posts de comunidade herdam o assunto da comunidade.",
+      recategorizeDone: "Assunto da publicação atualizado.",
+      recategorizeError: "Não foi possível alterar o assunto da publicação.",
       reviewPending: (pending: number) =>
         pending === 1 ? "1 denúncia para decidir" : `${pending} denúncias para decidir`,
       actionError: "Não foi possível concluir a ação.",
@@ -5267,6 +5328,7 @@ export const texts = {
         motivos: {
           ELIGIBLE: "Elegíveis (receberam)",
           ACCOUNT_TOO_NEW: "Conta mais nova que a idade mínima",
+          INACTIVE: "Sem login no dia",
           IDENTITY_UNVERIFIED: "Identidade ainda não verificada",
           CREATED_DURING_PERIOD: "Conta criada durante o período",
           SUSPENDED: "Suspensa (recebe de novo quando volta)",
@@ -5293,9 +5355,9 @@ export const texts = {
         reservaRbu: "Reserva do RBU",
         criteriosTitle: "Como cada contribuição é avaliada",
         receiveRight:
-          "Toda pessoa com conta verificada recebe este valor por dia, use ou não a plataforma.",
+          "Toda pessoa com conta verificada que entra no Énóis no dia recebe este valor; quem não loga não ganha o dia.",
         receiveRightDynamic:
-          "O valor do dia sai do cofre da plataforma e da cotação da faísca: quando a faísca vale menos, o direito paga mais faíscas para continuar valendo o mesmo.",
+          "O valor do dia sai do cofre da plataforma e da cotação da faísca: quando a faísca vale menos, o direito paga mais faíscas para continuar valendo o mesmo. Só recebe quem loga no dia.",
       },
     },
     kind: {
@@ -5872,6 +5934,7 @@ export const texts = {
       "Este navegador não dá acesso ao microfone e à câmera. Abra o Énóis num navegador atualizado para falar na chamada.",
     connectionLost: "A conexão caiu. Tentando de novo…",
     loadError: "A chamada não abriu. Tente de novo.",
+    backToMessages: "Voltar para as mensagens",
     // Aparece quando alguém tenta ligar antes de o servidor de chamadas estar configurado.
     notConfigured: "Ops, ainda estamos configurando tudo por aqui.",
     notConfiguredTitle: "Chamadas em breve",
@@ -5981,6 +6044,7 @@ export const texts = {
     pending: "Pedido pendente",
     joinError: "Não foi possível entrar na campanha.",
     notFound: "Campanha não encontrada.",
+    back: "Voltar para o Éroleplay",
     master: "Mestre",
     player: "Jogador",
     visitor: "Visitante",

@@ -1,7 +1,8 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { useWordAnswerStore } from "@/stores/word-answer.store";
 import type { WordDoubleState } from "@/types/application/daily-games/word-double-state";
 import {
   DailyWord as DailyWordView,
@@ -14,6 +15,7 @@ import { dailyWordsApi, previousChallengeDate } from "@/lib/api/daily-games";
 import { dailyDateLabel, useDailyShare } from "@/lib/daily-share";
 
 import { WordDoubleView } from "@/components/design-system/word-double-view";
+import { WordRankingName } from "@/components/design-system/word-ranking-name";
 
 // ─── Estatísticas e Persistência Local ─────────────────────────────────────────
 
@@ -122,6 +124,15 @@ export function DailyWord() {
 
   const state = showPrevious ? previous.data : today.data;
   const finished = state?.status === "WON" || state?.status === "LOST";
+
+  // Ao perder, a resposta certa sai na mensagem de fim de jogo do próprio jogo (via override do
+  // provedor); ao sair da tela ou trocar de desafio a resposta antiga não fica pendurada.
+  const setLostWordAnswer = useWordAnswerStore((s) => s.setAnswer);
+  const lostAnswer = state?.status === "LOST" && state.answer ? state.answer : null;
+  useEffect(() => {
+    setLostWordAnswer(lostAnswer);
+    return () => setLostWordAnswer(null);
+  }, [lostAnswer, setLostWordAnswer]);
 
   const doubleQuery = useQuery({
     queryKey: ["daily-games", "words", "double", state?.date],
@@ -334,6 +345,18 @@ export function DailyWord() {
           onRetry: () => void ranking.refetch(),
           items: ranking.data?.items.map((item) => ({
             ...item,
+            // O pacote publicado só desenha o nome como texto no link do ranking; para quem
+            // dobrou a aposta, o nome vira o bloco com o selo dourado e as tentativas das duas
+            // palavras logo abaixo dele.
+            name: (item.doubled ? (
+              <WordRankingName
+                name={item.name}
+                doubleAttemptsA={item.doubleAttemptsA}
+                doubleAttemptsB={item.doubleAttemptsB}
+              />
+            ) : (
+              item.name
+            )) as unknown as string,
             href: `/perfil/${item.username}`,
           })),
         }}

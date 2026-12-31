@@ -26,6 +26,7 @@ import {
   Pencil,
   ShieldAlert,
   Trash2,
+  TriangleAlert,
   Users,
 } from "lucide-react";
 
@@ -35,12 +36,14 @@ import { formatSalary } from "@/lib/currency";
 import { useCurrentUser } from "@/lib/current-user";
 import { actionsFor, applicationStatusLabel, statusTone } from "@/lib/job-application-status";
 import { buildShareTags } from "@/lib/open-graph";
+import { isNotFoundError, throwNotFoundOn404 } from "@/lib/route-not-found";
 import { safeHref } from "@/lib/safe-url";
 import { canonicalLink, canonicalUrl, jobJsonLd, jsonLd } from "@/lib/seo";
 
 import { AppContainer } from "@/components/app-container";
 import { ApplyByEmailButton } from "@/components/apply-by-email-button";
 import { ApplyJobDialog } from "@/components/apply-job-dialog";
+import { RouteFallbackView } from "@/components/design-system/route-fallback-view";
 import { JobEditDialog } from "@/components/job-edit-dialog";
 import { RichText } from "@/components/post/rich-text";
 
@@ -48,8 +51,8 @@ export const Route = createFileRoute("/vagas/$jobId")({
   loader: async ({ params }) => {
     try {
       return await jobsApi.get(params.jobId);
-    } catch {
-      return null;
+    } catch (error) {
+      throwNotFoundOn404(error);
     }
   },
   head: ({ loaderData: job, params }) => {
@@ -77,6 +80,28 @@ export const Route = createFileRoute("/vagas/$jobId")({
       links: [canonicalLink(path, texts.siteUrl)],
     };
   },
+  notFoundComponent: () => (
+    <AppContainer>
+      <RouteFallbackView
+        icon={Briefcase}
+        title={texts.jobs.notFound}
+        backHref="/vagas"
+        backLabel={texts.jobs.back}
+      />
+    </AppContainer>
+  ),
+  errorComponent: () => (
+    <AppContainer>
+      <RouteFallbackView
+        icon={TriangleAlert}
+        title={texts.root.error.title}
+        description={texts.root.error.description}
+        retryLabel={texts.root.error.retry}
+        backHref="/vagas"
+        backLabel={texts.jobs.back}
+      />
+    </AppContainer>
+  ),
   component: JobDetail,
 });
 
@@ -99,6 +124,8 @@ function JobDetail() {
     data: job,
     isLoading,
     isError,
+    error,
+    refetch,
   } = useQuery({
     queryKey: ["job", jobId],
     queryFn: () => jobsApi.get(jobId),
@@ -177,6 +204,8 @@ function JobDetail() {
     return <Outlet />;
   }
 
+  const vagaAusente = !isError || isNotFoundError(error);
+
   return (
     <AppContainer>
       <div className="mx-auto w-full max-w-2xl space-y-4">
@@ -194,9 +223,13 @@ function JobDetail() {
             <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
           </div>
         ) : isError || !job ? (
-          <div className="surface-card p-8 text-center">
-            <p className="text-sm text-muted-foreground">{texts.jobs.notFound}</p>
-          </div>
+          <RouteFallbackView
+            icon={vagaAusente ? Briefcase : TriangleAlert}
+            title={vagaAusente ? texts.jobs.notFound : texts.root.error.title}
+            description={vagaAusente ? undefined : texts.root.error.description}
+            retryLabel={vagaAusente ? undefined : texts.root.error.retry}
+            onRetry={vagaAusente ? undefined : () => void refetch()}
+          />
         ) : (
           <div className="surface-card p-4 sm:p-6">
             <header className="flex items-start gap-3 border-b border-border-soft pb-4">

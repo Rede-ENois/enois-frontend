@@ -25,7 +25,7 @@ vi.hoisted(() => {
  */
 describe("store do dock de chat", () => {
   const restaura = () => {
-    useChatDockStore.setState({ expanded: true, openChats: [] });
+    useChatDockStore.setState({ expanded: true, openChats: [], minimizedChats: [] });
   };
 
   // O store persiste em localStorage; sem o stub, o middleware do zustand reclama no console.
@@ -80,5 +80,27 @@ describe("store do dock de chat", () => {
     useChatDockStore.getState().openChat("b");
     useChatDockStore.getState().closeChat("a");
     expect(useChatDockStore.getState().openChats).toEqual(["b"]);
+  });
+
+  it("minimizar preserva a conversa aberta e restaurar só tira da barra compacta", () => {
+    restaura();
+    useChatDockStore.getState().openChat("a");
+    useChatDockStore.getState().minimizeChat("a");
+    expect(useChatDockStore.getState().openChats).toEqual(["a"]);
+    expect(useChatDockStore.getState().minimizedChats).toEqual(["a"]);
+    useChatDockStore.getState().restoreChat("a");
+    expect(useChatDockStore.getState().openChats).toEqual(["a"]);
+    expect(useChatDockStore.getState().minimizedChats).toEqual([]);
+  });
+
+  it("reabrir pela lista restaura uma janela minimizada e fechar limpa o estado minimizado", () => {
+    restaura();
+    useChatDockStore.getState().openChat("a");
+    useChatDockStore.getState().minimizeChat("a");
+    useChatDockStore.getState().openChat("a");
+    expect(useChatDockStore.getState().minimizedChats).toEqual([]);
+    useChatDockStore.getState().minimizeChat("a");
+    useChatDockStore.getState().closeChat("a");
+    expect(useChatDockStore.getState().minimizedChats).toEqual([]);
   });
 });

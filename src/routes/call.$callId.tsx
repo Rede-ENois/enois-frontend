@@ -3,12 +3,14 @@ import { useEffect } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { texts } from "@/texts";
+import { PhoneOff, TriangleAlert } from "lucide-react";
 
 import { useCallSession } from "@/lib/calls/call-session";
 import { requireAuth } from "@/lib/require-auth";
 
 import { AppContainer } from "@/components/app-container";
 import { useCalls } from "@/components/calls/calls-provider";
+import { RouteFallbackView } from "@/components/design-system/route-fallback-view";
 
 /**
  * Link de chamada (`/call/{id}` — o endereço das notificações de chamada).
@@ -27,13 +29,14 @@ export const Route = createFileRoute("/call/$callId")({
 function CallLanding() {
   const { callId } = Route.useParams();
   const navigate = useNavigate();
-  const calls = useCalls();
+  const { open } = useCalls();
   const session = useCallSession();
 
   useEffect(() => {
-    void calls.open(callId);
-    // Só quando o id muda: as ações do provider não precisam reabrir a chamada.
-  }, [callId]);
+    void open(callId);
+    // `open` muda quando o provider sai do estado sem sessão (primeiro render/hidratação);
+    // sem ele nas dependências, o link direto numa aba nova ficava em "Chamando…" para sempre.
+  }, [callId, open]);
 
   // Chamada já na tela (ou terminada com aviso): volta para o ponto de origem.
   useEffect(() => {
@@ -46,6 +49,28 @@ function CallLanding() {
       void navigate({ to: "/mensagens" });
     }
   }, [session.phase, session.call, callId, navigate]);
+
+  if (session.phase === "error") {
+    const notConfigured = session.notConfigured;
+    const description = notConfigured
+      ? texts.calls.notConfigured
+      : session.error && session.error !== texts.calls.loadError
+        ? session.error
+        : undefined;
+    return (
+      <AppContainer>
+        <RouteFallbackView
+          icon={notConfigured ? PhoneOff : TriangleAlert}
+          title={notConfigured ? texts.calls.notConfiguredTitle : texts.calls.loadError}
+          description={description}
+          backHref="/mensagens"
+          backLabel={texts.calls.backToMessages}
+          retryLabel={notConfigured ? undefined : texts.root.error.retry}
+          onRetry={notConfigured ? undefined : () => void open(callId)}
+        />
+      </AppContainer>
+    );
+  }
 
   return (
     <AppContainer>

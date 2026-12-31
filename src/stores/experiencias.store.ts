@@ -1,0 +1,38 @@
+import type { ExperienciasState } from "@/types/stores/experiencias-state";
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+
+/** Recordes locais e preferência de som das brincadeiras de /experiencias. */
+let hydrationStarted = false;
+
+/** Lê recorde e som guardados no aparelho depois da montagem (uma vez por carga da página). */
+export function hydrateExperiencias(): void {
+  if (hydrationStarted) return;
+  hydrationStarted = true;
+  void useExperienciasStore.persist.rehydrate();
+}
+
+export const useExperienciasStore = create<ExperienciasState>()(
+  persist(
+    (set) => ({
+      best: {},
+      soundEnabled: true,
+      recordScore: (game, score) =>
+        set((state) => ({
+          best: {
+            ...state.best,
+            [game]: Math.max(state.best[game] ?? 0, score),
+          },
+        })),
+      setSoundEnabled: (enabled) => set({ soundEnabled: enabled }),
+    }),
+    {
+      name: "enois-experiencias-v2",
+      storage: createJSONStorage(() => localStorage),
+      partialize: (state) => ({ best: state.best, soundEnabled: state.soundEnabled }),
+      // O primeiro render (SSR e hidratação) nasce igual nos dois lados; o navegador é lido depois
+      // da montagem, por hydrateExperiencias(), para não divergir o HTML do servidor.
+      skipHydration: true,
+    },
+  ),
+);

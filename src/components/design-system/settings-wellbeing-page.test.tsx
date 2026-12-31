@@ -30,6 +30,8 @@ const BASE_PERSONALIZATION: Personalization = {
   nightRestDismissedOn: null,
   liteMode: false,
   batataMode: false,
+  whatsNewEnabled: false,
+  whatsNewLastSeen: null,
 };
 
 const messages = defaultMessages.healthyUsageDialog;

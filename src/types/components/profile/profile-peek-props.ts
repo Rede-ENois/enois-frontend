@@ -9,4 +9,6 @@ export type ProfilePeekProps = {
   /** The avatar or the name that opens the card. */
   children: ReactNode;
   className?: string;
+  /** Preset de layout para cards do design system (avatar ou nome), sem o app passar classes. */
+  layout?: "avatar" | "name";
 };

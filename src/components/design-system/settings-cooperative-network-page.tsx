@@ -57,6 +57,10 @@ function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
+function formatMegabytes(bytes: number): string {
+  return (bytes / (1024 * 1024)).toFixed(1);
+}
+
 function phaseBadgeVariant(phase: BrowserRuntimePhase) {
   if (phase === "active") return "default" as const;
   if (phase === "revoked" || phase === "error") return "destructive" as const;
@@ -99,8 +103,12 @@ export function SettingsCooperativeNetworkPage({
   useEffect(() => {
     if (!ownerUserId) return;
     void runtime.bootstrap(ownerUserId);
-    return () => runtime.suspend();
-  }, [runtime, ownerUserId]);
+    // O runtime único é mantido vivo pelo ponto de montagem global enquanto houver sessão; só o
+    // runtime injetado (testes/telas isoladas) é suspenso quando esta tela sai.
+    return () => {
+      if (providedRuntime) runtime.suspend();
+    };
+  }, [providedRuntime, runtime, ownerUserId]);
 
   const syncKey = `${snapshot.ownerUserId ?? ""}|${snapshot.nodeId ?? ""}|${snapshot.phase}`;
   useEffect(() => {
@@ -561,9 +569,20 @@ export function SettingsCooperativeNetworkPage({
                     {copy.storageUsedLabel}
                   </dt>
 
-                  <dd className="mt-1 text-lg font-semibold text-text-strong">0 MB</dd>
+                  <dd className="mt-1 text-lg font-semibold text-text-strong">
+                    {copy.storageUsedValue(formatMegabytes(snapshot.storage.bytesUsed))}
+                  </dd>
 
-                  <p className="text-xs text-text-subtle">{copy.zeroStorage}</p>
+                  {snapshot.storage.bytesUsed === 0 ? (
+                    <p className="text-xs text-text-subtle">{copy.zeroStorage}</p>
+                  ) : (
+                    <p className="text-xs text-text-subtle">
+                      {copy.storageUsedOfLimit(
+                        formatMegabytes(snapshot.storage.bytesUsed),
+                        Math.round(snapshot.storage.bytesLimit / (1024 * 1024)),
+                      )}
+                    </p>
+                  )}
                 </div>
               </dl>
 
@@ -667,6 +686,100 @@ export function SettingsCooperativeNetworkPage({
                 {snapshot.network.lastErrorCode ? (
                   <p role="alert" className="text-sm text-destructive">
                     {copy.networkError(snapshot.network.lastErrorCode)}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="space-y-2 border-t border-border pt-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-xs font-medium uppercase tracking-wide text-text-subtle">
+                    {copy.storageTitle}
+                  </p>
+
+                  <Badge variant={snapshot.storage.available ? "secondary" : "outline"}>
+                    {copy.storageBackend[snapshot.storage.backend]}
+                  </Badge>
+                </div>
+
+                <p className="text-sm text-text-strong">
+                  {snapshot.storage.available ? copy.storageAvailable : copy.storageUnavailable}
+                </p>
+
+                <dl className="grid gap-3 sm:grid-cols-4">
+                  <div className="min-w-0">
+                    <dt className="text-xs text-text-subtle">{copy.storageFragmentsLabel}</dt>
+
+                    <dd className="mt-1 text-base font-semibold text-text-strong">
+                      {snapshot.storage.fragmentsStored}
+                    </dd>
+                  </div>
+
+                  <div className="min-w-0">
+                    <dt className="text-xs text-text-subtle">{copy.storageLimitLabel}</dt>
+
+                    <dd className="mt-1 text-base font-semibold text-text-strong">
+                      {copy.storageLimitValue(
+                        Math.round(snapshot.storage.bytesLimit / (1024 * 1024)),
+                      )}
+                    </dd>
+                  </div>
+
+                  <div className="min-w-0">
+                    <dt className="text-xs text-text-subtle">{copy.storageUploadsLabel}</dt>
+
+                    <dd className="mt-1 text-base font-semibold text-text-strong">
+                      {snapshot.storage.uploads}
+                    </dd>
+                  </div>
+
+                  <div className="min-w-0">
+                    <dt className="text-xs text-text-subtle">{copy.storageDownloadsLabel}</dt>
+
+                    <dd className="mt-1 text-base font-semibold text-text-strong">
+                      {snapshot.storage.downloads}
+                    </dd>
+                  </div>
+
+                  <div className="min-w-0">
+                    <dt className="text-xs text-text-subtle">{copy.storageReleasesLabel}</dt>
+
+                    <dd className="mt-1 text-base font-semibold text-text-strong">
+                      {snapshot.storage.releases}
+                    </dd>
+                  </div>
+
+                  <div className="min-w-0">
+                    <dt className="text-xs text-text-subtle">{copy.storageExpiredLabel}</dt>
+
+                    <dd className="mt-1 text-base font-semibold text-text-strong">
+                      {snapshot.storage.expired}
+                    </dd>
+                  </div>
+
+                  <div className="min-w-0">
+                    <dt className="text-xs text-text-subtle">{copy.storageCorruptedLabel}</dt>
+
+                    <dd className="mt-1 text-base font-semibold text-text-strong">
+                      {snapshot.storage.corrupted}
+                    </dd>
+                  </div>
+
+                  <div className="min-w-0">
+                    <dt className="text-xs text-text-subtle">{copy.storageReconciledLabel}</dt>
+
+                    <dd className="mt-1 text-base font-semibold text-text-strong">
+                      {snapshot.storage.reconciled}
+                    </dd>
+                  </div>
+                </dl>
+
+                <p className="text-xs leading-relaxed text-text-subtle">
+                  {copy.storageSectionHint}
+                </p>
+
+                {snapshot.storage.lastErrorCode ? (
+                  <p role="alert" className="text-sm text-destructive">
+                    {copy.storageError(snapshot.storage.lastErrorCode)}
                   </p>
                 ) : null}
               </div>

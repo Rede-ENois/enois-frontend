@@ -30,6 +30,7 @@ export function ModeratorReportList({
   onVote,
   blockedFor,
   adminControlsFor,
+  topicControlsFor,
 }: {
   reports: ModerationReportData[];
   admin: boolean;
@@ -42,8 +43,16 @@ export function ModeratorReportList({
   blockedFor: (reportId: string) => string | null;
   /** Ações administrativas desta linha; só é chamado quando `admin`. */
   adminControlsFor: (reportId: string) => ReactNode;
+  /** Correção de assunto de post denunciado; vale para moderadores e admin. */
+  topicControlsFor?: (reportId: string) => ReactNode;
 }) {
-  const hasExtras = admin || reports.some((report) => blockedFor(report.reportId) !== null);
+  const hasExtras =
+    admin ||
+    reports.some(
+      (report) =>
+        blockedFor(report.reportId) !== null ||
+        (Boolean(topicControlsFor) && report.targetType === "POST"),
+    );
 
   if (!hasExtras) {
     return (
@@ -70,6 +79,7 @@ export function ModeratorReportList({
       onVote={onVote}
       blockedFor={blockedFor}
       adminControlsFor={adminControlsFor}
+      topicControlsFor={topicControlsFor}
     />
   );
 }
@@ -84,6 +94,7 @@ function ReportExtrasQueue({
   onVote,
   blockedFor,
   adminControlsFor,
+  topicControlsFor,
 }: {
   reports: ModerationReportData[];
   admin: boolean;
@@ -94,6 +105,7 @@ function ReportExtrasQueue({
   onVote: (reportId: string, vote: ModerationReportVote) => void;
   blockedFor: (reportId: string) => string | null;
   adminControlsFor: (reportId: string) => ReactNode;
+  topicControlsFor?: (reportId: string) => ReactNode;
 }) {
   const id = useId();
   const [reason, setReason] = useState("");
@@ -230,6 +242,8 @@ function ReportExtrasQueue({
             <ul className="space-y-4">
               {filtered.map((report) => {
                 const blocked = blockedFor(report.reportId);
+                const topicControls =
+                  report.targetType === "POST" ? topicControlsFor?.(report.reportId) : undefined;
                 return (
                   <Fragment key={report.reportId}>
                     <ReportCard
@@ -244,6 +258,15 @@ function ReportExtrasQueue({
                         className="rounded-xl border border-border-soft bg-surface-card px-4 py-3 text-sm text-text-subtle"
                       >
                         {blocked}
+                      </li>
+                    ) : null}
+                    {topicControls ? (
+                      <li className="space-y-2 rounded-2xl border border-border-soft bg-surface-card p-4">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-text-subtle">
+                          {texts.moderator.reports.recategorizeTitle}
+                        </p>
+
+                        {topicControls}
                       </li>
                     ) : null}
                     {admin ? (

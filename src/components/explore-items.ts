@@ -22,6 +22,7 @@ import {
   Puzzle,
   ScrollText,
   ShoppingBag,
+  Sparkles,
   Thermometer,
   UserCheck,
   Users,
@@ -62,6 +63,15 @@ export const exploreItems: {
     module: "DAILY_GAMES",
     notifies: "DAILY_GAMES",
     keywords: ["jogos diarios", "dobra"],
+  },
+  {
+    section: "play",
+    href: "/experiencias",
+    text: texts.explore.items.experiencias,
+    icon: Sparkles,
+    color: "var(--table-3)",
+    module: null,
+    keywords: ["experiencias", "na mosca", "brincadeiras", "minigames", "jogos rapidos"],
   },
   {
     section: "build",

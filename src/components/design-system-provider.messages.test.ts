@@ -35,6 +35,13 @@ describe("mensagensDoDesignSystem", () => {
     expect(messages.accountMenu?.account).toBe("Configurações");
   });
 
+  it("ao perder a Palavra do dia, a mensagem diz qual era a palavra certa", () => {
+    expect(mensagensDoDesignSystem().dailyWord).toBeUndefined();
+    expect(mensagensDoDesignSystem("TERMO").dailyWord?.lost).toBe(
+      "Não foi dessa vez. A palavra era TERMO.",
+    );
+  });
+
   it("o painel de moderação explica a fila e não promete um motivo digitado que o back ignora", () => {
     expect(messages.moderatorWorkspace).toMatchObject({
       navigation: texts.moderator.workspaceNavigation,

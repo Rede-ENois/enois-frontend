@@ -7,15 +7,17 @@ import { usePostCardStore } from "@/stores/post-card.store";
 import { texts } from "@/texts";
 import type { HomeTab } from "@/types/routes/feed/home-tab";
 import { PostCardSkeletons } from "@rede-enois/design-system/domain";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, FileQuestion, TriangleAlert } from "lucide-react";
 
 import { feedApi, mediaApi } from "@/lib/api";
 import { ApiError } from "@/lib/api-client";
 import { buildPostShareMeta } from "@/lib/open-graph";
 import { backTargetOf } from "@/lib/post-back-target";
+import { throwNotFoundOn404UnlessSessionHint } from "@/lib/route-not-found";
 import { canonicalLink, canonicalUrl, jsonLd, postJsonLd, publicPostPath } from "@/lib/seo";
 
 import { AppContainer } from "@/components/app-container";
+import { RouteFallbackView } from "@/components/design-system/route-fallback-view";
 import { ListLoadError } from "@/components/list-load-error";
 import { PostCard } from "@/components/post-card";
 import { RichText } from "@/components/post/rich-text";
@@ -68,7 +70,10 @@ export const Route = createFileRoute("/post/$postId")({
             .catch(() => null)
         : null;
       return { post, media };
-    } catch {
+    } catch (error) {
+      // Post de comunidade privada pode existir só para quem tem sessão: no SSR o 404 com a
+      // pista de sessão fica para o cliente buscar de novo; sem sessão, ou no cliente, é 404 real.
+      throwNotFoundOn404UnlessSessionHint(error);
       return { post: null, media: null };
     }
   },
@@ -125,6 +130,28 @@ export const Route = createFileRoute("/post/$postId")({
       links: [canonicalLink(path, texts.siteUrl)],
     };
   },
+  notFoundComponent: () => (
+    <AppContainer>
+      <RouteFallbackView
+        icon={FileQuestion}
+        title={texts.post.notFound}
+        backHref="/feed"
+        backLabel={texts.post.back}
+      />
+    </AppContainer>
+  ),
+  errorComponent: () => (
+    <AppContainer>
+      <RouteFallbackView
+        icon={TriangleAlert}
+        title={texts.root.error.title}
+        description={texts.root.error.description}
+        retryLabel={texts.root.error.retry}
+        backHref="/feed"
+        backLabel={texts.post.back}
+      />
+    </AppContainer>
+  ),
   component: PostDetail,
 });
 

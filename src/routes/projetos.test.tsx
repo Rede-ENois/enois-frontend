@@ -26,9 +26,11 @@ vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: Record<string, unknown>) => ({
     options,
     useParams: () => ({ username: "ana", projectSlug: "meu-app" }),
+    useLoaderData: () => undefined,
     useNavigate: () => mocks.navigate,
   }),
   useNavigate: () => mocks.navigate,
+  useRouter: () => ({ invalidate: vi.fn() }),
 }));
 vi.mock("@/lib/api", () => ({
   communityProjectsApi: {

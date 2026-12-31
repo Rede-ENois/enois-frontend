@@ -7,7 +7,14 @@ import { notifyBirthDateRequired, notifyParentalConsentRequired } from "./age-re
 import { clientOriginHeader } from "./api/client-origin";
 import { apiBaseForHost, parseSiteDomains } from "./api/site-api-base";
 import { clearAuthHint } from "./auth-hint";
+import { readPeerCachedBody } from "./continuity-bridge";
 import { getDeviceId } from "./device-id";
+import {
+  clearOfflineCache,
+  isPeerShareablePath,
+  readOfflineResponse,
+  storeOfflineResponse,
+} from "./offline-cache";
 import { resetSessionScopedData } from "./query-client";
 import { dropLegacyTokens, hasSessionFlag, legacyRefreshToken, storeSession } from "./session";
 import { SESSION_FLAG_KEY, dropSessionKey } from "./session-key";
@@ -333,6 +340,7 @@ export function clearSession() {
   localStorage.removeItem("current_user");
   clearAuthHint();
   dropSessionKey();
+  void clearOfflineCache();
   if (hadSession) resetSessionScopedData();
 }
 
@@ -377,6 +385,41 @@ function isAbortError(error: unknown): boolean {
     : error instanceof Error && error.name === "AbortError";
 }
 
+/** Guarda a cópia sem nunca atrapalhar a resposta real (inclusive respostas falsas de teste). */
+async function storeResponseOffline(path: string, response: Response): Promise<void> {
+  if (typeof response.clone !== "function") return;
+  try {
+    await storeOfflineResponse(path, response.clone());
+  } catch {
+    // Cache offline é melhor esforço.
+  }
+}
+
+/** Cache local do escopo e, na falta, a última cópia pública vinda de um par conectado. */
+async function cachedOrPeerResponse(path: string): Promise<Response | null> {
+  const local = await readOfflineResponse(path);
+  if (local) return local;
+  if (!isPeerShareablePath(path)) return null;
+  const body = await readPeerCachedBody(path);
+  if (!body) return null;
+  return new Response(body, {
+    status: 200,
+    headers: { "content-type": "application/json", "x-enois-offline": "1" },
+  });
+}
+
+/** Última resposta permitida no cache offline ou o mesmo erro de rede de sempre. */
+async function offlineResponseOrNetworkError(path: string): Promise<Response> {
+  const cached = await cachedOrPeerResponse(path);
+  if (cached) return cached;
+  throw new ApiError(
+    0,
+    "NETWORK_ERROR",
+    "Não foi possível conectar ao servidor. Verifique sua conexão e se o backend está no ar.",
+    path,
+  );
+}
+
 async function request<T>(
   method: string,
   path: string,
@@ -417,6 +460,7 @@ async function request<T>(
   }
 
   let response: Response;
+  let fromOfflineCache = false;
   /** Detalhe do último 401: o body é consumido aqui e é o único lugar que sabe por que a sessão morreu. */
   let sessionDetail: string | undefined;
   try {
@@ -474,6 +518,9 @@ async function request<T>(
           path,
         );
       }
+    } else if (method === "GET") {
+      response = await offlineResponseOrNetworkError(path);
+      fromOfflineCache = true;
     } else {
       throw new ApiError(
         0,
@@ -483,6 +530,10 @@ async function request<T>(
       );
     }
     void firstFailure;
+  }
+
+  if (method === "GET" && response.status === 200 && !fromOfflineCache) {
+    await storeResponseOffline(path, response);
   }
 
   // 401 e sessao invalida/expirada (tenta refresh e, se nao der, manda para o login). 403 e
@@ -495,6 +546,10 @@ async function request<T>(
     if (refreshed === "unavailable") {
       // Servidor instavel (429/5xx/rede). NAO encerra a sessao: a proxima tentativa pode dar certo
       // e o token continua no storage. Antes, qualquer falha aqui virava logout na hora.
+      if (method === "GET") {
+        const cached = await cachedOrPeerResponse(path);
+        if (cached) return parseBody<T>(cached);
+      }
       throw new ApiError(
         0,
         "SESSION_CHECK_UNAVAILABLE",
@@ -517,12 +572,17 @@ async function request<T>(
         });
       } catch (retryFailure) {
         if (isAbortError(retryFailure)) throw retryFailure;
-        throw new ApiError(
-          0,
-          "NETWORK_ERROR",
-          "Não foi possível conectar ao servidor. Verifique sua conexão e se o backend está no ar.",
-          path,
-        );
+        if (method === "GET") {
+          response = await offlineResponseOrNetworkError(path);
+          fromOfflineCache = true;
+        } else {
+          throw new ApiError(
+            0,
+            "NETWORK_ERROR",
+            "Não foi possível conectar ao servidor. Verifique sua conexão e se o backend está no ar.",
+            path,
+          );
+        }
       }
 
       // A renovação funcionou e a operação foi repetida.
@@ -532,9 +592,16 @@ async function request<T>(
       //  - qualquer outro status (403, 429, 5xx): a sessão É válida; o erro é da operação e
       //    deve chegar à tela sem deslogar quem está usando (#183).
       if (response.ok) {
+        if (response.status === 200 && !fromOfflineCache) {
+          await storeResponseOffline(path, response);
+        }
         return parseBody<T>(response);
       }
       if (response.status !== HttpStatus.UNAUTHORIZED) {
+        if (method === "GET" && response.status >= 500) {
+          const cached = await cachedOrPeerResponse(path);
+          if (cached) return parseBody<T>(cached);
+        }
         // A sessão está boa; o erro é da operação. Passa pelo mesmo tratamento do fluxo comum
         // (data de nascimento, consentimento parental, Retry-After), sem deslogar ninguém.
         return fail<T>(response, path, hadSession);
@@ -571,6 +638,10 @@ async function request<T>(
   // O que o backend respondeu vem SEMPRE primeiro: era isso que fazia senha errada no login exibir
   // "É necessário entrar para ver isso" — a resposta de 401 ja dizia "Email ou senha invalidos".
   if (!response.ok) {
+    if (method === "GET" && response.status >= 500) {
+      const cached = await cachedOrPeerResponse(path);
+      if (cached) return parseBody<T>(cached);
+    }
     return fail<T>(response, path, hadSession);
   }
 

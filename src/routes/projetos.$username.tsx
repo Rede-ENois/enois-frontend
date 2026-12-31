@@ -3,16 +3,49 @@ import { Link, Outlet, createFileRoute, useMatchRoute } from "@tanstack/react-ro
 
 import { texts } from "@/texts";
 import { EmptyState, LoadingState } from "@rede-enois/design-system/ui";
-import { FolderKanban } from "lucide-react";
+import { FolderKanban, TriangleAlert } from "lucide-react";
 
 import { communityProjectsApi } from "@/lib/api";
+import { isNotFoundError, throwNotFoundOn404 } from "@/lib/route-not-found";
 
 import { AppContainer } from "@/components/app-container";
+import { RouteFallbackView } from "@/components/design-system/route-fallback-view";
 
 export const Route = createFileRoute("/projetos/$username")({
+  loader: async ({ params, location }) => {
+    // Rota-mãe de /projetos/$username/$projectSlug: no detalhe quem carrega é o filho.
+    if (location.pathname.replace(/\/+$/, "").split("/").filter(Boolean).length > 2) return null;
+    try {
+      return await communityProjectsApi.byUser(params.username);
+    } catch (error) {
+      throwNotFoundOn404(error);
+    }
+  },
   head: ({ params }) => ({
     meta: [{ title: `${params.username} · ${texts.projects.seoTitle}` }],
   }),
+  notFoundComponent: () => (
+    <AppContainer>
+      <RouteFallbackView
+        icon={FolderKanban}
+        title={texts.projects.creatorNotFound}
+        backHref="/projetos"
+        backLabel={texts.projects.title}
+      />
+    </AppContainer>
+  ),
+  errorComponent: () => (
+    <AppContainer>
+      <RouteFallbackView
+        icon={TriangleAlert}
+        title={texts.root.error.title}
+        description={texts.root.error.description}
+        retryLabel={texts.root.error.retry}
+        backHref="/projetos"
+        backLabel={texts.projects.title}
+      />
+    </AppContainer>
+  ),
   component: CreatorProjects,
 });
 
@@ -22,14 +55,33 @@ function CreatorProjects() {
   const matchRoute = useMatchRoute();
   const isDetail = matchRoute({ to: "/projetos/$username/$projectSlug", fuzzy: true });
 
+  const loaded = Route.useLoaderData();
   const projects = useQuery({
     queryKey: ["projects", "user", username],
     queryFn: () => communityProjectsApi.byUser(username),
     retry: false,
+    ...(loaded ? { initialData: loaded } : {}),
   });
 
   if (isDetail) {
     return <Outlet />;
+  }
+
+  if (projects.isError) {
+    const missing = isNotFoundError(projects.error);
+    return (
+      <AppContainer>
+        <RouteFallbackView
+          icon={missing ? FolderKanban : TriangleAlert}
+          title={missing ? texts.projects.creatorNotFound : texts.root.error.title}
+          description={missing ? undefined : texts.root.error.description}
+          retryLabel={missing ? undefined : texts.root.error.retry}
+          onRetry={missing ? undefined : () => void projects.refetch()}
+          backHref="/projetos"
+          backLabel={texts.projects.title}
+        />
+      </AppContainer>
+    );
   }
 
   if (projects.isLoading) {

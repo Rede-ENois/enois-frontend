@@ -122,6 +122,11 @@ export class PeerLink {
     return this.sessionId;
   }
 
+  /** JWK público do par vindo do diretório e já conferido por thumbprint no handshake. */
+  getRemotePublicJwk(): BrowserPublicJwk {
+    return this.options.remoteJwk;
+  }
+
   getPath(): PeerPath {
     return this.path;
   }

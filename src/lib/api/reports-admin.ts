@@ -47,6 +47,16 @@ export const reportsAdminApi = {
   ban: (reportId: string) => api.post<string>(`/admin/reports/${reportId}/ban`, {}),
 
   /**
+   * Corrige o assunto de um post denunciado (por exemplo "categoria errada"). É o endpoint de
+   * moderação, não a edição do autor: o backend recusa post de comunidade e registra a auditoria.
+   */
+  setPostTopic: (postId: string, topic: string) =>
+    api.patch<{ postId: string; topic: string }>(
+      `/moderation/posts/${encodeURIComponent(postId)}/topic`,
+      { topic },
+    ),
+
+  /**
    * Denúncia de página empresarial: fecha a página (sai do diretório) sem tocar na conta do dono.
    * É a ação própria do alvo `COMPANY`; banir/penalizar o dono por causa da página é recusado.
    */

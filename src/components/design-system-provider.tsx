@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { usePreferencesStore } from "@/stores/preferences.store";
+import { useWordAnswerStore } from "@/stores/word-answer.store";
 import { texts } from "@/texts";
 import type { DesignSystemProviderProps } from "@/types/components/design-system-provider-props";
 import { EnoisProvider, type LinkProps, type MessagesOverride } from "@rede-enois/design-system";
@@ -14,9 +15,14 @@ import { mensagensDaCasca } from "@/lib/wrapped/casca";
  * Mensagens do design system que o app troca por texto próprio. O provedor funde por componente:
  * cada chave aqui substitui só aquela linha do pacote, o resto continua no padrão.
  */
-export function mensagensDoDesignSystem(): MessagesOverride {
+export function mensagensDoDesignSystem(lostWordAnswer?: string | null): MessagesOverride {
   return {
     wrapped: mensagensDaCasca(),
+    // A Palavra do dia já devolve a resposta quando termina em derrota; o pacote publicado ainda
+    // repete "Não foi dessa vez." sem ela, então a mensagem de fim de jogo diz qual era a palavra.
+    ...(lostWordAnswer
+      ? { dailyWord: { lost: `Não foi dessa vez. A palavra era ${lostWordAnswer}.` } }
+      : {}),
     reportDialog: { reasons: { WRONG_CATEGORY: "Não concordo com a categoria do post" } },
     // O 3D do cartão de perfil vem desligado para todo mundo; o texto padrão do pacote
     // ("Desligue se preferir...") partia do contrário.
@@ -133,9 +139,10 @@ export function DesignSystemProvider({ children, resolveMediaUrl }: DesignSystem
   // Preferência salva neste dispositivo: com ela ligada, mídia sensível nasce revelada em
   // tudo que é desenhado pelo design system (feed, perfil, colagem).
   const revealSensitiveMedia = usePreferencesStore((state) => state.revealSensitiveMedia);
+  const lostWordAnswer = useWordAnswerStore((state) => state.answer);
   return (
     <EnoisProvider
-      messages={mensagensDoDesignSystem()}
+      messages={mensagensDoDesignSystem(lostWordAnswer)}
       Link={RouterLink}
       resolveMediaUrl={resolveMediaUrl ?? resolveCdnUrl}
       resolveMediaOriginalUrl={withImageKitOriginal}

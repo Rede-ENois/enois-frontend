@@ -1,6 +1,7 @@
 import type { BrowserNetworkSnapshot } from "@/types/application/cooperative-network/browser-network-snapshot";
 import type { BrowserNodeApi } from "@/types/application/cooperative-network/browser-node-api";
 import type { BrowserPeer } from "@/types/application/cooperative-network/browser-peer";
+import type { BrowserPublicJwk } from "@/types/application/cooperative-network/browser-public-jwk";
 import type { BrowserSignal } from "@/types/application/cooperative-network/browser-signal";
 import type { BrowserSignalKind } from "@/types/application/cooperative-network/browser-signal-kind";
 import type { PeerChannel } from "@/types/application/cooperative-network/peer-channel";
@@ -35,6 +36,10 @@ export class PeerNetwork {
     maxReconnectAttempts: number;
     connectTimeoutMs: number;
     schedule?: (fn: () => void, ms: number) => () => void;
+    autoConnectPeers: boolean;
+    autoConnectIntervalMs: number;
+    autoConnectLimit: number;
+    autoConnectFallbackMs: number;
   };
   private readonly supported: boolean;
   private active = false;
@@ -52,6 +57,12 @@ export class PeerNetwork {
   private relayMessages = 0;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private polling = false;
+  private autoConnectLoopActive = false;
+  private autoConnectCycleRunning = false;
+  private autoConnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private autoConnectFallbackTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly autoConnectFallbackWaiting = new Set<string>();
+  private readonly autoConnectFallbackReady = new Set<string>();
   private snapshot: BrowserNetworkSnapshot;
 
   constructor(options: {
@@ -64,6 +75,10 @@ export class PeerNetwork {
     maxReconnectAttempts?: number;
     connectTimeoutMs?: number;
     schedule?: (fn: () => void, ms: number) => () => void;
+    autoConnectPeers?: boolean;
+    autoConnectIntervalMs?: number;
+    autoConnectLimit?: number;
+    autoConnectFallbackMs?: number;
   }) {
     this.options = {
       ...options,
@@ -72,6 +87,10 @@ export class PeerNetwork {
       reconnectBaseDelayMs: options.reconnectBaseDelayMs ?? 500,
       maxReconnectAttempts: options.maxReconnectAttempts ?? 4,
       connectTimeoutMs: options.connectTimeoutMs ?? 15_000,
+      autoConnectPeers: options.autoConnectPeers === true,
+      autoConnectIntervalMs: Math.max(10, options.autoConnectIntervalMs ?? 30_000),
+      autoConnectLimit: Math.max(0, Math.min(16, Math.floor(options.autoConnectLimit ?? 3))),
+      autoConnectFallbackMs: Math.max(10, options.autoConnectFallbackMs ?? 5_000),
     };
     this.supported = options.factory.supported;
     this.snapshot = this.buildSnapshot();
@@ -108,10 +127,12 @@ export class PeerNetwork {
       void this.pollOnce();
     }, this.options.pollIntervalMs);
     void this.pollOnce();
+    this.startAutoConnect();
   }
 
   /** Suspende o ciclo: fecha todas as sessões e para o polling (sem apagar identidade). */
   pause(): void {
+    this.stopAutoConnect();
     if (this.pollTimer !== null) {
       clearInterval(this.pollTimer);
       this.pollTimer = null;
@@ -126,6 +147,135 @@ export class PeerNetwork {
     for (const link of openLinks) link.close();
     this.lastErrorCode = null;
     if (wasActive || openLinks.length > 0 || this.snapshot.active) this.emit();
+  }
+
+  private startAutoConnect(): void {
+    if (
+      !this.options.autoConnectPeers ||
+      this.options.autoConnectLimit < 1 ||
+      !this.supported ||
+      !this.active ||
+      this.autoConnectLoopActive
+    ) {
+      return;
+    }
+    this.autoConnectLoopActive = true;
+    void this.runAutoConnectCycle();
+  }
+
+  private stopAutoConnect(): void {
+    this.autoConnectLoopActive = false;
+    if (this.autoConnectTimer !== null) {
+      clearTimeout(this.autoConnectTimer);
+      this.autoConnectTimer = null;
+    }
+    if (this.autoConnectFallbackTimer !== null) {
+      clearTimeout(this.autoConnectFallbackTimer);
+      this.autoConnectFallbackTimer = null;
+    }
+    this.autoConnectFallbackWaiting.clear();
+    this.autoConnectFallbackReady.clear();
+  }
+
+  private scheduleAutoConnect(delayMs = this.options.autoConnectIntervalMs): void {
+    if (!this.autoConnectLoopActive || !this.active || !this.supported) return;
+    if (this.autoConnectTimer !== null) {
+      if (delayMs >= this.options.autoConnectIntervalMs) return;
+      clearTimeout(this.autoConnectTimer);
+      this.autoConnectTimer = null;
+    }
+    this.autoConnectTimer = setTimeout(() => {
+      this.autoConnectTimer = null;
+      void this.runAutoConnectCycle();
+    }, delayMs);
+  }
+
+  /**
+   * Espera de fallback para o par de menor `nodeId`: o menor inicia na hora; o maior só tenta
+   * depois desta janela para não haver ofertas simultâneas, mas não fica preso se o menor for um
+   * cliente antigo sem conexão automática.
+   */
+  private armAutoConnectFallback(): void {
+    if (this.autoConnectFallbackTimer !== null) return;
+    this.autoConnectFallbackTimer = setTimeout(() => {
+      this.autoConnectFallbackTimer = null;
+      for (const nodeId of this.autoConnectFallbackWaiting) {
+        this.autoConnectFallbackReady.add(nodeId);
+      }
+      this.autoConnectFallbackWaiting.clear();
+      this.scheduleAutoConnect(0);
+    }, this.options.autoConnectFallbackMs);
+  }
+
+  /**
+   * Ciclo oportunístico de conexão automática (etapa F/I): consulta o diretório, escolhe os
+   * pares mais recentes ainda sem sessão e abre até `autoConnectLimit` sessões. O nó de menor
+   * `nodeId` é o iniciador determinístico para não haver ofertas simultâneas (glare); o de maior
+   * espera `autoConnectFallbackMs` antes de tentar o menor (fallback para cliente antigo sem a
+   * conexão automática). Falha de um par não derruba o ciclo.
+   */
+  private async runAutoConnectCycle(): Promise<void> {
+    if (!this.autoConnectLoopActive || !this.active || !this.supported) return;
+    if (this.autoConnectCycleRunning) return;
+    this.autoConnectCycleRunning = true;
+    try {
+      const local = this.options.getLocal();
+      if (!local) return;
+      let listed: BrowserPeer[];
+      try {
+        listed = await this.discoverPeers();
+      } catch {
+        return;
+      }
+      if (!this.autoConnectLoopActive || !this.active) return;
+      const occupied = new Set<string>();
+      for (const link of this.links.values()) {
+        const state = link.getState();
+        if (
+          state === "connected" ||
+          state === "signaling" ||
+          state === "connecting" ||
+          state === "handshaking" ||
+          state === "reconnecting"
+        ) {
+          occupied.add(link.getPeerNodeId());
+        }
+      }
+      const slots = Math.max(0, this.options.autoConnectLimit - occupied.size);
+      if (slots <= 0) return;
+      const unoccupied = listed
+        .filter((peer) => peer.capabilities?.webRtc === true && !occupied.has(peer.nodeId))
+        .sort((left, right) => {
+          const leftSeen = left.lastSeenAt ? Date.parse(left.lastSeenAt) : 0;
+          const rightSeen = right.lastSeenAt ? Date.parse(right.lastSeenAt) : 0;
+          const leftMs = Number.isFinite(leftSeen) ? leftSeen : 0;
+          const rightMs = Number.isFinite(rightSeen) ? rightSeen : 0;
+          return rightMs - leftMs || left.nodeId.localeCompare(right.nodeId);
+        });
+      const candidates: BrowserPeer[] = [];
+      for (const peer of unoccupied) {
+        if (local.identity.nodeId < peer.nodeId || this.autoConnectFallbackReady.has(peer.nodeId)) {
+          candidates.push(peer);
+          continue;
+        }
+        if (!this.autoConnectFallbackWaiting.has(peer.nodeId)) {
+          this.autoConnectFallbackWaiting.add(peer.nodeId);
+        }
+      }
+      if (this.autoConnectFallbackWaiting.size > 0) this.armAutoConnectFallback();
+      const selected = candidates.slice(0, slots);
+      for (const peer of selected) {
+        if (!this.autoConnectLoopActive || !this.active) break;
+        try {
+          await this.connect(peer.nodeId);
+        } catch {
+          // O próximo ciclo tenta de novo; outros pares seguem disponíveis.
+        }
+      }
+    } finally {
+      this.autoConnectCycleRunning = false;
+      this.scheduleAutoConnect();
+    }
   }
 
   async discoverPeers(): Promise<BrowserPeer[]> {
@@ -198,6 +348,28 @@ export class PeerNetwork {
     if (!link) return;
     this.dropLink(link);
     this.emit();
+  }
+
+  /** IDs dos pares com sessão P2P autenticada e conectada neste momento. */
+  getConnectedPeerIds(): string[] {
+    return [...this.links.values()]
+      .filter((link) => link.getState() === "connected")
+      .map((link) => link.getPeerNodeId());
+  }
+
+  /** JWK público do par conectado, ou null se não houver sessão autenticada ativa. */
+  getConnectedPeerPublicJwk(peerNodeId: string): BrowserPublicJwk | null {
+    const link = this.links.get(peerNodeId);
+    if (!link || link.getState() !== "connected") return null;
+    return link.getRemotePublicJwk();
+  }
+
+  /** Chave pública do par autorizado (da sessão ativa ou do último diretório descoberto). */
+  peerPublicJwk(peerNodeId: string): BrowserPublicJwk | null {
+    const link = this.links.get(peerNodeId);
+    if (link) return link.getRemotePublicJwk();
+    const discovered = this.discovered.find((peer) => peer.nodeId === peerNodeId);
+    return discovered?.publicKey ?? null;
   }
 
   /** Envia um quadro já multiplexado no canal lógico; devolve false se o par não está conectado. */

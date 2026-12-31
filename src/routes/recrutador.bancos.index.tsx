@@ -27,7 +27,7 @@ import { RecruiterModeSwitch } from "@/components/profile/recruiter-mode-switch"
  * tela avisa antes de tentar. Cada recrutador só enxerga o próprio banco: a lista vem do backend
  * já filtrada pelo dono.
  */
-export const Route = createFileRoute("/recrutador/bancos")({
+export const Route = createFileRoute("/recrutador/bancos/")({
   beforeLoad: requireAuth,
   head: () => ({ meta: [{ title: texts.talentBanks.seoTitle }] }),
   component: RecrutadorBancosPage,

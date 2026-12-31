@@ -1,6 +1,8 @@
+import { offlineCacheScope } from "@/stores/offline-cache.store";
 import type { SessionPayload } from "@/types/application/auth/session-payload";
 
 import { setAuthHint } from "./auth-hint";
+import { clearOfflineCache } from "./offline-cache";
 import { fireSessionStarted } from "./pending-rewrap";
 import { resetSessionScopedData } from "./query-client";
 import { SESSION_FLAG_KEY, renewSessionKey } from "./session-key";
@@ -20,10 +22,12 @@ export function hasSessionFlag(): boolean {
  */
 export function storeSession({ expiresAt, refreshExpiresAt, user }: SessionPayload) {
   const wasActive = hasSessionFlag();
+  const previousScope = offlineCacheScope();
   localStorage.setItem(SESSION_FLAG_KEY, "1");
   if (expiresAt) localStorage.setItem("session_expires_at", expiresAt);
   if (refreshExpiresAt) localStorage.setItem("refresh_expires_at", refreshExpiresAt);
   if (user) localStorage.setItem("current_user", JSON.stringify(user));
+  if (offlineCacheScope() !== previousScope) void clearOfflineCache();
   setAuthHint();
   if (!wasActive) {
     renewSessionKey();

@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { texts } from "@/texts";
 import { useMessages } from "@rede-enois/design-system";
 import { Button, LoadingState, useToast } from "@rede-enois/design-system/ui";
-import { Compass, EyeOff, Heart, ShieldOff } from "lucide-react";
+import { Compass, EyeOff, Heart, ShieldOff, Sparkles } from "lucide-react";
 
 import { preferencesApi } from "@/lib/api";
 import { usePersonalization } from "@/lib/use-personalization";
@@ -33,12 +33,14 @@ export function SettingsExperiencePage() {
   const [liked, setLiked] = useState<string[]>([]);
   const [blocked, setBlocked] = useState<string[]>([]);
   const [disabledModules, setDisabledModules] = useState<string[]>([]);
+  const [whatsNew, setWhatsNew] = useState(false);
 
   useEffect(() => {
     if (!personalization) return;
     setLiked(personalization.likedTopics);
     setBlocked(personalization.blockedTopics);
     setDisabledModules(personalization.disabledModules);
+    setWhatsNew(personalization.whatsNewEnabled);
   }, [personalization]);
 
   const save = useMutation({
@@ -47,6 +49,7 @@ export function SettingsExperiencePage() {
         likedTopics: liked,
         blockedTopics: blocked,
         disabledModules,
+        whatsNewEnabled: whatsNew,
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["personalization"] });
@@ -189,6 +192,23 @@ export function SettingsExperiencePage() {
                 />
               );
             })}
+          </SettingsList>
+        </SettingsCard>
+      </SettingsSection>
+
+      <SettingsSection
+        icon={Sparkles}
+        title={texts.settings.experience.whatsNewTitle}
+        description={texts.settings.experience.whatsNewHint}
+      >
+        <SettingsCard>
+          <SettingsList>
+            <SettingsToggleRow
+              title={texts.settings.experience.whatsNewToggle}
+              hint={texts.settings.experience.whatsNewToggleHint}
+              checked={whatsNew}
+              onCheckedChange={setWhatsNew}
+            />
           </SettingsList>
         </SettingsCard>
       </SettingsSection>

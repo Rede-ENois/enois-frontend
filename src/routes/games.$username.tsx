@@ -4,17 +4,52 @@ import { Link, Outlet, createFileRoute, useMatchRoute } from "@tanstack/react-ro
 import { texts } from "@/texts";
 import { GameIcon, UserAvatar, UserBadges } from "@rede-enois/design-system/domain";
 import { Button } from "@rede-enois/design-system/ui";
-import { ExternalLink, Gamepad2, Users } from "lucide-react";
+import { ExternalLink, Gamepad2, TriangleAlert, Users } from "lucide-react";
 
 import { gamesApi } from "@/lib/api";
 import { resolveCdnUrl } from "@/lib/api/media";
+import { isNotFoundError, throwNotFoundOn404UnlessSessionHint } from "@/lib/route-not-found";
 import { safeHref } from "@/lib/safe-url";
 import { useAuth } from "@/lib/use-auth";
 
 import { AppContainer } from "@/components/app-container";
+import { RouteFallbackView } from "@/components/design-system/route-fallback-view";
 
 export const Route = createFileRoute("/games/$username")({
+  loader: async ({ params, location }) => {
+    // Rota-mãe de /games/$username/$gameSlug: no detalhe do jogo quem carrega é o filho.
+    if (location.pathname.replace(/\/+$/, "").split("/").filter(Boolean).length > 2) return null;
+    try {
+      return await gamesApi.developer(params.username);
+    } catch (error) {
+      // O dono vê a própria página mesmo sem nada publicado; o SSR não enxerga a sessão.
+      throwNotFoundOn404UnlessSessionHint(error);
+      return null;
+    }
+  },
   head: ({ params }) => ({ meta: [{ title: `${params.username} · Jogos · Énóis` }] }),
+  notFoundComponent: () => (
+    <AppContainer>
+      <RouteFallbackView
+        icon={Gamepad2}
+        title={texts.games.developer.notFound}
+        backHref="/games"
+        backLabel={texts.games.title}
+      />
+    </AppContainer>
+  ),
+  errorComponent: () => (
+    <AppContainer>
+      <RouteFallbackView
+        icon={TriangleAlert}
+        title={texts.root.error.title}
+        description={texts.root.error.description}
+        retryLabel={texts.root.error.retry}
+        backHref="/games"
+        backLabel={texts.games.title}
+      />
+    </AppContainer>
+  ),
   component: DeveloperPage,
 });
 
@@ -44,9 +79,11 @@ function CreatorPage() {
   const { requireAuth } = useAuth();
   const queryClient = useQueryClient();
 
+  const loaded = Route.useLoaderData();
   const developer = useQuery({
     queryKey: ["games", "developer", username],
     queryFn: () => gamesApi.developer(username),
+    ...(loaded ? { initialData: loaded } : {}),
   });
 
   const follow = useMutation({
@@ -64,19 +101,18 @@ function CreatorPage() {
   }
 
   if (developer.isError || !developer.data) {
+    const missing = !developer.isError || isNotFoundError(developer.error);
     return (
       <AppContainer>
-        <div className="surface-card mx-auto max-w-2xl p-8 text-center">
-          <Gamepad2 className="mx-auto h-10 w-10 text-primary" />
-
-          <p className="mt-3 text-sm font-medium text-text-strong">
-            {texts.games.developer.notFound}
-          </p>
-
-          <Link to="/games" className="mt-2 inline-block text-sm text-primary hover:underline">
-            {texts.games.title}
-          </Link>
-        </div>
+        <RouteFallbackView
+          icon={missing ? Gamepad2 : TriangleAlert}
+          title={missing ? texts.games.developer.notFound : texts.root.error.title}
+          description={missing ? undefined : texts.root.error.description}
+          retryLabel={missing ? undefined : texts.root.error.retry}
+          onRetry={missing ? undefined : () => void developer.refetch()}
+          backHref="/games"
+          backLabel={texts.games.title}
+        />
       </AppContainer>
     );
   }
