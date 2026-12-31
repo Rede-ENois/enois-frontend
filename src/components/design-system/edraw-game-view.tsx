@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
+import { useEdrawPaletteStore } from "@/stores/edraw-palette.store";
 import type { EdrawBooster } from "@/types/application/edraw/edraw-booster";
 import type { EdrawChunk } from "@/types/application/edraw/edraw-chunk";
 import type { EdrawPixel } from "@/types/application/edraw/edraw-pixel";
@@ -39,6 +40,7 @@ const SQUARE_SHORTCUTS = [
   { label: "10×10 (100 px)", pixels: 100 },
   { label: "20×20 (400 px)", pixels: 400 },
   { label: "50×50 (2.500 px)", pixels: 2500 },
+  { label: "100×100 (10.000 px)", pixels: 10000 },
 ];
 
 function chunkKey(cx: number, cy: number) {
@@ -73,7 +75,10 @@ export function EdrawGame() {
     staleTime: 5 * 60_000,
   });
   const state = stateQuery.data;
-  const fitZoom = state ? fitEdrawZoom(state.width, state.height, VIEW_W, VIEW_H) : EDRAW_MIN_ZOOM;
+  const [viewSize, setViewSize] = useState({ w: VIEW_W, h: VIEW_H });
+  const viewW = viewSize.w;
+  const viewH = viewSize.h;
+  const fitZoom = state ? fitEdrawZoom(state.width, state.height, viewW, viewH) : EDRAW_MIN_ZOOM;
 
   const energyQuery = useQuery({
     queryKey: ["edraw", "energy"],
@@ -108,6 +113,10 @@ export function EdrawGame() {
   });
 
   const [color, setColor] = useState(EDRAW_PALETTE[2]);
+  const [brushSize, setBrushSize] = useState(1);
+  const customColors = useEdrawPaletteStore((state) => state.customColors);
+  const addCustomColor = useEdrawPaletteStore((state) => state.addColor);
+  const removeCustomColor = useEdrawPaletteStore((state) => state.removeColor);
   const [selected, setSelected] = useState<{ x: number; y: number } | null>(null);
   const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 0.333333 });
   const [chunks, setChunks] = useState<Record<string, EdrawChunk>>({});
@@ -115,6 +124,7 @@ export function EdrawGame() {
   const loadingChunksRef = useRef(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const canvasShellRef = useRef<HTMLDivElement | null>(null);
+  const canvasWrapRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{
     pointerId: number;
     startClientX: number;
@@ -145,9 +155,9 @@ export function EdrawGame() {
   // Ajusta a câmera para o canvas inteiro quando o estado chega.
   useEffect(() => {
     if (!state) return;
-    const zoom = fitEdrawZoom(state.width, state.height, VIEW_W, VIEW_H);
-    setCamera(clampEdrawCamera({ x: 0, y: 0, zoom }, state.width, state.height, VIEW_W, VIEW_H));
-  }, [state]);
+    const zoom = fitEdrawZoom(state.width, state.height, viewW, viewH);
+    setCamera(clampEdrawCamera({ x: 0, y: 0, zoom }, state.width, state.height, viewW, viewH));
+  }, [state, viewW, viewH]);
 
   useEffect(() => {
     if (!fullscreen) return;
@@ -181,17 +191,38 @@ export function EdrawGame() {
     };
   }, [fullscreen]);
 
+  useEffect(() => {
+    if (!fullscreen) {
+      setViewSize({ w: viewW, h: viewH });
+      return;
+    }
+    const update = () => {
+      const rect = canvasWrapRef.current?.getBoundingClientRect();
+      if (rect && rect.width > 0 && rect.height > 0) {
+        setViewSize({ w: Math.round(rect.width), h: Math.round(rect.height) });
+      }
+    };
+    const frame = window.requestAnimationFrame(update);
+    window.addEventListener("resize", update);
+    window.addEventListener("orientationchange", update);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", update);
+      window.removeEventListener("orientationchange", update);
+    };
+  }, [fullscreen]);
+
   const visibleChunks = useMemo(() => {
     if (!state) return [] as [number, number][];
     const x0 = Math.max(0, Math.floor(camera.x / state.chunkSize));
     const y0 = Math.max(0, Math.floor(camera.y / state.chunkSize));
     const x1 = Math.min(
       state.chunkCols - 1,
-      Math.floor((camera.x + VIEW_W / camera.zoom) / state.chunkSize),
+      Math.floor((camera.x + viewW / camera.zoom) / state.chunkSize),
     );
     const y1 = Math.min(
       state.chunkRows - 1,
-      Math.floor((camera.y + VIEW_H / camera.zoom) / state.chunkSize),
+      Math.floor((camera.y + viewH / camera.zoom) / state.chunkSize),
     );
     const out: [number, number][] = [];
     for (let cy = y0; cy <= y1; cy += 1) {
@@ -228,12 +259,12 @@ export function EdrawGame() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.fillStyle = EDRAW_CANVAS_BACKGROUND;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.fillRect(0, 0, viewW, viewH);
     const zoom = camera.zoom;
     const minX = camera.x;
     const minY = camera.y;
-    const maxX = minX + VIEW_W / zoom;
-    const maxY = minY + VIEW_H / zoom;
+    const maxX = minX + viewW / zoom;
+    const maxY = minY + viewH / zoom;
     for (const chunk of Object.values(chunks)) {
       for (const pixel of chunk.pixels) {
         if (pixel.x < minX || pixel.x > maxX || pixel.y < minY || pixel.y > maxY) continue;
@@ -254,7 +285,7 @@ export function EdrawGame() {
       ctx.strokeStyle = EDRAW_SELECTION_INNER;
       ctx.strokeRect(px + 0.5, py + 0.5, Math.max(1, size - 1), Math.max(1, size - 1));
     }
-  }, [camera, chunks, selected, state]);
+  }, [camera, chunks, selected, state, viewH, viewW]);
 
   useEffect(() => {
     draw();
@@ -264,8 +295,8 @@ export function EdrawGame() {
     const canvas = canvasRef.current;
     if (!canvas) return { mx: 0, my: 0, wx: 0, wy: 0 };
     const rect = canvas.getBoundingClientRect();
-    const mx = ((clientX - rect.left) * VIEW_W) / rect.width;
-    const my = ((clientY - rect.top) * VIEW_H) / rect.height;
+    const mx = ((clientX - rect.left) * viewW) / rect.width;
+    const my = ((clientY - rect.top) * viewH) / rect.height;
     return {
       mx,
       my,
@@ -276,18 +307,18 @@ export function EdrawGame() {
 
   function clampCameraForState(next: { x: number; y: number; zoom: number }) {
     if (!state) return { ...next, zoom: clampEdrawZoom(next.zoom) };
-    return clampEdrawCamera(next, state.width, state.height, VIEW_W, VIEW_H);
+    return clampEdrawCamera(next, state.width, state.height, viewW, viewH);
   }
 
   function zoomBy(factor: number) {
     setCamera((current) => {
       const nextZoom = clampEdrawZoom(current.zoom * factor, fitZoom);
-      const centerX = current.x + VIEW_W / 2 / current.zoom;
-      const centerY = current.y + VIEW_H / 2 / current.zoom;
+      const centerX = current.x + viewW / 2 / current.zoom;
+      const centerY = current.y + viewH / 2 / current.zoom;
       return clampCameraForState({
         zoom: nextZoom,
-        x: centerX - VIEW_W / 2 / nextZoom,
-        y: centerY - VIEW_H / 2 / nextZoom,
+        x: centerX - viewW / 2 / nextZoom,
+        y: centerY - viewH / 2 / nextZoom,
       });
     });
   }
@@ -492,6 +523,23 @@ export function EdrawGame() {
     }
   }
 
+  const brushPixels = useCallback(
+    (target: { x: number; y: number }, size = brushSize) => {
+      const start = -Math.floor((size - 1) / 2);
+      const pixels: { x: number; y: number; colorHex: string }[] = [];
+      for (let dy = 0; dy < size; dy += 1) {
+        for (let dx = 0; dx < size; dx += 1) {
+          const x = target.x + start + dx;
+          const y = target.y + start + dy;
+          if (!state || x < 0 || y < 0 || x >= state.width || y >= state.height) continue;
+          pixels.push({ x, y, colorHex: color });
+        }
+      }
+      return pixels;
+    },
+    [brushSize, color, state],
+  );
+
   const paint = useMutation({
     mutationFn: (target: { x: number; y: number }) => {
       if (
@@ -500,29 +548,40 @@ export function EdrawGame() {
       ) {
         throw new Error("Pixel fora do canvas.");
       }
-      return edrawApi.paint(randomUUID(), [{ x: target.x, y: target.y, colorHex: color }]);
+      const pixels = brushPixels(target);
+      if (pixels.length === 0) throw new Error("Pixel fora do canvas.");
+      return edrawApi.paint(randomUUID(), pixels);
     },
     onSuccess: (result) => {
-      const painted = result.pixels[0];
-      if (state && painted) {
-        const cx = Math.floor(painted.x / state.chunkSize);
-        const cy = Math.floor(painted.y / state.chunkSize);
-        const key = chunkKey(cx, cy);
+      if (state) {
         setChunks((current) => {
-          const existing = current[key] ?? { cx, cy, size: state.chunkSize, pixels: [] };
-          const others = existing.pixels.filter((p) => !(p.x === painted.x && p.y === painted.y));
-          return { ...current, [key]: { ...existing, pixels: [...others, painted] } };
+          const next = { ...current };
+          for (const painted of result.pixels) {
+            const cx = Math.floor(painted.x / state.chunkSize);
+            const cy = Math.floor(painted.y / state.chunkSize);
+            const key = chunkKey(cx, cy);
+            const existing = next[key] ?? { cx, cy, size: state.chunkSize, pixels: [] };
+            const others = existing.pixels.filter((p) => !(p.x === painted.x && p.y === painted.y));
+            next[key] = { ...existing, pixels: [...others, painted] };
+          }
+          return next;
         });
-        void queryClient.invalidateQueries({
-          queryKey: ["edraw", "pixel", painted.x, painted.y],
-        });
+        for (const painted of result.pixels) {
+          void queryClient.invalidateQueries({
+            queryKey: ["edraw", "pixel", painted.x, painted.y],
+          });
+        }
       }
       queryClient.setQueryData(["edraw", "energy"], result.energy);
       void queryClient.invalidateQueries({ queryKey: ["edraw", "stats"] });
       void queryClient.invalidateQueries({ queryKey: ["edraw", "ranking"] });
       void queryClient.invalidateQueries({ queryKey: ["edraw", "history"] });
       toast(
-        result.alreadyApplied ? "Esse pixel já tinha sido registrado." : "Pixel pintado no canvas!",
+        result.alreadyApplied
+          ? "Esses pixels já tinham sido registrados."
+          : result.pixels.length === 1
+            ? "Pixel pintado no canvas!"
+            : `${result.pixels.length} pixels pintados no canvas!`,
         "success",
       );
     },
@@ -556,7 +615,12 @@ export function EdrawGame() {
       void queryClient.invalidateQueries({ queryKey: ["edraw", "pixel"] });
       void queryClient.invalidateQueries({ queryKey: ["edraw", "ranking"] });
       void queryClient.invalidateQueries({ queryKey: ["edraw", "history"] });
-      toast("Última pintura desfeita. Os pixels voltaram para a sua conta.", "success");
+      toast(
+        result.pixels.length === 1
+          ? "Pintura desfeita: 1 pixel restaurado."
+          : `Pintura desfeita: ${result.pixels.length} pixels restaurados.`,
+        "success",
+      );
     },
     onError: (error) =>
       toast(
@@ -568,6 +632,53 @@ export function EdrawGame() {
   const energy = energyQuery.data;
   const totalPixels = (energy?.available ?? 0) + (energy?.boosterPixels ?? 0);
   const paintDisabled = !selected || paint.isPending || totalPixels < 1;
+
+  useEffect(() => {
+    if (!state) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(target.tagName)) return;
+      if (target?.isContentEditable) return;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        if (!undo.isPending) undo.mutate();
+        return;
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+        event.preventDefault();
+        setSelected((current) => {
+          const base = current ?? {
+            x: Math.floor(camera.x + viewW / camera.zoom / 2),
+            y: Math.floor(camera.y + viewH / camera.zoom / 2),
+          };
+          const step = event.shiftKey ? 10 : 1;
+          const dx = event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0;
+          const dy = event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0;
+          return {
+            x: Math.max(0, Math.min(state.width - 1, base.x + dx)),
+            y: Math.max(0, Math.min(state.height - 1, base.y + dy)),
+          };
+        });
+        return;
+      }
+      if (event.key === "Enter") {
+        if (!selected || paintDisabled || event.repeat) return;
+        event.preventDefault();
+        paint.mutate(selected);
+        return;
+      }
+      if (["1", "2", "3", "4"].includes(event.key)) {
+        setBrushSize(Number(event.key));
+        return;
+      }
+      if (event.key.toLowerCase() === "z" && !undo.isPending) {
+        undo.mutate();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [camera, paint, paintDisabled, selected, state, undo, viewH, viewW]);
 
   const colorPicker = (
     <div className="flex flex-wrap items-center gap-2">
@@ -592,6 +703,70 @@ export function EdrawGame() {
           style={{ backgroundColor: swatch }}
         />
       ))}
+
+      <button
+        type="button"
+        onClick={() => addCustomColor(color)}
+        disabled={customColors.includes(color)}
+        className="inline-flex h-8 items-center rounded-full border border-border-soft px-3 text-xs font-medium hover:bg-surface-2 disabled:opacity-50"
+      >
+        Salvar cor
+      </button>
+
+      {customColors.map((swatch) => (
+        <span key={swatch} className="relative inline-flex">
+          <button
+            type="button"
+            aria-label={`Cor personalizada ${swatch}`}
+            onClick={() => setColor(swatch)}
+            className={`h-8 w-8 rounded-full border ${
+              color === swatch ? "border-text-strong ring-2 ring-primary" : "border-border-soft"
+            }`}
+            style={{ backgroundColor: swatch }}
+          />
+
+          <button
+            type="button"
+            aria-label={`Remover cor ${swatch}`}
+            onClick={() => removeCustomColor(swatch)}
+            className="absolute -right-1.5 -top-1.5 grid h-4 w-4 place-items-center rounded-full bg-background text-[10px] font-bold text-text-strong shadow"
+          >
+            ×
+          </button>
+        </span>
+      ))}
+    </div>
+  );
+
+  const paintTools = (
+    <div className="space-y-2">
+      {colorPicker}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium text-text-strong">Pincel</span>
+        {[1, 2, 3, 4].map((size) => (
+          <button
+            key={size}
+            type="button"
+            aria-pressed={brushSize === size}
+            onClick={() => setBrushSize(size)}
+            className={`inline-flex h-8 items-center rounded-full border px-3 text-xs font-medium transition ${
+              brushSize === size
+                ? "border-primary bg-primary-soft text-primary-text"
+                : "border-border-soft hover:bg-surface-2"
+            }`}
+          >
+            {size}×{size}
+          </button>
+        ))}
+        <button
+          type="button"
+          disabled={!selectedInfo.data}
+          onClick={() => selectedInfo.data && setColor(selectedInfo.data.colorHex)}
+          className="inline-flex h-8 items-center rounded-full border border-border-soft px-3 text-xs font-medium hover:bg-surface-2 disabled:opacity-50"
+        >
+          Conta-gotas
+        </button>
+      </div>
     </div>
   );
 
@@ -717,19 +892,20 @@ export function EdrawGame() {
               </div>
 
               <div
+                ref={canvasWrapRef}
                 className={
                   fullscreen
-                    ? "flex min-h-0 flex-1 items-center justify-center overflow-hidden"
+                    ? "flex min-h-0 flex-1 items-stretch justify-stretch overflow-hidden"
                     : undefined
                 }
               >
                 <canvas
                   ref={canvasRef}
-                  width={VIEW_W}
-                  height={VIEW_H}
+                  width={viewW}
+                  height={viewH}
                   className={cn(
                     "block touch-none select-none",
-                    fullscreen ? "h-auto max-h-full w-auto max-w-full" : "w-full",
+                    fullscreen ? "h-full w-full" : "w-full",
                   )}
                   style={{
                     aspectRatio: fullscreen ? undefined : "16 / 9",
@@ -756,7 +932,7 @@ export function EdrawGame() {
                     : "hidden"
                 }
               >
-                {colorPicker}
+                {paintTools}
 
                 {authenticated ? (
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -820,12 +996,13 @@ export function EdrawGame() {
 
             <p className="text-xs text-text-subtle">
               Toque em um pixel para selecionar · toque duas vezes (ou clique duplo) para pintar ·
-              arraste com um dedo para mover · use dois dedos para ampliar e reduzir.
+              arraste com um dedo para mover · use dois dedos para ampliar e reduzir · teclado:
+              setas selecionam (Shift = 10 px), Enter pinta, 1–4 muda o pincel, Ctrl+Z/Z desfaz.
             </p>
 
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
               <div className="space-y-3 rounded-2xl border border-border-soft p-4">
-                {colorPicker}
+                {paintTools}
 
                 {authenticated ? (
                   <div className="space-y-2">
@@ -851,7 +1028,7 @@ export function EdrawGame() {
                         onClick={() => undo.mutate()}
                         className="inline-flex h-10 items-center rounded-full border border-border-soft px-4 text-sm font-medium hover:bg-surface-2 disabled:opacity-50"
                       >
-                        {undo.isPending ? "Desfazendo…" : "Desfazer último pixel"}
+                        {undo.isPending ? "Desfazendo…" : "Desfazer pintura (Ctrl+Z)"}
                       </button>
 
                       <button
@@ -1227,6 +1404,17 @@ function BoosterPanel({
         <p className="mt-1 text-xs text-text-subtle">
           Um quadrado 50×50 custa R$ 100 e libera 2.500 pixels adicionais na sua conta. O pagamento
           pode ser por Pix ou proporcional em faíscas (sem imagem).
+        </p>
+
+        <p className="mt-2 rounded-lg bg-surface-2 p-2 text-xs text-text-subtle">
+          A conta é lado × lado: um quadrado <strong className="text-text-strong">5×5</strong> tem{" "}
+          <strong className="text-text-strong">25 pixels</strong>;{" "}
+          <strong className="text-text-strong">10×10</strong> tem{" "}
+          <strong className="text-text-strong">100 pixels</strong>;{" "}
+          <strong className="text-text-strong">50×50</strong> tem{" "}
+          <strong className="text-text-strong">2.500 pixels</strong>; e{" "}
+          <strong className="text-text-strong">100×100</strong> tem{" "}
+          <strong className="text-text-strong">10.000 pixels</strong>.
         </p>
       </div>
 
