@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
+import { useEdrawPaletteStore } from "@/stores/edraw-palette.store";
 import type { EdrawBooster } from "@/types/application/edraw/edraw-booster";
 import type { EdrawChunk } from "@/types/application/edraw/edraw-chunk";
 import type { EdrawPixel } from "@/types/application/edraw/edraw-pixel";
@@ -39,6 +40,7 @@ const SQUARE_SHORTCUTS = [
   { label: "10×10 (100 px)", pixels: 100 },
   { label: "20×20 (400 px)", pixels: 400 },
   { label: "50×50 (2.500 px)", pixels: 2500 },
+  { label: "100×100 (10.000 px)", pixels: 10000 },
 ];
 
 function chunkKey(cx: number, cy: number) {
@@ -108,6 +110,10 @@ export function EdrawGame() {
   });
 
   const [color, setColor] = useState(EDRAW_PALETTE[2]);
+  const [brushSize, setBrushSize] = useState(1);
+  const customColors = useEdrawPaletteStore((state) => state.customColors);
+  const addCustomColor = useEdrawPaletteStore((state) => state.addColor);
+  const removeCustomColor = useEdrawPaletteStore((state) => state.removeColor);
   const [selected, setSelected] = useState<{ x: number; y: number } | null>(null);
   const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 0.333333 });
   const [chunks, setChunks] = useState<Record<string, EdrawChunk>>({});
@@ -492,6 +498,23 @@ export function EdrawGame() {
     }
   }
 
+  const brushPixels = useCallback(
+    (target: { x: number; y: number }, size = brushSize) => {
+      const start = -Math.floor((size - 1) / 2);
+      const pixels: { x: number; y: number; colorHex: string }[] = [];
+      for (let dy = 0; dy < size; dy += 1) {
+        for (let dx = 0; dx < size; dx += 1) {
+          const x = target.x + start + dx;
+          const y = target.y + start + dy;
+          if (!state || x < 0 || y < 0 || x >= state.width || y >= state.height) continue;
+          pixels.push({ x, y, colorHex: color });
+        }
+      }
+      return pixels;
+    },
+    [brushSize, color, state],
+  );
+
   const paint = useMutation({
     mutationFn: (target: { x: number; y: number }) => {
       if (
@@ -500,29 +523,40 @@ export function EdrawGame() {
       ) {
         throw new Error("Pixel fora do canvas.");
       }
-      return edrawApi.paint(randomUUID(), [{ x: target.x, y: target.y, colorHex: color }]);
+      const pixels = brushPixels(target);
+      if (pixels.length === 0) throw new Error("Pixel fora do canvas.");
+      return edrawApi.paint(randomUUID(), pixels);
     },
     onSuccess: (result) => {
-      const painted = result.pixels[0];
-      if (state && painted) {
-        const cx = Math.floor(painted.x / state.chunkSize);
-        const cy = Math.floor(painted.y / state.chunkSize);
-        const key = chunkKey(cx, cy);
+      if (state) {
         setChunks((current) => {
-          const existing = current[key] ?? { cx, cy, size: state.chunkSize, pixels: [] };
-          const others = existing.pixels.filter((p) => !(p.x === painted.x && p.y === painted.y));
-          return { ...current, [key]: { ...existing, pixels: [...others, painted] } };
+          const next = { ...current };
+          for (const painted of result.pixels) {
+            const cx = Math.floor(painted.x / state.chunkSize);
+            const cy = Math.floor(painted.y / state.chunkSize);
+            const key = chunkKey(cx, cy);
+            const existing = next[key] ?? { cx, cy, size: state.chunkSize, pixels: [] };
+            const others = existing.pixels.filter((p) => !(p.x === painted.x && p.y === painted.y));
+            next[key] = { ...existing, pixels: [...others, painted] };
+          }
+          return next;
         });
-        void queryClient.invalidateQueries({
-          queryKey: ["edraw", "pixel", painted.x, painted.y],
-        });
+        for (const painted of result.pixels) {
+          void queryClient.invalidateQueries({
+            queryKey: ["edraw", "pixel", painted.x, painted.y],
+          });
+        }
       }
       queryClient.setQueryData(["edraw", "energy"], result.energy);
       void queryClient.invalidateQueries({ queryKey: ["edraw", "stats"] });
       void queryClient.invalidateQueries({ queryKey: ["edraw", "ranking"] });
       void queryClient.invalidateQueries({ queryKey: ["edraw", "history"] });
       toast(
-        result.alreadyApplied ? "Esse pixel já tinha sido registrado." : "Pixel pintado no canvas!",
+        result.alreadyApplied
+          ? "Esses pixels já tinham sido registrados."
+          : result.pixels.length === 1
+            ? "Pixel pintado no canvas!"
+            : `${result.pixels.length} pixels pintados no canvas!`,
         "success",
       );
     },
@@ -569,6 +603,47 @@ export function EdrawGame() {
   const totalPixels = (energy?.available ?? 0) + (energy?.boosterPixels ?? 0);
   const paintDisabled = !selected || paint.isPending || totalPixels < 1;
 
+  useEffect(() => {
+    if (!state) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(target.tagName)) return;
+      if (target?.isContentEditable || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+        event.preventDefault();
+        setSelected((current) => {
+          const base = current ?? {
+            x: Math.floor(camera.x + VIEW_W / camera.zoom / 2),
+            y: Math.floor(camera.y + VIEW_H / camera.zoom / 2),
+          };
+          const step = event.shiftKey ? 10 : 1;
+          const dx = event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0;
+          const dy = event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0;
+          return {
+            x: Math.max(0, Math.min(state.width - 1, base.x + dx)),
+            y: Math.max(0, Math.min(state.height - 1, base.y + dy)),
+          };
+        });
+        return;
+      }
+      if (event.key === "Enter") {
+        if (!selected || paintDisabled || event.repeat) return;
+        event.preventDefault();
+        paint.mutate(selected);
+        return;
+      }
+      if (["1", "2", "3", "4"].includes(event.key)) {
+        setBrushSize(Number(event.key));
+        return;
+      }
+      if (event.key.toLowerCase() === "z" && !undo.isPending) {
+        undo.mutate();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [camera, paint, paintDisabled, selected, state, undo]);
+
   const colorPicker = (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-sm font-medium text-text-strong">Cor</span>
@@ -592,6 +667,70 @@ export function EdrawGame() {
           style={{ backgroundColor: swatch }}
         />
       ))}
+
+      <button
+        type="button"
+        onClick={() => addCustomColor(color)}
+        disabled={customColors.includes(color)}
+        className="inline-flex h-8 items-center rounded-full border border-border-soft px-3 text-xs font-medium hover:bg-surface-2 disabled:opacity-50"
+      >
+        Salvar cor
+      </button>
+
+      {customColors.map((swatch) => (
+        <span key={swatch} className="relative inline-flex">
+          <button
+            type="button"
+            aria-label={`Cor personalizada ${swatch}`}
+            onClick={() => setColor(swatch)}
+            className={`h-8 w-8 rounded-full border ${
+              color === swatch ? "border-text-strong ring-2 ring-primary" : "border-border-soft"
+            }`}
+            style={{ backgroundColor: swatch }}
+          />
+
+          <button
+            type="button"
+            aria-label={`Remover cor ${swatch}`}
+            onClick={() => removeCustomColor(swatch)}
+            className="absolute -right-1.5 -top-1.5 grid h-4 w-4 place-items-center rounded-full bg-background text-[10px] font-bold text-text-strong shadow"
+          >
+            ×
+          </button>
+        </span>
+      ))}
+    </div>
+  );
+
+  const paintTools = (
+    <div className="space-y-2">
+      {colorPicker}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium text-text-strong">Pincel</span>
+        {[1, 2, 3, 4].map((size) => (
+          <button
+            key={size}
+            type="button"
+            aria-pressed={brushSize === size}
+            onClick={() => setBrushSize(size)}
+            className={`inline-flex h-8 items-center rounded-full border px-3 text-xs font-medium transition ${
+              brushSize === size
+                ? "border-primary bg-primary-soft text-primary-text"
+                : "border-border-soft hover:bg-surface-2"
+            }`}
+          >
+            {size}×{size}
+          </button>
+        ))}
+        <button
+          type="button"
+          disabled={!selectedInfo.data}
+          onClick={() => selectedInfo.data && setColor(selectedInfo.data.colorHex)}
+          className="inline-flex h-8 items-center rounded-full border border-border-soft px-3 text-xs font-medium hover:bg-surface-2 disabled:opacity-50"
+        >
+          Conta-gotas
+        </button>
+      </div>
     </div>
   );
 
@@ -756,7 +895,7 @@ export function EdrawGame() {
                     : "hidden"
                 }
               >
-                {colorPicker}
+                {paintTools}
 
                 {authenticated ? (
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -820,12 +959,13 @@ export function EdrawGame() {
 
             <p className="text-xs text-text-subtle">
               Toque em um pixel para selecionar · toque duas vezes (ou clique duplo) para pintar ·
-              arraste com um dedo para mover · use dois dedos para ampliar e reduzir.
+              arraste com um dedo para mover · use dois dedos para ampliar e reduzir · teclado:
+              setas selecionam (Shift = 10 px), Enter pinta, 1–4 muda o pincel, Z desfaz.
             </p>
 
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
               <div className="space-y-3 rounded-2xl border border-border-soft p-4">
-                {colorPicker}
+                {paintTools}
 
                 {authenticated ? (
                   <div className="space-y-2">
@@ -1227,6 +1367,17 @@ function BoosterPanel({
         <p className="mt-1 text-xs text-text-subtle">
           Um quadrado 50×50 custa R$ 100 e libera 2.500 pixels adicionais na sua conta. O pagamento
           pode ser por Pix ou proporcional em faíscas (sem imagem).
+        </p>
+
+        <p className="mt-2 rounded-lg bg-surface-2 p-2 text-xs text-text-subtle">
+          A conta é lado × lado: um quadrado <strong className="text-text-strong">5×5</strong> tem{" "}
+          <strong className="text-text-strong">25 pixels</strong>;{" "}
+          <strong className="text-text-strong">10×10</strong> tem{" "}
+          <strong className="text-text-strong">100 pixels</strong>;{" "}
+          <strong className="text-text-strong">50×50</strong> tem{" "}
+          <strong className="text-text-strong">2.500 pixels</strong>; e{" "}
+          <strong className="text-text-strong">100×100</strong> tem{" "}
+          <strong className="text-text-strong">10.000 pixels</strong>.
         </p>
       </div>
 
