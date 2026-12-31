@@ -9,6 +9,7 @@ import { Sparkles, Trophy } from "lucide-react";
 import { experienciasApi } from "@/lib/api/experiencias";
 import { ARCADIA_CSS } from "@/lib/experiencias/arcadia-css";
 import { JOGOS } from "@/lib/experiencias/catalogo";
+import { ICONES_JOGOS } from "@/lib/experiencias/icones";
 import { formatFaisca } from "@/lib/faisca";
 import { cn } from "@/lib/utils";
 
@@ -117,6 +118,7 @@ export function ExperienciasMinigames() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {JOGOS.map((jogo) => {
           const recorde = best[jogo.id] ?? 0;
+          const IconeJogo = ICONES_JOGOS[jogo.id];
           return (
             <button
               key={jogo.id}
@@ -134,8 +136,8 @@ export function ExperienciasMinigames() {
               />
 
               <div className="relative flex items-start justify-between gap-2">
-                <span className="grid h-14 w-14 place-items-center rounded-2xl bg-surface-card text-3xl shadow-inner transition-transform group-hover:scale-110">
-                  {jogo.emoji}
+                <span className="grid h-14 w-14 place-items-center rounded-2xl bg-surface-card text-primary-text shadow-inner transition-transform group-hover:scale-110">
+                  <IconeJogo className="h-7 w-7" />
                 </span>
 
                 <span className="rounded-full border border-border-soft bg-surface-card/80 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-text-subtle">

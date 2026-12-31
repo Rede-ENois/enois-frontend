@@ -21,7 +21,9 @@ import {
 } from "lucide-react";
 
 import { experienciasApi } from "@/lib/api/experiencias";
+import { ICONES_JOGOS } from "@/lib/experiencias/icones";
 import { formatFaisca } from "@/lib/faisca";
+import { useIsAuthenticated } from "@/lib/use-auth";
 import { cn } from "@/lib/utils";
 
 export function StatChip({ label, value, icon: Icon, tone = "default" }: GameStat) {
@@ -164,7 +166,6 @@ export function GameFrame({
 
 export function IntroPanel({
   gameId,
-  emoji,
   objective,
   rules,
   onStart,
@@ -172,13 +173,14 @@ export function IntroPanel({
   children,
 }: {
   gameId: ExperienciasGameId;
-  emoji: string;
+  emoji?: string;
   objective: string;
   rules: string[];
   onStart: () => void;
   startLabel?: string;
   children?: React.ReactNode;
 }) {
+  const IconeJogo = ICONES_JOGOS[gameId];
   const best = useExperienciasStore((state) => state.best[gameId] ?? 0);
   const rewards = useQuery({
     queryKey: ["experiencias", "rewards"],
@@ -192,8 +194,8 @@ export function IntroPanel({
   return (
     <div className="exp-slide mx-auto max-w-2xl space-y-5 py-2">
       <div className="flex items-center gap-4">
-        <span className="exp-float grid h-20 w-20 shrink-0 place-items-center rounded-3xl bg-surface-2 text-5xl shadow-inner">
-          {emoji}
+        <span className="exp-float grid h-20 w-20 shrink-0 place-items-center rounded-3xl bg-primary-soft text-primary-text shadow-inner">
+          <IconeJogo className="h-10 w-10" />
         </span>
 
         <div>
@@ -323,7 +325,6 @@ function RewardLine({ reward, loading }: { reward?: ExperienciaReward; loading: 
 export function ResultPanel({
   gameId,
   title,
-  emoji,
   score,
   headline,
   detail,
@@ -336,7 +337,7 @@ export function ResultPanel({
 }: {
   gameId: ExperienciasGameId;
   title: string;
-  emoji: string;
+  emoji?: string;
   score: number;
   headline: string;
   detail?: string;
@@ -347,32 +348,38 @@ export function ResultPanel({
   onExit: () => void;
   children?: React.ReactNode;
 }) {
+  const IconeJogo = ICONES_JOGOS[gameId];
   const storedBest = useExperienciasStore((state) => state.best[gameId] ?? 0);
   const recordScore = useExperienciasStore((state) => state.recordScore);
-  const [submitted, setSubmitted] = useState(false);
+  const authenticated = useIsAuthenticated();
+  const [submitFinished, setSubmitFinished] = useState(false);
   const [reward, setReward] = useState<ExperienciaReward | undefined>(undefined);
   const [serverBest, setServerBest] = useState<number | undefined>(undefined);
   const [ranking, setRanking] = useState<ExperienceRankingEntry[]>([]);
   const started = useRef(false);
+  const sent = useRef(false);
   const [previousBest] = useState(storedBest);
 
   useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    recordScore(gameId, score);
-    setSubmitted(true);
+    if (!started.current) {
+      started.current = true;
+      recordScore(gameId, score);
+    }
+    if (!authenticated || sent.current) return;
+    sent.current = true;
+    void experienciasApi
+      .leaderboard(gameId)
+      .then((result) => setRanking(result.items.slice(0, 5)))
+      .catch(() => undefined);
     void experienciasApi
       .submitScore(gameId, score)
       .then((result) => {
         setReward(result.reward);
         setServerBest(result.bestScore);
       })
-      .catch(() => undefined);
-    void experienciasApi
-      .leaderboard(gameId)
-      .then((result) => setRanking(result.items.slice(0, 5)))
-      .catch(() => undefined);
-  }, [gameId, recordScore, score]);
+      .catch(() => undefined)
+      .finally(() => setSubmitFinished(true));
+  }, [authenticated, gameId, recordScore, score]);
 
   const newRecord = score > previousBest && score > 0;
 
@@ -386,8 +393,15 @@ export function ResultPanel({
             : "border-border-soft bg-surface-2/70",
         )}
       >
-        <div className="exp-pop mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-surface-card text-4xl shadow">
-          {emoji}
+        <div
+          className={cn(
+            "exp-pop mx-auto grid h-16 w-16 place-items-center rounded-2xl shadow",
+            won
+              ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+              : "bg-surface-card text-text-strong",
+          )}
+        >
+          <IconeJogo className="h-8 w-8" />
         </div>
 
         <p className="mt-3 text-sm font-medium text-text-subtle">{title}</p>
@@ -428,7 +442,7 @@ export function ResultPanel({
         {children}
       </div>
 
-      <RewardLine reward={reward} loading={submitted && reward === undefined} />
+      <RewardLine reward={reward} loading={authenticated && !submitFinished} />
 
       {ranking.length > 0 ? (
         <div className="rounded-2xl border border-border-soft bg-surface-2/60 p-4">

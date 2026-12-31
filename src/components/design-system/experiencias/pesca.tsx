@@ -100,11 +100,11 @@ export function Pescaria({ onExit }: { onExit: () => void }) {
       let proximaTensao = tensaoRef.current;
       let proximoProgresso = progressoRef.current;
       if (segurandoRef.current) {
-        proximoProgresso = Math.min(100, proximoProgresso + 1.05 * peixe.forca);
-        proximaTensao = Math.min(100, proximaTensao + 2.35 * peixe.forca);
+        proximoProgresso = Math.min(100, proximoProgresso + 2.3 * peixe.forca);
+        proximaTensao = Math.min(100, proximaTensao + 2.9 * peixe.forca);
       } else {
-        proximaTensao = Math.max(0, proximaTensao - 3.1);
-        proximoProgresso = Math.max(0, proximoProgresso - 0.35);
+        proximaTensao = Math.max(0, proximaTensao - 4.5);
+        proximoProgresso = Math.max(0, proximoProgresso - 0.5);
       }
       tensaoRef.current = proximaTensao;
       progressoRef.current = proximoProgresso;
