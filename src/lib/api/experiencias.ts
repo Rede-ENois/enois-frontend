@@ -1,13 +1,22 @@
+import type { ExperienciasGameId } from "@/types/experiencias/experiencias-game-id";
+import type { ExperienciasRankingResponse } from "@/types/experiencias/experiencias-ranking-response";
 import type { ExperienciasResultRequest } from "@/types/experiencias/experiencias-result-request";
 import type { ExperienciasResultResponse } from "@/types/experiencias/experiencias-result-response";
 import type { ExperienciasRulesResponse } from "@/types/experiencias/experiencias-rules-response";
+import type { ExperienciasRunStartResponse } from "@/types/experiencias/experiencias-run-start-response";
 
 import { api } from "../api-client";
 
 export const experienciasApi = {
   /** Regras publicadas pelo servidor: meta, prêmio do dia e limites da partida. */
   rules: () => api.get<ExperienciasRulesResponse>("/experiencias/regras"),
+  /** Abre a rodada no servidor: id e horário oficiais para validar o resultado. */
+  startRun: (game: ExperienciasGameId) =>
+    api.post<ExperienciasRunStartResponse>("/experiencias/rodada", { game }),
   /** Envia o resultado da partida; o servidor valida e decide a faísca diária. */
   submitResult: (body: ExperienciasResultRequest) =>
     api.post<ExperienciasResultResponse>("/experiencias/resultado", body),
+  /** Ranking público do jogo (top validado pelo servidor). */
+  ranking: (game: ExperienciasGameId) =>
+    api.get<ExperienciasRankingResponse>(`/experiencias/ranking?game=${encodeURIComponent(game)}`),
 };

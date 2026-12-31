@@ -31,6 +31,34 @@ async function mockApi(
     runId?: string;
   }>,
 ) {
+  let rodadaSeq = 0;
+  await page.route("**/api/experiencias/rodada", async (route) => {
+    rodadaSeq += 1;
+    const body = route.request().postDataJSON() as { game: string };
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        runId: `00000000-0000-4000-8000-${String(rodadaSeq).padStart(12, "0")}`,
+        game: body.game,
+        seed: 12345,
+        startedAt: Date.now(),
+      }),
+    });
+  });
+  await page.route(/\/api\/experiencias\/ranking/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        game: "na_mosca",
+        entries: [
+          { position: 1, username: "ana", name: "Ana Lima", score: 1500 },
+          { position: 2, username: "bia", name: "Bia Souza", score: 1200 },
+        ],
+      }),
+    }),
+  );
   await page.route("**/api/experiencias/regras", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(RULES) }),
   );
@@ -53,6 +81,8 @@ async function mockApi(
         rewardMf: 5000,
         status: "GRANTED",
         lostMf: (body.mistakes ?? 0) * 2000,
+        bestScore: body.score,
+        rank: 1,
       }),
     });
   });
@@ -101,9 +131,10 @@ test.describe("Eco — memória com perda de faíscas em navegador real", () => 
     await mockApi(page, submissions);
 
     await page.goto("/e2e/fixture/experiencias-eco-smoke.html");
-    await expect(page.getByRole("heading", { name: "Eco" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Eco", exact: true })).toBeVisible();
     await expect(page.getByText("5 faíscas por dia")).toBeVisible();
     await expect(page.getByText("2 faíscas")).toBeVisible();
+    await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     await expect(page.locator('[data-testid="eco-lives"]')).toHaveAttribute("data-lives", "3");
 
     await page.locator('[data-testid="eco-start"]').click();
@@ -161,7 +192,7 @@ test.describe("Eco — memória com perda de faíscas em navegador real", () => 
     }> = [];
     await mockApi(page, submissions);
     await page.goto("/e2e/fixture/experiencias-eco-smoke.html");
-    await expect(page.getByRole("heading", { name: "Eco" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Eco", exact: true })).toBeVisible();
     await page.locator('[data-testid="eco-start"]').click();
     const box = await board(page).boundingBox();
     expect(box).not.toBeNull();
