@@ -4,4 +4,6 @@ export type ExperienciasResultRequest = {
   game: ExperienciasGameId;
   score: number;
   durationMs: number;
+  mistakes?: number;
+  runId?: string;
 };
