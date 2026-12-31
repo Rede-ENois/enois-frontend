@@ -53,16 +53,19 @@ uma lista de formulários com cronômetro.
 ## Arquitetura
 
 - **Design system (`@rede-enois/design-system/domain`):** motores puros (`lib/games/na-mosca.ts`,
-  `lib/games/eco.ts`), views `NaMosca`, `Eco`, `ExperienciasHub`, sons WebAudio sintetizados,
-  mensagens (`messages.naMosca`, `messages.eco`, `messages.experienciasHub`) e CSS com tokens /
-  `prefers-reduced-motion`.
+  `lib/games/eco.ts`), views `NaMosca`, `Eco`, `ExperienciasHub` e `ExperienciasRanking`, som
+  WebAudio sintetizado, compartilhar resultado (Web Share/clipboard), mensagens
+  (`messages.naMosca`, `messages.eco`, `messages.experienciasHub`, `messages.experienciasRanking`)
+  e CSS com tokens / `prefers-reduced-motion`.
 - **Frontend:** hub `/experiencias` + rota filha `/experiencias/$jogo` (`na_mosca` e `eco`),
-  container `useExperienciaSessao` (regras do servidor, recorde/som persistidos, envio idempotente
-  com `runId`, `mistakes`, estados de recompensa e perda), `src/lib/api/experiencias.ts` e tipos
-  em `src/types/experiencias/`.
+  container `useExperienciaSessao` (regras do servidor, recorde/som persistidos, abertura de rodada
+  antes de iniciar, envio idempotente, ranking público, estados de recompensa e perda),
+  `src/lib/api/experiencias.ts` e tipos em `src/types/experiencias/`.
 - **Backend:** catálogo fechado `Experiencia` (`na_mosca`, `eco`), `GET /experiencias/regras`,
-  `POST /experiencias/resultado`, recompensa via `CoinService.reward`, perda via
-  `CoinService.loseToTreasury`; `V425` removeu a tabela antiga `experience_scores`.
+  `POST /experiencias/rodada`, `POST /experiencias/resultado`, `GET /experiencias/ranking`,
+  recompensa via `CoinService.reward`, perda via `CoinService.loseToTreasury`; `V425` removeu a
+  tabela antiga `experience_scores` e `V426` criou `experiencia_runs` e `experiencia_scores` para
+  rodadas validadas e ranking.
 
 ## Etapas
 
@@ -70,9 +73,9 @@ uma lista de formulários com cronômetro.
 | --- | --- | --- | --- |
 | **A — Corte** | Remover os 8 minigames antigos (frontend), `ExperienceScoreController`/tests antigos e `experience_scores` (`V425`); item do Explorar atualizado. | Nada do código antigo fica; rota e `routeTree` coerentes; migration idempotente. | entregue |
 | **B — Faíscas com contrato** | `Experiencia`, `GET /experiencias/regras`, `POST /experiencias/resultado`; prêmio diário pequeno e idempotente; perda por erro devolvida ao cofre com idempotência por rodada. | Testes de 401/400, faixa/duração/erros, pagamento único por jogo/dia, conta nova, perda com saldo e sem saldo, retry idempotente, lançamentos no ledger. | entregue — backend #1477 e #1478 |
-| **C — Piloto Na Mosca** | Clicker infinito: sem cronômetro, 3 vidas (mosca que escapa ou vespa acertada custa vida), moscas mais rápidas/menores com o tempo, vespas a partir de 8 s, ouro 3×, combo, som, partículas, teclado e toque, tela final, recorde local e recompensa de 5 faíscas. | Motor puro + view em jsdom + Playwright real (desktop e 390 px) cobrindo vidas, pontuação, fim por fuga, recompensa, reload/recorde e reinício. | entregue — DS #572/#573, ajustes pós-playtest neste PR |
+| **C — Piloto Na Mosca** | Clicker **infinito de verdade**: sem cronômetro, sem vidas e sem fim automático — só termina quando a pessoa aperta **Encerrar** (que envia o resultado). Moscas bem mais rápidas (0,24 → ~0,79 da arena por segundo, com a dificuldade subindo em ~35 s), menores e com menos tempo; vespas a partir de 8 s (até ~26%), ouro 3×, combo, som, partículas, teclado/toque, recorde local e recompensa de 5 faíscas. | Motor puro + view em jsdom + Playwright real (desktop e 390 px): partida não acaba ao deixar escapar, encerrar manual, pontuação, recompensa, reload/recorde, compartilhar e reinício. | entregue — DS #572/#573/#574, ajustes pós-playtest |
 | **D — Hub e segundo brinquedo** | Hub `/experiencias` com cartões e rotas `/experiencias/na_mosca` e `/experiencias/eco`; **Eco** (Simon de 4 pads com som, sequência aleatória, níveis crescentes, 3 vidas, teclado 1–4 e perda de 2 faíscas por erro devolvidas ao cofre). | Dois jogos com verbos diferentes (mirar vs memorizar); Playwright real dos dois + hub; nenhum placeholder; perda exibida na tela final. | entregue — DS #573 + este PR |
-| **E — Progressão e social** | Ranking server-side com tabela própria e ordenação estável; compartilhar resultado; sequência diária; validação mais forte no servidor para placar/erros; regras de abuso/limites. | Ranking confiável sem confiar em score do cliente; testes de concorrência; UI de top sem corrida com o envio. | próxima |
+| **E — Progressão e social** | Rodada emitida pelo servidor (`POST /rodada`), validação de duração contra o relógio do servidor, checagem de plausibilidade de placar/erros, limite de rodadas (80/24 h), ranking por jogo com ordenação estável (`best_score desc, achieved_at asc, user_id asc`) e painel de ranking; compartilhar resultado nos dois jogos. **Sequência diária (streak) ainda não entrou.** | Testes de rodada feliz/inválida/idempotente/409, ranking com empate/ordem, validação de duração e placar, UI de ranking e Playwright real. | entregue em parte — backend #1480, DS #574 e este PR; streak fica para a próxima |
 | **F — Biblioteca e polimento** | Até 4 jogos, cada um com identidade e interação próprias; extrair shell reutilizável (HUD, arena, fim, som) no DS; acessibilidade (teclado/reduzido movimento), tema claro/escuro, playtest humano. | Checklist de jogo abaixo cumprido; Playwright mobile+desktop+temas; playtest registrado no doc. | depois de E |
 
 ## Checklist de aceite de cada jogo (portão de diversão)
@@ -88,13 +91,23 @@ uma lista de formulários com cronômetro.
 - [x] Motor puro com testes de unidade dos casos-limite; Playwright real no Chrome. *(Na Mosca e Eco)*
 - [x] Nenhum `catch` silencioso, nenhum texto “em breve”, nenhum jogo que seja formulário. *(Na Mosca e Eco)*
 
-## Contrato de faíscas (etapas B/D)
+## Contrato de faíscas (etapas B/D/E)
 
 - `GET /experiencias/regras` → `{ games: [{ id, goal, rewardMf, minDurationMs, maxScore, lossPerMistakeMf }] }`.
   - `na_mosca`: `goal 1000`, `rewardMf 5000`, `minDurationMs 3000`, `maxScore 50000`, `lossPerMistakeMf 0`.
   - `eco`: `goal 600`, `rewardMf 5000`, `minDurationMs 2000`, `maxScore 10000`, `lossPerMistakeMf 2000`.
+- `POST /experiencias/rodada` (sessão obrigatória) com `{ game }` → `{ runId, game, seed, startedAt }`;
+  limite de 80 rodadas/24 h por pessoa/jogo (429 `EXPERIENCIA_LIMITE_RODADAS`).
 - `POST /experiencias/resultado` (sessão obrigatória) com
-  `{ game, score, durationMs, mistakes?, runId? }` → `{ game, score, goal, rewardMf, status, lostMf }`.
+  `{ game, score, durationMs, mistakes?, runId }` → `{ game, score, goal, rewardMf, status, lostMf, bestScore, rank }`.
+  - `runId` precisa ser uma rodada aberta da mesma pessoa/jogo; a duração é conferida contra o
+    relógio do servidor (tolerância de 10 s; rodada expira em `maxDuration + 60 s`); placar passa
+    por plausibilidade (Na Mosca: `500 + 1.200 pts/s` efetivos; Eco: só placares triangulares
+    válidos e tempo mínimo para reproduzir os níveis completados). A rodada vira `SUBMITTED` na
+    mesma operação; retry com o mesmo payload devolve o resultado gravado sem pagar/debitar de novo
+    e payload divergente na mesma rodada dá 409 `EXPERIENCIA_RODADA_JA_USADA`.
+  - `GET /experiencias/ranking?game=...` (público) → `{ game, entries: [{ position, username, name, score }] }`
+    com até 20 posições; empate desempata por `achieved_at` e `user_id`.
   - `status`: `GRANTED`, `ALREADY_CLAIMED`, `INELIGIBLE`, `BELOW_GOAL`; `lostMf`: faíscas devolvidas ao
     cofre nesta rodada (0 quando não houve perda ou quando o saldo era zero).
   - Erros: `EXPERIENCIA_DESCONHECIDA`, `EXPERIENCIA_PONTUACAO_INVALIDA`,
@@ -105,23 +118,31 @@ uma lista de formulários com cronômetro.
 - Perda: `CoinService.loseToTreasury` com referência `experiencias:<jogo>:perda:<conta>:<runId>`
   (débito `GAME_LOSS`, crédito espelho na tesouraria), limitado ao saldo; retry da mesma rodada
   devolve o mesmo `lostMf` sem debitar de novo.
-- **Limitação conhecida:** placar, `mistakes` e `runId` ainda são calculados/enviados pelo cliente
-  e apenas validados por faixa/limites no servidor (o mesmo modelo dos jogos diários atuais). A
-  etapa E (ranking/social) exige validação mais forte no servidor antes de existir.
+- **Limitação conhecida:** a validação é de plausibilidade (rodada + tempo + ritmo/forma do
+  placar + erros limitados), não replay completo de cliques/pads; para um ranking competitivo de
+  verdade ainda vale endurecer com replay determinístico. Sequência diária (streak) e regras de
+  abuso mais finas ficam para o próximo passo.
 
-## Evidências de teste (etapas C/D)
+## Evidências de teste (etapas C/D/E)
 
-- Design system: lint, typecheck, 3108 testes verdes (11 do motor Na Mosca, 7 do motor Eco, 4 da view
-  Na Mosca, 2 da view Eco, 1 do hub, além do restante da suíte), `test:eslint-rules`, build e
-  `test:dist`; faixas publicadas em `0.55.1` (RC `0.55.1-rc.1` consumida no frontend).
+- Design system: lint, typecheck, `test:eslint-rules`, build, `test:dist` verdes; 12 testes do motor
+  Na Mosca, 7 do motor Eco, 4 da view Na Mosca, 3 da view Eco, 1 do hub, 2 do ranking; pacote
+  `0.55.2` publicado (RC `0.55.2-rc.2` consumida no frontend).
+- Backend: `ExperienciasTests` com 11 testes verdes (regras, rodada, validações/401/400, resultado
+  feliz com rank/bestScore, retry idempotente e 409, ranking com troca de liderança, duração/placar
+  implausíveis, prêmio único por jogo/dia, perda do Eco com saldo/retry/piso zero) e
+  `FlywayMigrationConfigTests` (V426) verde; PR #1480 mergeado e #1481 sobe a duração máxima do
+  Na Mosca para 24 h.
 - Frontend: lint, typecheck, suíte completa e build; `npm run test:smoke:browser` no Chrome real com
-  9 testes — 4 do smoke cooperativo, 2 do Na Mosca (partida completa até perder as 3 vidas, faísca,
-  recorde persistido e reinício; mobile 390×844), 2 do Eco (completar nível, 3 erros, recompensa +
-  perda devolvida ao cofre, reinício; mobile 390×844) e 1 do hub (cartões, recordes e navegação).
+  9 testes — 4 cooperativos, 2 do Na Mosca (não encerra sozinho, encerrar manual, faísca, recorde
+  persistido, compartilhar e reiniciar; mobile 390×844), 2 do Eco (completar nível, 3 erros,
+  recompensa + perda ao cofre, reinício; mobile) e 1 do hub (cartões, recordes e navegação); o
+  painel de ranking é coberto no mock dos jogos.
 
-## Próximo passo (etapa E)
+## Próximo passo
 
-1. Ranking social por jogo com validação mais forte do servidor (replay/assinatura de rodada ou
-   regras server-side) antes de confiar em placar público.
-2. Compartilhar resultado e sequência diária.
-3. Só depois pensar no terceiro jogo, mantendo o portão de diversão e o Playwright real.
+1. Sequência diária (streak por pessoa/dia) e regras de abuso mais finas.
+2. Endurecer a validação do ranking com replay determinístico (seed do servidor já emitido na
+   rodada) se o ranking virar competitivo.
+3. Terceiro jogo só depois de playtest do Eco e do Na Mosca infinito, mantendo o portão de
+   diversão e o Playwright real.
