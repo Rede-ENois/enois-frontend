@@ -276,9 +276,12 @@ repositório do backend.
   e envia o log em lotes assinados de até 16 entradas por mensagem (o mesmo `requestId` em vários
   `LOG`s quando há mais dispositivos). Não há compactação nem anti-entropia além do pedido
   periódico enquanto há par conectado.
-- A persistência IndexedDB da descoberta (`enois-cooperative-discovery` v1) não foi exercitada em
-  navegador real nem em IndexedDB falso; os testes cobrem o store em memória e a ausência explícita
-  de IndexedDB.
+- A persistência IndexedDB da descoberta (`enois-cooperative-discovery` v1) e os stores reais são
+  exercitados no smoke Playwright em Chrome (`e2e/cooperative-network.smoke.spec.ts`): OPFS
+  (fragmento cifrado, arquivo bruto sem plaintext, list/delete), IndexedDB (identidade não
+  exportável que assina depois de recarregada + descoberta), Cache Storage (resposta offline e
+  limpeza) e WebRTC Data Channel real entre duas pontas no mesmo navegador. Os testes unitários em
+  memória/fakes continuam cobrindo os contratos sem browser.
 - A continuidade entre pares cobre somente o feed público e o perfil público já presentes no
   cache compartilhado; demais rotas offline dependem do cache local do próprio dono da sessão.
   Respostas públicas podem ficar até 24 h defasadas e o par que responde pode ter uma cópia

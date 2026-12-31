@@ -96,6 +96,9 @@ jobs:
       - name: Testes unitários
         run: npm test
 
+      - name: Smoke em navegador real (OPFS, IndexedDB, Cache Storage, WebRTC)
+        run: npm run test:smoke:browser
+
       - name: Testes das regras do ESLint
         run: npm run test:eslint-rules
 
