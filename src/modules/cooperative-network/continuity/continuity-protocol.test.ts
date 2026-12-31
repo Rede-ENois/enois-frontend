@@ -102,13 +102,16 @@ describe("protocolo de continuidade do cache (enois-cache:v1)", () => {
   it("só aceita rotas públicas: recusa feed pessoal, perfil privado, busca, notificações e admin", async () => {
     await expect(request("/users/ana")).resolves.toBeTypeOf("string");
     await expect(request("/feed/public?limit=20")).resolves.toBeTypeOf("string");
+    // Post público único entrou na continuidade junto com a sanitização do corpo em offline-cache.
+    await expect(request("/feed/posts/p1")).resolves.toBeTypeOf("string");
     for (const path of [
       "/feed",
       "/me",
       "/auth/me",
       "/notifications",
       "/network/summary",
-      "/feed/posts/p1",
+      "/feed/posts/p1/comments",
+      "/feed/posts/p1/reactions",
       "/users/search?q=ana",
       "/users/by-id/u1",
       "/users/ana/followers",
