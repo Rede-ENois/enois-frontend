@@ -6,9 +6,18 @@ import { createFileRoute } from "@tanstack/react-router";
 import { texts } from "@/texts";
 import type { NetworkUser } from "@/types/application/network/network-user";
 import type { NetworkRequestOutcome } from "@/types/lib/network/network-request-outcome";
-import type { NetworkInviteState } from "@/types/routes/network/network-invite-state";
-import type { NetworkRequest } from "@rede-enois/design-system/domain";
-import { NetworkRequests } from "@rede-enois/design-system/domain";
+import type {
+  NetworkRedeInviteState,
+  NetworkRequest,
+  RedeProfileRenderer,
+} from "@rede-enois/design-system/domain";
+import {
+  NetworkRequests,
+  RedeConnectionsSection,
+  RedeLayout,
+  RedeStats,
+  RedeSuggestionsSection,
+} from "@rede-enois/design-system/domain";
 import { ConfirmDialog, PageHeader } from "@rede-enois/design-system/ui";
 
 import { networkApi } from "@/lib/api";
@@ -19,14 +28,16 @@ import { requireAuth } from "@/lib/require-auth";
 import { useLiteMode } from "@/lib/use-lite-mode";
 
 import { AppContainer } from "@/components/app-container";
-import {
-  RedeConnectionsSection,
-  RedeLayout,
-  RedeStats,
-  RedeSuggestionsSection,
-} from "@/components/design-system/rede-views";
 import { MyNetworkNodesSection } from "@/components/network/my-network-nodes-section";
 import { NetworkJoinSection } from "@/components/network/network-join-section";
+import { ProfilePeek } from "@/components/profile/profile-peek";
+
+/** Avatar e nome do card da rede abrem o mini perfil do app por cima da view do design system. */
+const renderProfile: RedeProfileRenderer = (user, content, part) => (
+  <ProfilePeek username={user.username} name={user.name} layout={part}>
+    {content}
+  </ProfilePeek>
+);
 
 /** Suggestion cards on the page: two rows on desktop. */
 const SUGGESTIONS = 6;
@@ -40,7 +51,7 @@ export const Route = createFileRoute("/rede")({
 function Rede() {
   const queryClient = useQueryClient();
   // Per suggestion card: the invitation on its way, sent, or failed.
-  const [invites, setInvites] = useState<Record<string, NetworkInviteState>>({});
+  const [invites, setInvites] = useState<Record<string, NetworkRedeInviteState>>({});
   const [removing, setRemoving] = useState<NetworkUser | null>(null);
   const [joinOpen, setJoinOpen] = useState(false);
   // The outcome of each answered invitation, by the other person's id. The row keeps it after the
@@ -141,10 +152,17 @@ function Rede() {
           loading={suggestionsQuery.isPending}
           inviteStates={invites}
           onInvite={(userId) => void invite(userId)}
+          renderProfile={renderProfile}
         />
         <MyNetworkNodesSection onJoin={() => setJoinOpen(true)} />
         <NetworkJoinSection open={joinOpen} onOpenChange={setJoinOpen} />
-        <RedeConnectionsSection connections={connections} onRemove={setRemoving} />
+        <RedeConnectionsSection
+          connections={connections}
+          onRemove={(user) =>
+            setRemoving(connections.find((connection) => connection.id === user.id) ?? null)
+          }
+          renderProfile={renderProfile}
+        />
         <ConfirmDialog
           open={removing != null}
           onOpenChange={(next) => {
