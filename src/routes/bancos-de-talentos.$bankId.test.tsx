@@ -103,6 +103,7 @@ describe("/bancos-de-talentos/$bankId", () => {
     await render();
 
     expect(host.textContent).toContain(texts.talentBanks.bankError);
+    expect(host.textContent).toContain(texts.root.error.description);
     const tentar = [...host.querySelectorAll("button")].find(
       (button) => button.textContent === texts.talentBanks.retry,
     );

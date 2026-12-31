@@ -29,13 +29,14 @@ export const Route = createFileRoute("/call/$callId")({
 function CallLanding() {
   const { callId } = Route.useParams();
   const navigate = useNavigate();
-  const calls = useCalls();
+  const { open } = useCalls();
   const session = useCallSession();
 
   useEffect(() => {
-    void calls.open(callId);
-    // Só quando o id muda: as ações do provider não precisam reabrir a chamada.
-  }, [callId]);
+    void open(callId);
+    // `open` muda quando o provider sai do estado sem sessão (primeiro render/hidratação);
+    // sem ele nas dependências, o link direto numa aba nova ficava em "Chamando…" para sempre.
+  }, [callId, open]);
 
   // Chamada já na tela (ou terminada com aviso): volta para o ponto de origem.
   useEffect(() => {
@@ -65,7 +66,7 @@ function CallLanding() {
           backHref="/mensagens"
           backLabel={texts.calls.backToMessages}
           retryLabel={notConfigured ? undefined : texts.root.error.retry}
-          onRetry={notConfigured ? undefined : () => void calls.open(callId)}
+          onRetry={notConfigured ? undefined : () => void open(callId)}
         />
       </AppContainer>
     );

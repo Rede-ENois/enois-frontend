@@ -84,6 +84,17 @@ describe("/call/$callId", () => {
     expect(host.querySelector("button")).toBeNull();
   });
 
+  it("abre a chamada quando o provider fica pronto depois do primeiro render", async () => {
+    await render(session());
+    expect(mocks.open).toHaveBeenCalledTimes(1);
+
+    const pronto = vi.fn().mockResolvedValue(undefined);
+    mocks.open = pronto;
+    await act(async () => root.render(<CallLanding />));
+
+    expect(pronto).toHaveBeenCalledWith("call_1");
+  });
+
   it("mostra o erro com tentar de novo e volta para as mensagens em vez de tocar para sempre", async () => {
     await render(session({ phase: "error", error: "Chamada nao encontrada ou expirada." }));
 

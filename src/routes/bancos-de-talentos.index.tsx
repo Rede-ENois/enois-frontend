@@ -21,7 +21,7 @@ import { AppContainer } from "@/components/app-container";
  * A vitrine mostra a banca e quem a publica — nunca quem se inscreveu. A inscrição é uma decisão
  * de cada pessoa e vive na tela da banca, com o consentimento na mão.
  */
-export const Route = createFileRoute("/bancos-de-talentos")({
+export const Route = createFileRoute("/bancos-de-talentos/")({
   beforeLoad: requireAuth,
   head: () => ({ meta: [{ title: texts.talentBanks.seoTitle }] }),
   component: BancosDeTalentosPage,

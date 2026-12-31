@@ -108,7 +108,7 @@ function BancaPage() {
           icon={missing ? Briefcase : TriangleAlert}
           title={missing ? texts.talentBanks.bankNotFound : texts.talentBanks.bankError}
           description={
-            missing ? texts.talentBanks.bankNotFoundDescription : texts.talentBanks.showcaseSubtitle
+            missing ? texts.talentBanks.bankNotFoundDescription : texts.root.error.description
           }
           backHref="/bancos-de-talentos"
           backLabel={texts.talentBanks.openShowcase}
