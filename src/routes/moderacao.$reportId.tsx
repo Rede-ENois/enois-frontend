@@ -4,12 +4,16 @@ import { createFileRoute, useParams, useSearch } from "@tanstack/react-router";
 import { texts } from "@/texts";
 import type { ModeracaoAcao } from "@/types/routes/moderacao/moderacao-acao";
 import { Badge, Button } from "@rede-enois/design-system/ui";
+import { FileQuestion, ShieldAlert, TriangleAlert } from "lucide-react";
 
+import { ApiError } from "@/lib/api-client";
 import { reportsAdminApi } from "@/lib/api/reports-admin";
 import { dataHora } from "@/lib/date/format";
 import { requireAuth } from "@/lib/require-auth";
+import { isNotFoundError } from "@/lib/route-not-found";
 
 import { AppContainer } from "@/components/app-container";
+import { RouteFallbackView } from "@/components/design-system/route-fallback-view";
 
 export const Route = createFileRoute("/moderacao/$reportId")({
   beforeLoad: requireAuth,
@@ -27,7 +31,7 @@ function ModeracaoDenuncia() {
   const { reportId } = useParams({ from: "/moderacao/$reportId" });
   const { acao } = useSearch({ from: "/moderacao/$reportId" }) as { acao?: ModeracaoAcao };
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["admin", "report", reportId],
     queryFn: () => reportsAdminApi.review(reportId),
     retry: false,
@@ -76,18 +80,42 @@ function ModeracaoDenuncia() {
           { id: "banir", label: texts.moderacaoReview.ban, variant: "destructive" },
         ];
 
+  if (error) {
+    const missing = isNotFoundError(error);
+    const semAcesso = error instanceof ApiError && (error.status === 401 || error.status === 403);
+    return (
+      <AppContainer>
+        <RouteFallbackView
+          icon={missing ? FileQuestion : semAcesso ? ShieldAlert : TriangleAlert}
+          title={
+            missing
+              ? texts.moderacaoReview.notFound
+              : semAcesso
+                ? texts.moderacaoReview.forbidden
+                : texts.root.error.title
+          }
+          description={
+            missing
+              ? texts.moderacaoReview.notFoundDescription
+              : semAcesso
+                ? undefined
+                : texts.root.error.description
+          }
+          backHref="/moderacao"
+          backLabel={texts.sanctions.moderationTitle}
+          retryLabel={missing || semAcesso ? undefined : texts.root.error.retry}
+          onRetry={missing || semAcesso ? undefined : () => void refetch()}
+        />
+      </AppContainer>
+    );
+  }
+
   return (
     <AppContainer>
       <div className="mx-auto w-full max-w-2xl space-y-4">
         <h1 className="text-xl font-semibold tracking-tight">{texts.moderacaoReview.title}</h1>
 
         {isLoading && <p className="text-sm text-muted-foreground">{texts.common.loading}</p>}
-
-        {error && (
-          <p className="rounded-xl bg-destructive/10 px-4 py-2 text-sm text-destructive">
-            {texts.moderacaoReview.forbidden}
-          </p>
-        )}
 
         {data && (
           <>

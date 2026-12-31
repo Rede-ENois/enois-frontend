@@ -5,13 +5,16 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { texts } from "@/texts";
 import { TalentBankConsent, useTalentBankSharedFields } from "@rede-enois/design-system/domain";
-import { Button, EmptyState, LoadingState, useToast } from "@rede-enois/design-system/ui";
+import { LoadingState, useToast } from "@rede-enois/design-system/ui";
+import { Briefcase, TriangleAlert } from "lucide-react";
 
 import { talentBanksApi } from "@/lib/api";
 import { requireAuth } from "@/lib/require-auth";
+import { isNotFoundError } from "@/lib/route-not-found";
 import { paraDetalhe, paraInscricaoDaPessoa } from "@/lib/talent-banks/view-models";
 
 import { AppContainer } from "@/components/app-container";
+import { RouteFallbackView } from "@/components/design-system/route-fallback-view";
 
 /**
  * A banca aberta e o consentimento: quem publica, para quê, com quais condições e o que será
@@ -38,6 +41,7 @@ function BancaPage() {
   const bank = useQuery({
     queryKey: ["talent-bank", bankId],
     queryFn: () => talentBanksApi.detail(bankId),
+    retry: false,
   });
 
   const mine = useQuery({
@@ -97,16 +101,20 @@ function BancaPage() {
   });
 
   if (bank.isError) {
+    const missing = isNotFoundError(bank.error);
     return (
       <AppContainer>
-        <EmptyState
-          title={texts.talentBanks.bankError}
-          description={texts.talentBanks.showcaseSubtitle}
-        >
-          <Button variant="outline" onClick={() => void bank.refetch()}>
-            {texts.talentBanks.retry}
-          </Button>
-        </EmptyState>
+        <RouteFallbackView
+          icon={missing ? Briefcase : TriangleAlert}
+          title={missing ? texts.talentBanks.bankNotFound : texts.talentBanks.bankError}
+          description={
+            missing ? texts.talentBanks.bankNotFoundDescription : texts.root.error.description
+          }
+          backHref="/bancos-de-talentos"
+          backLabel={texts.talentBanks.openShowcase}
+          retryLabel={missing ? undefined : texts.talentBanks.retry}
+          onRetry={missing ? undefined : () => void bank.refetch()}
+        />
       </AppContainer>
     );
   }

@@ -59,6 +59,16 @@ describe("isProtectedPath", () => {
     expect(isProtectedPath("/moderacao")).toBe(true);
     expect(isProtectedPath("/moderacao/report_1")).toBe(true);
     expect(isProtectedPath("/admin/documentos")).toBe(true);
+    expect(isProtectedPath("/blog/post/new")).toBe(true);
+    expect(isProtectedPath("/blog/post/post_1")).toBe(true);
+    expect(isProtectedPath("/bancos-de-talentos")).toBe(true);
+    expect(isProtectedPath("/bancos-de-talentos/bank_1")).toBe(true);
+  });
+
+  it("não confunde o editor de post com a leitura pública do blog", () => {
+    expect(isProtectedPath("/blog/ana")).toBe(false);
+    expect(isProtectedPath("/blogs")).toBe(false);
+    expect(isProtectedPath("/blog/postal")).toBe(false);
   });
 
   it("deixa o convite de supervisão parental abrir para o responsável logar depois", () => {

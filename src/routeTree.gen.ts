@@ -12,7 +12,6 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AgendaRouteImport } from './routes/agenda'
 import { Route as ApoiarRouteImport } from './routes/apoiar'
-import { Route as BancosDeTalentosRouteImport } from './routes/bancos-de-talentos'
 import { Route as BlogsRouteImport } from './routes/blogs'
 import { Route as BloqueadosRouteImport } from './routes/bloqueados'
 import { Route as BoasVindasRouteImport } from './routes/boas-vindas'
@@ -80,6 +79,7 @@ import { Route as AgendaDisponibilidadeRouteImport } from './routes/agenda_.disp
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthResetRouteImport } from './routes/auth.reset'
 import { Route as AuthVerifyRouteImport } from './routes/auth.verify'
+import { Route as BancosDeTalentosIndexRouteImport } from './routes/bancos-de-talentos.index'
 import { Route as BancosDeTalentosBankIdRouteImport } from './routes/bancos-de-talentos.$bankId'
 import { Route as BlogUsernameRouteImport } from './routes/blog.$username'
 import { Route as CallCallIdRouteImport } from './routes/call.$callId'
@@ -138,11 +138,6 @@ const AgendaRoute = AgendaRouteImport.update({
 const ApoiarRoute = ApoiarRouteImport.update({
   id: '/apoiar',
   path: '/apoiar',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BancosDeTalentosRoute = BancosDeTalentosRouteImport.update({
-  id: '/bancos-de-talentos',
-  path: '/bancos-de-talentos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BlogsRoute = BlogsRouteImport.update({
@@ -480,10 +475,15 @@ const AuthVerifyRoute = AuthVerifyRouteImport.update({
   path: '/auth/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BancosDeTalentosIndexRoute = BancosDeTalentosIndexRouteImport.update({
+  id: '/bancos-de-talentos/',
+  path: '/bancos-de-talentos/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BancosDeTalentosBankIdRoute = BancosDeTalentosBankIdRouteImport.update({
-  id: '/$bankId',
-  path: '/$bankId',
-  getParentRoute: () => BancosDeTalentosRoute,
+  id: '/bancos-de-talentos/$bankId',
+  path: '/bancos-de-talentos/$bankId',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const BlogUsernameRoute = BlogUsernameRouteImport.update({
   id: '/blog/$username',
@@ -713,7 +713,6 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/agenda': typeof AgendaRouteWithChildren
   '/apoiar': typeof ApoiarRoute
-  '/bancos-de-talentos': typeof BancosDeTalentosRouteWithChildren
   '/blogs': typeof BlogsRoute
   '/bloqueados': typeof BloqueadosRoute
   '/boas-vindas': typeof BoasVindasRoute
@@ -814,6 +813,7 @@ export interface FileRoutesByFullPath {
   '/roleplay/$slug': typeof RoleplaySlugRoute
   '/vagas/$jobId': typeof VagasJobIdRouteWithChildren
   '/vagas/minhas': typeof VagasMinhasRoute
+  '/bancos-de-talentos/': typeof BancosDeTalentosIndexRoute
   '/notificacoes/': typeof NotificacoesIndexRoute
   '/perfil/': typeof PerfilIndexRoute
   '/projetos/': typeof ProjetosIndexRoute
@@ -830,7 +830,6 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/agenda': typeof AgendaRouteWithChildren
   '/apoiar': typeof ApoiarRoute
-  '/bancos-de-talentos': typeof BancosDeTalentosRouteWithChildren
   '/blogs': typeof BlogsRoute
   '/bloqueados': typeof BloqueadosRoute
   '/boas-vindas': typeof BoasVindasRoute
@@ -931,6 +930,7 @@ export interface FileRoutesByTo {
   '/roleplay/$slug': typeof RoleplaySlugRoute
   '/vagas/$jobId': typeof VagasJobIdRouteWithChildren
   '/vagas/minhas': typeof VagasMinhasRoute
+  '/bancos-de-talentos': typeof BancosDeTalentosIndexRoute
   '/notificacoes': typeof NotificacoesIndexRoute
   '/perfil': typeof PerfilIndexRoute
   '/projetos': typeof ProjetosIndexRoute
@@ -948,7 +948,6 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/agenda': typeof AgendaRouteWithChildren
   '/apoiar': typeof ApoiarRoute
-  '/bancos-de-talentos': typeof BancosDeTalentosRouteWithChildren
   '/blogs': typeof BlogsRoute
   '/bloqueados': typeof BloqueadosRoute
   '/boas-vindas': typeof BoasVindasRoute
@@ -1049,6 +1048,7 @@ export interface FileRoutesById {
   '/roleplay/$slug': typeof RoleplaySlugRoute
   '/vagas/$jobId': typeof VagasJobIdRouteWithChildren
   '/vagas/minhas': typeof VagasMinhasRoute
+  '/bancos-de-talentos/': typeof BancosDeTalentosIndexRoute
   '/notificacoes/': typeof NotificacoesIndexRoute
   '/perfil/': typeof PerfilIndexRoute
   '/projetos/': typeof ProjetosIndexRoute
@@ -1067,7 +1067,6 @@ export interface FileRouteTypes {
     | '/'
     | '/agenda'
     | '/apoiar'
-    | '/bancos-de-talentos'
     | '/blogs'
     | '/bloqueados'
     | '/boas-vindas'
@@ -1168,6 +1167,7 @@ export interface FileRouteTypes {
     | '/roleplay/$slug'
     | '/vagas/$jobId'
     | '/vagas/minhas'
+    | '/bancos-de-talentos/'
     | '/notificacoes/'
     | '/perfil/'
     | '/projetos/'
@@ -1184,7 +1184,6 @@ export interface FileRouteTypes {
     | '/'
     | '/agenda'
     | '/apoiar'
-    | '/bancos-de-talentos'
     | '/blogs'
     | '/bloqueados'
     | '/boas-vindas'
@@ -1285,6 +1284,7 @@ export interface FileRouteTypes {
     | '/roleplay/$slug'
     | '/vagas/$jobId'
     | '/vagas/minhas'
+    | '/bancos-de-talentos'
     | '/notificacoes'
     | '/perfil'
     | '/projetos'
@@ -1301,7 +1301,6 @@ export interface FileRouteTypes {
     | '/'
     | '/agenda'
     | '/apoiar'
-    | '/bancos-de-talentos'
     | '/blogs'
     | '/bloqueados'
     | '/boas-vindas'
@@ -1402,6 +1401,7 @@ export interface FileRouteTypes {
     | '/roleplay/$slug'
     | '/vagas/$jobId'
     | '/vagas/minhas'
+    | '/bancos-de-talentos/'
     | '/notificacoes/'
     | '/perfil/'
     | '/projetos/'
@@ -1419,7 +1419,6 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AgendaRoute: typeof AgendaRouteWithChildren
   ApoiarRoute: typeof ApoiarRoute
-  BancosDeTalentosRoute: typeof BancosDeTalentosRouteWithChildren
   BlogsRoute: typeof BlogsRoute
   BloqueadosRoute: typeof BloqueadosRoute
   BoasVindasRoute: typeof BoasVindasRoute
@@ -1486,6 +1485,7 @@ export interface RootRouteChildren {
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthResetRoute: typeof AuthResetRoute
   AuthVerifyRoute: typeof AuthVerifyRoute
+  BancosDeTalentosBankIdRoute: typeof BancosDeTalentosBankIdRoute
   BlogUsernameRoute: typeof BlogUsernameRoute
   CallCallIdRoute: typeof CallCallIdRoute
   ContaAparenciaRoute: typeof ContaAparenciaRoute
@@ -1500,6 +1500,7 @@ export interface RootRouteChildren {
   ProjetosUsernameRoute: typeof ProjetosUsernameRouteWithChildren
   ProjetosPainelRoute: typeof ProjetosPainelRoute
   RecrutadorBancosRoute: typeof RecrutadorBancosRouteWithChildren
+  BancosDeTalentosIndexRoute: typeof BancosDeTalentosIndexRoute
   NotificacoesIndexRoute: typeof NotificacoesIndexRoute
   PerfilIndexRoute: typeof PerfilIndexRoute
   ProjetosIndexRoute: typeof ProjetosIndexRoute
@@ -1529,13 +1530,6 @@ declare module '@tanstack/react-router' {
       path: '/apoiar'
       fullPath: '/apoiar'
       preLoaderRoute: typeof ApoiarRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/bancos-de-talentos': {
-      id: '/bancos-de-talentos'
-      path: '/bancos-de-talentos'
-      fullPath: '/bancos-de-talentos'
-      preLoaderRoute: typeof BancosDeTalentosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/blogs': {
@@ -2007,12 +2001,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/bancos-de-talentos/': {
+      id: '/bancos-de-talentos/'
+      path: '/bancos-de-talentos'
+      fullPath: '/bancos-de-talentos/'
+      preLoaderRoute: typeof BancosDeTalentosIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/bancos-de-talentos/$bankId': {
       id: '/bancos-de-talentos/$bankId'
-      path: '/$bankId'
+      path: '/bancos-de-talentos/$bankId'
       fullPath: '/bancos-de-talentos/$bankId'
       preLoaderRoute: typeof BancosDeTalentosBankIdRouteImport
-      parentRoute: typeof BancosDeTalentosRoute
+      parentRoute: typeof rootRouteImport
     }
     '/blog/$username': {
       id: '/blog/$username'
@@ -2329,17 +2330,6 @@ const AgendaRouteChildren: AgendaRouteChildren = {
 const AgendaRouteWithChildren =
   AgendaRoute._addFileChildren(AgendaRouteChildren)
 
-interface BancosDeTalentosRouteChildren {
-  BancosDeTalentosBankIdRoute: typeof BancosDeTalentosBankIdRoute
-}
-
-const BancosDeTalentosRouteChildren: BancosDeTalentosRouteChildren = {
-  BancosDeTalentosBankIdRoute: BancosDeTalentosBankIdRoute,
-}
-
-const BancosDeTalentosRouteWithChildren =
-  BancosDeTalentosRoute._addFileChildren(BancosDeTalentosRouteChildren)
-
 interface ColecoesRouteChildren {
   ColecoesColecaoIdRoute: typeof ColecoesColecaoIdRoute
 }
@@ -2526,7 +2516,6 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AgendaRoute: AgendaRouteWithChildren,
   ApoiarRoute: ApoiarRoute,
-  BancosDeTalentosRoute: BancosDeTalentosRouteWithChildren,
   BlogsRoute: BlogsRoute,
   BloqueadosRoute: BloqueadosRoute,
   BoasVindasRoute: BoasVindasRoute,
@@ -2593,6 +2582,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthCallbackRoute: AuthCallbackRoute,
   AuthResetRoute: AuthResetRoute,
   AuthVerifyRoute: AuthVerifyRoute,
+  BancosDeTalentosBankIdRoute: BancosDeTalentosBankIdRoute,
   BlogUsernameRoute: BlogUsernameRoute,
   CallCallIdRoute: CallCallIdRoute,
   ContaAparenciaRoute: ContaAparenciaRoute,
@@ -2607,6 +2597,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProjetosUsernameRoute: ProjetosUsernameRouteWithChildren,
   ProjetosPainelRoute: ProjetosPainelRoute,
   RecrutadorBancosRoute: RecrutadorBancosRouteWithChildren,
+  BancosDeTalentosIndexRoute: BancosDeTalentosIndexRoute,
   NotificacoesIndexRoute: NotificacoesIndexRoute,
   PerfilIndexRoute: PerfilIndexRoute,
   ProjetosIndexRoute: ProjetosIndexRoute,

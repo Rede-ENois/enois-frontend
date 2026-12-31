@@ -19,6 +19,7 @@ vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: Record<string, unknown>) => ({ options }),
   useParams: () => ({ reportId: "report_1" }),
   useSearch: () => ({}),
+  useRouter: () => ({ invalidate: vi.fn() }),
 }));
 vi.mock("@/lib/api/reports-admin", () => ({
   reportsAdminApi: {

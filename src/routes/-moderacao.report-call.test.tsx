@@ -3,8 +3,11 @@ import { act } from "react";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
+import { texts } from "@/texts";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ApiError } from "@/lib/api-client";
 
 const mocks = vi.hoisted(() => ({
   review: vi.fn(),
@@ -19,6 +22,7 @@ vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: Record<string, unknown>) => ({ options }),
   useParams: () => ({ reportId: "report_1" }),
   useSearch: () => ({}),
+  useRouter: () => ({ invalidate: vi.fn() }),
 }));
 vi.mock("@/lib/api/reports-admin", () => ({
   reportsAdminApi: {
@@ -110,5 +114,64 @@ describe("/moderacao/$reportId — denúncia de chamada", () => {
     await render(review({ call: null }));
 
     expect(host.textContent).not.toContain("Denúncia feita em");
+  });
+
+  const renderError = async (error: unknown) => {
+    mocks.review.mockRejectedValue(error);
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <Revisao />
+        </QueryClientProvider>,
+      ),
+    );
+    await settle();
+    await settle();
+  };
+
+  it("diz que a denúncia não existe em vez de culpar a sessão de admin", async () => {
+    await renderError(new ApiError(404, "REPORT_NOT_FOUND", "não encontrada"));
+
+    expect(host.textContent).toContain(texts.moderacaoReview.notFound);
+    expect(host.textContent).toContain(texts.moderacaoReview.notFoundDescription);
+    expect(host.textContent).not.toContain(texts.moderacaoReview.forbidden);
+    expect(host.querySelector("a")?.getAttribute("href")).toBe("/moderacao");
+    expect(host.querySelector("button")).toBeNull();
+  });
+
+  it("mostra o aviso de sessão sem admin quando a API responde 403", async () => {
+    await renderError(new ApiError(403, "FORBIDDEN", "sem admin"));
+
+    expect(host.textContent).toContain(texts.moderacaoReview.forbidden);
+    expect(host.textContent).not.toContain(texts.moderacaoReview.notFound);
+    expect(host.querySelector("button")).toBeNull();
+  });
+
+  it("trata falha de carregamento como erro recuperável e refaz a consulta", async () => {
+    mocks.review
+      .mockRejectedValueOnce(new ApiError(500, "INTERNAL", "estourou"))
+      .mockResolvedValueOnce(review());
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <Revisao />
+        </QueryClientProvider>,
+      ),
+    );
+    await settle();
+    await settle();
+
+    expect(host.textContent).toContain(texts.root.error.title);
+    const tentar = [...host.querySelectorAll("button")].find(
+      (button) => button.textContent === texts.root.error.retry,
+    );
+    expect(tentar).toBeDefined();
+
+    await act(async () => tentar!.click());
+    await settle();
+    await settle();
+
+    expect(mocks.review).toHaveBeenCalledTimes(2);
+    expect(host.textContent).toContain("Denúncia feita em");
   });
 });
