@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 
 import { COMMUNITY_FAVORITES_KEY } from "@/constants/community-favorites";
+import { navigationLabel } from "@/i18n/navigation";
+import { useI18n } from "@/i18n/use-i18n";
 import type { NavigationLinksProps } from "@/types/components/navigation/navigation-links-props";
 import type { InterfaceContext, NavigationCommunityData } from "@rede-enois/design-system/domain";
 
@@ -46,6 +48,7 @@ export function NavigationLinks({
   const disabledModules = useDisabledModules();
   const counts = useNavigationCounts();
   const accountHrefs = useAccountNavHrefs();
+  const { locale } = useI18n();
 
   // Comunidades do usuário no menu: sem isso a pessoa só encontrava as suas indo em /comunidades
   // e procurando na lista.
@@ -101,7 +104,7 @@ export function NavigationLinks({
         .filter((item) => !item.module || !disabledModules.has(item.module))
         .map((item) => ({
           href: item.to,
-          label: item.label,
+          label: navigationLabel(item.to, locale, item.label),
           icon: item.icon,
           active: pathname === item.to || pathname.startsWith(`${item.to}/`),
           section: item.section,

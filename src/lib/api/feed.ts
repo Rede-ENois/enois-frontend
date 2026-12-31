@@ -11,6 +11,7 @@ import type { DraftPostView } from "@/types/application/feed/draft-post-view";
 import type { FeedPage } from "@/types/application/feed/feed-page";
 import type { FeedTab } from "@/types/application/feed/feed-tab";
 import type { PollView } from "@/types/application/feed/poll-view";
+import type { PostTranslation } from "@/types/application/feed/post-translation";
 import type { PostView } from "@/types/application/feed/post-view";
 import type { ProfileReplyView } from "@/types/application/feed/profile-reply-view";
 import type { PublicPostsPage } from "@/types/application/feed/public-posts-page";
@@ -41,6 +42,10 @@ export const feedApi = {
   create: (data: CreatePostInput) => api.post<PostView>("/feed/posts", data),
 
   get: (postId: string) => api.get<PostView>(`/feed/posts/${postId}`),
+
+  /** Tradução sob demanda do conteúdo do post (motor interno/backend; o navegador não chama terceiros). */
+  translatePost: (postId: string, targetLanguage: string) =>
+    api.post<PostTranslation>(`/feed/posts/${postId}/translations`, { targetLanguage }),
 
   /**
    * Índice público dos posts que abrem sem sessão (o sitemap do site). O recorte de

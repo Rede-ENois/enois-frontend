@@ -49,8 +49,10 @@ import { ChatDockMount } from "@/components/chat-dock/chat-dock-mount";
 import { CooperativeNetworkMount } from "@/components/cooperative-network-mount";
 import { DesignSystemProvider } from "@/components/design-system-provider";
 import { HealthyUsageGuard } from "@/components/healthy-usage/healthy-usage-guard";
+import { I18nProvider } from "@/components/i18n-provider";
 import { InstallPwaBanner } from "@/components/install-pwa-banner";
 import { LiteModeEffects } from "@/components/lite-mode-effects";
+import { LocaleSync } from "@/components/locale-sync";
 import { MessageStream } from "@/components/messages/message-stream";
 import { ModuleDisabledGate } from "@/components/module-disabled-gate";
 import { AdminNoticeDialog } from "@/components/notices/admin-notice";
@@ -70,27 +72,31 @@ import appCss from "../styles.css?url";
  */
 function NotFoundComponent() {
   return (
-    <DesignSystemProvider>
-      <AppContainer>
-        <div className="flex min-h-[60vh] items-center justify-center px-4">
-          <div className="max-w-md text-center">
-            <p className="text-7xl font-bold text-primary">{texts.root.notFound.code}</p>
+    <I18nProvider>
+      <DesignSystemProvider>
+        <AppContainer>
+          <div className="flex min-h-[60vh] items-center justify-center px-4">
+            <div className="max-w-md text-center">
+              <p className="text-7xl font-bold text-primary">{texts.root.notFound.code}</p>
 
-            <h1 className="mt-4 text-xl font-semibold text-foreground">
-              {texts.root.notFound.title}
-            </h1>
+              <h1 className="mt-4 text-xl font-semibold text-foreground">
+                {texts.root.notFound.title}
+              </h1>
 
-            <p className="mt-2 text-sm text-muted-foreground">{texts.root.notFound.description}</p>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {texts.root.notFound.description}
+              </p>
 
-            <div className="mt-6">
-              <Link to="/" className={buttonVariants({ size: "lg" })}>
-                {texts.root.notFound.home}
-              </Link>
+              <div className="mt-6">
+                <Link to="/" className={buttonVariants({ size: "lg" })}>
+                  {texts.root.notFound.home}
+                </Link>
+              </div>
             </div>
           </div>
-        </div>
-      </AppContainer>
-    </DesignSystemProvider>
+        </AppContainer>
+      </DesignSystemProvider>
+    </I18nProvider>
   );
 }
 
@@ -220,9 +226,12 @@ function RootShell({ children }: WithRequiredChildren) {
 function RootComponent() {
   // react-query comes from the router `Wrap` (src/router.tsx), around every root component.
   return (
-    <DesignSystemProvider>
-      <RootInsideProvider />
-    </DesignSystemProvider>
+    <I18nProvider>
+      <DesignSystemProvider>
+        <LocaleSync />
+        <RootInsideProvider />
+      </DesignSystemProvider>
+    </I18nProvider>
   );
 }
 

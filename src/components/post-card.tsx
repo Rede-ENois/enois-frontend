@@ -31,8 +31,10 @@ import {
 } from "@/lib/feed/post-query-cache";
 import { savedPostsQueryOptions } from "@/lib/feed/saved-posts";
 import { portfolioHref } from "@/lib/portfolio/portfolio-teaser";
+import { usePostTranslation } from "@/lib/translations/use-post-translation";
 import { useAuth } from "@/lib/use-auth";
 
+import { PostTranslationControl } from "@/components/design-system/post-translation-control";
 import { MentionTextarea } from "@/components/mention-textarea";
 import { PortfolioPointer } from "@/components/portfolio/portfolio-pointer";
 import { PollCard } from "@/components/post/poll-card";
@@ -66,6 +68,7 @@ function PostCardContainer({
   const { requireAuth, user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const postTranslation = usePostTranslation(post);
   const isOwner = user?.id != null && user.id === post.authorId;
   const [showComments, setShowComments] = useState(fullPost);
   // Selos do post: `forPost` junta os cards da página numa chamada só ao lote do backend.
@@ -254,15 +257,25 @@ function PostCardContainer({
       ? `/profissional/${post.authorUsername}`
       : `/perfil/${post.authorUsername}`;
 
+  // A tradução é só de exibição: o post original continua no cache e em todas as ações (editar,
+  // comentar, reagir). O texto traduzido entra apenas no que o cartão desenha.
+  const displayPost =
+    postTranslation.showingTranslation && postTranslation.translation
+      ? {
+          ...post,
+          content: postTranslation.translation.content,
+          articleBody: postTranslation.translation.articleBody ?? post.articleBody,
+        }
+      : post;
   // O DS espera campos flat (repostedByName/Avatar/Username); o backend manda um objeto aninhado.
-  const dsPost = post.repostedBy
+  const dsPost = displayPost.repostedBy
     ? {
-        ...post,
-        repostedByName: post.repostedBy.name,
-        repostedByAvatar: post.repostedBy.avatar,
-        repostedByUsername: post.repostedBy.username,
+        ...displayPost,
+        repostedByName: displayPost.repostedBy.name,
+        repostedByAvatar: displayPost.repostedBy.avatar,
+        repostedByUsername: displayPost.repostedBy.username,
       }
-    : post;
+    : displayPost;
   const dsPostWithCommunity = community ? { ...dsPost, community } : dsPost;
 
   return (
@@ -338,7 +351,12 @@ function PostCardContainer({
       }
       poll={post.type === "POLL" && post.poll ? <PollCard post={post} /> : undefined}
       reactionsSummary={<ReactionsSummary post={post} initialSummary={post.reactionSummary} />}
-      notes={<PostNotes post={post} />}
+      notes={
+        <>
+          <PostTranslationControl translation={postTranslation} />
+          <PostNotes post={post} />
+        </>
+      }
       actions={
         // Selos: entram na fileira das ações (a peça é do card, que é quem sabe os selos do post).
         <PostActions post={post} onComments={toggleComments}>

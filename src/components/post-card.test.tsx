@@ -3,11 +3,16 @@ import { act } from "react";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
+import { useLocaleStore } from "@/stores/locale.store";
 import type { Community } from "@/types/application/community/community";
 import type { PostView } from "@/types/application/feed/post-view";
 import type { PostCardProps } from "@rede-enois/design-system/domain";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ApiError } from "@/lib/api-client";
+
+import { I18nProvider } from "@/components/i18n-provider";
 
 import { PostCard } from "./post-card";
 
@@ -16,12 +21,15 @@ import { PostCard } from "./post-card";
 const mocks = vi.hoisted(() => ({
   card: null as PostCardProps | null,
   get: vi.fn(),
+  translatePost: vi.fn(),
+  personalization: undefined as
+    { autoTranslatePosts?: boolean; preferredLocale?: string | null } | undefined,
   mediaItems: [] as { id: string; width?: number | null }[],
 }));
 
 vi.mock("@/lib/api", () => ({
   communitiesApi: { follow: vi.fn(), unfollow: vi.fn(), get: vi.fn() },
-  feedApi: { get: mocks.get },
+  feedApi: { get: mocks.get, translatePost: mocks.translatePost },
   mediaApi: { get: vi.fn() },
 }));
 vi.mock("@/lib/api/seals", () => ({
@@ -29,7 +37,12 @@ vi.mock("@/lib/api/seals", () => ({
 }));
 vi.mock("@/lib/use-auth", () => ({
   useAuth: () => ({ requireAuth: () => true, user: { id: "u1" } }),
+  useIsAuthenticated: () => true,
 }));
+vi.mock("@/lib/use-personalization", () => ({
+  usePersonalization: () => ({ data: mocks.personalization }),
+}));
+vi.mock("./post/post-notes", () => ({ PostNotes: () => null }));
 vi.mock("@/lib/use-lite-mode", () => ({ useLiteMode: () => false }));
 vi.mock("@/lib/feed/video-autoplay", () => ({ autoplayVideoRef: vi.fn() }));
 vi.mock("@/lib/feed-scroll-restoration", () => ({ saveFeedScroll: vi.fn() }));
@@ -56,6 +69,7 @@ vi.mock("@rede-enois/design-system/domain", async (importOriginal) => {
         <div>
           {/* Called as the DS card calls it, with the ids only: `known` is what the container adds. */}
           {props.renderMediaGrid?.({ mediaIds: props.post.mediaIds })}
+          {props.notes}
         </div>
       );
     },
@@ -108,6 +122,9 @@ describe("PostCard container", () => {
   beforeEach(() => {
     mocks.card = null;
     mocks.get.mockReset();
+    mocks.translatePost.mockReset();
+    mocks.personalization = undefined;
+    useLocaleStore.setState({ preference: null });
     mocks.mediaItems = [];
     host = document.createElement("div");
     root = createRoot(host);
@@ -272,5 +289,134 @@ describe("PostCard container", () => {
 
     expect(nome).toContain("Apoiador");
     expect(avatar).not.toContain("Apoiador");
+  });
+
+  const translationButton = (label: string): HTMLButtonElement | undefined =>
+    [...host.querySelectorAll<HTMLButtonElement>("button")].find(
+      (element) => element.textContent?.trim() === label,
+    );
+
+  const renderTranslated = async (foreignPost: PostView) => {
+    useLocaleStore.setState({ preference: "pt-BR" });
+    await render(
+      <I18nProvider>
+        <PostCard post={foreignPost} />
+      </I18nProvider>,
+    );
+    await settle();
+  };
+
+  it("oferece traduzir um post em outro idioma, mostra o traduzido e volta ao original", async () => {
+    mocks.translatePost.mockResolvedValue({
+      postId: post.id,
+      sourceLanguage: "en",
+      targetLanguage: "pt-BR",
+      content: "Olá mundo",
+      articleBody: null,
+      cached: false,
+    });
+
+    await renderTranslated({ ...post, content: "Hello world", language: "en" });
+
+    expect(mocks.translatePost).not.toHaveBeenCalled();
+    expect(mocks.card?.post.content).toBe("Hello world");
+
+    const translate = translationButton("Traduzir");
+    expect(translate).toBeDefined();
+    await act(async () => translate!.click());
+    await settle();
+
+    expect(mocks.translatePost).toHaveBeenCalledExactlyOnceWith(post.id, "pt-BR");
+    expect(mocks.card?.post.content).toBe("Olá mundo");
+
+    const original = translationButton("Ver original");
+    expect(original).toBeDefined();
+    await act(async () => original!.click());
+    await settle();
+
+    expect(mocks.card?.post.content).toBe("Hello world");
+    expect(translationButton("Traduzir")).toBeDefined();
+  });
+
+  it("refaz a tradução quando o post editado chega com outra versão", async () => {
+    mocks.translatePost
+      .mockResolvedValueOnce({
+        postId: post.id,
+        sourceLanguage: "en",
+        targetLanguage: "pt-BR",
+        content: "Olá mundo",
+        articleBody: null,
+        cached: false,
+      })
+      .mockResolvedValueOnce({
+        postId: post.id,
+        sourceLanguage: "en",
+        targetLanguage: "pt-BR",
+        content: "Olá mundo editado",
+        articleBody: null,
+        cached: false,
+      });
+
+    const foreignPost = { ...post, content: "Hello world", language: "en" };
+    await renderTranslated(foreignPost);
+    await act(async () => translationButton("Traduzir")!.click());
+    await settle();
+    expect(mocks.card?.post.content).toBe("Olá mundo");
+
+    await renderTranslated({
+      ...foreignPost,
+      content: "Hello edited world",
+      editedAt: "2026-12-31T15:00:00Z",
+    });
+    await settle();
+
+    expect(mocks.translatePost).toHaveBeenCalledTimes(2);
+    expect(mocks.card?.post.content).toBe("Olá mundo editado");
+  });
+
+  it("traduz sozinho quando a conta ligou a tradução automática", async () => {
+    mocks.personalization = { autoTranslatePosts: true };
+    mocks.translatePost.mockResolvedValue({
+      postId: post.id,
+      sourceLanguage: "en",
+      targetLanguage: "pt-BR",
+      content: "Olá mundo",
+      articleBody: null,
+      cached: true,
+    });
+
+    await renderTranslated({ ...post, content: "Hello world", language: "en" });
+    await settle();
+
+    expect(mocks.translatePost).toHaveBeenCalledWith(post.id, "pt-BR");
+    expect(mocks.card?.post.content).toBe("Olá mundo");
+    expect(translationButton("Ver original")).toBeDefined();
+  });
+
+  it("não oferece tradução para post no mesmo idioma ou sem idioma reconhecido", async () => {
+    await renderTranslated({ ...post, content: "Olá mundo", language: "pt-BR" });
+    expect(translationButton("Traduzir")).toBeUndefined();
+
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    await renderTranslated({ ...post, content: "Texto", language: "und" });
+    expect(translationButton("Traduzir")).toBeUndefined();
+    expect(mocks.translatePost).not.toHaveBeenCalled();
+  });
+
+  it("avisa quando a tradução não está disponível no ambiente", async () => {
+    mocks.translatePost.mockRejectedValue(
+      new ApiError(503, "TRANSLATION_UNAVAILABLE", "indisponível"),
+    );
+
+    await renderTranslated({ ...post, content: "Hello world", language: "en" });
+    await act(async () => translationButton("Traduzir")!.click());
+    await settle();
+
+    expect(host.textContent).toContain(
+      "A tradução de postagens não está disponível neste ambiente.",
+    );
+    expect(translationButton("Tentar de novo")).toBeUndefined();
+    expect(mocks.card?.post.content).toBe("Hello world");
   });
 });
