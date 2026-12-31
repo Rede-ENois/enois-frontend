@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useExperienciasStore } from "@/stores/experiencias.store";
 import type { ExperienciasGameId } from "@/types/components/experiencias-game-id";
 import { Button, Input } from "@rede-enois/design-system/ui";
-import { Bomb, Brain, Flame, HelpCircle, Target, Timer, Wand2 } from "lucide-react";
+import { Bomb, Brain, Flame, HelpCircle, Sparkles, Target, Timer, Wand2, Zap } from "lucide-react";
 
 const GAMES: { id: ExperienciasGameId; title: string; tagline: string; icon: typeof Flame }[] = [
   {
@@ -41,6 +41,30 @@ const GAMES: { id: ExperienciasGameId; title: string; tagline: string; icon: typ
     title: "Tá Ligado?",
     tagline: "Memorize a sequência de símbolos e repita sem vacilar.",
     icon: Brain,
+  },
+  {
+    id: "loucura",
+    title: "Que Loucura!",
+    tagline: "Descubra qual símbolo não combina com os outros.",
+    icon: Zap,
+  },
+  {
+    id: "marcha",
+    title: "Mete Marcha",
+    tagline: "Digite as palavras na velocidade que o teclado deixar.",
+    icon: Timer,
+  },
+  {
+    id: "sorte",
+    title: "Boa Sorte Aí",
+    tagline: "Cara ou coroa em três rodadas de pura sorte.",
+    icon: Sparkles,
+  },
+  {
+    id: "boca",
+    title: "Boca Livre",
+    tagline: "Monte uma frase absurda escolhendo os blocos.",
+    icon: Wand2,
   },
 ];
 
@@ -654,6 +678,254 @@ function TaLigado({ onExit }: { onExit: () => void }) {
   );
 }
 
+const ODD_GROUPS: { items: string[]; odd: number }[] = [
+  { items: ["🍎", "🍌", "🍇", "🚗"], odd: 3 },
+  { items: ["🐶", "🐱", "🐸", "🍕"], odd: 3 },
+  { items: ["⚽", "🏀", "🎾", "🥕"], odd: 3 },
+  { items: ["🌧️", "☀️", "🌈", "🧦"], odd: 3 },
+  { items: ["🚲", "🚌", "🚀", "🥦"], odd: 3 },
+];
+
+function QueLoucura({ onExit }: { onExit: () => void }) {
+  const [round, setRound] = useState(0);
+  const [score, setScore] = useState(0);
+  const [message, setMessage] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const group = ODD_GROUPS[round]!;
+  const pick = (index: number) => {
+    if (index !== group.odd) {
+      setMessage("Esse combina! Olha o intruso de novo.");
+      return;
+    }
+    setScore((value) => value + 100);
+    setMessage("Isso, achou o intruso!");
+    window.setTimeout(() => {
+      setMessage(null);
+      if (round >= ODD_GROUPS.length - 1) setDone(true);
+      else setRound((value) => value + 1);
+    }, 350);
+  };
+  return (
+    <GameShell
+      gameId="loucura"
+      title="Que Loucura!"
+      score={score}
+      round={Math.min(round + 1, ODD_GROUPS.length)}
+      total={ODD_GROUPS.length}
+      done={done}
+      shareText={`Que Loucura!: ${score} pontos no Énóis`}
+      onExit={onExit}
+    >
+      {done ? (
+        <p className="text-lg font-semibold text-text-strong">
+          Você desvendou todas as loucuras! {score} pontos.
+        </p>
+      ) : (
+        <>
+          <div className="grid grid-cols-4 gap-2">
+            {group.items.map((item, index) => (
+              <Button
+                key={`${round}-${index}`}
+                variant="outline"
+                className="h-16 rounded-xl p-0 text-3xl"
+                onClick={() => pick(index)}
+                aria-label={`Símbolo ${item}`}
+              >
+                {item}
+              </Button>
+            ))}
+          </div>
+          {message ? (
+            <p role="status" className="text-sm font-medium text-text-strong">
+              {message}
+            </p>
+          ) : null}
+        </>
+      )}
+    </GameShell>
+  );
+}
+
+const SPEED_WORDS = ["CAFÉ", "PRAIA", "FUTEBOL", "SAUDADE", "CARNAVAL"];
+
+function MeteMarcha({ onExit }: { onExit: () => void }) {
+  const [round, setRound] = useState(0);
+  const [typed, setTyped] = useState("");
+  const [score, setScore] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const word = SPEED_WORDS[round]!;
+  const check = () => {
+    if (typed.trim().toUpperCase() === word) {
+      setScore((value) => value + 100);
+      setTyped("");
+      setError(null);
+      if (round >= SPEED_WORDS.length - 1) setDone(true);
+      else setRound((value) => value + 1);
+    } else {
+      setError(`Quase! A palavra era ${word}.`);
+    }
+  };
+  return (
+    <GameShell
+      gameId="marcha"
+      title="Mete Marcha"
+      score={score}
+      round={Math.min(round + 1, SPEED_WORDS.length)}
+      total={SPEED_WORDS.length}
+      done={done}
+      shareText={`Mete Marcha: ${score} pontos no Énóis`}
+      onExit={onExit}
+    >
+      {done ? (
+        <p className="text-lg font-semibold text-text-strong">Pé na tábua! {score} pontos.</p>
+      ) : (
+        <>
+          <p className="text-center text-2xl font-bold tracking-widest text-text-strong">{word}</p>
+
+          <Input
+            aria-label="Digite a palavra"
+            value={typed}
+            onChange={(event) => setTyped(event.target.value)}
+            placeholder="Digite exatamente a palavra acima"
+            maxLength={40}
+          />
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+          <Button className="rounded-full" onClick={check}>
+            Mete marcha!
+          </Button>
+        </>
+      )}
+    </GameShell>
+  );
+}
+
+function BoaSorteAi({ onExit }: { onExit: () => void }) {
+  const [round, setRound] = useState(1);
+  const [score, setScore] = useState(0);
+  const [message, setMessage] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const flip = (choice: "cara" | "coroa") => {
+    const roll = crypto.getRandomValues(new Uint8Array(1))[0]! % 2;
+    const result = roll === 0 ? "cara" : "coroa";
+    const won = result === choice;
+    setScore((value) => value + (won ? 100 : 0));
+    setMessage(won ? `Deu ${result}! Você ganhou 100 pontos.` : `Deu ${result}. Azarou dessa vez!`);
+    window.setTimeout(() => {
+      setMessage(null);
+      if (round >= 3) setDone(true);
+      else setRound((value) => value + 1);
+    }, 500);
+  };
+  return (
+    <GameShell
+      gameId="sorte"
+      title="Boa Sorte Aí"
+      score={score}
+      round={Math.min(round, 3)}
+      total={3}
+      done={done}
+      shareText={`Boa Sorte Aí: ${score} pontos no Énóis`}
+      onExit={onExit}
+    >
+      {done ? (
+        <p className="text-lg font-semibold text-text-strong">
+          Fim das três moedas: {score} pontos.
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <Button className="rounded-full" onClick={() => flip("cara")}>
+              Cara
+            </Button>
+
+            <Button variant="outline" className="rounded-full" onClick={() => flip("coroa")}>
+              Coroa
+            </Button>
+          </div>
+          {message ? (
+            <p role="status" className="text-sm font-medium text-text-strong">
+              {message}
+            </p>
+          ) : null}
+        </>
+      )}
+    </GameShell>
+  );
+}
+
+const PHRASE_PARTS = [
+  ["Hoje eu acordei", "No meio da reunião", "Depois do café", "Na fila do mercado"],
+  ["com vontade de", "sem paciência para", "pensando em", "fingindo que ia"],
+  ["dançar forró", "comer pastel", "resolver tudo", "tirar um cochilo"],
+];
+
+function BocaLivre({ onExit }: { onExit: () => void }) {
+  const [parts, setParts] = useState<string[]>([]);
+  const [built, setBuilt] = useState<string | null>(null);
+  const choose = (part: string) => setParts((current) => [...current, part]);
+  const build = () => {
+    if (parts.length !== 3) return;
+    setBuilt(parts.join(" "));
+  };
+  return (
+    <GameShell
+      gameId="boca"
+      title="Boca Livre"
+      score={0}
+      round={Math.min(parts.length + 1, 3)}
+      total={3}
+      done={built !== null}
+      shareText={`Minha frase no Boca Livre: ${built ?? ""}`}
+      hideScore
+      onExit={onExit}
+    >
+      {built ? (
+        <div className="space-y-2">
+          <p className="text-lg font-semibold text-text-strong">“{built}.”</p>
+
+          <Button
+            variant="outline"
+            className="rounded-full"
+            onClick={() => {
+              setBuilt(null);
+              setParts([]);
+            }}
+          >
+            Montar outra
+          </Button>
+        </div>
+      ) : (
+        <>
+          {PHRASE_PARTS.map((options, index) => (
+            <div key={index} className="flex flex-wrap gap-2">
+              {options.map((option) => (
+                <Button
+                  key={option}
+                  size="sm"
+                  variant={parts[index] === option ? "default" : "outline"}
+                  className="rounded-full"
+                  disabled={parts.length !== index}
+                  onClick={() => choose(option)}
+                >
+                  {option}
+                </Button>
+              ))}
+            </div>
+          ))}
+          <Button className="rounded-full" disabled={parts.length !== 3} onClick={build}>
+            Falar a frase
+          </Button>
+        </>
+      )}
+    </GameShell>
+  );
+}
+
 export function ExperienciasMinigames() {
   const [active, setActive] = useState<ExperienciasGameId | null>(null);
   const exit = useCallback(() => setActive(null), []);
@@ -664,6 +936,10 @@ export function ExperienciasMinigames() {
   if (active === "mosca") return <NaMosca onExit={exit} />;
   if (active === "jose") return <EagoraJose onExit={exit} />;
   if (active === "ligado") return <TaLigado onExit={exit} />;
+  if (active === "loucura") return <QueLoucura onExit={exit} />;
+  if (active === "marcha") return <MeteMarcha onExit={exit} />;
+  if (active === "sorte") return <BoaSorteAi onExit={exit} />;
+  if (active === "boca") return <BocaLivre onExit={exit} />;
 
   return (
     <section className="mx-auto w-full max-w-4xl space-y-4" aria-labelledby="experiencias-title">
