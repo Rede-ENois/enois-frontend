@@ -1,28 +1,44 @@
-# Experiências interativas — auditoria e reconstrução
+# Experiências interativas — reconstrução
 
-## Onda 1 — Auditoria dos 15 jogos anteriores
+## O que existe agora
 
-| Jogo                | Veredito   | Motivo                                                                                                   |
-| ------------------- | ---------- | -------------------------------------------------------------------------------------------------------- |
-| Senha do Inferno    | REFAZER    | virou desafio progressivo de 7 regras com 3 tentativas e falha explícita por regra                       |
-| Mistureba           | REFAZER    | deixou de ser caça-palavras e virou crafting: 11 receitas, combustível limitado e descoberta progressiva |
-| Torrar Tudo         | REFAZER    | virou simulação de orçamento R$ 100 com 6 compras, felicidade, meta de gasto e ofertas variadas          |
-| Na Mosca            | REFAZER    | alvos encolhem com velocidade crescente, 10 rodadas e 3 vidas                                            |
-| Tá Ligado?          | REFAZER    | memória por níveis (sequência cresce), 3 vidas e pontuação por nível                                     |
-| Mete Marcha         | REFAZER    | corrida de 12 palavras em 30s; erro tira 2s e zera combo                                                 |
-| Deu Ruim            | REFAZER    | cozinha sob pressão: ordem da receita, 45s, 3 erros encerram                                             |
-| Tá Quente / Tá Frio | REFAZER    | 3 rodadas com faixas crescentes (100/200/500) e 6 palpites por rodada                                    |
-| E Agora, José?      | SUBSTITUIR | era só dilema sem consequência; removido da coleção                                                      |
-| Que Loucura!        | SUBSTITUIR | quiz de intruso simples demais; removido                                                                 |
-| Boa Sorte Aí        | SUBSTITUIR | cara ou coroa sem habilidade; removido                                                                   |
-| Boca Livre          | SUBSTITUIR | gerador de frases sem objetivo; removido                                                                 |
-| Se Vira!            | SUBSTITUIR | múltipla escolha com resposta óbvia; removido                                                            |
-| Sem Caô             | SUBSTITUIR | pergunta e resposta simples; removido                                                                    |
-| Vale a Pena?        | SUBSTITUIR | comparação de preços isolada; removido                                                                   |
+12 jogos originais em `/experiencias`, cada um com objetivo explícito, regras na tela inicial,
+consequência para o erro, progressão, recorde local + ranking no backend e uma mecânica própria:
 
-## Ondas seguintes
+| Jogo                | Gênero     | Mecânica                                                | Consequência                                                                    |
+| ------------------- | ---------- | ------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Mistureba           | Descoberta | combine 2 elementos; 18 receitas em cadeia              | erro ou repetição gasta 2 de combustível; novo gasta 1                          |
+| Senha do Inferno    | Raciocínio | 7 regras progressivas interdependentes                  | 3 tentativas; falha mostra a regra e custa 1                                    |
+| Na Mosca            | Precisão   | 10 alvos móveis que encolhem e têm tempo                | clique fora ou fuga custa 1 de 3 vidas                                          |
+| Torrar Tudo         | Simulação  | R$ 100, 8 rodadas, 3 ofertas por rodada                 | contas de luz (R$ 25) e água (R$ 35) no fim das rodadas 3 e 6; não pagar quebra |
+| Mete Marcha         | Digitação  | 12 palavras em 35s com combo                            | erro tira 2s e zera o combo                                                     |
+| Tá Ligado?          | Memória    | 8 níveis, sequência cresce de 3 até 10 luzes            | erro custa 1 de 3 vidas e repete o nível com nova ordem                         |
+| Deu Ruim            | Tempo      | 4 receitas com passos embaralhados em 60s               | passo errado tira 3s e 1 de 3 vidas                                             |
+| Tá Quente / Tá Frio | Dedução    | 3 rodadas (1–100, 1–200, 1–500), 6 palpites e 25s       | dica de calor; tempo ou palpites esgotados encerram a rodada                    |
+| Bateria             | Ritmo      | 36 notas em ~21s com janelas de timing                  | nota perdida zera o combo; precisão entra no resultado                          |
+| Pescaria            | Tensão     | 6 iscas; fisgar na janela de 900ms e recolher segurando | tensão 100 arrebenta a linha e perde o peixe                                    |
+| Circuito            | Lógica     | grade 5×5 de tubos para girar e ligar a lâmpada em 75s  | tempo esgotado encerra; giros extras tiram pontos                               |
+| Leilão              | Estratégia | 5 lotes com valor estimado oculto e 2 bots              | cobrir acima do valor dá prejuízo; carteira final é a pontuação                 |
 
-- **Onda 2–3:** mecânicas reconstruídas nos 8 jogos mantidos, com objetivo explícito, risco, progressão e reinício.
-- **Onda 4:** recorde local por jogo, ranking no backend (`/experiences/scores` e `/experiences/leaderboard`) e compartilhamento de resultado. A emissão de Faíscas para estas experiências não foi ligada (sem regra econômica aprovada); não há valores financeiros calculados no frontend.
-- **Onda 5–6:** regras puras isoladas em `src/lib/experiencias/regras.ts` com testes unitários; testes de UI para abertura e consequência de erro.
-- **Onda 7:** pendente de nova rodada de QA em navegador real e revisão de balanceamento com jogadores.
+Os 7 quizzes rasos anteriores (E Agora José?, Que Loucura!, Boa Sorte Aí, Boca Livre, Se Vira!,
+Sem Caô e Vale a Pena?) foram removidos em vez de mantidos para encher lista.
+
+## Faíscas
+
+- `GET /experiences/rewards` devolve o valor real da recompensa calculado no backend pela cotação
+  vigente (mesma regra dos jogos diários: R$ 0,50 de participação convertidos em faíscas).
+- `POST /experiences/scores` valida jogo e faixa de pontuação, guarda o recorde e, para contas
+  verificadas com mais de 7 dias, paga **uma vez por jogo ao dia** a recompensa de participação
+  quando a pontuação atinge a meta daquele jogo (`experiencias:<jogo>:<dia>:<userId>` no ledger).
+- O frontend só exibe o valor devolvido pelo backend e o status do pagamento (`GRANTED`,
+  `ALREADY_CLAIMED`, `INELIGIBLE`, `BELOW_GOAL`); não calcula recompensa nem cria moeda paralela.
+
+## Testes
+
+- Regras puras em `src/lib/experiencias/regras.ts` com 10 testes (`regras.test.ts`), incluindo
+  geração de circuitos sempre solucionáveis e resposta dos bots do leilão.
+- UI em `experiencias-minigames.test.tsx`: lista os 12 jogos, abre e joga Mistureba, Torrar Tudo,
+  Circuito e Leilão.
+- Backend: `ExperienceScoreTests` cobre faixa de pontuação, ranking, idempotência diária da
+  recompensa, conta nova inelegível e tabela de premiação.
+- Smoke em Chromium real (Playwright) com as 12 telas iniciais e de jogo em 1280×900 e 390×844.
