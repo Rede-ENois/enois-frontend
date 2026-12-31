@@ -43,3 +43,7 @@ dist-ssr
 
 # Local test report output (JSON report written by test tooling wrappers).
 .vitest/
+
+# Artefatos do smoke Playwright
+test-results/
+playwright-report/
