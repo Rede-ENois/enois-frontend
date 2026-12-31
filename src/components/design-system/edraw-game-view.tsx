@@ -14,6 +14,7 @@ import QRCode from "qrcode";
 import { edrawApi } from "@/lib/api";
 import { ApiError, randomUUID } from "@/lib/api-client";
 import { dataHora } from "@/lib/date/format";
+import { brushBlock } from "@/lib/edraw/brush";
 import {
   EDRAW_CANVAS_BACKGROUND,
   EDRAW_PALETTE,
@@ -276,16 +277,38 @@ export function EdrawGame() {
       }
     }
     if (selected) {
-      const px = Math.floor((selected.x - minX) * zoom);
-      const py = Math.floor((selected.y - minY) * zoom);
-      const size = Math.max(4, Math.ceil(zoom));
-      ctx.strokeStyle = EDRAW_SELECTION_STROKE;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(px - 0.5, py - 0.5, size + 1, size + 1);
-      ctx.strokeStyle = EDRAW_SELECTION_INNER;
-      ctx.strokeRect(px + 0.5, py + 0.5, Math.max(1, size - 1), Math.max(1, size - 1));
+      const bloco = brushBlock(selected, brushSize, state.width, state.height);
+      const tamanho = Math.max(1, Math.ceil(zoom));
+      ctx.save();
+      for (const celula of bloco.cells) {
+        const cx = Math.floor((celula.x - minX) * zoom);
+        const cy = Math.floor((celula.y - minY) * zoom);
+        if (cx + tamanho < 0 || cy + tamanho < 0 || cx > viewW || cy > viewH) continue;
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = color;
+        ctx.fillRect(cx, cy, tamanho, tamanho);
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = EDRAW_SELECTION_INNER;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(cx - 0.5, cy - 0.5, tamanho + 1, tamanho + 1);
+      }
+      ctx.restore();
+      if (bloco.cells.length > 0) {
+        const xs = bloco.cells.map((celula) => celula.x);
+        const ys = bloco.cells.map((celula) => celula.y);
+        const left = Math.floor((Math.min(...xs) - minX) * zoom);
+        const top = Math.floor((Math.min(...ys) - minY) * zoom);
+        const right = Math.floor((Math.max(...xs) + 1 - minX) * zoom);
+        const bottom = Math.floor((Math.max(...ys) + 1 - minY) * zoom);
+        ctx.strokeStyle = EDRAW_SELECTION_STROKE;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(left - 1, top - 1, right - left + 2, bottom - top + 2);
+        ctx.strokeStyle = EDRAW_SELECTION_INNER;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(left, top, right - left, bottom - top);
+      }
     }
-  }, [camera, chunks, selected, state, viewH, viewW]);
+  }, [brushSize, camera, chunks, color, selected, state, viewH, viewW]);
 
   useEffect(() => {
     draw();
@@ -501,8 +524,16 @@ export function EdrawGame() {
         if (last && last.x === target.x && last.y === target.y && now - last.time <= 350) {
           lastTapRef.current = null;
           const total = (energyQuery.data?.available ?? 0) + (energyQuery.data?.boosterPixels ?? 0);
-          if (authenticated && total >= 1 && !paint.isPending) {
+          const necessario = state
+            ? brushBlock(target, brushSize, state.width, state.height).cells.length
+            : 1;
+          if (authenticated && total >= necessario && !paint.isPending) {
             paint.mutate(target);
+          } else if (authenticated && total < necessario) {
+            toast(
+              `O pincel ${brushSize}×${brushSize} gasta ${necessario} pixels e você tem ${total}.`,
+              "error",
+            );
           }
         } else {
           lastTapRef.current = { time: now, x: target.x, y: target.y };
@@ -525,17 +556,12 @@ export function EdrawGame() {
 
   const brushPixels = useCallback(
     (target: { x: number; y: number }, size = brushSize) => {
-      const start = -Math.floor((size - 1) / 2);
-      const pixels: { x: number; y: number; colorHex: string }[] = [];
-      for (let dy = 0; dy < size; dy += 1) {
-        for (let dx = 0; dx < size; dx += 1) {
-          const x = target.x + start + dx;
-          const y = target.y + start + dy;
-          if (!state || x < 0 || y < 0 || x >= state.width || y >= state.height) continue;
-          pixels.push({ x, y, colorHex: color });
-        }
-      }
-      return pixels;
+      if (!state) return [];
+      return brushBlock(target, size, state.width, state.height).cells.map((cell) => ({
+        x: cell.x,
+        y: cell.y,
+        colorHex: color,
+      }));
     },
     [brushSize, color, state],
   );
@@ -631,7 +657,11 @@ export function EdrawGame() {
 
   const energy = energyQuery.data;
   const totalPixels = (energy?.available ?? 0) + (energy?.boosterPixels ?? 0);
-  const paintDisabled = !selected || paint.isPending || totalPixels < 1;
+  const pixelsDoPincel =
+    selected && state
+      ? brushBlock(selected, brushSize, state.width, state.height).cells.length
+      : brushSize * brushSize;
+  const paintDisabled = !selected || paint.isPending || totalPixels < pixelsDoPincel;
 
   useEffect(() => {
     if (!state) return;
@@ -678,7 +708,7 @@ export function EdrawGame() {
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [camera, paint, paintDisabled, selected, state, undo, viewH, viewW]);
+  }, [brushSize, camera, paint, paintDisabled, selected, state, undo, viewH, viewW]);
 
   const colorPicker = (
     <div className="flex flex-wrap items-center gap-2">
@@ -766,6 +796,10 @@ export function EdrawGame() {
         >
           Conta-gotas
         </button>
+
+        <span className="text-xs text-text-subtle">
+          Pincel {brushSize}×{brushSize} = {brushSize * brushSize} pixels por pintura
+        </span>
       </div>
     </div>
   );
@@ -941,7 +975,7 @@ export function EdrawGame() {
                       <strong className="text-text-strong">{totalPixels}</strong> (
                       {energy?.available ?? 0} comuns + {energy?.boosterPixels ?? 0} de Booster)
                       {selected
-                        ? ` · pixel (${selected.x}, ${selected.y})`
+                        ? ` · pincel ${brushSize}×${brushSize} em (${selected.x}, ${selected.y}) = ${pixelsDoPincel} px`
                         : " · toque em um pixel"}
                     </span>
 
@@ -963,7 +997,9 @@ export function EdrawGame() {
                         }}
                         className="inline-flex h-11 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
                       >
-                        {paint.isPending ? "Pintando…" : "Pintar pixel"}
+                        {paint.isPending
+                          ? "Pintando…"
+                          : `Pintar ${brushSize}×${brushSize} (${pixelsDoPincel} px)`}
                       </button>
                     </div>
                   </div>
@@ -989,7 +1025,8 @@ export function EdrawGame() {
               </span>
               {selected && (
                 <span>
-                  Selecionado: x={selected.x}, y={selected.y}
+                  Pincel {brushSize}×{brushSize} em x={selected.x}, y={selected.y} ·{" "}
+                  {pixelsDoPincel} pixel(s) por pintura
                 </span>
               )}
             </div>
@@ -1039,7 +1076,9 @@ export function EdrawGame() {
                         }}
                         className="inline-flex h-10 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"
                       >
-                        {paint.isPending ? "Pintando…" : "Pintar pixel selecionado"}
+                        {paint.isPending
+                          ? "Pintando…"
+                          : `Pintar ${brushSize}×${brushSize} (${pixelsDoPincel} px)`}
                       </button>
                     </div>
                     {!selected && (
