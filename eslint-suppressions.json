@@ -628,11 +628,6 @@
       "count": 40
     }
   },
-  "src/routes/rede.tsx": {
-    "local/no-front-markup": {
-      "count": 52
-    }
-  },
   "src/routes/responsavel.tsx": {
     "local/no-front-markup": {
       "count": 67

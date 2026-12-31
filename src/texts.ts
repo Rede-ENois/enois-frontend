@@ -3876,6 +3876,13 @@ export const texts = {
     mutual: (count: number) => `${count} ${count === 1 ? "conexão" : "conexões"} em comum`,
     connectionsTitle: (count: number) => `Suas conexões (${count})`,
     connectionsEmpty: "Você ainda não tem conexões. Comece pelos convites e pelas sugestões acima.",
+    searchPlaceholder: "Buscar por nome ou @usuário",
+    searchCount: (count: number) =>
+      `${count} ${count === 1 ? "conexão encontrada" : "conexões encontradas"}`,
+    searchEmptyTitle: "Nenhuma conexão encontrada",
+    searchEmptyDescription: "Tente buscar por outro nome ou @usuário.",
+    showing: (shown: number, total: number) => `Mostrando ${shown} de ${total}`,
+    loadMore: "Carregar mais conexões",
     connect: "Conectar",
     requested: "Convite enviado",
     connectFailed: "Não deu certo. Tente de novo.",
