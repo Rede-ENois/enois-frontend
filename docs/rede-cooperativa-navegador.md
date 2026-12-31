@@ -174,10 +174,11 @@ repositório do backend.
   no empate, o menor `nodeId`; sessões `connected`/`signaling`/`connecting`/`handshaking`/
   `reconnecting` ocupam vaga e não são reabertas. Falha de um par não interrompe o ciclo nem os
   outros pares.
-- Para não haver ofertas simultâneas (glare), só o nó de menor `nodeId` inicia a sessão; o outro
-  lado aceita a oferta pelo polling de sinais já existente. A sessão criada já alimenta descoberta,
-  armazenamento, processamento remoto e continuidade do cache, conforme o consentimento de cada
-  etapa.
+- Para não haver ofertas simultâneas (glare), o iniciador preferido é o nó de menor `nodeId`; o
+  outro lado aceita a oferta pelo polling de sinais já existente. Se o menor não abrir sessão em
+  `autoConnectFallbackMs` (padrão 5 s), o maior assume a iniciativa (fallback para cliente antigo
+  sem conexão automática). A sessão criada já alimenta descoberta, armazenamento, processamento
+  remoto e continuidade do cache, conforme o consentimento de cada etapa.
 - O ciclo segue o mesmo caráter oportunístico da rede: para em `suspend()`, aba oculta,
   `deactivate()`, revogação, `dispose()` e `pause()`; sem WebRTC ou sem opt-in não há chamadas de
   descoberta nem conexão.
@@ -288,9 +289,9 @@ repositório do backend.
   servidores colaborativos e pares, nem uso da descoberta/continuidade pela interface `/rede`.
 - A cópia compartilhada usa o mesmo Cache Storage do cache offline e some ao limpar dados do site,
   sair da conta ou trocar de usuário; sem Cache Storage a continuidade entre pares não funciona.
-- A conexão automática só é iniciada pelo dispositivo de menor `nodeId`; se o nó de menor id
-  ainda for um cliente antigo sem conexão automática, a sessão não nasce sozinha até alguém
-  conectar manualmente ou atualizar o cliente. O ciclo depende do diretório do Control Plane para
+- A conexão automática prefere o menor `nodeId` como iniciador e deixa o maior esperar
+  `autoConnectFallbackMs` (padrão 5 s) antes de tentar, evitando ofertas simultâneas; o fallback
+  cobre cliente antigo sem conexão automática. O ciclo depende do diretório do Control Plane para
   descobrir pares (sem backend, só continua o que já estava conectado).
 - A escolha no ciclo de conexão usa recência do diretório, não latência medida; a corrida por
   resposta mais rápida existe apenas na continuidade do cache público entre pares.

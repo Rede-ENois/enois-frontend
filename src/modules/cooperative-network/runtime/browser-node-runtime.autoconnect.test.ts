@@ -52,6 +52,7 @@ function createRuntime(options: {
   autoConnectPeers?: boolean;
   autoConnectIntervalMs?: number;
   autoConnectLimit?: number;
+  autoConnectFallbackMs?: number;
 }) {
   const runtime = new BrowserNodeRuntime({
     api: options.api,
@@ -72,6 +73,7 @@ function createRuntime(options: {
     autoConnectPeers: options.autoConnectPeers,
     autoConnectIntervalMs: options.autoConnectIntervalMs ?? 10,
     autoConnectLimit: options.autoConnectLimit,
+    autoConnectFallbackMs: options.autoConnectFallbackMs ?? 20,
   });
   cleanups.push(() => runtime.dispose());
   return runtime;
@@ -177,6 +179,38 @@ describe("BrowserNodeRuntime — conexão automática entre pares (P2P decente)"
         .map((peer) => peer.peerNodeId),
     ).toEqual([nodeA]);
     expect(c.getSnapshot().network.peers).toHaveLength(0);
+  });
+
+  it("nó de maior nodeId assume depois do fallback se o menor não tem conexão automática", async () => {
+    const fake = createFakeBrowserNodeApi(() => NOW);
+    const hub = new FakePeerHub();
+    const menor = createRuntime({ api: fake.api, hub });
+    const maior = createRuntime({
+      api: fake.api,
+      hub,
+      autoConnectPeers: true,
+      autoConnectLimit: 1,
+      autoConnectFallbackMs: 25,
+    });
+    const nodeMenor = await activate(menor, fake, "Menor");
+    const nodeMaior = await activate(maior, fake, "Maior");
+    expect(nodeMenor < nodeMaior).toBe(true);
+
+    await waitFor(
+      () =>
+        maior
+          .getSnapshot()
+          .network.peers.some(
+            (peer) => peer.peerNodeId === nodeMenor && peer.state === "connected",
+          ) &&
+        menor
+          .getSnapshot()
+          .network.peers.some(
+            (peer) => peer.peerNodeId === nodeMaior && peer.state === "connected",
+          ),
+      "fallback de conexão automática não concluiu",
+    );
+    expect(hub.activeConnections()).toBe(2);
   });
 
   it("para o ciclo ao suspender e não conecta com participação inativa", async () => {
