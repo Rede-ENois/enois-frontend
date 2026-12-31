@@ -39,6 +39,12 @@ describe("experiências interativas", () => {
     expect(host.textContent).toContain("Mistureba");
     expect(host.textContent).toContain("Torrar Tudo");
     expect(host.textContent).toContain("Na Mosca");
+    expect(host.textContent).toContain("E Agora, José?");
+    expect(host.textContent).toContain("Tá Ligado?");
+    expect(host.textContent).toContain("Que Loucura!");
+    expect(host.textContent).toContain("Mete Marcha");
+    expect(host.textContent).toContain("Boa Sorte Aí");
+    expect(host.textContent).toContain("Boca Livre");
 
     await clickText("Torrar Tudo");
     expect(host.textContent).toContain("Começar torrada");
