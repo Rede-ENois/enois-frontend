@@ -33,8 +33,13 @@ vi.mock("@/lib/api", () => ({
 }));
 // A rota monta o GroupBackLink, que pinta um Link: o mock do roteador tem de trazer os dois.
 vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => (options: object) => ({ options, useParams: () => ({ slug: "grupo" }) }),
+  createFileRoute: () => (options: object) => ({
+    options,
+    useParams: () => ({ slug: "grupo" }),
+    useLoaderData: () => undefined,
+  }),
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
+  useRouter: () => ({ invalidate: vi.fn() }),
 }));
 vi.mock("@/components/app-container", () => ({
   AppContainer: ({ children }: { children: ReactNode }) => <div>{children}</div>,

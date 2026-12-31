@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, createFileRoute, notFound } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 
 import { texts } from "@/texts";
 import { StyledName, UserAvatar, UserBadges } from "@rede-enois/design-system/domain";
@@ -13,6 +13,7 @@ import { formatarData } from "@/lib/date/format";
 import { refreshFeedFirstPage } from "@/lib/feed/post-query-cache";
 import { buildShareTags } from "@/lib/open-graph";
 import { plainPreview } from "@/lib/rich-text/preview";
+import { throwNotFoundOn404 } from "@/lib/route-not-found";
 import { blogJsonLd, canonicalLink, canonicalUrl, jsonLd } from "@/lib/seo";
 import { useAuth } from "@/lib/use-auth";
 
@@ -24,8 +25,8 @@ export const Route = createFileRoute("/blog/$username")({
   loader: async ({ params }) => {
     try {
       return await blogsApi.get(params.username);
-    } catch {
-      throw notFound();
+    } catch (error) {
+      throwNotFoundOn404(error);
     }
   },
   head: ({ loaderData: blog, params }) => {

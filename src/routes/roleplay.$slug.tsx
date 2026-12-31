@@ -29,23 +29,48 @@ import type {
   RoleplayWorldPanelProps,
 } from "@rede-enois/design-system/domain";
 import { RoleplayCampaignPage } from "@rede-enois/design-system/domain";
-import {
-  Button,
-  ConfirmDialog,
-  EmptyState,
-  LoadingState,
-  useToast,
-} from "@rede-enois/design-system/ui";
-import { Dices, Trash2 } from "lucide-react";
+import { Button, ConfirmDialog, LoadingState, useToast } from "@rede-enois/design-system/ui";
+import { Dices, Trash2, TriangleAlert } from "lucide-react";
 
 import { callsApi, roleplayApi } from "@/lib/api";
 import { getCurrentUserId } from "@/lib/current-user";
+import { isNotFoundError, throwNotFoundOn404 } from "@/lib/route-not-found";
 import { useIsAuthenticated } from "@/lib/use-auth";
 
 import { AppContainer } from "@/components/app-container";
+import { RouteFallbackView } from "@/components/design-system/route-fallback-view";
 
 export const Route = createFileRoute("/roleplay/$slug")({
+  loader: async ({ params }) => {
+    try {
+      return await roleplayApi.get(params.slug);
+    } catch (error) {
+      throwNotFoundOn404(error);
+    }
+  },
   head: () => ({ meta: [{ title: texts.roleplay.seoTitle }] }),
+  notFoundComponent: () => (
+    <AppContainer>
+      <RouteFallbackView
+        icon={Dices}
+        title={texts.roleplay.notFound}
+        backHref="/roleplay"
+        backLabel={texts.roleplay.back}
+      />
+    </AppContainer>
+  ),
+  errorComponent: () => (
+    <AppContainer>
+      <RouteFallbackView
+        icon={TriangleAlert}
+        title={texts.root.error.title}
+        description={texts.root.error.description}
+        retryLabel={texts.root.error.retry}
+        backHref="/roleplay"
+        backLabel={texts.roleplay.back}
+      />
+    </AppContainer>
+  ),
   component: CampaignPage,
 });
 
@@ -63,13 +88,17 @@ function CampaignPage() {
   const authenticated = useIsAuthenticated();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
+  const loaded = Route.useLoaderData();
   const {
     data: campaign,
     isLoading,
     isError,
+    error,
+    refetch,
   } = useQuery({
     queryKey: ["roleplay", "campaign", slug],
     queryFn: () => roleplayApi.get(slug),
+    ...(loaded ? { initialData: loaded } : {}),
   });
 
   const join = useMutation({
@@ -101,9 +130,18 @@ function CampaignPage() {
   }
 
   if (isError || !campaign) {
+    const missing = !isError || isNotFoundError(error);
     return (
       <AppContainer>
-        <EmptyState icon={Dices} title={texts.roleplay.notFound} />
+        <RouteFallbackView
+          icon={missing ? Dices : TriangleAlert}
+          title={missing ? texts.roleplay.notFound : texts.root.error.title}
+          description={missing ? undefined : texts.root.error.description}
+          retryLabel={missing ? undefined : texts.root.error.retry}
+          onRetry={missing ? undefined : () => void refetch()}
+          backHref="/roleplay"
+          backLabel={texts.roleplay.back}
+        />
       </AppContainer>
     );
   }

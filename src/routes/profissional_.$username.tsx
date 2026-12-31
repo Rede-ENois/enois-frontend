@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { usePreferencesStore } from "@/stores/preferences.store";
 import { texts } from "@/texts";
@@ -10,7 +10,7 @@ import {
   ProfileThemeScope,
 } from "@rede-enois/design-system/domain";
 import { Button, EmptyState, useToast } from "@rede-enois/design-system/ui";
-import { ArrowLeft, Globe, MessageCircle, UserX } from "lucide-react";
+import { Globe, MessageCircle, TriangleAlert, UserX } from "lucide-react";
 
 import { corporateApi, feedApi, messagesApi } from "@/lib/api";
 import { resolveCdnUrl } from "@/lib/api/media";
@@ -18,6 +18,7 @@ import { conversationErrorMessage } from "@/lib/conversation-error";
 import { publicProfileErrorCopy } from "@/lib/corporate/public-profile-error";
 import { monthsBetween, partesDaData, shortMonthYear } from "@/lib/date/format";
 import { litePageSize } from "@/lib/lite-mode";
+import { isNotFoundError, throwNotFoundOn404 } from "@/lib/route-not-found";
 import { safeHref } from "@/lib/safe-url";
 import { ogMetas } from "@/lib/seo";
 import { useAuth } from "@/lib/use-auth";
@@ -25,10 +26,18 @@ import { useLiteMode } from "@/lib/use-lite-mode";
 
 import { AppContainer } from "@/components/app-container";
 import { BannerHtmlFrame } from "@/components/banner-html-frame";
+import { RouteFallbackView } from "@/components/design-system/route-fallback-view";
 import { PostCard } from "@/components/post-card";
 import { PageSkeleton } from "@/components/skeletons/page-skeleton";
 
 export const Route = createFileRoute("/profissional_/$username")({
+  loader: async ({ params }) => {
+    try {
+      return await corporateApi.byUsername(params.username);
+    } catch (error) {
+      throwNotFoundOn404(error);
+    }
+  },
   head: ({ params }) => ({
     meta: [
       { title: `${params.username} · ${texts.corporate.seoTitle}` },
@@ -36,6 +45,29 @@ export const Route = createFileRoute("/profissional_/$username")({
       ...ogMetas(`${params.username} · ${texts.corporate.seoTitle}`, texts.corporate.subtitle),
     ],
   }),
+  notFoundComponent: () => (
+    <AppContainer>
+      <RouteFallbackView
+        icon={UserX}
+        title={texts.corporate.publicProfile.notFoundTitle}
+        description={texts.corporate.publicProfile.notFoundBody}
+        backHref="/feed"
+        backLabel={texts.corporate.publicProfile.backToFeed}
+      />
+    </AppContainer>
+  ),
+  errorComponent: () => (
+    <AppContainer>
+      <RouteFallbackView
+        icon={TriangleAlert}
+        title={texts.corporate.publicProfile.loadErrorTitle}
+        description={texts.corporate.publicProfile.loadErrorBody}
+        retryLabel={texts.root.error.retry}
+        backHref="/feed"
+        backLabel={texts.corporate.publicProfile.backToFeed}
+      />
+    </AppContainer>
+  ),
   component: ProfessionalProfile,
 });
 
@@ -55,10 +87,12 @@ function ProfessionalProfile() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  const loaded = Route.useLoaderData();
   const profile = useQuery({
     queryKey: ["corporate-public", username],
     queryFn: () => corporateApi.byUsername(username),
     retry: false,
+    ...(loaded ? { initialData: loaded } : {}),
   });
 
   const myProfile = useQuery({
@@ -95,15 +129,18 @@ function ProfessionalProfile() {
     // "não encontrado" e a descrição de uma falha de rede virava "Não foi possível salvar",
     // que não tem nada a ver com abrir um perfil.
     const copy = publicProfileErrorCopy(profile.error);
+    const missing = isNotFoundError(profile.error);
     return (
       <AppContainer>
-        <div className="mx-auto w-full max-w-3xl space-y-4">
-          <BackToFeed />
-
-          <div className="surface-card">
-            <EmptyState icon={UserX} title={copy.title} description={copy.description} />
-          </div>
-        </div>
+        <RouteFallbackView
+          icon={missing ? UserX : TriangleAlert}
+          title={copy.title}
+          description={copy.description}
+          retryLabel={missing ? undefined : texts.root.error.retry}
+          onRetry={missing ? undefined : () => void profile.refetch()}
+          backHref="/feed"
+          backLabel={texts.corporate.publicProfile.backToFeed}
+        />
       </AppContainer>
     );
   }
@@ -218,19 +255,6 @@ function ProfessionalProfile() {
         />
       </ProfileThemeScope>
     </AppContainer>
-  );
-}
-
-function BackToFeed() {
-  return (
-    <Link
-      to="/feed"
-      className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-    >
-      <ArrowLeft className="h-4 w-4" />
-
-      <>{texts.corporate.publicProfile.backToFeed}</>
-    </Link>
   );
 }
 

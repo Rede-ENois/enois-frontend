@@ -15,6 +15,7 @@ import { blogReadingMinutes } from "@/lib/blog-reading-time";
 import { formatarData } from "@/lib/date/format";
 import { refreshFeedFirstPage } from "@/lib/feed/post-query-cache";
 import { buildShareTags } from "@/lib/open-graph";
+import { throwNotFoundOn404 } from "@/lib/route-not-found";
 import { blogPostJsonLd, canonicalLink, canonicalUrl, jsonLd } from "@/lib/seo";
 
 import { AppContainer } from "@/components/app-container";
@@ -34,20 +35,18 @@ import { SandboxedHtmlFrame } from "@/components/post/sandboxed-html-frame";
  */
 export const Route = createFileRoute("/blog/$username_/$postId")({
   loader: async ({ params }) => {
-    try {
-      const blog = await blogsApi.get(params.username);
-      const post = blog.items.find((item) => item.id === params.postId);
-      if (!post) {
-        throw notFound();
-      }
-      // O ponteiro no feed (mesmo id) é quem tem as contagens e a reação de quem lê: buscá-lo aqui
-      // deixa a fileira de ações já montada no primeiro HTML, sem piscar depois. Se ele não vier, a
-      // página abre do mesmo jeito — só sem as ações.
-      const pointer = await feedApi.get(post.id).catch(() => null);
-      return { blog, post, pointer };
-    } catch {
+    const blog = await blogsApi.get(params.username).catch((error: unknown) => {
+      throwNotFoundOn404(error);
+    });
+    const post = blog.items.find((item) => item.id === params.postId);
+    if (!post) {
       throw notFound();
     }
+    // O ponteiro no feed (mesmo id) é quem tem as contagens e a reação de quem lê: buscá-lo aqui
+    // deixa a fileira de ações já montada no primeiro HTML, sem piscar depois. Se ele não vier, a
+    // página abre do mesmo jeito — só sem as ações.
+    const pointer = await feedApi.get(post.id).catch(() => null);
+    return { blog, post, pointer };
   },
   head: ({ loaderData, params }) => {
     const path = `/blog/${encodeURIComponent(params.username)}/${encodeURIComponent(params.postId)}`;

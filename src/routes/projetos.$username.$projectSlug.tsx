@@ -5,22 +5,55 @@ import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { texts } from "@/texts";
 import { ProjectOwnerActions } from "@rede-enois/design-system/domain";
-import { ConfirmDialog, EmptyState, LoadingState, useToast } from "@rede-enois/design-system/ui";
-import { ArrowLeft, Code2, Globe } from "lucide-react";
+import { ConfirmDialog, LoadingState, useToast } from "@rede-enois/design-system/ui";
+import { ArrowLeft, Code2, Globe, TriangleAlert } from "lucide-react";
 
 import { communityProjectsApi } from "@/lib/api";
 import { projectQueries } from "@/lib/query-options/projects";
+import { isNotFoundError, throwNotFoundOn404UnlessSessionHint } from "@/lib/route-not-found";
 import { safeHref } from "@/lib/safe-url";
 
 import { AppContainer } from "@/components/app-container";
 import { ProjectsPanelLink } from "@/components/design-system/projects-panel-link";
+import { RouteFallbackView } from "@/components/design-system/route-fallback-view";
 import { ProjectCover } from "@/components/projects/project-cover";
 import { ProjectFormDialog } from "@/components/projects/project-form-dialog";
 
 export const Route = createFileRoute("/projetos/$username/$projectSlug")({
+  loader: async ({ params }) => {
+    try {
+      return await communityProjectsApi.bySlug(params.username, params.projectSlug);
+    } catch (error) {
+      // Projeto ainda não publicado aparece para o dono; o SSR não enxerga a sessão.
+      throwNotFoundOn404UnlessSessionHint(error);
+      return null;
+    }
+  },
   head: ({ params }) => ({
     meta: [{ title: `${params.projectSlug} · ${texts.projects.seoTitle}` }],
   }),
+  notFoundComponent: () => (
+    <AppContainer>
+      <RouteFallbackView
+        icon={Globe}
+        title={texts.projects.notFound}
+        backHref="/projetos"
+        backLabel={texts.projects.back}
+      />
+    </AppContainer>
+  ),
+  errorComponent: () => (
+    <AppContainer>
+      <RouteFallbackView
+        icon={TriangleAlert}
+        title={texts.root.error.title}
+        description={texts.root.error.description}
+        retryLabel={texts.root.error.retry}
+        backHref="/projetos"
+        backLabel={texts.projects.back}
+      />
+    </AppContainer>
+  ),
   component: ProjectDetail,
 });
 
@@ -31,10 +64,12 @@ function ProjectDetail() {
   const { toast } = useToast();
   const [formOpen, setFormOpen] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const loaded = Route.useLoaderData();
   const project = useQuery({
     queryKey: ["projects", "detail", username, projectSlug],
     queryFn: () => communityProjectsApi.bySlug(username, projectSlug),
     retry: false,
+    ...(loaded ? { initialData: loaded } : {}),
   });
 
   const remove = useMutation({
@@ -57,15 +92,18 @@ function ProjectDetail() {
   }
 
   if (project.isError || !project.data) {
+    const missing = !project.isError || isNotFoundError(project.error);
     return (
       <AppContainer>
-        <div className="mx-auto w-full max-w-3xl space-y-4">
-          <BackLink />
-
-          <div className="surface-card">
-            <EmptyState icon={Globe} title={texts.projects.notFound} />
-          </div>
-        </div>
+        <RouteFallbackView
+          icon={missing ? Globe : TriangleAlert}
+          title={missing ? texts.projects.notFound : texts.root.error.title}
+          description={missing ? undefined : texts.root.error.description}
+          retryLabel={missing ? undefined : texts.root.error.retry}
+          onRetry={missing ? undefined : () => void project.refetch()}
+          backHref="/projetos"
+          backLabel={texts.projects.back}
+        />
       </AppContainer>
     );
   }
