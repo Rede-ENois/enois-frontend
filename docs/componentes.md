@@ -256,7 +256,10 @@ gravada no aparelho; fora do feed, o efeito visível é o toast de confirmação
 ## Jogos diários: compartilhar o resultado
 
 `DailyWord`, `DailyMaze` e `DailyBlocks` (`src/components/daily-*.tsx`) compartilham pelo
-`useDailyShare` (`src/lib/daily-share.ts`): o texto vem do `buildDailyShareText` do design system
+`useDailyShare` (`src/lib/daily-share.ts`): o texto vem do `buildDailyShareText` do design system.
+O `DailyBlocks` está **oculto no painel diário** desde 2027-01-01 (Palavras e Labirinto seguem no
+`DailyGamesPanel`, com 2 abas e progresso "x de 2"); o componente e as APIs continuam no código
+para a aposentadoria planejada. O texto compartilhado do Blocos segue no helper.
 (sem a resposta nem o tabuleiro) e termina em `https://enois.ia.br/games?categoria=diarios`. Usa
 `navigator.share` quando existe (fechar o menu é "idle", não erro); senão copia. O `shareStatus` volta
 a "idle" depois de 3 s.

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { signalFor } from "./navigation-signals";
 
 const counts = (overrides: Partial<NavigationCounts> = {}): NavigationCounts => ({
-  summary: { total: 4, byModule: { GROUPS: 1, DAILY_GAMES: 1, OTHER: 2 } },
+  summary: { total: 4, byModule: { GROUPS: 1, COMMUNITY_GAMES: 1, OTHER: 2 } },
   unreadMessages: 3,
   pendingRequests: 2,
   disabledModules: new Set(),

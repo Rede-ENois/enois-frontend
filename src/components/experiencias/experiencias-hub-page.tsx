@@ -2,12 +2,15 @@ import { useEffect } from "react";
 
 import { hydrateExperiencias, useExperienciasStore } from "@/stores/experiencias.store";
 import { texts } from "@/texts";
-import type { ExperienciasHubItem } from "@rede-enois/design-system/domain";
+import type {
+  ExperienciasHubHighlight,
+  ExperienciasHubItem,
+} from "@rede-enois/design-system/domain";
 import { ExperienciasHub } from "@rede-enois/design-system/domain";
 
 import { EXPERIENCIAS_GAME_IDS } from "@/lib/experiencias/jogos";
 
-/** Hub /experiencias: cartões com conteúdo do app e recordes guardados no aparelho. */
+/** Minigames (/experiencias): destaques de Palavras e Édraw no topo e cartões com recordes locais. */
 export function ExperienciasHubPage() {
   const best = useExperienciasStore((state) => state.best);
 
@@ -38,5 +41,16 @@ export function ExperienciasHubPage() {
     bestScore: best[id] ?? 0,
   }));
 
-  return <ExperienciasHub items={items} />;
+  const highlights: ExperienciasHubHighlight[] = [
+    {
+      ...texts.experiencias.highlights.palavras,
+      href: "/games?categoria=diarios",
+    },
+    {
+      ...texts.experiencias.highlights.edraw,
+      href: "/games?categoria=edraw",
+    },
+  ];
+
+  return <ExperienciasHub items={items} highlights={highlights} />;
 }
