@@ -82,6 +82,14 @@ const RULES = {
       maxScore: 10000,
       lossPerMistakeMf: 1000,
     },
+    {
+      id: "cesta",
+      goal: 800,
+      rewardMf: 5000,
+      minDurationMs: 2000,
+      maxScore: 10000,
+      lossPerMistakeMf: 1000,
+    },
   ],
 };
 
@@ -143,6 +151,7 @@ async function mockApi(
           { id: "gatos", bestScore: 640, rank: 2 },
           { id: "labirinto", bestScore: 760, rank: 2 },
           { id: "circuito", bestScore: 780, rank: 2 },
+          { id: "cesta", bestScore: 760, rank: 2 },
         ],
       }),
     }),
@@ -183,7 +192,8 @@ async function mockApi(
                 body.game === "pares" ||
                 body.game === "gatos" ||
                 body.game === "labirinto" ||
-                body.game === "circuito"
+                body.game === "circuito" ||
+                body.game === "cesta"
               ? (body.mistakes ?? 0) * 1000
               : (body.mistakes ?? 0) * 2000,
         lossWaived: Boolean(
@@ -374,6 +384,11 @@ test.describe("Hub de Experiências — navegador real", () => {
     await expect(circuitoCard).toContainText("Circuito");
     await expect(circuitoCard).toContainText("Recorde: 700");
     await expect(circuitoCard).toContainText("1 faísca");
+    const cestaCard = page.locator('[data-testid="experiencias-card-cesta"]');
+    await expect(cestaCard).toHaveAttribute("href", "/experiencias/cesta");
+    await expect(cestaCard).toContainText("Cesta");
+    await expect(cestaCard).toContainText("Recorde: 620");
+    await expect(cestaCard).toContainText("1 faísca");
     await eco.click();
     await expect(page).toHaveURL(/\/experiencias\/eco$/);
     await expect(page.getByRole("heading", { name: "destino eco" })).toBeVisible();
@@ -2169,6 +2184,166 @@ test.describe("Circuito — girar tubos e ligar a luz em navegador real", () => 
       "granted",
     );
     await expect(page.locator('[data-testid="circuito-loss"]')).toHaveAttribute(
+      "data-loss-status",
+      "idle",
+    );
+  });
+});
+
+async function shootCestaDefault(page: Page): Promise<void> {
+  const arena = page.locator('[data-testid="cesta-arena"]');
+  const box = await arena.boundingBox();
+  expect(box).not.toBeNull();
+  // Bola em (0,24; 0,78) da quadra; arrasto para trás na mira padrão (70°, força 0,293).
+  const ballX = box!.x + box!.width * 0.24;
+  const ballY = box!.y + box!.height * 0.78;
+  const targetX = box!.x + box!.width * (0.24 - 0.0451);
+  const targetY = box!.y + box!.height * (0.78 + 0.1239);
+  await page.mouse.move(ballX, ballY);
+  await page.mouse.down();
+  await page.mouse.move(targetX, targetY, { steps: 6 });
+  await page.mouse.up();
+}
+
+test.describe("Cesta — arremessar na cesta em navegador real", () => {
+  test("encesta com arrasto, erra pelo teclado, encerra e mostra recompensa, perda e reinício", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 1180, height: 920 });
+    const submissions: Array<{
+      game: string;
+      score: number;
+      durationMs: number;
+      mistakes?: number;
+      runId?: string;
+    }> = [];
+    await mockApi(page, submissions);
+
+    await page.goto("/e2e/fixture/experiencias-cesta-smoke.html");
+    await expect(page.getByRole("heading", { name: "Cesta", exact: true })).toBeVisible();
+    await expect(page.getByText("5 faíscas por partida")).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
+    const perfil = page.locator('[data-testid="experiencias-perfil"]');
+    await expect(perfil).toContainText("4 dias seguidos");
+    await expect(perfil).toContainText("Hoje já conta");
+    await expect(perfil).toContainText("Cesta: 760 pts · 2º no ranking");
+
+    const sound = page.locator('[data-testid="cesta-sound"]');
+    await expect(sound).toHaveAttribute("aria-pressed", "true");
+    await sound.click();
+    await expect(sound).toHaveAttribute("aria-pressed", "false");
+    await sound.click();
+    await expect(sound).toHaveAttribute("aria-pressed", "true");
+
+    await page.locator('[data-testid="cesta-start"]').click();
+    const arena = page.locator('[data-testid="cesta-arena"]');
+    await expect(arena).toHaveAttribute("data-status", "playing");
+    const score = page.locator('[data-testid="cesta-score"]');
+    const lives = page.locator('[data-testid="cesta-lives"]');
+    await expect(lives).toHaveAttribute("data-lives", "3");
+    await expect(arena.locator('[data-testid="cesta-rim"]')).toHaveCount(1);
+    await expect(arena.locator('[data-testid="cesta-aim-dot"]')).not.toHaveCount(0);
+    const hoopX = Number(await arena.getAttribute("data-hoop-x"));
+    expect(hoopX).toBeGreaterThanOrEqual(0.789);
+    expect(hoopX).toBeLessThanOrEqual(0.851);
+
+    await shootCestaDefault(page);
+    await expect(arena).toHaveAttribute("data-baskets", "1", { timeout: 5_000 });
+    const scored = Number(await score.textContent());
+    expect(scored).toBeGreaterThanOrEqual(150);
+    expect(scored).toBeLessThanOrEqual(200);
+    await expect(arena).toHaveAttribute("data-flying", "false");
+    await expect(lives).toHaveAttribute("data-lives", "3");
+
+    // Teclado: baixa a força até o mínimo e arremessa fraco com Espaço: a bola cai e perde uma vida.
+    for (let press = 0; press < 6; press += 1) {
+      await page.keyboard.press("ArrowDown");
+    }
+    await expect
+      .poll(async () => Number(await arena.getAttribute("data-aim-power")))
+      .toBeLessThanOrEqual(0.1);
+    await page.keyboard.press("Space");
+    await expect(arena).toHaveAttribute("data-mistakes", "1", { timeout: 5_000 });
+    await expect(lives).toHaveAttribute("data-lives", "2");
+    await expect(score).toHaveText(String(scored));
+    await page.waitForTimeout(1_300);
+
+    await page.locator('[data-testid="cesta-finish-button"]').click();
+    await expect(page.locator('[data-testid="cesta-finish"]')).toBeVisible();
+    await expect(arena).toHaveAttribute("data-status", "finished");
+    await expect(arena).toHaveAttribute("data-finish-reason", "manual");
+    const finalScore = Number(
+      await page.locator('[data-testid="cesta-final-score"]').textContent(),
+    );
+    expect(finalScore).toBe(scored);
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]).toMatchObject({
+      game: "cesta",
+      score: finalScore,
+      mistakes: 1,
+    });
+    expect(submissions[0]!.durationMs).toBeGreaterThanOrEqual(2_000);
+    expect(submissions[0]!.runId).toMatch(/^[0-9a-f-]{8,}$/);
+
+    const reward = page.locator('[data-testid="cesta-reward"]');
+    await expect(reward).toHaveAttribute("data-reward-status", "granted");
+    await expect(reward).toContainText("Você ganhou 5 faíscas!");
+    await expect(page.locator('[data-testid="cesta-loss"]')).toHaveAttribute(
+      "data-loss-status",
+      "charged",
+    );
+    await expect(page.locator('[data-testid="cesta-loss"]')).toContainText("Perdeu 1 faísca");
+
+    await page.locator('[data-testid="cesta-again"]').click();
+    await expect(arena).toHaveAttribute("data-status", "playing");
+    await expect(score).toHaveText("0");
+    await expect(lives).toHaveAttribute("data-lives", "3");
+    expect(errors).toEqual([]);
+  });
+
+  test("cabe na tela de celular, encesta arrastando o dedo e recebe a faísca", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const submissions: Array<{
+      game: string;
+      score: number;
+      durationMs: number;
+      mistakes?: number;
+      runId?: string;
+    }> = [];
+    await mockApi(page, submissions);
+    await page.goto("/e2e/fixture/experiencias-cesta-smoke.html");
+    await expect(page.getByRole("heading", { name: "Cesta", exact: true })).toBeVisible();
+    await page.locator('[data-testid="cesta-start"]').click();
+    const arena = page.locator('[data-testid="cesta-arena"]');
+    await expect(arena).toHaveAttribute("data-status", "playing");
+    const box = await arena.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+    expect(box!.width).toBeGreaterThan(260);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+    await expect(page.locator('[data-testid="cesta-finish-button"]')).toBeVisible();
+
+    await shootCestaDefault(page);
+    await expect(arena).toHaveAttribute("data-baskets", "1", { timeout: 5_000 });
+    const scored = Number(await page.locator('[data-testid="cesta-score"]').textContent());
+    expect(scored).toBeGreaterThanOrEqual(150);
+    await page.waitForTimeout(2_000);
+    await page.locator('[data-testid="cesta-finish-button"]').click();
+    await expect(page.locator('[data-testid="cesta-finish"]')).toBeVisible();
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]).toMatchObject({ game: "cesta", score: scored, mistakes: 0 });
+    expect(submissions[0]!.durationMs).toBeGreaterThanOrEqual(2_000);
+    await expect(page.locator('[data-testid="cesta-reward"]')).toHaveAttribute(
+      "data-reward-status",
+      "granted",
+    );
+    await expect(page.locator('[data-testid="cesta-loss"]')).toHaveAttribute(
       "data-loss-status",
       "idle",
     );

@@ -129,6 +129,13 @@ export const texts = {
         description:
           "Gire os tubos do quadro para conectar a fonte às lâmpadas e aperte Ligar. Se a luz não acender, é curto-circuito e custa 1 faísca do seu saldo, que volta para o cofre.",
       },
+      cesta: {
+        title: "Cesta",
+        category: "Esporte",
+        tagline: "Arraste e solte para encestar",
+        description:
+          "Arraste para trás e solte para arremessar na cesta que se move. Bola limpa vale mais; cada bola perdida custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
     },
   },
 
