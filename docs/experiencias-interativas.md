@@ -134,14 +134,14 @@ uma lista de formulários com cronômetro.
 
 ## Etapas
 
-| Etapa                           | Entrega                                                                                                                                                                                                                                                                                                                                                                                                                                        | Critério de aceite                                                                                                                                                                     | Estado                                                                                                                         |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| **A — Corte**                   | Remover os 8 minigames antigos (frontend), `ExperienceScoreController`/tests antigos e `experience_scores` (`V425`); item do Explorar atualizado.                                                                                                                                                                                                                                                                                              | Nada do código antigo fica; rota e `routeTree` coerentes; migration idempotente.                                                                                                       | entregue                                                                                                                       |
-| **B — Faíscas com contrato**    | `Experiencia`, `GET /experiencias/regras`, `POST /experiencias/resultado`; prêmio diário pequeno e idempotente; perda por erro devolvida ao cofre com idempotência por rodada.                                                                                                                                                                                                                                                                 | Testes de 401/400, faixa/duração/erros, pagamento único por jogo/dia, conta nova, perda com saldo e sem saldo, retry idempotente, lançamentos no ledger.                               | entregue — backend #1477 e #1478                                                                                               |
-| **C — Piloto Na Mosca**         | Clicker **infinito de verdade**: sem cronômetro, sem vidas e sem fim automático — só termina quando a pessoa aperta **Encerrar** (que envia o resultado). Moscas bem mais rápidas (0,24 → ~0,79 da arena por segundo, com a dificuldade subindo em ~35 s), menores e com menos tempo; vespas a partir de 8 s (até ~26%), ouro 3×, combo, som, partículas, teclado/toque, recorde local e recompensa de 5 faíscas.                              | Motor puro + view em jsdom + Playwright real (desktop e 390 px): partida não acaba ao deixar escapar, encerrar manual, pontuação, recompensa, reload/recorde, compartilhar e reinício. | entregue — DS #572/#573/#574, ajustes pós-playtest                                                                             |
-| **D — Hub e segundo brinquedo** | Hub `/experiencias` com cartões e rotas `/experiencias/na_mosca` e `/experiencias/eco`; **Eco** (Simon de 4 pads com som, sequência aleatória, níveis crescentes, 3 vidas, teclado 1–4 e perda de 2 faíscas por erro devolvidas ao cofre).                                                                                                                                                                                                     | Dois jogos com verbos diferentes (mirar vs memorizar); Playwright real dos dois + hub; nenhum placeholder; perda exibida na tela final.                                                | entregue — DS #573 + este PR                                                                                                   |
-| **E — Progressão e social**     | Rodada emitida pelo servidor (`POST /rodada`), validação de duração contra o relógio do servidor, checagem de plausibilidade de placar/erros, limite de rodadas (80/24 h), ranking por jogo com ordenação estável (`best_score desc, achieved_at asc, user_id asc`) e painel de ranking; compartilhar resultado nos jogos; sequência diária (`GET /experiencias/perfil`, backend #1483) e painel `ExperienciasPerfil` consumido pelo frontend. | Testes de rodada feliz/inválida/idempotente/409, ranking com empate/ordem, validação de duração e placar, perfil/streak, UI de ranking/perfil e Playwright real.                       | entregue — backend #1480/#1483, DS #574/#578 e frontend do Anzol                                                               |
-| **F — Biblioteca e polimento**  | Chegar a **20 jogos** de qualidade (Minigames 2.0: 15 minigames + 5 jogos de longa duração — Taverna Idle, Mina Infinita, Crônicas de Énóis, Última Fortaleza, Pescaria de Bolso), cada um com identidade, progressão, economia integrada, assets Kenney com créditos, Playwright real e hub 2.0 (categorias, favoritos, histórico, conquistas, lojas cosméticas).                                                                             | Checklist de jogo abaixo cumprido para cada jogo; Playwright mobile+desktop; nenhum jogo de formulário; economia íntegra e orçamento de emissão; créditos de assets.                   | em andamento — 13 minigames no ar; plano 20 jogos em `docs/minigames-2.0-plano.md`; próximo: Traço (14º) e Quebra-cabeça (15º) |
+| Etapa                           | Entrega                                                                                                                                                                                                                                                                                                                                                                                                                                        | Critério de aceite                                                                                                                                                                     | Estado                                                                                                                                       |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A — Corte**                   | Remover os 8 minigames antigos (frontend), `ExperienceScoreController`/tests antigos e `experience_scores` (`V425`); item do Explorar atualizado.                                                                                                                                                                                                                                                                                              | Nada do código antigo fica; rota e `routeTree` coerentes; migration idempotente.                                                                                                       | entregue                                                                                                                                     |
+| **B — Faíscas com contrato**    | `Experiencia`, `GET /experiencias/regras`, `POST /experiencias/resultado`; prêmio diário pequeno e idempotente; perda por erro devolvida ao cofre com idempotência por rodada.                                                                                                                                                                                                                                                                 | Testes de 401/400, faixa/duração/erros, pagamento único por jogo/dia, conta nova, perda com saldo e sem saldo, retry idempotente, lançamentos no ledger.                               | entregue — backend #1477 e #1478                                                                                                             |
+| **C — Piloto Na Mosca**         | Clicker **infinito de verdade**: sem cronômetro, sem vidas e sem fim automático — só termina quando a pessoa aperta **Encerrar** (que envia o resultado). Moscas bem mais rápidas (0,24 → ~0,79 da arena por segundo, com a dificuldade subindo em ~35 s), menores e com menos tempo; vespas a partir de 8 s (até ~26%), ouro 3×, combo, som, partículas, teclado/toque, recorde local e recompensa de 5 faíscas.                              | Motor puro + view em jsdom + Playwright real (desktop e 390 px): partida não acaba ao deixar escapar, encerrar manual, pontuação, recompensa, reload/recorde, compartilhar e reinício. | entregue — DS #572/#573/#574, ajustes pós-playtest                                                                                           |
+| **D — Hub e segundo brinquedo** | Hub `/experiencias` com cartões e rotas `/experiencias/na_mosca` e `/experiencias/eco`; **Eco** (Simon de 4 pads com som, sequência aleatória, níveis crescentes, 3 vidas, teclado 1–4 e perda de 2 faíscas por erro devolvidas ao cofre).                                                                                                                                                                                                     | Dois jogos com verbos diferentes (mirar vs memorizar); Playwright real dos dois + hub; nenhum placeholder; perda exibida na tela final.                                                | entregue — DS #573 + este PR                                                                                                                 |
+| **E — Progressão e social**     | Rodada emitida pelo servidor (`POST /rodada`), validação de duração contra o relógio do servidor, checagem de plausibilidade de placar/erros, limite de rodadas (80/24 h), ranking por jogo com ordenação estável (`best_score desc, achieved_at asc, user_id asc`) e painel de ranking; compartilhar resultado nos jogos; sequência diária (`GET /experiencias/perfil`, backend #1483) e painel `ExperienciasPerfil` consumido pelo frontend. | Testes de rodada feliz/inválida/idempotente/409, ranking com empate/ordem, validação de duração e placar, perfil/streak, UI de ranking/perfil e Playwright real.                       | entregue — backend #1480/#1483, DS #574/#578 e frontend do Anzol                                                                             |
+| **F — Biblioteca e polimento**  | Chegar a **20 jogos** de qualidade (Minigames 2.0: 15 minigames + 5 jogos de longa duração — Taverna Idle, Mina Infinita, Crônicas de Énóis, Última Fortaleza, Pescaria de Bolso), cada um com identidade, progressão, economia integrada, assets Kenney com créditos, Playwright real e hub 2.0 (categorias, favoritos, histórico, conquistas, lojas cosméticas).                                                                             | Checklist de jogo abaixo cumprido para cada jogo; Playwright mobile+desktop; nenhum jogo de formulário; economia íntegra e orçamento de emissão; créditos de assets.                   | em andamento — 14 minigames no ar; plano 20 jogos em `docs/minigames-2.0-plano.md`; próximo: Quebra-cabeça (15º) e depois os 5 novos (16–20) |
 
 ### Catálogo atual (2027-01-01)
 
@@ -160,19 +160,20 @@ uma lista de formulários com cronômetro.
 | **Cesta**     | arrastar para trás e soltar para arremessar na cesta que se move                         | bater 800 pontos (cesta 150 + bola limpa 50; tempo 60 s)                    | 1 faísca por bola perdida (máx 3)                                     | max 10000, mín 2 s, máx 2 min, erros ≤ 3  | no ar  |
 | **Pula**      | correr e saltar obstáculos do chão, ficar no chão para as aves e coletar moedas no pulo  | bater 800 pontos (10 pts/s de distância + 100 por moeda; tempo 60 s)        | 1 faísca por tropeço (máx 3; invulnerável 1,2 s)                      | max 10000, mín 2 s, máx 2 min, erros ≤ 3  | no ar  |
 | **Balança**   | mover o apoio para manter a tábua equilibrada com os pesos que caem                      | bater 800 pontos (10 pts/s + 50 por peso equilibrado por 1,8 s; tempo 60 s) | 1 faísca por desequilíbrio (máx 3; derruba os pesos)                  | max 10000, mín 2 s, máx 2 min, erros ≤ 3  | no ar  |
+| **Traço**     | desenhar uma rampa com dedo/mouse e soltar a bola para rolar até a cesta                 | bater 800 pontos (sala concluída 200; tempo 60 s)                           | 1 faísca por bola parada fora da cesta (máx 3)                        | max 10000, mín 2 s, máx 2 min, erros ≤ 3  | no ar  |
 
 ## Checklist de aceite de cada jogo (portão de diversão)
 
-- [x] Explico o jogo em **uma frase** e a pessoa joga sem tutorial longo. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula e Balança)_
-- [x] A interação principal responde em **<100 ms** com som + animação + estado. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula e Balança)_
-- [x] Tem **variação real** (RNG/seed) e uma razão para jogar de novo. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula e Balança)_
-- [x] Roda a **390 px** e no desktop, mouse/toque/teclado, sem scroll durante a partida. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula e Balança)_
-- [x] Som pode ser mutado; movimento reduzido respeitado (`prefers-reduced-motion`). _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula e Balança)_
+- [x] Explico o jogo em **uma frase** e a pessoa joga sem tutorial longo. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula, Balança e Traço)_
+- [x] A interação principal responde em **<100 ms** com som + animação + estado. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula, Balança e Traço)_
+- [x] Tem **variação real** (RNG/seed) e uma razão para jogar de novo. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula, Balança e Traço)_
+- [x] Roda a **390 px** e no desktop, mouse/toque/teclado, sem scroll durante a partida. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula, Balança e Traço)_
+- [x] Som pode ser mutado; movimento reduzido respeitado (`prefers-reduced-motion`). _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula, Balança e Traço)_
 - [x] Fim de partida mostra pontuação, recorde, estatísticas e **resultado da faísca** (ganhou,
       já resgatou hoje, abaixo da meta, conta inelegível, login ou erro com tentar de novo); no Eco
-      mostra também quanto foi devolvido ao cofre. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula e Balança)_
-- [x] Motor puro com testes de unidade dos casos-limite; Playwright real no Chrome. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula e Balança)_
-- [x] Nenhum `catch` silencioso, nenhum texto “em breve”, nenhum jogo que seja formulário. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula e Balança)_
+      mostra também quanto foi devolvido ao cofre. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula, Balança e Traço)_
+- [x] Motor puro com testes de unidade dos casos-limite; Playwright real no Chrome. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula, Balança e Traço)_
+- [x] Nenhum `catch` silencioso, nenhum texto “em breve”, nenhum jogo que seja formulário. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula, Balança e Traço)_
 
 ## Contrato de faíscas (etapas B/D/E)
 
@@ -195,6 +196,8 @@ uma lista de formulários com cronômetro.
     (plausibilidade: `300 + 220 pts/s`, cobrindo 10 pts/s de distância + moedas de 100 a cada ~1 s).
   - `balanca`: `goal 800`, `rewardMf 5000`, `minDurationMs 2000`, `maxScore 10000`, `lossPerMistakeMf 1000`
     (plausibilidade: `300 + 200 pts/s`, cobrindo 10 pts/s + 50 por peso estabilizado a cada ~1,8 s).
+  - `traco`: `goal 800`, `rewardMf 5000`, `minDurationMs 2000`, `maxScore 10000`, `lossPerMistakeMf 1000`
+    (plausibilidade: `300 + 220 pts/s`, cobrindo 200 por sala com desenho + rolagem de ~1 s cada).
 - `POST /experiencias/rodada` (sessão obrigatória) com `{ game }` → `{ runId, game, seed, startedAt }`;
   limite de 80 rodadas/24 h por pessoa/jogo (429 `EXPERIENCIA_LIMITE_RODADAS`).
 - `POST /experiencias/resultado` (sessão obrigatória) com
@@ -502,18 +505,49 @@ por jogo/período, antifraude, risco voluntário com confirmação, sem moeda/le
 O plano completo — auditoria real do código, desenho de cada jogo, assets Kenney CC0 verificados
 e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](minigames-2.0-plano.md).
 
+## Evidências — Traço: desenhar rampa e guiar a bola (2027-01-01)
+
+- **Backend #1509 (mergeado):** novo jogo `traco` no catálogo `Experiencia` (`maxScore 10000`,
+  `goal 800`, `reward 5 faíscas`, `loss 1 faísca/bola perdida`, `maxMistakes 3`, duração
+  2 s–120 s); plausibilidade `300 + 220 pts/s` em `scorePlausible`; `ExperienciasTests` com
+  **25 testes verdes** (novo caso cobre pagamento, perda idempotente, salto grande recusado,
+  perda perdoada ao bater a meta e erros inválidos).
+- **Design system 0.57.4 (PR #596):** motor puro `lib/games/traco.ts` (sala 1 sempre
+  sem obstáculos e cesta fixa em 0,78/0,72; salas seguintes com cesta sorteada e blocos longe do
+  início/cesta; traço com passo mínimo 0,012, máximo 220 pontos e clamp na área; física em
+  subpassos de 8 ms com gravidade 2,0, colisão círculo×segmento e círculo×AABB, quique leve nas
+  paredes, cesta de raio 0,06 e repouso de 0,9 s como bola perdida; `beginTracoStroke`,
+  `extendTracoStroke`, `clearTracoStroke`, `launchTraco`, `tickTraco`, `finishTraco`,
+  `resultOfTraco`) com **8 testes de unidade** (sala 1 simples, traço/reinício/limites, soltar,
+  rampa até a cesta em 8 seeds, 3 bolas perdidas, obstáculo, tempo/fim manual, geração
+  determinística); view `Traco` (quadro quadrado com grade, marcador de início, cesta pulsante,
+  obstáculos, traço em SVG, bola, flash/float de sala/bola perdida, HUD pontos/sala/tempo/
+  recorde/vidas, botão Soltar a bola desabilitado sem traço, overlays de início/fim com salas/
+  erros/recorde, recompensa, bônus de recorde, perda idle/pending/charged/empty/waived/error,
+  compartilhar e jogar de novo) com **3 testes de view**; mensagens `TracoMessages` (sem
+  travessões), som WebAudio, estilos `.traco-*` com tokens e `prefers-reduced-motion`; suíte
+  completa do DS com **3264 testes**, lint/typecheck/build/`test:dist` verdes.
+- **Frontend (esta onda):** `ExperienciasGameId` + `traco`, cartão no hub com link
+  `/experiencias/traco`, rota própria, página `ExperienciasTracoPage` via
+  `useExperienciaSessao("traco")` (ranking/perfil), textos PT-BR, fixture
+  `experiencias-traco-smoke`; Playwright real cobre desktop (desenha a rampa até a cesta e soma
+  200, desenha traço curto e solta com Espaço perdendo uma bola/vida, encerra, recebe 5 faíscas
+  e perde 1 faísca, reinicia) e mobile 390×844 (quadro cabe sem scroll, desenha a rampa, encesta
+  e recebe a faísca sem perda); hub valida o cartão do Traço.
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
    0.56.8, frontend desta onda).
-2. ~~**Balança**~~ **entregue em 2027-01-01** (backend #1507, DS 0.57.3, frontend desta onda)
-   — **13 jogos no ar**. Próximo (Minigames 2.0, fila em `docs/minigames-2.0-plano.md`):
-   **R1 — 14º minigame Traço** (desenhar rampa e guiar a bola), depois **R2 — 15º
-   Quebra-cabeça deslizante**, **R3 — auditoria/melhorias dos 13**, **R4 — Hub 2.0 +
-   créditos/licenças/favoritos/histórico/conquistas**, **R5 — fundações de jogos persistentes +
-   orçamento de emissão + loja cosmética**, e então **R6+ — Taverna Idle, Mina Infinita,
-   Crônicas de Énóis, Última Fortaleza e Pescaria de Bolso** (20 jogos). Após os 20, executar a
-   aposentadoria do Blocos e do Labirinto antigos no backend/dados/prêmios.
+2. ~~**R1 — Traço (14º minigame)**~~ **entregue em 2027-01-01** (backend #1509, DS PR #596,
+   frontend desta onda) — **14 jogos no ar**. Próximo (Minigames 2.0, fila em
+   `docs/minigames-2.0-plano.md`): **R2 — 15º Quebra-cabeça deslizante** (fecha os 15), depois
+   **R3 — auditoria/melhorias dos 14** (Palavras com banco maior/dificuldade, Gatos/Tetris sem
+   travar em rede, acessibilidade/mobile/performance), **R4 — Hub 2.0 + créditos/licenças/
+   favoritos/histórico/conquistas**, **R5 — fundações de jogos persistentes + orçamento de
+   emissão + loja cosmética**, e então **R6+ — Taverna Idle, Mina Infinita, Crônicas de Énóis,
+   Última Fortaleza e Pescaria de Bolso** (20 jogos). Após os 20, executar a aposentadoria do
+   Blocos e do Labirinto antigos no backend/dados/prêmios.
 3. Playtest do Gatos (peso das peças, linhas/combo, 3 fugas que limpam a torre, meta 600),
    do Pares com a prévia de 5 s, do Desvia e dos demais jogos com risco; ajustar só com evidência.
 4. Endurecer a validação do ranking com replay determinístico (a seed já vem da rodada) se o
