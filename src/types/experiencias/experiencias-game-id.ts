@@ -1,3 +1,3 @@
-/** Jogos do catálogo de /experiencias: cada um tem contrato, risco e regras próprias. */
+/** Identificadores das brincadeiras de /experiencias aceitos pelo servidor. */
 export type ExperienciasGameId =
-  "na_mosca" | "eco" | "empilha" | "ritmo" | "anzol" | "desvia" | "pares" | "gatos";
+  "na_mosca" | "eco" | "empilha" | "ritmo" | "anzol" | "desvia" | "pares" | "gatos" | "labirinto";
