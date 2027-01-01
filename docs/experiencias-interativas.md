@@ -79,13 +79,10 @@ uma lista de formulários com cronômetro.
      simultaneamente, com **dicionário novo só desse modo (~1200 palavras)**, regra de não repetir
      palavra como nos outros modos, **4 tentativas (linhas) a mais** e prêmio **o dobro do "Dobrar
      aposta"** quando ganhar (mais difícil que o Dobrar aposta).
-  5. **Competitividade em todos os minigames (economia):** (a) **perdoar a perda de faíscas** se a
-     pessoa bateu a meta ou o recorde (pessoal/global) antes de cair/errar — a rodada não desconta
-     faíscas por erros posteriores (backend devolve perda zerada/perdoada e a UI explica em todos
-     os jogos com risco); (b) **bônus em faíscas ao superar recorde global de outra conta** (só
-     quando havia recorde anterior de outro jogador; pago via ledger com referência idempotente
-     por rodada, conta elegível; ex.: 5 faíscas por rodada, teto antiabuso reaproveitado),
-     exibido na tela final e no ranking.
+  5. ~~**Competitividade em todos os minigames (economia)**~~ **feito em 2027-01-01:** backend #1500
+     (V429), DS 0.56.7 (PR #589) e frontend desta rodada — perda perdoada ao bater meta/recorde
+     pessoal/global e bônus de 10 faíscas ao superar recorde global de outra conta, com retry
+     idempotente e UI nas telas finais dos 8 minigames.
   6. ~~**Gatos — lore e espelho**~~ **feito no DS 0.56.6 (PR #588):** 100 frases por gato sem
      repetir até esgotar o baralho + espelhar peça (botão "Espelhar"/tecla M, com wall kick).
 
@@ -107,6 +104,7 @@ uma lista de formulários com cronômetro.
 - **Desvia:** a nave desvia dos meteoros com mouse/dedo/setas; estrelas valem 60, rasante 25 e distância 16 pts/s ao longo de uma rota de 45 s. Cada batida em meteoro custa **1 faísca** do saldo (até 3 batidas, máximo 3 faíscas), devolvida ao cofre; o prêmio é 5 faíscas por partida ao bater 800 pontos. Ao completar a rota o jogo encerra sem penalidade extra.
 - **Pares:** memória visual em tabuleiro 4×4 com 16 cartas (8 pares de ícones). Ao iniciar, há **5 segundos de prévia** com todas as cartas abertas e contagem regressiva (cliques bloqueados até virar — ajuste após feedback do mantenedor em 2026-01-01, já que sem prévia era quase impossível zerar); cada par errado fica visível por 1 s. Cada par vale 100 pontos + 20 por combo em sequência e completar os 8 pares dá +200 (máximo 1560). Cada par errado custa 1 vida e **1 faísca** do saldo (até 3 erros, máximo 3 faíscas), devolvida ao cofre; o prêmio é 5 faíscas por partida ao bater 600 pontos.
 - **Gatos (ideia do mantenedor):** torre 10×15 de peças tetrominó em que cada peça é um gato com cor, olhos, forma, personalidade e **100 falas próprias** (700 falas no total, sorteadas por um baralho por gato que não repete nenhuma antes de esgotar as 100) em balão na hora que encaixa. A peça também pode ser **espelhada** no eixo vertical (botão "Espelhar" ou tecla M), mantendo o gato e a fala. O gato preto **Zeca** tem olhos amarelos e fala "Quero cigarro", "Cadê meu Chevette?", "Bora pro Paraguay" etc. Peça encaixada vale 10, linhas valem 100/300/500/800 e combo consecutivo soma +50; quando um gato não cabe no topo (fuga), a torre é limpa, você perde 1 das 3 vidas e **1 faísca** do saldo volta para o cofre (até 3 fugas); na 3ª a partida encerra. O prêmio é 5 faíscas por partida ao bater 600 pontos.
+- **Competitividade (2027-01-01):** em todos os minigames com risco, a perda de faíscas da rodada é **perdoada** (`lostMf=0`, `lossWaived=true`) quando a pessoa bateu a **meta**, superou o **próprio recorde** (exige recorde anterior > 0) ou superou o **recorde global de outra conta** antes de cair. Rodadas abaixo da meta sem recorde continuam pagando a perda normal. Além disso, quem supera o **recorde global de outra pessoa** (estritamente) recebe um **bônus de 10 faíscas** via `CoinService.reward` com ref idempotente `experiencias:<jogo>:recorde:<conta>:<runId>` (só conta verificada/estabelecida; bater o próprio recorde não paga bônus, só perdoa a perda). Retry da rodada devolve os mesmos valores sem pagar/debitar de novo.
 - **Na Mosca não tem perda de faíscas:** o piloto continua só ganhando 5 faíscas por partida vencedora.
 
 ## Arquitetura
@@ -202,7 +200,12 @@ uma lista de formulários com cronômetro.
   - `GET /experiencias/ranking?game=...` (público) → `{ game, entries: [{ position, username, name, score }] }`
     com até 20 posições; empate desempata por `achieved_at` e `user_id`.
   - `status`: `GRANTED`, `ALREADY_CLAIMED`, `INELIGIBLE`, `BELOW_GOAL`; `lostMf`: faíscas devolvidas ao
-    cofre nesta rodada (0 quando não houve perda ou quando o saldo era zero).
+    cofre nesta rodada (0 quando não houve perda ou quando o saldo era zero); `lossWaived`: `true`
+    quando a perda foi perdoada por bater meta/recorde (UI mostra “Perda perdoada”); `recordBonusMf`:
+    bônus de recorde pago em mf (10 faíscas quando supera o recorde global de outra conta; 0 caso
+    contrário).
+  - A migração `V429__experiencias_competitividade.sql` adiciona `loss_waived` e `record_bonus_mf`
+    em `experiencia_runs` (aditiva/idempotente) para preservar o retry idempotente.
   - Erros: `EXPERIENCIA_DESCONHECIDA`, `EXPERIENCIA_PONTUACAO_INVALIDA`,
     `EXPERIENCIA_DURACAO_INVALIDA`, `EXPERIENCIA_ERROS_INVALIDOS`, `EXPERIENCIA_RODADA_INVALIDA`
     (HTTP 400); sem sessão, 401.
@@ -277,14 +280,33 @@ uma lista de formulários com cronômetro.
   mobile 390×844, com a fileira de 5 controles ainda dentro de 844 px; suíte Playwright completa
   verde localmente.
 
+## Evidências — Competitividade (2027-01-01)
+
+- **Backend #1500:** `ExperienciasTests` com **19 testes verdes** (novo caso cobre perda cobrada
+  abaixo da meta sem recorde, perdoada ao superar recorde pessoal, perdoada + prêmio de 5 +
+  bônus de 10 faíscas ao superar recorde global de B, retry idempotente, superar o próprio
+  recorde global sem novo bônus e conta nova sem bônus); migração V429 aplicada; `lossWaived` e
+  `recordBonusMf` na resposta de `/resultado`.
+- **Design system 0.56.7 (PR #589):** loss states com `waived`, 8 props `recordBonusLabel`,
+  mensagens `lossWaived`/`recordBonus`, exibição `<jogo>-record-bonus` e `data-loss-status="waived"`
+  nas views; teste da view do Gatos cobre o bônus; lint/typecheck/build/`test:dist`/rules verdes.
+- **Frontend:** `experiencias-result-response` com `lossWaived`/`recordBonusMf`,
+  `useExperienciaSessao` mapeando `waived` + `recordBonusLabel` (reset no início/retry) e as 8
+  páginas repassando ao jogo; novo Playwright do Gatos (mobile 390×844) valida “Perda perdoada:
+  você bateu a meta ou o recorde antes de cair.” e “Bônus de recorde: 10 faíscas!”; suíte
+  Playwright real agora com **23 testes**.
+
 ## Próximo passo
 
-1. Adicionar o 9º jogo com verbo próprio — incluindo a ideia do mantenedor de **recriar o
+1. **Palavras (próxima onda):** teclado nativo no mobile sem esconder o teclado da tela + melhoria
+   de toque; e o modo **Ache Fácil** (4 palavras de 7 letras simultâneas, dicionário novo só desse
+   modo com ~1200 palavras, regra de não repetir palavra como nos outros modos, +4 tentativas e
+   prêmio em dobro do “Dobrar aposta”).
+2. Adicionar o 9º jogo com verbo próprio — incluindo a ideia do mantenedor de **recriar o
    Labirinto como minigame** (versão nova, já que a antiga simples saiu do front) ou
    Circuito/Cesta/Pula — mantendo o mesmo portão: backend + DS + frontend + Playwright
-   desktop/mobile + doc. Hoje são 8 de ~15 jogos no ar. Depois dos ~15, executar o backlog do
-   mantenedor (aposentadoria do Blocos e do Labirinto antigos; Palavras com teclado nativo e modo
-   Ache Fácil com dicionário próprio de ~1200 palavras).
+   desktop/mobile + doc. Hoje são 8 de ~15 jogos no ar. Depois dos ~15, executar a aposentadoria
+   do Blocos e do Labirinto antigos no backend/dados/prêmios.
 2. Playtest do Gatos (peso das peças, linhas/combo, 3 fugas que limpam a torre, meta 600),
    do Pares com a prévia de 5 s, do Desvia e dos demais jogos com risco; ajustar só com evidência.
 3. Endurecer a validação do ranking com replay determinístico (a seed já vem da rodada) se o

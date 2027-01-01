@@ -36,6 +36,7 @@ export function useExperienciaSessao(game: ExperienciasGameId) {
   const setSoundEnabled = useExperienciasStore((state) => state.setSoundEnabled);
   const [reward, setReward] = useState<ExperienciasRewardStatus>("idle");
   const [loss, setLoss] = useState<EcoLossState>({ status: "idle" });
+  const [recordBonusLabel, setRecordBonusLabel] = useState<string | null>(null);
   const runPromiseRef = useRef<Promise<ExperienciasRunStartResponse> | null>(null);
   const epochRef = useRef(0);
   const lastRawRef = useRef<{ score: number; durationMs: number; mistakes: number } | null>(null);
@@ -82,13 +83,17 @@ export function useExperienciaSessao(game: ExperienciasGameId) {
         recordScore(game, response.bestScore);
       }
       const lost = response.lostMf ?? 0;
-      if (lost > 0) {
+      if (response.lossWaived) {
+        setLoss({ status: "waived" });
+      } else if (lost > 0) {
         setLoss({ status: "charged", amountLabel: formatFaisca(lost) });
       } else if (payload.mistakes > 0) {
         setLoss({ status: "empty" });
       } else {
         setLoss({ status: "idle" });
       }
+      const bonusMf = response.recordBonusMf ?? 0;
+      setRecordBonusLabel(bonusMf > 0 ? formatFaisca(bonusMf) : null);
       void queryClient.invalidateQueries({ queryKey: ["experiencias", "ranking", game] });
       void queryClient.invalidateQueries({ queryKey: ["experiencias", "perfil"] });
     },
@@ -96,6 +101,7 @@ export function useExperienciaSessao(game: ExperienciasGameId) {
       if (payload.runId !== lastPayloadRef.current?.runId) return;
       setReward("error");
       setLoss({ status: "error" });
+      setRecordBonusLabel(null);
     },
   });
 
@@ -118,6 +124,7 @@ export function useExperienciaSessao(game: ExperienciasGameId) {
     epochRef.current += 1;
     setReward("idle");
     setLoss({ status: "idle" });
+    setRecordBonusLabel(null);
     if (!authenticated) return;
     return beginRun().then(() => undefined);
   }
@@ -133,10 +140,12 @@ export function useExperienciaSessao(game: ExperienciasGameId) {
     if (!authenticated) {
       setReward("login");
       setLoss({ status: "idle" });
+      setRecordBonusLabel(null);
       return;
     }
     setReward("pending");
     setLoss(raw.mistakes > 0 ? { status: "pending" } : { status: "idle" });
+    setRecordBonusLabel(null);
     const epoch = epochRef.current;
     void beginRun()
       .then((run) => {
@@ -149,6 +158,7 @@ export function useExperienciaSessao(game: ExperienciasGameId) {
         if (epoch !== epochRef.current) return;
         setReward("error");
         setLoss({ status: "error" });
+        setRecordBonusLabel(null);
       });
   }
 
@@ -156,12 +166,14 @@ export function useExperienciaSessao(game: ExperienciasGameId) {
     if (!authenticated) {
       setReward("login");
       setLoss({ status: "idle" });
+      setRecordBonusLabel(null);
       return;
     }
     const payload = lastPayloadRef.current;
     if (payload) {
       setReward("pending");
       setLoss(payload.mistakes > 0 ? { status: "pending" } : { status: "idle" });
+      setRecordBonusLabel(null);
       submit.mutate(payload);
       return;
     }
@@ -172,6 +184,7 @@ export function useExperienciaSessao(game: ExperienciasGameId) {
     }
     setReward("idle");
     setLoss({ status: "idle" });
+    setRecordBonusLabel(null);
   }
 
   return {
@@ -185,6 +198,7 @@ export function useExperienciaSessao(game: ExperienciasGameId) {
     soundEnabled,
     reward,
     loss,
+    recordBonusLabel,
     loginHref: "/entrar",
     toggleSound: () => setSoundEnabled(!soundEnabled),
     handleRunStarted,
