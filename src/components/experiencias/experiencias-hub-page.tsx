@@ -39,7 +39,9 @@ export function ExperienciasHubPage() {
                     ? "pairs"
                     : id === "circuito"
                       ? "circuit"
-                      : "cats",
+                      : id === "cesta"
+                        ? "aim"
+                        : "cats",
     bestScore: best[id] ?? 0,
   }));
 

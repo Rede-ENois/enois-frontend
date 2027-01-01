@@ -9,4 +9,5 @@ export type ExperienciasGameId =
   | "pares"
   | "gatos"
   | "labirinto"
-  | "circuito";
+  | "circuito"
+  | "cesta";
