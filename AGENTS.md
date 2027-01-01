@@ -79,7 +79,10 @@ O design system **desenha**; este repositório **orquestra**.
 ## Regras de código
 
 - Tipos moram em `src/types/**`, um por arquivo (`local/type-boundaries`).
-- Texto de tela nunca é literal no JSX: mora em `src/texts.ts`.
+- Texto de tela nunca é literal no JSX: copy nova nasce em `src/i18n/messages-pt-br.ts`
+  (com `en` e `es` no mesmo PR, traduzidas no desenvolvimento) e é lida com `useI18n().t`.
+  O legado em `src/texts.ts` continua aceito durante a migração incremental; não crie chaves novas
+  nele. Detalhes em [`docs/I18N.md`](docs/I18N.md).
 - Só tokens de tema; nada de cor fixa nem `style={{}}` inline para visual.
 - Nada de `console.log`/`console.debug` no diff.
 - Nenhuma dependência nova sem dizer na PR o que ela resolve que o código atual não resolve.

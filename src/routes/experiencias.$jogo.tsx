@@ -1,0 +1,35 @@
+import { createFileRoute, redirect } from "@tanstack/react-router";
+
+import { texts } from "@/texts";
+
+import { isExperienciasGameId } from "@/lib/experiencias/jogos";
+
+import { AppContainer } from "@/components/app-container";
+import { ExperienciasEcoPage } from "@/components/experiencias/experiencias-eco-page";
+import { ExperienciasEmpilhaPage } from "@/components/experiencias/experiencias-empilha-page";
+import { ExperienciasNaMoscaPage } from "@/components/experiencias/experiencias-na-mosca-page";
+
+export const Route = createFileRoute("/experiencias/$jogo")({
+  beforeLoad: ({ params }) => {
+    if (!isExperienciasGameId(params.jogo)) {
+      throw redirect({ to: "/experiencias" });
+    }
+  },
+  head: () => ({ meta: [{ title: texts.experiencias.seoTitle }] }),
+  component: ExperienciaJogoRoute,
+});
+
+function ExperienciaJogoRoute() {
+  const { jogo } = Route.useParams();
+  return (
+    <AppContainer>
+      {jogo === "eco" ? (
+        <ExperienciasEcoPage />
+      ) : jogo === "empilha" ? (
+        <ExperienciasEmpilhaPage />
+      ) : (
+        <ExperienciasNaMoscaPage />
+      )}
+    </AppContainer>
+  );
+}

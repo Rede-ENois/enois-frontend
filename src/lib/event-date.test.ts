@@ -1,8 +1,13 @@
 import { texts } from "@/texts";
 import { describe, expect, it } from "vitest";
 
+import { FUSO_DO_APP } from "./date/format";
+
 describe("texts.events.dateTime", () => {
-  const year = new Date().getFullYear();
+  // Ano corrente no fuso do app (o runner de CI em UTC vira o ano antes de São Paulo).
+  const year = Number(
+    new Intl.DateTimeFormat("en", { timeZone: FUSO_DO_APP, year: "numeric" }).format(new Date()),
+  );
 
   it("mostra dia e mês curtos em português no ano atual", () => {
     expect(texts.events.dateTime(`${year}-10-23`, "08:00")).toBe("23 out · 08:00");

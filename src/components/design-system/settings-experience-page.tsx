@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { useI18n } from "@/i18n/use-i18n";
 import { texts } from "@/texts";
 import { useMessages } from "@rede-enois/design-system";
 import { Button, LoadingState, useToast } from "@rede-enois/design-system/ui";
-import { Compass, EyeOff, Heart, ShieldOff, Sparkles } from "lucide-react";
+import { Compass, EyeOff, Heart, Languages, ShieldOff, Sparkles } from "lucide-react";
 
 import { preferencesApi } from "@/lib/api";
 import { usePersonalization } from "@/lib/use-personalization";
@@ -26,6 +27,8 @@ import { TopicMultiSelect } from "./topic-multi-select";
  */
 export function SettingsExperiencePage() {
   const messages = useMessages().healthyUsageDialog;
+  const { t } = useI18n();
+  const localeSelectId = useId();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { data: personalization, isPending, isError, refetch } = usePersonalization();
@@ -34,6 +37,8 @@ export function SettingsExperiencePage() {
   const [blocked, setBlocked] = useState<string[]>([]);
   const [disabledModules, setDisabledModules] = useState<string[]>([]);
   const [whatsNew, setWhatsNew] = useState(false);
+  const [preferredLocale, setPreferredLocale] = useState("");
+  const [autoTranslatePosts, setAutoTranslatePosts] = useState(false);
 
   useEffect(() => {
     if (!personalization) return;
@@ -41,6 +46,8 @@ export function SettingsExperiencePage() {
     setBlocked(personalization.blockedTopics);
     setDisabledModules(personalization.disabledModules);
     setWhatsNew(personalization.whatsNewEnabled);
+    setPreferredLocale(personalization.preferredLocale ?? "");
+    setAutoTranslatePosts(personalization.autoTranslatePosts ?? false);
   }, [personalization]);
 
   const save = useMutation({
@@ -50,14 +57,19 @@ export function SettingsExperiencePage() {
         blockedTopics: blocked,
         disabledModules,
         whatsNewEnabled: whatsNew,
+        preferredLocale,
+        autoTranslatePosts,
       }),
-    onSuccess: () => {
+    onSuccess: (result) => {
+      queryClient.setQueryData(["personalization"], result);
       void queryClient.invalidateQueries({ queryKey: ["personalization"] });
-      toast(texts.personalization.saved, "success");
+      toast(t("settings.experience.saved"), "success");
     },
     onError: (error: unknown) =>
       toast(
-        error instanceof Error && error.message ? error.message : texts.personalization.saveError,
+        error instanceof Error && error.message
+          ? error.message
+          : t("settings.experience.saveError"),
         "error",
       ),
   });
@@ -89,8 +101,8 @@ export function SettingsExperiencePage() {
       <div className="space-y-6">
         <SettingsPageHeader
           icon={Compass}
-          title={texts.settings.experience.title}
-          description={texts.settings.experience.description}
+          title={t("settings.experience.title")}
+          description={t("settings.experience.description")}
         />
         <LoadingState />
       </div>
@@ -102,13 +114,13 @@ export function SettingsExperiencePage() {
       <div className="space-y-6">
         <SettingsPageHeader
           icon={Compass}
-          title={texts.settings.experience.title}
-          description={texts.settings.experience.description}
+          title={t("settings.experience.title")}
+          description={t("settings.experience.description")}
         />
 
         <SettingsCard className="flex flex-wrap items-center justify-between gap-3 p-4">
           <p role="alert" className="min-w-0 text-sm text-text-subtle">
-            {texts.settings.experience.loadError}
+            {t("settings.experience.loadError")}
           </p>
 
           <Button
@@ -117,7 +129,7 @@ export function SettingsExperiencePage() {
             className="w-auto rounded-full"
             onClick={() => void refetch()}
           >
-            {texts.settings.experience.retry}
+            {t("settings.experience.retry")}
           </Button>
         </SettingsCard>
       </div>
@@ -128,8 +140,8 @@ export function SettingsExperiencePage() {
     <div className="space-y-8">
       <SettingsPageHeader
         icon={Compass}
-        title={texts.settings.experience.title}
-        description={texts.settings.experience.description}
+        title={t("settings.experience.title")}
+        description={t("settings.experience.description")}
       />
 
       <p className="text-sm text-text-subtle" role="status">
@@ -198,16 +210,54 @@ export function SettingsExperiencePage() {
 
       <SettingsSection
         icon={Sparkles}
-        title={texts.settings.experience.whatsNewTitle}
-        description={texts.settings.experience.whatsNewHint}
+        title={t("settings.experience.whatsNewTitle")}
+        description={t("settings.experience.whatsNewHint")}
       >
         <SettingsCard>
           <SettingsList>
             <SettingsToggleRow
-              title={texts.settings.experience.whatsNewToggle}
-              hint={texts.settings.experience.whatsNewToggleHint}
+              title={t("settings.experience.whatsNewToggle")}
+              hint={t("settings.experience.whatsNewToggleHint")}
               checked={whatsNew}
               onCheckedChange={setWhatsNew}
+            />
+          </SettingsList>
+        </SettingsCard>
+      </SettingsSection>
+
+      <SettingsSection
+        icon={Languages}
+        title={t("settings.experience.languageTitle")}
+        description={t("settings.experience.languageHint")}
+      >
+        <SettingsCard>
+          <SettingsList>
+            <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <label htmlFor={localeSelectId} className="text-sm font-medium text-text-strong">
+                {t("settings.experience.languageLabel")}
+              </label>
+
+              <select
+                id={localeSelectId}
+                value={preferredLocale}
+                onChange={(event) => setPreferredLocale(event.target.value)}
+                className="min-h-10 rounded-lg border border-border-soft bg-surface-1 px-3 py-2 text-sm text-text-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-64"
+              >
+                <option value="">{t("settings.experience.languageAuto")}</option>
+
+                <option value="pt-BR">{t("settings.experience.languagePtBr")}</option>
+
+                <option value="en">{t("settings.experience.languageEn")}</option>
+
+                <option value="es">{t("settings.experience.languageEs")}</option>
+              </select>
+            </div>
+
+            <SettingsToggleRow
+              title={t("settings.experience.autoTranslateTitle")}
+              hint={t("settings.experience.autoTranslateHint")}
+              checked={autoTranslatePosts}
+              onCheckedChange={setAutoTranslatePosts}
             />
           </SettingsList>
         </SettingsCard>
@@ -219,7 +269,7 @@ export function SettingsExperiencePage() {
           disabled={save.isPending}
           onClick={() => save.mutate()}
         >
-          {save.isPending ? texts.common.saving : texts.settings.experience.save}
+          {save.isPending ? t("settings.experience.saving") : t("settings.experience.save")}
         </Button>
       </div>
     </div>

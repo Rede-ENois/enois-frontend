@@ -6,4 +6,7 @@ export type ExperienciasResultResponse = {
   goal: number;
   rewardMf: number;
   status: ExperienciasResultStatus;
+  lostMf: number;
+  bestScore: number;
+  rank: number;
 };

@@ -17,7 +17,10 @@ describe("store das experiências", () => {
   it("guarda o recorde só quando o novo é maior", () => {
     useExperienciasStore.getState().recordScore("na_mosca", 900);
     useExperienciasStore.getState().recordScore("na_mosca", 400);
+    useExperienciasStore.getState().recordScore("eco", 300);
+    useExperienciasStore.getState().recordScore("eco", 500);
     expect(useExperienciasStore.getState().best.na_mosca).toBe(900);
+    expect(useExperienciasStore.getState().best.eco).toBe(500);
   });
 
   it("guarda a preferência de som", () => {

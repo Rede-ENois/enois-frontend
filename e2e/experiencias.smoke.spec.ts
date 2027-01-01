@@ -5,18 +5,77 @@ const RULES = {
     {
       id: "na_mosca",
       goal: 1000,
-      rewardMf: 1000,
-      minDurationMs: 15000,
+      rewardMf: 5000,
+      minDurationMs: 3000,
+      maxScore: 50000,
+      lossPerMistakeMf: 0,
+    },
+    {
+      id: "eco",
+      goal: 600,
+      rewardMf: 5000,
+      minDurationMs: 2000,
+      maxScore: 10000,
+      lossPerMistakeMf: 2000,
+    },
+    {
+      id: "empilha",
+      goal: 800,
+      rewardMf: 5000,
+      minDurationMs: 1000,
       maxScore: 20000,
+      lossPerMistakeMf: 1000,
     },
   ],
 };
 
+const emptySubmissions = (): Array<{
+  game: string;
+  score: number;
+  durationMs: number;
+  mistakes?: number;
+  runId?: string;
+}> => [];
+
 async function mockExperienciasApi(
   page: Page,
-  submissions: Array<{ game: string; score: number; durationMs: number }>,
+  submissions: Array<{
+    game: string;
+    score: number;
+    durationMs: number;
+    mistakes?: number;
+    runId?: string;
+  }>,
   status = "GRANTED",
 ) {
+  let rodadaSeq = 0;
+  await page.route("**/api/experiencias/rodada", async (route) => {
+    rodadaSeq += 1;
+    const body = route.request().postDataJSON() as { game: string };
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        runId: `00000000-0000-4000-8000-${String(rodadaSeq).padStart(12, "0")}`,
+        game: body.game,
+        seed: 12345,
+        startedAt: Date.now(),
+      }),
+    });
+  });
+  await page.route(/\/api\/experiencias\/ranking/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        game: "na_mosca",
+        entries: [
+          { position: 1, username: "ana", name: "Ana Lima", score: 1500 },
+          { position: 2, username: "bia", name: "Bia Souza", score: 1200 },
+        ],
+      }),
+    }),
+  );
   await page.route("**/api/experiencias/regras", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(RULES) }),
   );
@@ -25,6 +84,8 @@ async function mockExperienciasApi(
       game: string;
       score: number;
       durationMs: number;
+      mistakes?: number;
+      runId?: string;
     };
     submissions.push(body);
     await route.fulfill({
@@ -33,9 +94,17 @@ async function mockExperienciasApi(
       body: JSON.stringify({
         game: body.game,
         score: body.score,
-        goal: 1000,
-        rewardMf: 1000,
+        goal: body.game === "eco" ? 600 : 1000,
+        rewardMf: 5000,
         status,
+        lostMf:
+          body.game === "eco"
+            ? (body.mistakes ?? 0) * 2000
+            : body.game === "empilha"
+              ? (body.mistakes ?? 0) * 1000
+              : 0,
+        bestScore: body.score,
+        rank: 1,
       }),
     });
   });
@@ -60,18 +129,25 @@ async function swatOnce(page: Page): Promise<number> {
   return scoreValue(page);
 }
 
-test.describe("Experiências — Na Mosca em navegador real", () => {
-  test("joga, pontua, termina, ganha a faísca e reinicia", async ({ page }) => {
+test.describe("Na Mosca infinito — navegador real", () => {
+  test("joga, pontua, não acaba sozinho, encerra, ganha a faísca e reinicia", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+      origin: "http://127.0.0.1:4173",
+    });
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.setViewportSize({ width: 1180, height: 920 });
-    const submissions: Array<{ game: string; score: number; durationMs: number }> = [];
+    const submissions = emptySubmissions();
     await mockExperienciasApi(page, submissions);
 
     await page.goto("/e2e/fixture/experiencias-smoke.html");
-    await expect(page.getByRole("heading", { name: "Na Mosca" })).toBeVisible();
-    await expect(page.getByText("1 faísca por dia")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Na Mosca", exact: true })).toBeVisible();
+    await expect(page.getByText("5 faíscas por dia")).toBeVisible();
     await expect(page.getByText("Meta: 1000 pontos")).toBeVisible();
+    await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
 
     const sound = page.locator('[data-testid="na-mosca-sound"]');
     await expect(sound).toHaveAttribute("aria-pressed", "true");
@@ -100,28 +176,34 @@ test.describe("Experiências — Na Mosca em navegador real", () => {
     expect(secondScore).toBeGreaterThan(200);
     await expect(page.locator('[data-testid="na-mosca-combo"]')).toContainText("Combo ×");
 
-    await expect(page.locator('[data-testid="na-mosca-finish"]')).toBeVisible({ timeout: 30_000 });
+    // Infinito de verdade: esperar uma mosca escapar não encerra; só o botão Encerrar encerra.
+    await page.waitForTimeout(2_600);
+    await expect(arena).toHaveAttribute("data-status", "playing");
+    await expect(page.locator('[data-testid="na-mosca-finish-button"]')).toBeVisible();
+    await page.locator('[data-testid="na-mosca-finish-button"]').click();
+    await expect(page.locator('[data-testid="na-mosca-finish"]')).toBeVisible();
     const finalScore = Number(
       await page.locator('[data-testid="na-mosca-final-score"]').textContent(),
     );
     expect(finalScore).toBeGreaterThanOrEqual(secondScore);
     expect(submissions).toHaveLength(1);
-    expect(submissions[0]).toMatchObject({
-      game: "na_mosca",
-      score: finalScore,
-      durationMs: 20_000,
-    });
+    expect(submissions[0]).toMatchObject({ game: "na_mosca", score: finalScore, mistakes: 0 });
+    expect(submissions[0]!.durationMs).toBeGreaterThanOrEqual(3000);
+    expect(submissions[0]!.durationMs).toBeLessThan(60_000);
+    expect(submissions[0]!.runId).toMatch(/^[0-9a-f-]{8,}$/);
 
     const reward = page.locator('[data-testid="na-mosca-reward"]');
     await expect(reward).toHaveAttribute("data-reward-status", "granted");
-    await expect(reward).toContainText("Você ganhou 1 faísca!");
-
+    await expect(reward).toContainText("Você ganhou 5 faíscas!");
+    await page.locator('[data-testid="na-mosca-share"]').click();
+    await expect(page.locator('[data-testid="na-mosca-share-status"]')).toContainText(
+      /Resultado (copiado|compartilhado)!/,
+    );
     await expect(page.locator('[data-testid="na-mosca-best"]')).toContainText(
       `Recorde: ${finalScore}`,
     );
 
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Na Mosca" })).toBeVisible();
     await expect(page.locator('[data-testid="na-mosca-best"]')).toContainText(
       `Recorde: ${finalScore}`,
     );
@@ -134,10 +216,10 @@ test.describe("Experiências — Na Mosca em navegador real", () => {
 
   test("cabe na tela de celular e pontua no toque", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    const submissions: Array<{ game: string; score: number; durationMs: number }> = [];
+    const submissions = emptySubmissions();
     await mockExperienciasApi(page, submissions);
     await page.goto("/e2e/fixture/experiencias-smoke.html");
-    await expect(page.getByRole("heading", { name: "Na Mosca" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Na Mosca", exact: true })).toBeVisible();
     await page.locator('[data-testid="na-mosca-start"]').click();
     const arena = page.locator('[data-testid="na-mosca-arena"]');
     await expect(arena).toHaveAttribute("data-status", "playing");
@@ -150,9 +232,7 @@ test.describe("Experiências — Na Mosca em navegador real", () => {
       () => document.documentElement.scrollWidth <= window.innerWidth + 1,
     );
     expect(noOverflow).toBe(true);
-
-    const fly = page.locator('[data-testid="na-mosca-fly"]');
-    const flyBox = await fly.boundingBox();
+    const flyBox = await page.locator('[data-testid="na-mosca-fly"]').boundingBox();
     expect(flyBox).not.toBeNull();
     await page.mouse.click(flyBox!.x + flyBox!.width / 2, flyBox!.y + flyBox!.height / 2);
     await expect.poll(() => scoreValue(page)).toBeGreaterThan(100);

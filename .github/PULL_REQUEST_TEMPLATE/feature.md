@@ -27,7 +27,7 @@
 - [ ] A PR trata de um único tema
 - [ ] `npm run lint`, `npm run typecheck`, `npx vitest run` e `npm run build` passam
 - [ ] Descrevi acima como verifiquei ("roda" não é verificação)
-- [ ] Textos novos estão em `src/texts.ts`
+- [ ] Textos novos estão em `src/i18n/messages-pt-br.ts` e traduzidos em `messages-en.ts`/`messages-es.ts` (copy legada em `src/texts.ts` não ganha chave nova)
 - [ ] Não há segredo nem chave no diff
 - [ ] Sem stub, placeholder, TODO fingindo conclusão ou fallback silencioso
 - [ ] Sem asserção enfraquecida, teste pulado ou `eslint-disable`/`@ts-ignore`/`as any` novo

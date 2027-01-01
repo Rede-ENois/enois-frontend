@@ -1,0 +1,73 @@
+import type { MessageKey } from "@/types/i18n/message-key";
+
+/** Tradução inglesa da interface, feita no desenvolvimento (não em tempo de execução). */
+export const enMessages = {
+  "navigation.items.feed": "Home",
+  "navigation.items.network": "Network",
+  "navigation.items.communities": "Communities",
+  "navigation.items.messages": "Messages",
+  "navigation.items.saved": "Saved",
+  "navigation.items.blogs": "Blogs",
+  "navigation.items.stickers": "Stickers",
+  "navigation.items.jobs": "Jobs",
+  "navigation.items.companies": "Companies",
+  "navigation.items.mentoring": "Mentoring",
+  "navigation.items.events": "Events",
+  "navigation.items.groups": "Groups",
+  "navigation.items.studyPairs": "Study pairs",
+  "navigation.items.freelances": "Freelances",
+  "navigation.items.services": "Hire services",
+  "navigation.items.professionalProfile": "Professional profile",
+  "navigation.items.explore": "Explore",
+
+  "settings.title": "Settings",
+  "settings.navLabel": "Settings sections",
+  "settings.back": "Settings",
+  "settings.nav.overview": "Overview",
+  "settings.nav.appearance": "Appearance",
+  "settings.nav.profile": "Profile",
+  "settings.nav.experience": "Experience",
+  "settings.nav.wellbeing": "Wellbeing",
+  "settings.nav.notifications": "Notifications",
+  "settings.nav.privacy": "Privacy",
+  "settings.nav.cooperative": "Cooperative network",
+  "settings.nav.account": "Account",
+
+  "settings.experience.title": "Experience",
+  "settings.experience.description":
+    "Choose what you want to see, the topics you would rather avoid, the areas you do not want to see, the interface language and automatic translation.",
+  "settings.experience.loadError": "Could not load your content preferences.",
+  "settings.experience.retry": "Try again",
+  "settings.experience.save": "Save preferences",
+  "settings.experience.saving": "Saving...",
+  "settings.experience.saved": "Preferences saved.",
+  "settings.experience.saveError": "Could not save preferences. Try again.",
+  "settings.experience.whatsNewTitle": "What's new",
+  "settings.experience.whatsNewHint":
+    "The summary of what changed in Énóis is optional and off by default.",
+  "settings.experience.whatsNewToggle": "Show what's new",
+  "settings.experience.whatsNewToggleHint":
+    "When on, shows a notice with the release highlights once for each published update.",
+  "settings.experience.languageTitle": "Language and translation",
+  "settings.experience.languageHint":
+    "The interface language applies to the app's texts. Post translation uses Énóis's internal engine (LibreTranslate).",
+  "settings.experience.languageLabel": "Interface language",
+  "settings.experience.languageAuto": "Automatic (device language)",
+  "settings.experience.languagePtBr": "Português (Brasil)",
+  "settings.experience.languageEn": "English",
+  "settings.experience.languageEs": "Español",
+  "settings.experience.autoTranslateTitle": "Enable automatic post translation",
+  "settings.experience.autoTranslateHint":
+    "Automatically translates posts written in another language. It consumes server resources and may make pages load more slowly.",
+
+  "postTranslation.translate": "Translate",
+  "postTranslation.translating": "Translating…",
+  "postTranslation.showOriginal": "Show original",
+  "postTranslation.translatedFrom": "Translated from {language}",
+  "postTranslation.error": "Could not translate this post right now. Try again in a moment.",
+  "postTranslation.unavailable": "Post translation is not available in this environment.",
+  "postTranslation.retry": "Try again",
+  "postTranslation.language.ptBR": "Portuguese",
+  "postTranslation.language.en": "English",
+  "postTranslation.language.es": "Spanish",
+} as const satisfies Record<MessageKey, string>;

@@ -11,16 +11,28 @@ describe("experienciasApi", () => {
     mocks.post.mockReset();
   });
 
-  it("busca regras e envia o resultado com jogo, pontuação e duração", async () => {
+  it("busca regras, abre rodada, envia o resultado e consulta o ranking", async () => {
     mocks.get.mockResolvedValue({ games: [] });
-    mocks.post.mockResolvedValue({ status: "GRANTED" });
+    mocks.post.mockResolvedValue({ status: "GRANTED", lostMf: 0, bestScore: 600, rank: 1 });
     await experienciasApi.rules();
-    await experienciasApi.submitResult({ game: "na_mosca", score: 1200, durationMs: 20000 });
+    await experienciasApi.startRun("eco");
+    await experienciasApi.submitResult({
+      game: "eco",
+      score: 600,
+      durationMs: 30000,
+      mistakes: 2,
+      runId: "eco-run-0001",
+    });
+    await experienciasApi.ranking("na_mosca");
     expect(mocks.get).toHaveBeenCalledWith("/experiencias/regras");
-    expect(mocks.post).toHaveBeenCalledWith("/experiencias/resultado", {
-      game: "na_mosca",
-      score: 1200,
-      durationMs: 20000,
+    expect(mocks.get).toHaveBeenCalledWith("/experiencias/ranking?game=na_mosca");
+    expect(mocks.post).toHaveBeenNthCalledWith(1, "/experiencias/rodada", { game: "eco" });
+    expect(mocks.post).toHaveBeenNthCalledWith(2, "/experiencias/resultado", {
+      game: "eco",
+      score: 600,
+      durationMs: 30000,
+      mistakes: 2,
+      runId: "eco-run-0001",
     });
   });
 });
