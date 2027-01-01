@@ -10,10 +10,10 @@ as próximas rodadas programadas; cada rodada atualiza o que entregou/faltou em
 - **13 minigames no ar** em `/experiencias` (todos com backend + motor/view no DS + rota própria +
   Playwright real desktop/mobile + ranking/perfil + faíscas com risco e recompensa):
   1. Na Mosca (mirar/patar, sem perda), 2. Eco (memorizar sequência), 3. Empilha (timing de
-  empilhar), 4. Ritmo (notas na batida), 5. Anzol (fisgar no tempo), 6. Desvia (desviar de
-  meteoros), 7. Pares (memória 4×4 com prévia), 8. Gatos (peças-gato caindo, 700 falas, espelhar),
-  9. Labirinto (inclinar tabuleiro), 10. Circuito (girar tubos), 11. Cesta (arremessar na cesta),
-  12. Pula (saltar obstáculos), 13. Balança (equilibrar pesos).
+     empilhar), 4. Ritmo (notas na batida), 5. Anzol (fisgar no tempo), 6. Desvia (desviar de
+     meteoros), 7. Pares (memória 4×4 com prévia), 8. Gatos (peças-gato caindo, 700 falas, espelhar),
+  2. Labirinto (inclinar tabuleiro), 10. Circuito (girar tubos), 11. Cesta (arremessar na cesta),
+  3. Pula (saltar obstáculos), 13. Balança (equilibrar pesos).
 - **Palavras e Édraw** são os dois destaques do topo do hub (jogos diários/colaborativos, fora da
   contagem dos 13 minigames). Palavras tem 3 modos (principal 5 letras, Dobrar Aposta, Ache Fácil
   4×7 letras) e hoje usa **290 respostas de 5 letras** e **5.427 palpites** (mais 1.200 respostas
@@ -48,23 +48,23 @@ as próximas rodadas programadas; cada rodada atualiza o que entregou/faltou em
 Prioridade: corrigir o que dói de verdade (mobile, envio de rede, clareza, repetibilidade,
 acessibilidade, performance), sem reescrever mecânicas que já funcionam.
 
-| Jogo | Diagnóstico inicial | Melhorias planejadas |
-| --- | --- | --- |
-| **Palavras** | 290 respostas de 5 letras e 5.427 palpites; seleção diária determinística por data; Ache Fácil com banco próprio de 1.200/21.613. | Ampliar banco principal para ~1.000+ respostas de 5 letras e palpites (~15k+); níveis de dificuldade (comum/difícil/temático) e seleção menos previsível (rotação por dificuldade + histórico maior); mais variedade de partidas sem quebrar contratos atuais. |
-| **Édraw** | Já tem persistência/concorrência, energia regenerada pelo servidor, API de pintura e booster (ver `docs/EDRAW.md` do backend). | Sincronização mais resiliente (otimista + fila de retry), ferramentas mais claras no mobile, preparar expansões (camadas/temas) sem tocar no contrato existente. |
-| **Gatos (Tetris-like)** | Motor puro, limpeza de linhas local, envio só no fim; 7 gatos × 100 falas e espelhar. Antigo Blocos oculto (não reativar). | Garantir que nenhuma ação/limpeza espere rede; envio assíncrono com estados pendente/erro/retry; interações/personas extras, cosméticos/colecionáveis (ex.: chapéus, ninhos) via loja da carteira oficial; metas de retenção (diárias/sequência). |
-| **Na Mosca** | Clicker infinito sem perda; ótimo como jogo de entrada. | Modo desafio opcional (entrada pequena e confirmada em faíscas), conquistas (combo, ouro, tiros), skins de mira/aparência cosmética. |
-| **Eco** | Simon de 4 pads, 3 vidas, perda de 2 faíscas/erro. | Sequências com timbre/velocidade progressivos, conquistas de nível, opção de acessibilidade (pads com símbolos), cosméticos de sons/cores. |
-| **Empilha** | Timing de blocos. | Novos temas de torre (visual), metas semanais, conquistas de altura/precisão, feedback de "quase". |
-| **Ritmo** | 4 faixas, notas na linha. | Mais padrões/músicas sintetizadas, dificuldade progressiva, conquistas de combo/precisão; ajuste de latência/calibração. |
-| **Anzol** | Fisgar peixes, evitar lixo. | Livro de espécies/raridades (base para Pescaria), conquistas, variação de cenário, cosméticos de anzol. |
-| **Desvia** | Rota de 45 s desviando de meteoros. | Padrões de meteoros, conquistas de rasante, skins de nave cosméticas, modo desafio opcional. |
-| **Pares** | Prévia de 5 s + erro visível 1 s. | Dificuldade 4×4/5×4 opcional, temas de cartas, conquistas de tempo/perfeição. |
-| **Labirinto** | Tabuleiro 9×13, 3 vidas, salas progressivas. | Temas de labirinto, conquistas de salas/estrelas, modo diário com seed compartilhada. |
-| **Circuito** | Quadro 4×4, curto-circuito, 3 vidas. | Quadros maiores em níveis avançados, conquistas de sequência, cosméticos de tubos/luzes. |
-| **Cesta** | Arremesso por arrasto com cesta móvel. | Mais posições de cesta/vento, conquistas de bola limpa, skins de bola/quadra. |
-| **Pula** | Corrida com obstáculos, aves e moedas. | Novos biomas/velocidades, conquistas de distância/moedas, cosméticos de corredor. |
-| **Balança** | Pesos caindo, apoio móvel, piso de torque. | Novos tipos de peso, conquistas de equilíbrio, temas de tábua. |
+| Jogo                    | Diagnóstico inicial                                                                                                               | Melhorias planejadas                                                                                                                                                                                                                                           |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Palavras**            | 290 respostas de 5 letras e 5.427 palpites; seleção diária determinística por data; Ache Fácil com banco próprio de 1.200/21.613. | Ampliar banco principal para ~1.000+ respostas de 5 letras e palpites (~15k+); níveis de dificuldade (comum/difícil/temático) e seleção menos previsível (rotação por dificuldade + histórico maior); mais variedade de partidas sem quebrar contratos atuais. |
+| **Édraw**               | Já tem persistência/concorrência, energia regenerada pelo servidor, API de pintura e booster (ver `docs/EDRAW.md` do backend).    | Sincronização mais resiliente (otimista + fila de retry), ferramentas mais claras no mobile, preparar expansões (camadas/temas) sem tocar no contrato existente.                                                                                               |
+| **Gatos (Tetris-like)** | Motor puro, limpeza de linhas local, envio só no fim; 7 gatos × 100 falas e espelhar. Antigo Blocos oculto (não reativar).        | Garantir que nenhuma ação/limpeza espere rede; envio assíncrono com estados pendente/erro/retry; interações/personas extras, cosméticos/colecionáveis (ex.: chapéus, ninhos) via loja da carteira oficial; metas de retenção (diárias/sequência).              |
+| **Na Mosca**            | Clicker infinito sem perda; ótimo como jogo de entrada.                                                                           | Modo desafio opcional (entrada pequena e confirmada em faíscas), conquistas (combo, ouro, tiros), skins de mira/aparência cosmética.                                                                                                                           |
+| **Eco**                 | Simon de 4 pads, 3 vidas, perda de 2 faíscas/erro.                                                                                | Sequências com timbre/velocidade progressivos, conquistas de nível, opção de acessibilidade (pads com símbolos), cosméticos de sons/cores.                                                                                                                     |
+| **Empilha**             | Timing de blocos.                                                                                                                 | Novos temas de torre (visual), metas semanais, conquistas de altura/precisão, feedback de "quase".                                                                                                                                                             |
+| **Ritmo**               | 4 faixas, notas na linha.                                                                                                         | Mais padrões/músicas sintetizadas, dificuldade progressiva, conquistas de combo/precisão; ajuste de latência/calibração.                                                                                                                                       |
+| **Anzol**               | Fisgar peixes, evitar lixo.                                                                                                       | Livro de espécies/raridades (base para Pescaria), conquistas, variação de cenário, cosméticos de anzol.                                                                                                                                                        |
+| **Desvia**              | Rota de 45 s desviando de meteoros.                                                                                               | Padrões de meteoros, conquistas de rasante, skins de nave cosméticas, modo desafio opcional.                                                                                                                                                                   |
+| **Pares**               | Prévia de 5 s + erro visível 1 s.                                                                                                 | Dificuldade 4×4/5×4 opcional, temas de cartas, conquistas de tempo/perfeição.                                                                                                                                                                                  |
+| **Labirinto**           | Tabuleiro 9×13, 3 vidas, salas progressivas.                                                                                      | Temas de labirinto, conquistas de salas/estrelas, modo diário com seed compartilhada.                                                                                                                                                                          |
+| **Circuito**            | Quadro 4×4, curto-circuito, 3 vidas.                                                                                              | Quadros maiores em níveis avançados, conquistas de sequência, cosméticos de tubos/luzes.                                                                                                                                                                       |
+| **Cesta**               | Arremesso por arrasto com cesta móvel.                                                                                            | Mais posições de cesta/vento, conquistas de bola limpa, skins de bola/quadra.                                                                                                                                                                                  |
+| **Pula**                | Corrida com obstáculos, aves e moedas.                                                                                            | Novos biomas/velocidades, conquistas de distância/moedas, cosméticos de corredor.                                                                                                                                                                              |
+| **Balança**             | Pesos caindo, apoio móvel, piso de torque.                                                                                        | Novos tipos de peso, conquistas de equilíbrio, temas de tábua.                                                                                                                                                                                                 |
 
 Transversal aos 13: revisar estados de foco/teclado, contraste, alvos de toque ≥44 px, respeito a
 `prefers-reduced-motion`, som mutável, textos PT-BR, envio de resultado fora do caminho crítico
@@ -77,17 +77,20 @@ view/sons/assets/mensagens no DS, rota/página/hub no frontend, créditos de ass
 unidade/view/API e Playwright real desktop + 390×844. Nada de placeholder ou botão sem função.
 
 ### 15º (fecha os 15) — Traço (guiar bola desenhando)
+
 - **Verbo:** desenhar. O traço feito com dedo/mouse vira rampa/obstáculo e conduz a bola até o alvo.
 - **Loop:** salas curtas com meta e obstáculos; bola cai por gravidade e colide com o traço; sala
   resolvida vale pontos; bola perdida/fora custa vida e faísca (modelo de risco padrão).
 - **Próximo:** engine de segmentos + RNG seed, view SVG/canvas, 3 vidas, 60 s, ranking.
 
 ### 16º — Quebra-cabeça deslizante (fecha a fila dos 15)
+
 - **Verbo:** deslizar peças. Tabuleiro 3×3/4×4 embaralhado por movimentos válidos; resolver antes
   do limite de movimentos/tempo do quadro vale pontos; estourar o limite custa vida/faísca.
 - **Progressão:** peças temáticas (Kenney), tamanhos crescentes, recordes e conquistas.
 
 ### Jogo 16 — Taverna Idle
+
 - **Gênero:** gerenciamento/progressão incremental persistente.
 - **Mecânicas:** mesas, cozinha e instalações evolutivas; contratação de funcionários com
   características próprias; atendimento de aventureiros e clientes raros; receitas/produtos/
@@ -102,6 +105,7 @@ unidade/view/API e Playwright real desktop + 390×844. Nada de placeholder ou bo
   Fantasy UI Borders, RPG Audio; créditos na tela.
 
 ### Jogo 17 — Mina Infinita
+
 - **Gênero:** clicker incremental de mineração.
 - **Mecânicas:** clicar para minerar; minérios, cristais e recursos raros por profundidade;
   picaretas/equipamentos evolutivos; mineradores automáticos; novas profundidades; rochas
@@ -115,6 +119,7 @@ unidade/view/API e Playwright real desktop + 390×844. Nada de placeholder ou bo
   Interface Sounds; créditos na tela.
 
 ### Jogo 18 — Crônicas de Énóis
+
 - **Gênero:** RPG de aventura com progressão individual persistente.
 - **Mecânicas:** atributos, níveis e XP; inventário/equipamentos (armas, armaduras, acessórios,
   consumíveis); habilidades; exploração de mapas/masmorras; monstros com atributos e
@@ -130,6 +135,7 @@ unidade/view/API e Playwright real desktop + 390×844. Nada de placeholder ou bo
   Fantasy UI Borders, RPG Audio; créditos na tela.
 
 ### Jogo 19 — Última Fortaleza
+
 - **Gênero:** tower defense estratégico.
 - **Mecânicas:** mapas com caminhos diferentes; ondas progressivas; torres com funções distintas
   (dano único, área, controle/lentidão, suporte/amplificação etc.); melhorias e especializações;
@@ -144,6 +150,7 @@ unidade/view/API e Playwright real desktop + 390×844. Nada de placeholder ou bo
   1-Bit Pack, UI Pack, Interface Sounds; créditos na tela.
 
 ### Jogo 20 — Pescaria de Bolso
+
 - **Gênero:** pesca casual de habilidade e coleção.
 - **Mecânicas:** minigame de habilidade para fisgar e recolher (não clique aleatório); espécies e
   raridades; locais desbloqueáveis; varas, linhas e iscas; melhorias de equipamento; livro do
