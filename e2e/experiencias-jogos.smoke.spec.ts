@@ -1249,6 +1249,14 @@ test.describe("Gatos — peças-gato em navegador real", () => {
     await page.locator('[data-testid="gatos-rotate"]').click();
     await expect(board).toHaveAttribute("data-active-rotation", "1");
 
+    await expect(board).toHaveAttribute("data-active-mirrored", "false");
+    await page.locator('[data-testid="gatos-mirror"]').click();
+    await expect(board).toHaveAttribute("data-active-mirrored", "true");
+    await page.keyboard.press("m");
+    await expect(board).toHaveAttribute("data-active-mirrored", "false");
+    await page.locator('[data-testid="gatos-mirror"]').click();
+    await expect(board).toHaveAttribute("data-active-mirrored", "true");
+
     await page.keyboard.press("Space");
     const score = page.locator('[data-testid="gatos-score"]');
     await expect(score).toHaveText("10");
@@ -1342,6 +1350,18 @@ test.describe("Gatos — peças-gato em navegador real", () => {
     await expect(board).toHaveAttribute("data-active-x", String(initialX));
     await page.locator('[data-testid="gatos-rotate"]').click();
     await expect(board).toHaveAttribute("data-active-rotation", "1");
+    await expect(board).toHaveAttribute("data-active-mirrored", "false");
+    await page.locator('[data-testid="gatos-mirror"]').click();
+    await expect(board).toHaveAttribute("data-active-mirrored", "true");
+    for (const testId of [
+      "gatos-left",
+      "gatos-rotate",
+      "gatos-mirror",
+      "gatos-right",
+      "gatos-hard-drop",
+    ]) {
+      await expect(page.locator(`[data-testid="${testId}"]`)).toBeVisible();
+    }
     await page.locator('[data-testid="gatos-hard-drop"]').click();
     const score = page.locator('[data-testid="gatos-score"]');
     await expect(score).toHaveText("10");
