@@ -50,6 +50,14 @@ const RULES = {
       maxScore: 10000,
       lossPerMistakeMf: 1000,
     },
+    {
+      id: "pares",
+      goal: 600,
+      rewardMf: 5000,
+      minDurationMs: 1000,
+      maxScore: 5000,
+      lossPerMistakeMf: 1000,
+    },
   ],
 };
 
@@ -115,6 +123,7 @@ async function mockExperienciasApi(
           { id: "ritmo", bestScore: 800, rank: 1 },
           { id: "anzol", bestScore: 900, rank: 2 },
           { id: "desvia", bestScore: 700, rank: 3 },
+          { id: "pares", bestScore: 620, rank: 2 },
         ],
       }),
     }),
@@ -146,7 +155,8 @@ async function mockExperienciasApi(
             : body.game === "empilha" ||
                 body.game === "ritmo" ||
                 body.game === "anzol" ||
-                body.game === "desvia"
+                body.game === "desvia" ||
+                body.game === "pares"
               ? (body.mistakes ?? 0) * 1000
               : 0,
         bestScore: body.score,
