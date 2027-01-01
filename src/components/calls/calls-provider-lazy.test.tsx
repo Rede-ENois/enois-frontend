@@ -25,7 +25,10 @@ vi.mock("@/lib/message-stream", () => ({
   subscribeToCallSignalEvents: () => () => {},
 }));
 vi.mock("@/lib/lite-mode", () => ({ readEconomicMode: () => false }));
-vi.mock("./call-ringtone", () => ({ startRingtone: () => () => {} }));
+vi.mock("./call-ringtone", () => ({
+  startRingtone: () => () => {},
+  unlockRingtoneAudio: () => () => {},
+}));
 vi.mock("./call-panel", () => {
   panel.loaded();
   return { CallPanel: panel.rendered };

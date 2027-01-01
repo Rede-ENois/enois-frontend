@@ -41,7 +41,10 @@ vi.mock("@rede-enois/design-system/domain", () => ({
   },
 }));
 
-vi.mock("@/lib/api", () => ({ callsApi: { join: vi.fn() }, roleplayApi: {} }));
+vi.mock("@/lib/api", () => ({
+  callsApi: { join: vi.fn() },
+  roleplayApi: { openVoiceCallOfTable: vi.fn(async () => null) },
+}));
 
 const SLUG = "campanha-teste-997";
 const CAMPAIGN_ID = "roleplay_campaign_1";
@@ -67,10 +70,9 @@ const table: GameTable = {
   campaignId: CAMPAIGN_ID,
   name: "Mesa da taverna",
   ownerId: "user-1",
-  hasVoice: false,
+  voiceRoomId: null,
   open: true,
   createdAt: "2026-11-18T00:00:00Z",
-  updatedAt: "2026-11-18T00:00:00Z",
 };
 
 const tableState: TableState = {

@@ -123,4 +123,40 @@ describe("/call/$callId", () => {
       search: { conversation: "conv_1" },
     });
   });
+
+  it("volta para o evento de origem com o destaque do card", async () => {
+    await render(
+      session({
+        phase: "live",
+        call: { id: "call_1", eventId: "ev_1" } as CallView,
+      }),
+    );
+
+    expect(mocks.navigate).toHaveBeenCalledWith({
+      to: "/eventos",
+      search: { evento: "ev_1" },
+    });
+  });
+
+  it("volta para o Éroleplay quando a chamada é da voz de uma mesa", async () => {
+    await render(
+      session({
+        phase: "live",
+        call: { id: "call_1", tableId: "table_1" } as CallView,
+      }),
+    );
+
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: "/roleplay" });
+  });
+
+  it("volta para a mentoria quando a chamada não tem outro ponto de origem", async () => {
+    await render(
+      session({
+        phase: "live",
+        call: { id: "call_1" } as CallView,
+      }),
+    );
+
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: "/mentoria" });
+  });
 });
