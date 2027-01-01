@@ -55,6 +55,13 @@ export const texts = {
         description:
           "Aperte D, F, J ou K quando as notas cruzarem a linha. Perfeito vale mais; cada erro custa 1 faísca do seu saldo, que volta para o cofre.",
       },
+      anzol: {
+        title: "Anzol",
+        category: "Pesca",
+        tagline: "Fisgue o peixe na hora certa",
+        description:
+          "Toque quando o peixe cruzar o anzol e deixe o lixo passar. Cada erro custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
     },
   },
 

@@ -58,6 +58,14 @@ export function useExperienciaSessao(game: ExperienciasGameId) {
     staleTime: 30_000,
   });
 
+  const profile = useQuery({
+    queryKey: ["experiencias", "perfil"],
+    queryFn: () => experienciasApi.profile(),
+    enabled: authenticated,
+    staleTime: 30_000,
+  });
+  const gameProfile = profile.data?.games.find((item) => item.id === game);
+
   const submit = useMutation({
     mutationFn: (payload: ExperienciasRunPayload) =>
       experienciasApi.submitResult({
@@ -82,6 +90,7 @@ export function useExperienciaSessao(game: ExperienciasGameId) {
         setLoss({ status: "idle" });
       }
       void queryClient.invalidateQueries({ queryKey: ["experiencias", "ranking", game] });
+      void queryClient.invalidateQueries({ queryKey: ["experiencias", "perfil"] });
     },
     onError: (_error, payload) => {
       if (payload.runId !== lastPayloadRef.current?.runId) return;
@@ -186,6 +195,17 @@ export function useExperienciaSessao(game: ExperienciasGameId) {
       loading: ranking.isPending,
       error: ranking.isError,
       retry: () => void ranking.refetch(),
+    },
+    perfil: {
+      authenticated,
+      loading: authenticated && profile.isPending,
+      error: authenticated && profile.isError,
+      retry: () => void profile.refetch(),
+      streakDays: profile.data?.streakDays ?? 0,
+      longestStreak: profile.data?.longestStreak ?? 0,
+      playedToday: profile.data?.playedToday ?? false,
+      bestScore: gameProfile?.bestScore ?? 0,
+      rank: gameProfile?.rank ?? 0,
     },
   };
 }

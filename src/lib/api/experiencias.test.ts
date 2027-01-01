@@ -24,8 +24,10 @@ describe("experienciasApi", () => {
       runId: "eco-run-0001",
     });
     await experienciasApi.ranking("na_mosca");
+    await experienciasApi.profile();
     expect(mocks.get).toHaveBeenCalledWith("/experiencias/regras");
     expect(mocks.get).toHaveBeenCalledWith("/experiencias/ranking?game=na_mosca");
+    expect(mocks.get).toHaveBeenCalledWith("/experiencias/perfil");
     expect(mocks.post).toHaveBeenNthCalledWith(1, "/experiencias/rodada", { game: "eco" });
     expect(mocks.post).toHaveBeenNthCalledWith(2, "/experiencias/resultado", {
       game: "eco",

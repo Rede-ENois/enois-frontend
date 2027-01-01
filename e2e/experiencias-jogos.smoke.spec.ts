@@ -34,6 +34,14 @@ const RULES = {
       maxScore: 10000,
       lossPerMistakeMf: 1000,
     },
+    {
+      id: "anzol",
+      goal: 800,
+      rewardMf: 5000,
+      minDurationMs: 2000,
+      maxScore: 10000,
+      lossPerMistakeMf: 1000,
+    },
   ],
 };
 
@@ -75,6 +83,24 @@ async function mockApi(
       }),
     }),
   );
+  await page.route("**/api/experiencias/perfil", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        streakDays: 4,
+        longestStreak: 9,
+        playedToday: true,
+        games: [
+          { id: "na_mosca", bestScore: 1200, rank: 2 },
+          { id: "eco", bestScore: 600, rank: 1 },
+          { id: "empilha", bestScore: 800, rank: 1 },
+          { id: "ritmo", bestScore: 800, rank: 1 },
+          { id: "anzol", bestScore: 900, rank: 2 },
+        ],
+      }),
+    }),
+  );
   await page.route("**/api/experiencias/regras", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(RULES) }),
   );
@@ -97,7 +123,7 @@ async function mockApi(
         rewardMf: 5000,
         status: "GRANTED",
         lostMf:
-          body.game === "empilha" || body.game === "ritmo"
+          body.game === "empilha" || body.game === "ritmo" || body.game === "anzol"
             ? (body.mistakes ?? 0) * 1000
             : (body.mistakes ?? 0) * 2000,
         bestScore: body.score,
@@ -245,11 +271,14 @@ test.describe("Hub de Experiências — navegador real", () => {
     await expect(page.getByRole("heading", { name: "Brincadeiras rápidas" })).toBeVisible();
     const mosca = page.locator('[data-testid="experiencias-card-na_mosca"]');
     const eco = page.locator('[data-testid="experiencias-card-eco"]');
+    const anzol = page.locator('[data-testid="experiencias-card-anzol"]');
     await expect(mosca).toHaveAttribute("href", "/experiencias/na_mosca");
     await expect(eco).toHaveAttribute("href", "/experiencias/eco");
+    await expect(anzol).toHaveAttribute("href", "/experiencias/anzol");
     await expect(mosca).toContainText("Recorde: 1250");
     await expect(eco).toContainText("Recorde: 300");
     await expect(eco).toContainText("2 faíscas");
+    await expect(anzol).toContainText("1 faísca");
     await eco.click();
     await expect(page).toHaveURL(/\/experiencias\/eco$/);
     await expect(page.getByRole("heading", { name: "destino eco" })).toBeVisible();
@@ -398,6 +427,151 @@ test.describe("Empilha — torre de timing em navegador real", () => {
       .toBeGreaterThan(0);
     await page.locator('[data-testid="empilha-finish-button"]').click();
     await expect(page.locator('[data-testid="empilha-finish"]')).toBeVisible();
+  });
+});
+
+async function hookAnzolInWindow(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const deadline = Date.now() + 12_000;
+        const check = () => {
+          const board = document.querySelector<HTMLElement>('[data-testid="anzol-board"]');
+          const entity = document.querySelector<HTMLElement>('[data-testid="anzol-entity"]');
+          if (board && entity) {
+            const x = Number.parseFloat(entity.style.getPropertyValue("--anzol-x"));
+            if (x >= 42 && x <= 58) {
+              board.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+              resolve();
+              return;
+            }
+          }
+          if (Date.now() > deadline) {
+            reject(new Error("O peixe não cruzou o anzol a tempo."));
+            return;
+          }
+          requestAnimationFrame(check);
+        };
+        check();
+      }),
+  );
+}
+
+async function missAnzolThreeTimes(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const board = document.querySelector<HTMLElement>('[data-testid="anzol-board"]');
+    if (!board) throw new Error("Arena do Anzol ausente.");
+    for (let index = 0; index < 3; index += 1) {
+      board.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    }
+  });
+}
+
+test.describe("Anzol — fisgar no tempo certo em navegador real", () => {
+  test("fisga um peixe, erra três vezes e mostra recompensa, perda e reinício", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 1180, height: 920 });
+    const submissions: Array<{
+      game: string;
+      score: number;
+      durationMs: number;
+      mistakes?: number;
+      runId?: string;
+    }> = [];
+    await mockApi(page, submissions);
+
+    await page.goto("/e2e/fixture/experiencias-anzol-smoke.html");
+    await expect(page.getByRole("heading", { name: "Anzol", exact: true })).toBeVisible();
+    await expect(page.getByText("5 faíscas por partida")).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
+    const perfil = page.locator('[data-testid="experiencias-perfil"]');
+    await expect(perfil).toContainText("4 dias seguidos");
+    await expect(perfil).toContainText("Hoje já conta");
+    await expect(perfil).toContainText("Anzol: 900 pts · 2º no ranking");
+
+    const sound = page.locator('[data-testid="anzol-sound"]');
+    await expect(sound).toHaveAttribute("aria-pressed", "true");
+    await sound.click();
+    await expect(sound).toHaveAttribute("aria-pressed", "false");
+    await sound.click();
+    await expect(sound).toHaveAttribute("aria-pressed", "true");
+
+    await page.locator('[data-testid="anzol-start"]').click();
+    const board = page.locator('[data-testid="anzol-board"]');
+    await expect(board).toHaveAttribute("data-status", "playing");
+    const score = page.locator('[data-testid="anzol-score"]');
+    const lives = page.locator('[data-testid="anzol-lives"]');
+    await expect(lives).toHaveAttribute("data-lives", "3");
+
+    await hookAnzolInWindow(page);
+    await expect.poll(async () => Number(await score.textContent())).toBeGreaterThanOrEqual(90);
+    expect(await board.getAttribute("data-status")).toBe("playing");
+    expect(await board.getAttribute("data-misses")).toBe("0");
+
+    await missAnzolThreeTimes(page);
+    await expect(page.locator('[data-testid="anzol-finish"]')).toBeVisible();
+    const finalScore = Number(
+      await page.locator('[data-testid="anzol-final-score"]').textContent(),
+    );
+    expect(finalScore).toBeGreaterThanOrEqual(90);
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]).toMatchObject({ game: "anzol", score: finalScore, mistakes: 3 });
+    expect(submissions[0]!.durationMs).toBeGreaterThanOrEqual(2000);
+    expect(submissions[0]!.runId).toMatch(/^[0-9a-f-]{8,}$/);
+    await expect(page.locator('[data-testid="anzol-reward"]')).toHaveAttribute(
+      "data-reward-status",
+      "granted",
+    );
+    await expect(page.locator('[data-testid="anzol-reward"]')).toContainText(
+      "Você ganhou 5 faíscas!",
+    );
+    await expect(page.locator('[data-testid="anzol-loss"]')).toHaveAttribute(
+      "data-loss-status",
+      "charged",
+    );
+    await expect(page.locator('[data-testid="anzol-loss"]')).toContainText("Perdeu 3 faíscas");
+
+    await page.locator('[data-testid="anzol-again"]').click();
+    await expect(board).toHaveAttribute("data-status", "playing");
+    expect(await score.textContent()).toBe("0");
+    await expect(lives).toHaveAttribute("data-lives", "3");
+    expect(errors).toEqual([]);
+  });
+
+  test("cabe na tela de celular e fisga no toque", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const submissions: Array<{
+      game: string;
+      score: number;
+      durationMs: number;
+      mistakes?: number;
+      runId?: string;
+    }> = [];
+    await mockApi(page, submissions);
+    await page.goto("/e2e/fixture/experiencias-anzol-smoke.html");
+    await expect(page.getByRole("heading", { name: "Anzol", exact: true })).toBeVisible();
+    await page.locator('[data-testid="anzol-start"]').click();
+    const board = page.locator('[data-testid="anzol-board"]');
+    await expect(board).toHaveAttribute("data-status", "playing");
+    const box = await board.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+    expect(box!.width).toBeGreaterThan(280);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(844);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+    await hookAnzolInWindow(page);
+    await expect
+      .poll(async () => Number(await page.locator('[data-testid="anzol-score"]').textContent()))
+      .toBeGreaterThanOrEqual(90);
+    await page.locator('[data-testid="anzol-finish-button"]').click();
+    await expect(page.locator('[data-testid="anzol-finish"]')).toBeVisible();
   });
 });
 
