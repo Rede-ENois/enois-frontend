@@ -60,17 +60,17 @@ import { WeeklyAvailabilityEditor } from "@/components/mentoring/weekly-availabi
 const MIN_SPARKS_PRICE = 50 * FAIS_SCALE;
 const MAX_SPARKS_PRICE = 10_000 * FAIS_SCALE;
 
-// Formato que o servidor de reunião aceita como nome de sala (o backend normaliza para minúsculas).
+// Formato que o backend aceita como nome da sala fixa nativa (ele normaliza para minúsculas).
 const ROOM_SLUG = /^[a-z0-9-]{3,100}$/i;
 
 const ROOM_OPTIONS: { value: MentorRoomMode; label: string; hint: string }[] = [
   {
-    value: "EPAPO_SESSION",
+    value: "ENOIS_SESSION",
     label: texts.mentoring.roomModeSession,
     hint: texts.mentoring.roomModeSessionHint,
   },
   {
-    value: "EPAPO_PERMANENT",
+    value: "ENOIS_PERMANENT",
     label: texts.mentoring.roomModePermanent,
     hint: texts.mentoring.roomModePermanentHint,
   },
@@ -122,7 +122,7 @@ function Mentoria() {
   // escondia o motivo atrás de um erro genérico.
   const myMentor = allMentors.data?.items.find((m) => m.userId === currentUserId);
 
-  // O link permanente do Jitsi não vem na vitrine (é só do dono): buscado à parte, sob demanda.
+  // A sala fixa não vem na vitrine (é só do dono): buscada à parte, sob demanda.
   const { data: myMentorRoom } = useQuery({
     queryKey: ["mentor-room", myMentor?.id],
     queryFn: () => mentorsApi.getRoom(myMentor!.id),
@@ -302,7 +302,7 @@ function RegisterMentorForm({
   const [price, setPrice] = useState(initialPrice ?? texts.mentoring.free);
   const [banner, setBanner] = useState(initialBanner ?? "");
   const [meetingUrl, setMeetingUrl] = useState(initialMeetingUrl ?? "");
-  const [roomMode, setRoomMode] = useState<MentorRoomMode>(initialRoomMode ?? "EPAPO_SESSION");
+  const [roomMode, setRoomMode] = useState<MentorRoomMode>(initialRoomMode ?? "ENOIS_SESSION");
   const [roomSlug, setRoomSlug] = useState(initialRoomSlug ?? "");
   const [acceptSparks, setAcceptSparks] = useState(initialSparksPrice != null);
   const [sparksPriceText, setSparksPriceText] = useState(
@@ -467,7 +467,7 @@ function RegisterMentorForm({
           ))}
         </div>
 
-        {roomMode === "EPAPO_PERMANENT" && (
+        {roomMode === "ENOIS_PERMANENT" && (
           <div className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">{texts.mentoring.roomSlugName}</Label>
 
@@ -515,7 +515,7 @@ function RegisterMentorForm({
           (roomMode === "CUSTOM" &&
             meetingUrl.trim().length > 0 &&
             !meetingUrl.trim().startsWith("https://")) ||
-          (roomMode === "EPAPO_PERMANENT" &&
+          (roomMode === "ENOIS_PERMANENT" &&
             roomSlug.trim().length > 0 &&
             !ROOM_SLUG.test(roomSlug.trim()))
         }
@@ -531,7 +531,7 @@ function RegisterMentorForm({
             meetingUrl: roomMode === "CUSTOM" ? meetingUrl.trim() || null : null,
             sparksPrice: acceptSparks ? sparksPrice : null,
             roomMode,
-            roomSlug: roomMode === "EPAPO_PERMANENT" ? roomSlug.trim() || null : null,
+            roomSlug: roomMode === "ENOIS_PERMANENT" ? roomSlug.trim() || null : null,
           });
         }}
       >
@@ -813,7 +813,7 @@ function BookSessionDialog({
             )}
 
             <div className="rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-              <RoomNote mode={roomMode ?? "EPAPO_SESSION"} />
+              <RoomNote mode={roomMode ?? "ENOIS_SESSION"} />
             </div>
 
             {bookable.length > 0 && (

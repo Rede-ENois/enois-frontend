@@ -11,6 +11,6 @@ export type CreateMentorInput = Pick<
 > & {
   /** Sala externa da sessão (Google Meet, Zoom...); só o dono a recebe de volta, por `/room`. */
   meetingUrl?: string | null;
-  /** Nome próprio para a sala fixa do Epapo; sem ele o nome vem do id do mentor. */
+  /** Nome próprio para a sala fixa nativa; sem ele o nome vem do id do mentor. */
   roomSlug?: string | null;
 };

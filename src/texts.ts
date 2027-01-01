@@ -25,7 +25,27 @@ export const texts = {
   common,
 
   experiencias: {
-    seoTitle: "Experiências · Énóis",
+    seoTitle: "Minigames · Énóis",
+    highlights: {
+      palavras: {
+        id: "palavras",
+        kicker: "Desafio diário",
+        title: "Palavras",
+        description:
+          "Descubra a palavra de cinco letras em até seis tentativas. Um desafio novo por dia, com ranking e prêmio em faíscas.",
+        cta: "Jogar Palavras",
+        tone: "words",
+      },
+      edraw: {
+        id: "edraw",
+        kicker: "Criação coletiva",
+        title: "Édraw",
+        description:
+          "Desenhe no mural coletivo do Énóis, gaste energia e veja sua arte aparecer para todo mundo.",
+        cta: "Abrir Édraw",
+        tone: "edraw",
+      },
+    },
     jogos: {
       na_mosca: {
         title: "Na Mosca",
@@ -363,13 +383,9 @@ export const texts = {
     },
     items: {
       games: { label: "Jogos da comunidade", description: "Jogos indie feitos pela comunidade" },
-      dailyGames: {
-        label: "Desafios diários",
-        description: "Palavras, Labirinto e Blocos todo dia",
-      },
-      experiencias: {
-        label: "Experiências",
-        description: "Brincadeiras rápidas: ganhe faíscas e encare o risco de perder",
+      minigames: {
+        label: "Minigames",
+        description: "Minigames rápidos: ganhe faíscas e encare o risco de perder",
       },
       projects: { label: "Projetos", description: "O que a comunidade está construindo" },
       marketplace: { label: "Loja", description: "Cosméticos e itens com faíscas" },
@@ -2005,7 +2021,7 @@ export const texts = {
           label: "Brincadeira e criação",
           items: [
             "Jogos da comunidade, jogáveis no navegador, com avaliações e comentários",
-            "Três jogos por dia: Palavras, Labirinto e Blocos, com prêmio em faíscas",
+            "Minigames com Palavras e Édraw em destaque, além de jogos rápidos com faíscas",
             "Loja de aparências, com molduras animadas de avatar",
             "Marketplace de temas e conteúdos, com o autor no catálogo",
             "Projetos de comunidade, com página própria e ciclo de revisão",
@@ -2948,16 +2964,15 @@ export const texts = {
     searchPlaceholder: "Buscar jogo, criador ou tag",
     /** Categorias de jogo: a comunidade e os jogos diários (que eram uma página à parte). */
     categoryCommunity: "Jogos da comunidade",
-    categoryDaily: "Jogos diários",
     categoryEdraw: "Édraw",
-    categoryHint: "Os jogos da comunidade, os desafios do dia e o Édraw moram no mesmo lugar.",
+    categoryHint: "Os jogos da comunidade e o Édraw moram no mesmo lugar.",
     allGamesTitle: "Todos os jogos",
     allGamesHint: "O catálogo inteiro da comunidade, para ir direto no que você procura.",
     allGamesShow: "Ver o catálogo",
     allGamesHide: "Esconder o catálogo",
-    dailyNeedsAccount: "Os desafios do dia são para quem tem conta",
+    dailyNeedsAccount: "Palavras e Labirinto são para quem tem conta",
     dailyNeedsAccountHint:
-      "Entre para jogar palavras, labirinto e blocos — e concuir os três rende faíscas.",
+      "Entre para jogar palavras e labirinto — e concluir os dois rende faíscas.",
     dailyEnter: "Entrar para jogar",
     mostPlayed: "Mais jogados",
     alphabetical: "A-Z",
@@ -3877,10 +3892,10 @@ export const texts = {
     meetingUrlPlaceholder: "https://meet.google.com/...",
     meetingUrlHint: "Google Meet, Zoom ou outra sala externa. Quem agendar vê o link.",
     meetingUrlInvalid: "O link precisa começar com https://",
-    /** Sala da sessão: Epapo por sessão (padrão), sala fixa do Epapo ou sala própria. */
+    /** Sala da sessão: chamada nativa por sessão (padrão), sala fixa do Énóis ou sala própria. */
     roomModeTitle: "Onde a sessão acontece",
     roomModeHint:
-      "A sala do Epapo é o padrão: cada sessão ganha uma sala própria, criada na hora do agendamento. Você pode usar uma sala fixa sua ou uma sala externa.",
+      "A chamada do Énóis é o padrão: cada sessão ganha uma sala própria, criada na hora do agendamento. Você pode usar uma sala fixa sua ou uma sala externa.",
     roomModeSession: "Sala por sessão",
     roomModeSessionHint: "Nada para configurar. Quem agendar entra pela própria sessão.",
     roomModePermanent: "Sala fixa",
@@ -3895,7 +3910,7 @@ export const texts = {
     roomSlugNameInvalid: "Use só letras, números e hífen (3 a 100 caracteres).",
     permanentRoomTitle: "Sala fixa",
     permanentRoomHint:
-      "As próximas sessões usam esta sala. Guarde o link para entrar quando precisar.",
+      "As próximas sessões usam esta sala fixa do Énóis. A entrada acontece pela sessão agendada.",
     permanentRoomCopy: "Copiar link",
     permanentRoomCopied: "Link copiado.",
     permanentRoomError: "Não foi possível carregar a sala agora.",
@@ -3907,7 +3922,7 @@ export const texts = {
     roomOpening: "Abrindo a sala...",
     roomOpenError: "Não foi possível abrir a sala agora.",
     roomPrivacyNote:
-      "A sala abre aqui dentro, com entrada autorizada pelo servidor. Nada é gravado por padrão.",
+      "A chamada acontece direto entre os participantes, com entrada autorizada pelo servidor. Nada é gravado por padrão.",
     availabilityTitle: "Disponibilidade semanal",
     availabilityHint:
       "Marque os dias e horários em que você atende. Publicamos as próximas quatro semanas automaticamente — horário já reservado não é removido.",
@@ -5953,12 +5968,6 @@ export const texts = {
     audioTitle: "Chamada de áudio",
     videoTitle: "Chamada de vídeo",
     incoming: (name: string) => `${name} está te chamando`,
-    /**
-     * Chamada que chegou com outra já na tela. Ela não some: fica na fila e abre assim que a atual
-     * terminar — dizer isso evita a impressão de que a ligação foi perdida.
-     */
-    incomingHeld: (name: string) => `Chamada de ${name} esperando`,
-    answerHeld: "Atender esta",
     /** Chamada seguinte da fila: dizer o nome evita atender a pessoa errada. */
     nextInQueue: (name: string) => `A seguir: ${name}`,
     ringing: "Chamando…",
@@ -5969,37 +5978,23 @@ export const texts = {
     cancelled: "Chamada cancelada",
     ended: "Chamada encerrada",
     failed: "Falha de conexão",
-    answer: "Atender",
-    decline: "Recusar",
-    /** Com duas chamadas na tela, cada botão diz de quem é a chamada que ele atende ou recusa. */
-    answerFrom: (name: string) => `Atender a chamada de ${name}`,
-    declineFrom: (name: string) => `Recusar a chamada de ${name}`,
-    /** A credencial apontou para um servidor de reunião que não é o nosso: a sala não abre. */
-    untrustedRoom: "Esta sala não está no nosso servidor de chamadas, então ela não foi aberta.",
     cancel: "Cancelar",
     end: "Encerrar",
     hangUp: "Desligar",
-    minimize: "Minimizar",
-    expand: "Reabrir a chamada",
     join: "Entrar na chamada",
-    micUnavailable: "Não achamos seu microfone. A chamada segue só para ouvir.",
     cameraUnavailable: "Não achamos sua câmera. A chamada segue sem vídeo.",
     /**
      * Permissão de mídia pedida antes de a sala abrir. A recusa não impede entrar: a sala tem o
      * botão para pedir de novo, e dizer isso evita a pessoa achar que a chamada quebrou.
      */
     mediaDenied:
-      "O navegador bloqueou o microfone e a câmera. Entre na chamada e libere no botão do Epapo.",
+      "O navegador bloqueou o microfone e a câmera. Entre na chamada e libere as permissões do navegador.",
     mediaUnavailable:
       "Não conseguimos acessar o microfone ou a câmera. Confira se outro app não está usando e entre na chamada.",
     mediaUnsupported:
       "Este navegador não dá acesso ao microfone e à câmera. Abra o Énóis num navegador atualizado para falar na chamada.",
-    connectionLost: "A conexão caiu. Tentando de novo…",
     loadError: "A chamada não abriu. Tente de novo.",
     backToMessages: "Voltar para as mensagens",
-    // Aparece quando alguém tenta ligar antes de o servidor de chamadas estar configurado.
-    notConfigured: "Ops, ainda estamos configurando tudo por aqui.",
-    notConfiguredTitle: "Chamadas em breve",
     dismissNotice: "Entendi",
     startAudio: "Ligar",
     startVideo: "Chamar com vídeo",
@@ -6007,7 +6002,6 @@ export const texts = {
     tamoJunto: "Tamo junto",
     tamoJuntoAudio: "Tamo junto voz",
     tamoJuntoVideo: "Tamo junto vídeo",
-    tamoJuntoStart: "Chamar o grupo",
     tamoJuntoLive: "🔴 O grupo está ao vivo! Entre na chamada quando quiser.",
     tamoJuntoEventLive: "🔴 O encontro está ao vivo! Entre na chamada quando quiser.",
     tamoJuntoTopicLive: (topic: string) =>

@@ -37,6 +37,51 @@ uma lista de formulários com cronômetro.
 10. **View no design system.** Motor, view, sons e microcopy do jogo moram em
     `@rede-enois/design-system`; o app só orquestra dados, rotas, carteira e aparelho.
 
+## Navegação e marca (decisões do mantenedor em 2027-01-01)
+
+- **A página `/experiencias` agora se chama Minigames na interface** (a rota continua `/experiencias`):
+  título e kicker do hub (`messages.experienciasHub`), `texts.experiencias.seoTitle` e kicker dos
+  jogos passam a dizer "Minigames"; no Explorar, o quadro "Experiências" vira **Minigames** com
+  ícone `Gamepad2` (algo de jogo) e o `ProfileExplorePanel` troca o link de Jogos diários por
+  Minigames.
+- **Destaques no topo de Minigames:** cartões grandes para **Palavras**
+  (`/games?categoria=diarios`, CTA "Jogar Palavras") e **Édraw** (`/games?categoria=edraw`, CTA
+  "Abrir Édraw") antes dos cartões dos 8 jogos. O componente `ExperienciasHub` recebe
+  `highlights` (`ExperienciasHubHighlight`), com tom próprio para `words` e `edraw`; textos em
+  `texts.experiencias.highlights`. Evidência Playwright no hub real cobre os dois links e a ordem.
+- **Blocos oculto no front (sem tocar no backend):** o painel de Jogos Diários mostra só
+  **Palavras e Labirinto** (progresso "x de 2", abas em 2 colunas); o frontend não consulta mais
+  `/daily-games/blocks/today` e não renderiza `DailyBlocks`. Backend, APIs, tabelas, prêmios e o
+  componente `DailyBlocks` seguem intactos para a aposentadoria planejada.
+- **Aba "Jogos diários" escondida do front e do hub `/games`:** a lista visível de categorias de
+  `/games` fica só com "Jogos da comunidade" e "Édraw"; o item "Desafios diários" sai do Explorar
+  (`exploreItems`) e dos sinais de navegação (`EXPLORE_MODULES` perde `DAILY_GAMES`). Os games da
+  comunidade ficam separados de Minigames. A categoria `diarios` continua aceita na URL
+  (`/games?categoria=diarios`, destino do destaque de Palavras e do redirecionamento
+  `/jogos-diarios`) para não quebrar o jogo de Palavras/Labirinto enquanto a migração não termina.
+- **Backlog do mantenedor (para fazer por ondas):**
+  1. **Aposentar o Blocos de vez** (backend, endpoints, dados e prêmios dos jogos diários) depois
+     de completar ~15 minigames. Por ora, só oculto no front.
+  2. **Recriar o Labirinto como minigame/experiência** (novo jogo em `/experiencias`, com verbo
+     próprio e risco de faíscas).
+  3. **Palavras — teclado nativo no mobile:** permitir digitar pelo teclado nativo do aparelho
+     sem esconder o teclado desenhado na tela, melhorando também o toque/clique no mobile.
+  4. **Palavras — terceiro modo "Ache Fácil":** 4 palavras de 7 letras para resolver
+     simultaneamente, com **dicionário novo só desse modo (~1200 palavras)**, regra de não repetir
+     palavra como nos outros modos, **4 tentativas (linhas) a mais** e prêmio **o dobro do "Dobrar
+     aposta"** quando ganhar (mais difícil que o Dobrar aposta).
+  5. **Competitividade em todos os minigames (economia):** (a) **perdoar a perda de faíscas** se a
+     pessoa bateu a meta ou o recorde (pessoal/global) antes de cair/errar — a rodada não desconta
+     faíscas por erros posteriores (backend devolve perda zerada/perdoada e a UI explica em todos
+     os jogos com risco); (b) **bônus em faíscas ao superar recorde global de outra conta** (só
+     quando havia recorde anterior de outro jogador; pago via ledger com referência idempotente
+     por rodada, conta elegível; ex.: 5 faíscas por rodada, teto antiabuso reaproveitado),
+     exibido na tela final e no ranking.
+  6. **Gatos — lore e espelho:** aumentar para **100 frases por gato** (700 no total), com regra
+     de **não repetir frase até esgotar as 100 do gato** (baralho embaralhado por gato com o RNG
+     da partida); adicionar **opção de espelhar a peça** (botão no mobile + tecla no desktop,
+     inverte a peça mantendo o gato e a lore).
+
 ## Economia (revisada após o playtest do Na Mosca)
 
 - **Prêmio por partida:** **5 faíscas a cada partida** que bate a meta (5000 mf), uma vez por rodada
@@ -193,11 +238,26 @@ uma lista de formulários com cronômetro.
   recompensa concedida) e 1 do hub (cartões com os oito jogos, recordes e navegação). Mocks
   cobrem `/regras`, `/rodada`, `/resultado`, `/ranking` e `/perfil`.
 
+## Evidências — navegação Minigames / Blocos oculto (2027-01-01)
+
+- Design system **0.56.4** (PR #586 mergeado na `main`): `DailyGamesPanel` só com
+  Palavras e Labirinto (2 abas, progresso de 2, sem Blocos; 2 testes novos), `ExperienciasHub`
+  com `highlights` e ícone `Gamepad2` (teste de ordem/hrefs), `ProfileExplorePanel` com link
+  Minigames, mensagens/kickers renomeados; lint, typecheck, testes, build, `test:dist` e
+  `test:eslint-rules` verdes.
+- Frontend: `DailyGamesPanel` sem query/render de Blocos, `/games` sem a aba diária visível,
+  Explorar sem a sala de desafios diários (teste `explore-items.test.ts`), sinais de navegação
+  sem `DAILY_GAMES`, hub de Minigames com destaques de Palavras/Édraw; lint, typecheck,
+  `explore-items`/`navigation-signals`/`explorar` verdes; Playwright real do hub cobre título
+  "Minigames", destaques e os 8 cartões.
+
 ## Próximo passo
 
-1. Adicionar o 9º jogo com verbo próprio (ex.: Circuito girar tubos para ligar a luz, Cesta
-   arremessar ou Pula saltar), mantendo o mesmo portão: backend + DS + frontend + Playwright
-   desktop/mobile + doc. Hoje são 8 de ~15 jogos no ar.
+1. Adicionar o 9º jogo com verbo próprio — incluindo a ideia do mantenedor de **recriar o
+   Labirinto como minigame** (ou Circuito/Cesta/Pula) — mantendo o mesmo portão: backend + DS +
+   frontend + Playwright desktop/mobile + doc. Hoje são 8 de ~15 jogos no ar. Depois dos ~15,
+   executar o backlog do mantenedor (aposentadoria do Blocos; Palavras com teclado nativo e modo
+   Ache Fácil com dicionário próprio de ~1200 palavras).
 2. Playtest do Gatos (peso das peças, linhas/combo, 3 fugas que limpam a torre, meta 600),
    do Pares com a prévia de 5 s, do Desvia e dos demais jogos com risco; ajustar só com evidência.
 3. Endurecer a validação do ranking com replay determinístico (a seed já vem da rodada) se o

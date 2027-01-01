@@ -2,27 +2,20 @@ import { useQuery } from "@tanstack/react-query";
 
 import { DailyGamesPanel as DailyGamesPanelView } from "@rede-enois/design-system/domain";
 
-import {
-  dailyBlocksApi,
-  dailyGamesRewardsApi,
-  dailyMazeApi,
-  dailyWordsApi,
-} from "@/lib/api/daily-games";
+import { dailyGamesRewardsApi, dailyMazeApi, dailyWordsApi } from "@/lib/api/daily-games";
 import { formatFaisca } from "@/lib/faisca";
 
-import { DailyBlocks } from "@/components/daily-blocks";
 import { DailyMaze } from "@/components/daily-maze";
 import { DailyWord } from "@/components/daily-word";
 import { EdrawDailyStack } from "@/components/design-system/edraw-daily-stack";
 import { EdrawGame } from "@/components/design-system/edraw-game-view";
 
 /**
- * Os jogos diários (palavras, labirinto e blocos) como uma CATEGORIA dentro de "Jogos da
- * comunidade".
+ * Palavras e Labirinto (jogos diários) como uma CATEGORIA dentro de "Jogos da comunidade".
  *
- * <p>Até aqui era uma página à parte (/jogos-diarios) e um item à parte no menu. Agora o painel
- * mora dentro de /games: a pessoa troca de categoria no mesmo lugar, e o endereço antigo continua
- * funcionando (a rota redireciona para cá).
+ * <p>O Blocos ficou oculto no painel e a aba "Jogos diários" saiu da navegação visível de /games;
+ * Palavras e Labirinto continuam acessíveis pela categoria direta e pelo destaque de Palavras em
+ * /experiencias. O painel também recebe o convite do Édraw no mesmo lugar.
  */
 export function DailyGamesPanel() {
   const words = useQuery({
@@ -32,10 +25,6 @@ export function DailyGamesPanel() {
   const maze = useQuery({
     queryKey: ["daily-games", "maze", "today"],
     queryFn: () => dailyMazeApi.today(),
-  });
-  const blocks = useQuery({
-    queryKey: ["daily-games", "blocks", "today"],
-    queryFn: () => dailyBlocksApi.today(),
   });
   const prizes = useQuery({
     queryKey: ["daily-games", "rewards", "prizes"],
@@ -47,7 +36,6 @@ export function DailyGamesPanel() {
       <DailyGamesPanelView
         wordsStatus={words.data?.status}
         mazeStatus={maze.data?.status}
-        blocksStatus={blocks.data?.status}
         prizes={prizes.data?.tiers.map((tier) => ({
           label: tier.label,
           amountLabel: formatFaisca(tier.amount),
@@ -55,7 +43,6 @@ export function DailyGamesPanel() {
         communityHref="/games"
         words={<DailyWord />}
         maze={<DailyMaze />}
-        blocks={<DailyBlocks />}
       />
       <EdrawGame />
     </EdrawDailyStack>

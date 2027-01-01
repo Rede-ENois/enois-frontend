@@ -15,7 +15,7 @@ import { useIsAuthenticated } from "@/lib/use-auth";
 import { useDisabledModules } from "@/lib/use-personalization";
 
 /** Areas whose news lights the Explore entry (their rooms live there, not in the menu). */
-export const EXPLORE_MODULES: NotificationModule[] = ["COMMUNITY_GAMES", "DAILY_GAMES"];
+export const EXPLORE_MODULES: NotificationModule[] = ["COMMUNITY_GAMES"];
 
 /**
  * Chave do resumo de não lidos. O menu (por aqui) e a lista de grupos (#1232) leem a mesma

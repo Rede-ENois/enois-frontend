@@ -23,8 +23,8 @@ import { GameEditorDialog } from "@/components/games/game-editor-dialog";
 
 export const Route = createFileRoute("/games")({
   head: () => ({ meta: [{ title: "Jogos · Énóis" }] }),
-  // A categoria vive na URL: /games?categoria=diarios abre direto nos jogos diários (e o
-  // endereço antigo /jogos-diarios redireciona para cá).
+  // A categoria vive na URL. "diarios" saiu das abas visíveis (Palavras aparece no destaque de
+  // /experiencias), mas segue aceita para o link de Palavras e o redirecionamento antigo.
   validateSearch: (search: Record<string, unknown>): { categoria?: GamesCategory } => {
     const categoria = search.categoria;
     if (categoria === "diarios" || categoria === "comunidade" || categoria === "edraw") {
@@ -139,7 +139,7 @@ function GamesHub() {
 
         {/* Categorias: a comunidade e os desafios do dia (que eram uma pagina a parte). */}
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          {(["comunidade", "diarios", "edraw"] as const).map((item) => (
+          {(["comunidade", "edraw"] as const).map((item) => (
             <button
               key={item}
               type="button"
@@ -152,11 +152,7 @@ function GamesHub() {
                   : "border-border-soft text-text-subtle hover:bg-surface-2",
               )}
             >
-              {item === "diarios"
-                ? texts.games.categoryDaily
-                : item === "edraw"
-                  ? texts.games.categoryEdraw
-                  : texts.games.categoryCommunity}
+              {item === "edraw" ? texts.games.categoryEdraw : texts.games.categoryCommunity}
             </button>
           ))}
 

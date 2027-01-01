@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { texts } from "@/texts";
-import { PhoneOff, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 
 import { useCallSession } from "@/lib/calls/call-session";
 import { requireAuth } from "@/lib/require-auth";
@@ -51,22 +51,18 @@ function CallLanding() {
   }, [session.phase, session.call, callId, navigate]);
 
   if (session.phase === "error") {
-    const notConfigured = session.notConfigured;
-    const description = notConfigured
-      ? texts.calls.notConfigured
-      : session.error && session.error !== texts.calls.loadError
-        ? session.error
-        : undefined;
+    const description =
+      session.error && session.error !== texts.calls.loadError ? session.error : undefined;
     return (
       <AppContainer>
         <RouteFallbackView
-          icon={notConfigured ? PhoneOff : TriangleAlert}
-          title={notConfigured ? texts.calls.notConfiguredTitle : texts.calls.loadError}
+          icon={TriangleAlert}
+          title={texts.calls.loadError}
           description={description}
           backHref="/mensagens"
           backLabel={texts.calls.backToMessages}
-          retryLabel={notConfigured ? undefined : texts.root.error.retry}
-          onRetry={notConfigured ? undefined : () => void open(callId)}
+          retryLabel={texts.root.error.retry}
+          onRetry={() => void open(callId)}
         />
       </AppContainer>
     );

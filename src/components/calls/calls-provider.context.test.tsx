@@ -35,6 +35,7 @@ vi.mock("@/lib/use-auth", () => ({
 vi.mock("@/lib/require-auth", () => ({ hasSession: () => true }));
 vi.mock("@/lib/message-stream", () => ({
   subscribeToCallEvents: () => () => {},
+  subscribeToCallSignalEvents: () => () => {},
 }));
 vi.mock("@/lib/lite-mode", () => ({ readEconomicMode: () => false }));
 vi.mock("./call-ringtone", () => ({ startRingtone: () => () => {} }));
@@ -50,6 +51,8 @@ const CALL: CallView = {
   groupId: null,
   topicId: null,
   eventId: null,
+  tableId: null,
+  hostUserId: null,
   initiatorId: "user_context",
   displayName: "Chamada de teste",
   state: "RINGING",

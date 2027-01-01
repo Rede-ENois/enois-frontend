@@ -2,5 +2,5 @@ import { ProfileExplorePanel as ProfileExplorePanelView } from "@rede-enois/desi
 
 /** O convite de exploração encerra o trilho, sem interromper a leitura dos cards sociais. */
 export function ProfileExplorePanel() {
-  return <ProfileExplorePanelView dailyGamesHref="/jogos-diarios" appearanceHref="/marketplace" />;
+  return <ProfileExplorePanelView minigamesHref="/experiencias" appearanceHref="/marketplace" />;
 }

@@ -12,6 +12,8 @@ const CALL: CallView = {
   groupId: null,
   topicId: null,
   eventId: null,
+  tableId: null,
+  hostUserId: "user_a",
   initiatorId: "user_a",
   displayName: "Ana",
   state: "RINGING",
@@ -29,104 +31,84 @@ const JOIN: CallJoin = {
   callId: "call_1",
   kind: "VIDEO",
   modality: "DIRECT",
-  host: "https://meet.enois.ia.br",
-  tokenTtlSeconds: 7200,
-  room: "sala-1",
-  jwt: "token",
+  roomId: "room_1",
+  hostUserId: "user_a",
+  iceServers: [],
+  signalPollIntervalMs: 200,
+  signalTtlSeconds: 180,
+  roster: [
+    {
+      userId: "user_a",
+      displayName: "Ana",
+      host: true,
+      initiator: true,
+      joinedAt: "2026-11-03T12:00:00Z",
+    },
+  ],
   call: { ...CALL, state: "ACTIVE" },
 };
 
 describe("callSessionStore", () => {
-  beforeEach(() => callSessionStore.idle());
+  beforeEach(() => {
+    getCallSession().waiting.forEach((held) => callSessionStore.removeWaiting(held.id));
+    callSessionStore.idle();
+    forgetLeftCall();
+  });
 
   it("começa parado", () => {
     expect(getCallSession().phase).toBe("idle");
     expect(getCallSession().call).toBeNull();
   });
 
-  it("guardar uma chamada nova nunca herda a credencial anterior", () => {
+  it("guardar uma chamada nova nunca herda o join anterior", () => {
     callSessionStore.live(JOIN);
     callSessionStore.ring(CALL, "calling");
     const state = getCallSession();
     expect(state.phase).toBe("calling");
     expect(state.join).toBeNull();
-    expect(state.needsRejoin).toBe(false);
   });
 
-  it("minimizar esconde o painel sem pedir credencial nova", () => {
+  it("minimizar esconde o painel sem largar o join", () => {
     callSessionStore.live(JOIN);
     callSessionStore.minimize();
-    expect(getCallSession()).toMatchObject({ phase: "live", minimized: true, needsRejoin: false });
+    expect(getCallSession()).toMatchObject({
+      phase: "live",
+      minimized: true,
+      join: JOIN,
+    });
   });
 
-  it("reabrir preserva a sessão e a credencial da sala montada", () => {
+  it("reabrir preserva a sessão e o join da chamada montada", () => {
     callSessionStore.live(JOIN);
     callSessionStore.minimize();
     callSessionStore.expand();
     expect(getCallSession()).toMatchObject({
       phase: "live",
       minimized: false,
-      needsRejoin: false,
-      needsCredential: false,
       join: JOIN,
     });
   });
 
-  it("recuperar a credencial da mesma chamada preserva a minimização", () => {
+  it("entrar em outra chamada durante o joining não herda a minimização", () => {
     callSessionStore.live(JOIN);
     callSessionStore.minimize();
-    callSessionStore.lostCredential();
-    callSessionStore.credentialConsumed();
-    callSessionStore.joining(JOIN.call);
-    expect(getCallSession()).toMatchObject({
-      phase: "joining",
-      minimized: true,
-      needsRejoin: true,
-    });
-    const renewed = { ...JOIN, jwt: "token_renovado" };
-    callSessionStore.live(renewed);
-    expect(getCallSession()).toMatchObject({
-      phase: "live",
-      minimized: true,
-      needsRejoin: false,
-      needsCredential: false,
-    });
-    expect(getCallSession().join).toBe(renewed);
-  });
-
-  it("entrar em outra chamada durante a recuperação não herda a minimização", () => {
-    callSessionStore.live(JOIN);
-    callSessionStore.minimize();
-    callSessionStore.lostCredential();
     const other = { ...JOIN.call, id: "call_2" };
     callSessionStore.joining(other);
     expect(getCallSession()).toMatchObject({
       phase: "joining",
       minimized: false,
       call: { id: "call_2" },
+      join: null,
     });
     callSessionStore.live({ ...JOIN, callId: other.id, call: other });
     expect(getCallSession()).toMatchObject({ phase: "live", minimized: false });
   });
 
-  it("entrada explícita sem recuperação abre o painel", () => {
+  it("nova entrada explícita limpa a minimização", () => {
     callSessionStore.live(JOIN);
     callSessionStore.minimize();
     callSessionStore.joining(JOIN.call);
-    expect(getCallSession()).toMatchObject({ phase: "joining", minimized: false });
-  });
-
-  it("expandir durante a recuperação preserva o pedido pendente", () => {
-    callSessionStore.live(JOIN);
-    callSessionStore.minimize();
-    callSessionStore.lostCredential();
-    callSessionStore.expand();
-    expect(getCallSession()).toMatchObject({
-      phase: "joining",
-      minimized: false,
-      needsRejoin: true,
-      needsCredential: true,
-    });
+    expect(getCallSession()).toMatchObject({ phase: "joining", minimized: false, join: null });
   });
 
   it("expandir após o fim não reabre a chamada", () => {
@@ -138,11 +120,10 @@ describe("callSessionStore", () => {
       phase: "ended",
       minimized: false,
       join: null,
-      needsCredential: false,
     });
   });
 
-  it("encerrada guarda o motivo e larga a credencial", () => {
+  it("encerrada guarda o motivo e larga o join", () => {
     callSessionStore.live(JOIN);
     callSessionStore.ended({ ...CALL, state: "ENDED" });
     expect(getCallSession()).toMatchObject({ phase: "ended", join: null, error: null });
@@ -153,25 +134,12 @@ describe("callSessionStore", () => {
     callSessionStore.live(JOIN);
     callSessionStore.error("sem microfone");
     expect(getCallSession()).toMatchObject({ phase: "error", error: "sem microfone", join: null });
-    expect(getCallSession().notConfigured).toBe(false);
   });
 
-  it("aviso de ambiente em configuração é marcado e larga a credencial", () => {
-    callSessionStore.live(JOIN);
-    callSessionStore.error("Ops, ainda estamos configurando tudo por aqui.", {
-      notConfigured: true,
-    });
-    expect(getCallSession()).toMatchObject({
-      phase: "error",
-      notConfigured: true,
-      join: null,
-    });
-  });
-
-  it("entrar numa sala limpa o aviso de ambiente em configuração", () => {
-    callSessionStore.error("Ops…", { notConfigured: true });
+  it("entrar numa sala limpa o erro anterior", () => {
+    callSessionStore.error("Ops…");
     callSessionStore.joining();
-    expect(getCallSession().notConfigured).toBe(false);
+    expect(getCallSession()).toMatchObject({ phase: "joining", error: null, join: null });
   });
 });
 
@@ -301,7 +269,7 @@ describe("fila de chamadas", () => {
   });
 });
 
-describe("credencial tardia de entrada", () => {
+describe("join tardio de entrada", () => {
   beforeEach(() => {
     getCallSession().waiting.forEach((held) => callSessionStore.removeWaiting(held.id));
     callSessionStore.idle();
@@ -338,7 +306,7 @@ describe("credencial tardia de entrada", () => {
     expect(accepted).toBe(false);
   });
 
-  it("não confunde uma resposta antiga com a reentrada na mesma chamada", () => {
+  it("não confunde um join antigo com a reentrada na mesma chamada", () => {
     const abandoned = callSessionStore.joining(JOIN.call);
     callSessionStore.markLeft(JOIN.callId);
     forgetLeftCall(JOIN.callId);
@@ -353,7 +321,7 @@ describe("credencial tardia de entrada", () => {
     expect(getCallSession()).toMatchObject({ phase: "live", join: JOIN });
   });
 
-  it("não desfaz o encerramento recebido enquanto a credencial estava a caminho", () => {
+  it("não desfaz o encerramento recebido enquanto o join estava a caminho", () => {
     const attempt = callSessionStore.joining(JOIN.call);
     callSessionStore.ended({ ...JOIN.call, state: "ENDED" });
     const ended = getCallSession();

@@ -2,7 +2,6 @@ import { useSyncExternalStore } from "react";
 
 import type { CallJoin } from "@/types/application/call/call-join";
 import type { CallModality } from "@/types/application/call/call-modality";
-import type { CallPhase } from "@/types/application/call/call-phase";
 import type { CallSessionState } from "@/types/application/call/call-session-state";
 import type { CallSwap } from "@/types/application/call/call-swap";
 import type { CallView } from "@/types/application/call/call-view";
@@ -11,11 +10,7 @@ import { isTerminalState } from "@/types/application/call/is-terminal-state";
 /**
  * A chamada aberta na tela agora — uma por aba.
  *
- * Minimizar e expandir alteram só a apresentação: o painel mantém o iframe e a credencial.
- * Uma falha de entrada ou perda de credencial pede recuperação pelo servidor separadamente,
- * sem transformar cada expansão em uma nova entrada na sala. A recuperação da mesma chamada
- * mantém a minimização; uma entrada explícita continua abrindo o painel.
- *
+ * Minimizar e expandir alteram só a apresentação: o motor P2P continua com a mídia e as conexões.
  * Uma chamada por vez na tela, nunca por atropelo: quem liga com outra já aberta fica em
  * {@link CallSessionState.waiting} e assume quando a atual termina. Nada é atendido nem recusado
  * sem um clique da pessoa.
@@ -27,10 +22,6 @@ const IDLE: CallSessionState = {
   join: null,
   minimized: false,
   error: null,
-  notConfigured: false,
-  needsRejoin: false,
-  needsCredential: false,
-  notice: null,
   waiting: [],
 };
 
@@ -98,11 +89,10 @@ export function callInRoom(): { id: string; modality: CallModality } | null {
 
 export const callSessionStore = {
   /**
-   * Abre a tela para uma chamada que ainda não tem sala (chamando ou recebendo).
+   * Abre a tela para uma chamada que ainda não tem mídia (chamando ou recebendo).
    *
    * Chamada nova com outra já na tela não substitui a de cima: quem já estava tocando ou ao vivo
-   * continua, e a nova fica na fila. Antes, a segunda chamada simplesmente apagava a primeira —
-   * quem estava ao vivo perdia a tela no meio da ligação, sem ter atendido nem recusado nada.
+   * continua, e a nova fica na fila.
    */
   ring(call: CallView, phase: "calling" | "incoming") {
     if (state.phase === "idle" || state.call === null) {
@@ -110,8 +100,6 @@ export const callSessionStore = {
       return;
     }
     if (state.call.id === call.id) {
-      // A mesma chamada tocando de novo é um começo, não uma atualização: `ring` nunca herda a
-      // credencial da sala anterior.
       set({ ...IDLE, phase, call, waiting: state.waiting });
       return;
     }
@@ -120,7 +108,7 @@ export const callSessionStore = {
     set({ waiting: [...others, call] });
   },
 
-  /** Atualiza o estado vindo do servidor sem perder a credencial já obtida. */
+  /** Atualiza o estado vindo do servidor sem perder o join já obtido. */
   update(call: CallView) {
     set({ call });
   },
@@ -133,8 +121,7 @@ export const callSessionStore = {
 
   /**
    * Entrada a caminho. A chamada vai junto: quem clicou em "entrar" precisa ver a tela abrir
-   * naquele instante, mesmo entrando do zero (até aqui o painel só desenhava com a credencial
-   * pronta, e quem estava de fora não via nada acontecer até ela chegar).
+   * naquele instante, mesmo antes de o servidor devolver os parâmetros P2P.
    */
   joining(call?: CallView) {
     const attempt = ++joiningAttempt;
@@ -142,19 +129,10 @@ export const callSessionStore = {
       phase: "joining",
       call: call ?? state.call,
       error: null,
-      notConfigured: false,
-      minimized: state.minimized && state.needsRejoin && (!call || call.id === state.call?.id),
+      join: null,
+      minimized: false,
     });
     return attempt;
-  },
-
-  /** A tela pediu credencial nova; o provider consome e zera na mesma volta. */
-  requestCredential() {
-    set({ phase: "joining", error: null, notConfigured: false, needsCredential: true });
-  },
-
-  credentialConsumed() {
-    set({ needsCredential: false });
   },
 
   live(join: CallJoin, attempt?: number): boolean {
@@ -167,21 +145,11 @@ export const callSessionStore = {
     ) {
       return false;
     }
-
-    const minimized =
-      state.phase === "joining" &&
-      state.needsRejoin &&
-      state.minimized &&
-      state.call?.id === join.callId;
     set({
       phase: "live",
       call: join.call,
       join,
       error: null,
-      notConfigured: false,
-      needsRejoin: false,
-      needsCredential: false,
-      minimized,
     });
     return true;
   },
@@ -191,20 +159,7 @@ export const callSessionStore = {
   },
 
   expand() {
-    if (state.phase === "live" && (!state.join || state.needsRejoin)) {
-      set({ minimized: false, needsRejoin: true, needsCredential: true, phase: "joining" });
-      return;
-    }
     set({ minimized: false });
-  },
-
-  /** Falha real do iframe: pede credencial nova ao servidor, sem esperar a expansão. */
-  lostCredential() {
-    set({ needsRejoin: true, needsCredential: true, phase: "joining" });
-  },
-
-  notice(message: string | null) {
-    set({ notice: message });
   },
 
   ended(call: CallView) {
@@ -213,22 +168,17 @@ export const callSessionStore = {
       join: null,
       phase: "ended",
       error: null,
-      notConfigured: false,
-      needsCredential: false,
-      notice: null,
+      minimized: false,
       waiting: state.waiting.filter((held) => held.id !== call.id),
     });
   },
 
-  /** `notConfigured` marca o aviso de ambiente ainda em configuração (não é falha da pessoa). */
-  error(message: string, options?: { notConfigured?: boolean }) {
+  error(message: string) {
     set({
       phase: "error",
       error: message,
       join: null,
-      needsRejoin: false,
-      needsCredential: false,
-      notConfigured: options?.notConfigured ?? false,
+      minimized: false,
     });
   },
 

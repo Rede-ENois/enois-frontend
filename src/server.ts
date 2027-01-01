@@ -44,8 +44,8 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
  * COOP isolates the window from cross-origin openers/popups; CORP keeps other sites from
  * embedding our responses.
  *
- * A política de câmera e microfone sai de `permissionsPolicy()` porque depende do servidor de
- * reunião configurado; escrita à mão aqui, ela fechava a mídia para a sala.
+ * A política de câmera e microfone sai de `permissionsPolicy()`: a chamada P2P capta a mídia na
+ * própria página e não depende de nenhum iframe de reunião.
  */
 const SECURITY_HEADERS: Record<string, string> = {
   "x-frame-options": "DENY",

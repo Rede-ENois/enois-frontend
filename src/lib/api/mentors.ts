@@ -55,8 +55,8 @@ export const mentorsApi = {
   getRoom: (mentorId: string) => api.get<MentorRoom>(`/mentors/${mentorId}/room`),
 
   /**
-   * Entrada na sala da sessão: só quem participa. Sala do Epapo vem com token curto emitido pelo
-   * servidor de reunião; sala própria do mentor vem só com o link (`jwt` nulo).
+   * Entrada na sala da sessão: só quem participa. Sala nativa volta com o join P2P pronto;
+   * sala própria do mentor volta só com o link externo (`call` nulo).
    */
   joinSession: (mentorId: string, sessionId: string) =>
     api.post<SessionAccess>(`/mentors/${mentorId}/sessions/${sessionId}/join`, {}),
