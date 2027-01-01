@@ -58,6 +58,14 @@ const RULES = {
       maxScore: 5000,
       lossPerMistakeMf: 1000,
     },
+    {
+      id: "gatos",
+      goal: 600,
+      rewardMf: 5000,
+      minDurationMs: 3000,
+      maxScore: 10000,
+      lossPerMistakeMf: 1000,
+    },
   ],
 };
 
@@ -70,6 +78,7 @@ async function mockApi(
     mistakes?: number;
     runId?: string;
   }>,
+  options: { gatosGranted?: boolean } = {},
 ) {
   let rodadaSeq = 0;
   await page.route("**/api/experiencias/rodada", async (route) => {
@@ -115,6 +124,7 @@ async function mockApi(
           { id: "anzol", bestScore: 900, rank: 2 },
           { id: "desvia", bestScore: 700, rank: 3 },
           { id: "pares", bestScore: 620, rank: 2 },
+          { id: "gatos", bestScore: 640, rank: 2 },
         ],
       }),
     }),
@@ -139,13 +149,19 @@ async function mockApi(
         score: body.score,
         goal: 600,
         rewardMf: 5000,
-        status: body.game === "pares" && body.score < 600 ? "BELOW_GOAL" : "GRANTED",
+        status:
+          (body.game === "pares" || body.game === "gatos") &&
+          body.score < 600 &&
+          !(body.game === "gatos" && options.gatosGranted)
+            ? "BELOW_GOAL"
+            : "GRANTED",
         lostMf:
           body.game === "empilha" ||
           body.game === "ritmo" ||
           body.game === "anzol" ||
           body.game === "desvia" ||
-          body.game === "pares"
+          body.game === "pares" ||
+          body.game === "gatos"
             ? (body.mistakes ?? 0) * 1000
             : (body.mistakes ?? 0) * 2000,
         bestScore: body.score,
@@ -296,6 +312,7 @@ test.describe("Hub de Experiências — navegador real", () => {
     const anzol = page.locator('[data-testid="experiencias-card-anzol"]');
     const desvia = page.locator('[data-testid="experiencias-card-desvia"]');
     const pares = page.locator('[data-testid="experiencias-card-pares"]');
+    const gatos = page.locator('[data-testid="experiencias-card-gatos"]');
     await expect(mosca).toHaveAttribute("href", "/experiencias/na_mosca");
     await expect(eco).toHaveAttribute("href", "/experiencias/eco");
     await expect(anzol).toHaveAttribute("href", "/experiencias/anzol");
@@ -309,6 +326,9 @@ test.describe("Hub de Experiências — navegador real", () => {
     await expect(pares).toHaveAttribute("href", "/experiencias/pares");
     await expect(pares).toContainText("Recorde: 620");
     await expect(pares).toContainText("1 faísca");
+    await expect(gatos).toHaveAttribute("href", "/experiencias/gatos");
+    await expect(gatos).toContainText("Recorde: 640");
+    await expect(gatos).toContainText("1 faísca");
     await eco.click();
     await expect(page).toHaveURL(/\/experiencias\/eco$/);
     await expect(page.getByRole("heading", { name: "destino eco" })).toBeVisible();
@@ -1157,5 +1177,197 @@ test.describe("Pares — memória 4×4 em navegador real", () => {
     await page.locator('[data-testid="pares-again"]').click();
     await expect(board).toHaveAttribute("data-status", "playing");
     await expect(page.locator('[data-testid="pares-score"]')).toHaveText("0");
+  });
+});
+
+test.describe("Gatos — peças-gato em navegador real", () => {
+  test("pontua, solta fala, pausa, erra três fugas e mostra recompensa, perda e reinício", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+      origin: "http://127.0.0.1:4173",
+    });
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 1180, height: 920 });
+    const submissions: Array<{
+      game: string;
+      score: number;
+      durationMs: number;
+      mistakes?: number;
+      runId?: string;
+    }> = [];
+    await mockApi(page, submissions);
+
+    await page.goto("/e2e/fixture/experiencias-gatos-smoke.html");
+    await expect(page.getByRole("heading", { name: "Gatos", exact: true })).toBeVisible();
+    await expect(page.getByText("5 faíscas por partida")).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
+    const perfil = page.locator('[data-testid="experiencias-perfil"]');
+    await expect(perfil).toContainText("4 dias seguidos");
+    await expect(perfil).toContainText("Gatos: 640 pts · 2º no ranking");
+    await expect(page.locator('[data-testid="gatos-start-overlay"] svg.gatos-cat')).toHaveCount(7);
+
+    const sound = page.locator('[data-testid="gatos-sound"]');
+    await expect(sound).toHaveAttribute("aria-pressed", "true");
+    await sound.click();
+    await expect(sound).toHaveAttribute("aria-pressed", "false");
+    await sound.click();
+    await expect(sound).toHaveAttribute("aria-pressed", "true");
+
+    await page.locator('[data-testid="gatos-start"]').click();
+    const board = page.locator('[data-testid="gatos-board"]');
+    await expect(board).toHaveAttribute("data-status", "playing");
+    const lives = page.locator('[data-testid="gatos-lives"]');
+    await expect(lives).toHaveAttribute("data-lives", "3");
+    await expect(page.locator('[data-testid="gatos-cell"]')).toHaveCount(150);
+    await expect(page.locator('[data-testid="gatos-cell"][data-active="true"]')).toHaveCount(4);
+    const initialCat = await board.getAttribute("data-active-cat");
+    const initialX = Number(await board.getAttribute("data-active-x"));
+    const initialName = (await page.locator('[data-testid="gatos-cat-name"]').textContent()) ?? "";
+    expect(initialName.length).toBeGreaterThan(1);
+
+    // Espera o mínimo de 3 s da rodada enquanto a gravidade trabalha.
+    await page.waitForTimeout(3_100);
+    await expect(board).toHaveAttribute("data-active-cat", initialCat ?? "");
+
+    await page.locator('[data-testid="gatos-left"]').click();
+    await expect(board).toHaveAttribute("data-active-x", String(initialX - 1));
+    await page.locator('[data-testid="gatos-right"]').click();
+    await expect(board).toHaveAttribute("data-active-x", String(initialX));
+    await page.locator('[data-testid="gatos-rotate"]').click();
+    await expect(board).toHaveAttribute("data-active-rotation", "1");
+
+    await page.keyboard.press("Space");
+    const score = page.locator('[data-testid="gatos-score"]');
+    await expect(score).toHaveText("10");
+    const bubble = page.locator('[data-testid="gatos-bubble"]');
+    await expect(bubble).toBeVisible();
+    await expect(bubble).toHaveAttribute("data-kind", "cat");
+    await expect(bubble).toHaveAttribute("data-cat", initialCat ?? "");
+    await expect(bubble).toContainText(initialName);
+    expect(((await bubble.textContent()) ?? "").length).toBeGreaterThan(initialName.length + 2);
+
+    await page.locator('[data-testid="gatos-pause"]').click();
+    await expect(page.locator('[data-testid="gatos-pause-overlay"]')).toBeVisible();
+    await expect(board).toHaveAttribute("data-paused", "true");
+    await page.keyboard.press("Space");
+    await expect(score).toHaveText("10");
+    await page.locator('[data-testid="gatos-resume"]').click();
+    await expect(page.locator('[data-testid="gatos-pause-overlay"]')).toBeHidden();
+    await expect(board).toHaveAttribute("data-paused", "false");
+
+    for (let guard = 0; guard < 140; guard += 1) {
+      if ((await board.getAttribute("data-status")) !== "playing") break;
+      await page.keyboard.press("Space");
+    }
+    await expect(page.locator('[data-testid="gatos-finish"]')).toBeVisible();
+    await expect(board).toHaveAttribute("data-status", "finished");
+    await expect(board).toHaveAttribute("data-mistakes", "3");
+    const finalScore = Number(
+      await page.locator('[data-testid="gatos-final-score"]').textContent(),
+    );
+    expect(finalScore).toBeGreaterThanOrEqual(10);
+    expect(finalScore).toBeLessThan(600);
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]).toMatchObject({ game: "gatos", score: finalScore, mistakes: 3 });
+    expect(submissions[0]!.durationMs).toBeGreaterThanOrEqual(3000);
+    expect(submissions[0]!.runId).toMatch(/^[0-9a-f-]{8,}$/);
+
+    await expect(page.locator('[data-testid="gatos-finish"]')).toContainText(
+      "Três gatos fugiram pelo topo.",
+    );
+    const reward = page.locator('[data-testid="gatos-reward"]');
+    await expect(reward).toHaveAttribute("data-reward-status", "below_goal");
+    await expect(reward).toContainText(`Faltaram ${600 - finalScore} pontos para a meta de 600.`);
+    const loss = page.locator('[data-testid="gatos-loss"]');
+    await expect(loss).toHaveAttribute("data-loss-status", "charged");
+    await expect(loss).toContainText("Perdeu 3 faíscas: voltaram para o cofre.");
+
+    await page.locator('[data-testid="gatos-share"]').click();
+    await expect(page.locator('[data-testid="gatos-share-status"]')).toContainText(
+      /Resultado (copiado|compartilhado)!/,
+    );
+
+    await page.locator('[data-testid="gatos-again"]').click();
+    await expect(board).toHaveAttribute("data-status", "playing");
+    await expect(score).toHaveText("0");
+    await expect(lives).toHaveAttribute("data-lives", "3");
+    await expect(page.locator('[data-testid="gatos-finish"]')).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+
+  test("cabe no celular, responde aos botões e encerra com recompensa", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const submissions: Array<{
+      game: string;
+      score: number;
+      durationMs: number;
+      mistakes?: number;
+      runId?: string;
+    }> = [];
+    await mockApi(page, submissions, { gatosGranted: true });
+    await page.goto("/e2e/fixture/experiencias-gatos-smoke.html");
+    await expect(page.getByRole("heading", { name: "Gatos", exact: true })).toBeVisible();
+    await page.locator('[data-testid="gatos-start"]').click();
+    const board = page.locator('[data-testid="gatos-board"]');
+    await expect(board).toHaveAttribute("data-status", "playing");
+    const box = await board.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+    expect(box!.width).toBeGreaterThanOrEqual(250);
+    const controlsBox = await page.locator('[data-testid="gatos-hard-drop"]').boundingBox();
+    expect(controlsBox).not.toBeNull();
+    expect(controlsBox!.y + controlsBox!.height).toBeLessThanOrEqual(844);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+
+    const initialX = Number(await board.getAttribute("data-active-x"));
+    await page.locator('[data-testid="gatos-left"]').click();
+    await expect(board).toHaveAttribute("data-active-x", String(initialX - 1));
+    await page.locator('[data-testid="gatos-right"]').click();
+    await expect(board).toHaveAttribute("data-active-x", String(initialX));
+    await page.locator('[data-testid="gatos-rotate"]').click();
+    await expect(board).toHaveAttribute("data-active-rotation", "1");
+    await page.locator('[data-testid="gatos-hard-drop"]').click();
+    const score = page.locator('[data-testid="gatos-score"]');
+    await expect(score).toHaveText("10");
+    await expect(page.locator('[data-testid="gatos-bubble"]')).toBeVisible();
+
+    await page.waitForTimeout(3_100);
+    await page.locator('[data-testid="gatos-hard-drop"]').click();
+    await page.locator('[data-testid="gatos-finish-button"]').click();
+    await expect(page.locator('[data-testid="gatos-finish"]')).toBeVisible();
+    await expect(board).toHaveAttribute("data-status", "finished");
+    const finalScore = Number(
+      await page.locator('[data-testid="gatos-final-score"]').textContent(),
+    );
+    expect(finalScore).toBeGreaterThanOrEqual(20);
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]).toMatchObject({ game: "gatos", score: finalScore, mistakes: 0 });
+    expect(submissions[0]!.durationMs).toBeGreaterThanOrEqual(3000);
+    await expect(page.locator('[data-testid="gatos-finish"]')).toContainText(
+      "Você encerrou a partida.",
+    );
+    const reward = page.locator('[data-testid="gatos-reward"]');
+    await expect(reward).toHaveAttribute("data-reward-status", "granted");
+    await expect(reward).toContainText("Você ganhou 5 faíscas!");
+    const loss = page.locator('[data-testid="gatos-loss"]');
+    await expect(loss).toHaveAttribute("data-loss-status", "idle");
+    await expect(loss).toContainText("Nenhuma faísca perdida: zero fugas.");
+    await expect(page.locator('[data-testid="gatos-best"]')).toContainText(
+      `Recorde: ${finalScore}`,
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+
+    await page.locator('[data-testid="gatos-again"]').click();
+    await expect(board).toHaveAttribute("data-status", "playing");
+    await expect(score).toHaveText("0");
   });
 });

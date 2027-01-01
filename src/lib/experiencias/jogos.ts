@@ -8,6 +8,7 @@ export const EXPERIENCIAS_GAME_IDS: readonly ExperienciasGameId[] = [
   "anzol",
   "desvia",
   "pares",
+  "gatos",
 ];
 
 export function isExperienciasGameId(value: string): value is ExperienciasGameId {
@@ -18,6 +19,7 @@ export function isExperienciasGameId(value: string): value is ExperienciasGameId
     value === "ritmo" ||
     value === "anzol" ||
     value === "desvia" ||
-    value === "pares"
+    value === "pares" ||
+    value === "gatos"
   );
 }

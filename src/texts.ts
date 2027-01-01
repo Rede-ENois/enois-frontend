@@ -76,6 +76,13 @@ export const texts = {
         description:
           "Você tem 5 segundos para memorizar as cartas antes de virarem. Ache os oito pares; pares em sequência valem mais e cada par errado custa 1 faísca do seu saldo, que volta para o cofre.",
       },
+      gatos: {
+        title: "Gatos",
+        category: "Quebra-cabeça",
+        tagline: "Empilhe os gatos e complete linhas",
+        description:
+          "Cada peça é um gato com personalidade e dez falas próprias. Complete linhas para pontuar; se um gato fugir pelo topo, a torre cai e cada fuga custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
     },
   },
 
