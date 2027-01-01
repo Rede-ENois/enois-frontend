@@ -70,4 +70,7 @@ export const enMessages = {
   "postTranslation.language.ptBR": "Portuguese",
   "postTranslation.language.en": "English",
   "postTranslation.language.es": "Spanish",
+
+  "roleplay.voiceMasterOnly": "Only the campaign game master can open the table voice room.",
+  "roleplay.voiceJoinError": "Could not join the table voice room.",
 } as const satisfies Record<MessageKey, string>;

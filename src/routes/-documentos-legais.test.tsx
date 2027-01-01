@@ -117,7 +117,8 @@ describe("documentos oficiais", () => {
 
     const texto = host.textContent ?? "";
     expect(texto).toContain("Chamadas de voz e vídeo e salas abertas");
-    expect(texto).toContain("não têm criptografia ponta a ponta");
+    expect(texto).toContain("não passam pelos servidores do Énóis");
+    expect(texto).toContain("DTLS-SRTP");
     expect(texto).toContain("Pedidos de autoridades");
     expect(texto).toContain("não existe áudio ou vídeo de chamadas a disponibilizar");
   });

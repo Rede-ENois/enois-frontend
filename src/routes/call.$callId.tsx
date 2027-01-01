@@ -16,8 +16,8 @@ import { RouteFallbackView } from "@/components/design-system/route-fallback-vie
  * Link de chamada (`/call/{id}` — o endereço das notificações de chamada).
  *
  * Abrir esta rota não é uma chamada à parte: ela pede ao provider central que entre na sala e
- * volta de onde a pessoa veio (a conversa ou o grupo). O painel é o mesmo de dentro do app, sem
- * aba nova; por isso esta rota vive um instante só.
+ * volta de onde a pessoa veio (a conversa, o grupo, o evento, a mesa ou a mentoria). O painel é o
+ * mesmo de dentro do app, sem aba nova; por isso esta rota vive um instante só.
  */
 export const Route = createFileRoute("/call/$callId")({
   beforeLoad: requireAuth,
@@ -47,6 +47,14 @@ function CallLanding() {
       void navigate({ to: "/mensagens", search: { conversation: origin.conversationId } });
     } else if (origin.groupId) {
       void navigate({ to: "/mensagens" });
+    } else if (origin.eventId) {
+      void navigate({ to: "/eventos", search: { evento: origin.eventId } });
+    } else if (origin.tableId) {
+      // O CallView não traz o slug da campanha; /roleplay mostra as campanhas da pessoa.
+      void navigate({ to: "/roleplay" });
+    } else {
+      // Mentoria (sessão/permanente) e chamadas sem origem conhecida voltam para a mentoria.
+      void navigate({ to: "/mentoria" });
     }
   }, [session.phase, session.call, callId, navigate]);
 

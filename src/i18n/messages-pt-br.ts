@@ -72,4 +72,7 @@ export const ptBrMessages = {
   "postTranslation.language.ptBR": "português",
   "postTranslation.language.en": "inglês",
   "postTranslation.language.es": "espanhol",
+
+  "roleplay.voiceMasterOnly": "Só o mestre da campanha pode abrir a voz da mesa.",
+  "roleplay.voiceJoinError": "Não foi possível entrar na voz da mesa.",
 } as const;

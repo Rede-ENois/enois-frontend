@@ -200,7 +200,7 @@ export const roleplayApi = {
   tableTokens: (campaignId: string, tableId: string) =>
     api.get<TableToken[]>(`/roleplay/campaigns/${campaignId}/tables/${tableId}/tokens`),
 
-  /** Abre (ou devolve) a sala de voz da mesa; a resposta é a chamada do Épapo (join de sempre). */
+  /** Abre (ou devolve) a chamada P2P de voz da mesa; a resposta é o CallView (join de sempre). */
   openTableVoice: (campaignId: string, tableId: string) =>
     api.post<CallView>(`/roleplay/campaigns/${campaignId}/tables/${tableId}/voice`, {
       kind: "AUDIO",
