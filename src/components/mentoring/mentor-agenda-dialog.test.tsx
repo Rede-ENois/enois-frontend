@@ -50,7 +50,7 @@ const session: MenteeSession = {
   status: "SCHEDULED",
   priceSparks: 300_000,
   roomUrl: "https://meet.example.test/rede-mentoria-mentor_session_1",
-  roomMode: "EPAPO_SESSION",
+  roomMode: "ENOIS_SESSION",
   createdAt: "2026-10-30T12:00:00Z",
 };
 

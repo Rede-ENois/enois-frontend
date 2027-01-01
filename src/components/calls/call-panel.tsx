@@ -1,348 +1,286 @@
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { texts } from "@/texts";
-import { callEmbedUrl } from "@/types/application/call/call-embed-url";
+import type { CallJoin } from "@/types/application/call/call-join";
 import type { CallView } from "@/types/application/call/call-view";
-import { isTerminalState } from "@/types/application/call/is-terminal-state";
-import { Button } from "@rede-enois/design-system/ui";
-import { Flag, Minimize2, PhoneOff } from "lucide-react";
+import {
+  CallIncomingDialog,
+  CallMinimizedBar,
+  type CallParticipantData,
+  CallRoom,
+} from "@rede-enois/design-system/domain";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@rede-enois/design-system/ui";
 
-import { subscribeToRoomExit } from "@/lib/calls/call-room-bridge";
+import { getActiveCallEngine, useCallEngineState } from "@/lib/calls/call-engine-store";
 import { callSessionStore, useCallSession } from "@/lib/calls/call-session";
 import { useHangUp } from "@/lib/calls/use-hang-up";
-import { useFocusTrap } from "@/lib/use-focus-trap";
-import { cn } from "@/lib/utils";
+import { getCurrentUserId } from "@/lib/current-user";
 
-import { CallIncomingScreen } from "./call-incoming-screen";
 import { CallReportDialog } from "./call-report-dialog";
 import { stateLabel, useCalls } from "./calls-provider";
 
+function formatElapsed(totalSeconds: number): string {
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const mm = String(minutes).padStart(2, "0");
+  const ss = String(seconds).padStart(2, "0");
+  return hours > 0 ? `${hours}:${mm}:${ss}` : `${minutes}:${ss}`;
+}
+
+/** Roster do join cobre o instante em que o motor ainda está abrindo as conexões. */
+function fallbackParticipants(join: CallJoin | null, call: CallView): CallParticipantData[] {
+  const localUserId = getCurrentUserId();
+  const hostUserId = join?.hostUserId ?? call.hostUserId;
+  return (join?.roster ?? []).map((entry) => ({
+    userId: entry.userId,
+    displayName: entry.displayName,
+    isLocal: entry.userId === localUserId,
+    isHost: entry.userId === hostUserId,
+    isInitiator: entry.initiator,
+    audioMuted: false,
+    videoOff: call.kind !== "VIDEO",
+    connection: "connecting",
+  }));
+}
+
 /**
- * Painel da chamada: overlay interno (não abre aba), com o Jitsi embutido.
+ * Painel da chamada: overlay interno (nunca outra aba) com a interface nativa do design system.
  *
- * A mídia (microfone, câmera, sair, participantes) fica na barra do próprio Jitsi — é a interface
- * dele, chamando o participante pelo nome da conta. Aqui ficam as ações que o app precisa
- * controlar: minimizar (sem largar a sala), encerrar/sair e atender/recusar.
- *
- * A chamada recebida ocupa a tela inteira, como um discador: tocar no canto não é aviso suficiente
- * para uma ligação, e o "Atender" precisa estar onde a pessoa olha. A chamada ao vivo também abre
- * em tela cheia e pode ser minimizada para o canto — o iframe continua montado, só sai da frente.
+ * A mídia e a sinalização P2P vivem no motor desta aba; o painel só desenha o estado observado.
+ * Recebida ocupa a tela inteira, a sala aberta pode minimizar para a barra sem parar a chamada, e
+ * os avisos (chamando/entrando, erro, encerrada) usam o diálogo do DS em vez de uma moldura própria.
  */
 export function CallPanel() {
   const session = useCallSession();
   const calls = useCalls();
   const hangUp = useHangUp();
-  const call = session.call;
-  // A sala é de outro domínio: a captura da denúncia é pedida a ela por postMessage.
-  const frameRef = useRef<HTMLIFrameElement | null>(null);
+  const engineState = useCallEngineState();
   const [reportOpen, setReportOpen] = useState(false);
-  const minimized = session.minimized && (session.phase === "live" || session.phase === "joining");
-  const pillRef = useRef<HTMLButtonElement | null>(null);
-  // Recebida e ao vivo ocupam a tela inteira, como um discador: tocar no canto não é aviso
-  // suficiente para uma ligação. Antes de entrar (chamando/conectando) e nos avisos, a moldura
-  // menor — não há mídia para ocupar a tela ainda.
-  const fullscreen =
-    (session.phase === "live" && !session.minimized) || session.phase === "incoming";
-  // Em tela cheia o painel é modal (`aria-modal`): o Tab não pode escapar para a página de trás.
-  const dialogRef = useRef<HTMLDivElement | null>(null);
-  useFocusTrap(dialogRef, fullscreen && !reportOpen);
+  const [reportTarget, setReportTarget] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [answering, setAnswering] = useState(false);
+  const [elapsedLabel, setElapsedLabel] = useState<string | null>(null);
+  const call = session.call;
+  const live = session.phase === "live";
+
   useEffect(() => {
-    // O painel continua no DOM: o foco precisa sair dele antes de ficar inerte.
-    if (minimized) {
-      setReportOpen(false);
-      pillRef.current?.focus();
+    if (!live || !call) {
+      setElapsedLabel(null);
+      return;
     }
-  }, [minimized]);
+    const startIso = call.answeredAt ?? call.createdAt;
+    const started = Date.parse(startIso);
+    if (Number.isNaN(started)) {
+      setElapsedLabel(null);
+      return;
+    }
+    const update = () => {
+      setElapsedLabel(formatElapsed(Math.max(0, Math.floor((Date.now() - started) / 1000))));
+    };
+    update();
+    const timer = setInterval(update, 1000);
+    return () => clearInterval(timer);
+  }, [live, call]);
 
-  // Aviso de ambiente ainda em configuração: não é uma chamada, então não tem moldura de chamada.
-  if (session.phase === "error" && session.notConfigured) {
+  if (session.phase === "error") {
     return (
-      <div
-        className={cn(
-          "fixed z-[60] flex flex-col gap-3 overflow-hidden rounded-2xl border border-border-soft bg-surface-1 p-4 shadow-2xl",
-          "inset-x-2 bottom-16 sm:inset-x-auto sm:right-4 sm:w-[340px]",
-        )}
-        role="alertdialog"
-        aria-live="assertive"
+      <Dialog
+        open
+        onOpenChange={(open) => {
+          if (!open) calls.close();
+        }}
       >
-        <p className="text-sm font-semibold text-text-strong">{texts.calls.notConfiguredTitle}</p>
+        <DialogContent hideClose>
+          <DialogHeader>
+            <DialogTitle>{texts.calls.loadError}</DialogTitle>
 
-        <p className="text-sm text-text-muted">{session.error ?? texts.calls.notConfigured}</p>
+            <DialogDescription>{session.error ?? texts.calls.loadError}</DialogDescription>
+          </DialogHeader>
 
-        <Button
-          variant="outline"
-          className="w-full rounded-full"
-          onClick={() => calls.close()}
-          autoFocus
-        >
-          {texts.calls.dismissNotice}
-        </Button>
-      </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => calls.close()}>
+              {texts.calls.dismissNotice}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  if (session.phase === "ended") {
+    return (
+      <Dialog
+        open
+        onOpenChange={(open) => {
+          if (!open) calls.close();
+        }}
+      >
+        <DialogContent hideClose>
+          <DialogHeader>
+            <DialogTitle>{call ? stateLabel(call.state) : texts.calls.ended}</DialogTitle>
+
+            <DialogDescription>{call?.displayName ?? texts.calls.ended}</DialogDescription>
+          </DialogHeader>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => calls.close()}>
+              {texts.common.close}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     );
   }
 
   if (!call) return null;
 
-  const title = call.kind === "VIDEO" ? texts.calls.videoTitle : texts.calls.audioTitle;
+  if (session.phase === "incoming") {
+    const accept = async () => {
+      if (answering) return;
+      setAnswering(true);
+      try {
+        await calls.answer();
+      } finally {
+        setAnswering(false);
+      }
+    };
+    return (
+      <CallIncomingDialog
+        open
+        callerName={call.displayName}
+        kind={call.kind === "VIDEO" ? "video" : "audio"}
+        pending={answering}
+        error={session.error}
+        heldName={session.waiting[0]?.displayName ?? null}
+        onAccept={() => void accept()}
+        onDecline={() => void calls.decline()}
+      />
+    );
+  }
+
+  if (session.phase === "calling" || session.phase === "joining") {
+    const held = session.waiting[0] ?? null;
+    return (
+      <Dialog open onOpenChange={() => undefined}>
+        <DialogContent hideClose>
+          <DialogHeader>
+            <DialogTitle>
+              {call.kind === "VIDEO" ? texts.calls.videoTitle : texts.calls.audioTitle}
+            </DialogTitle>
+
+            <DialogDescription>
+              {call.modality === "GROUP"
+                ? `${texts.calls.tamoJunto} · ${call.displayName}`
+                : call.displayName}
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogDescription>
+            {session.phase === "joining" ? texts.calls.connecting : stateLabel(call.state)}
+          </DialogDescription>
+          {held ? (
+            <DialogDescription>{texts.calls.nextInQueue(held.displayName)}</DialogDescription>
+          ) : null}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => void hangUp()}>
+              {call.isInitiator ? texts.calls.cancel : texts.calls.end}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
   const isGroup = call.modality === "GROUP";
-  const held = session.waiting[0] ?? null;
+  const title = isGroup ? `${texts.calls.tamoJunto} · ${call.displayName}` : call.displayName;
+  const participants = engineState?.participants ?? fallbackParticipants(session.join, call);
+  const participantCount = participants.length || call.participantCount;
+
+  if (live && session.minimized) {
+    return (
+      <CallMinimizedBar
+        title={title}
+        statusLabel={stateLabel(call.state)}
+        elapsedLabel={elapsedLabel ?? undefined}
+        participantCount={participantCount}
+        audioMuted={engineState?.audioMuted ?? false}
+        videoOff={engineState?.videoOff ?? call.kind !== "VIDEO"}
+        onExpand={() => callSessionStore.expand()}
+        onHangUp={() => void hangUp()}
+      />
+    );
+  }
+
+  if (!live) return null;
+
+  const openReport = (userId?: string) => {
+    setReportTarget(userId ?? null);
+    setReportOpen(true);
+  };
 
   return (
     <>
-      <div
-        ref={dialogRef}
-        inert={minimized}
-        aria-hidden={minimized || undefined}
-        tabIndex={minimized ? undefined : -1}
-        className={cn(
-          // `dvh` e não `inset-0` no celular: com `inset-0` a altura é a do viewport de layout, que
-          // fica atrás da barra do navegador — os botões de encerrar e denunciar terminam embaixo
-          // dela. `dvh` acompanha a barra, e a folga de baixo respeita a área segura do aparelho.
-          "fixed z-[60] flex flex-col overflow-hidden border-border-soft bg-surface-1 shadow-2xl focus:outline-none",
-          fullscreen || minimized
-            ? "inset-x-0 top-0 h-[100dvh] justify-center rounded-none border-0 sm:inset-3 sm:h-auto sm:rounded-2xl sm:border"
-            : "inset-x-2 bottom-2 max-h-[85dvh] rounded-2xl border sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-[420px]",
-          // Mantém a janela e suas dimensões; não usa display:none nem desmonta a mídia.
-          minimized && "pointer-events-none -translate-x-[200vw] opacity-0",
-        )}
-        role={minimized ? undefined : "dialog"}
-        aria-label={title}
-        aria-modal={minimized ? undefined : fullscreen}
-      >
-        {session.phase === "incoming" ? (
-          <CallIncomingScreen
-            call={call}
-            held={held}
-            onAnswer={() => void calls.answer()}
-            onDecline={() => void calls.decline()}
-            onAnswerHeld={held ? () => void calls.answer(held.id) : undefined}
-            onDeclineHeld={held ? () => void calls.decline(held.id) : undefined}
-          />
-        ) : (
-          <>
-            <header className="flex items-center justify-between gap-2 border-b border-border-soft px-4 py-3">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-text-strong">
-                  {isGroup ? `${texts.calls.tamoJunto} · ${call.displayName}` : call.displayName}
-                </p>
-
-                <p className="text-xs text-text-muted" aria-live="polite">
-                  {/* Enquanto a credencial não chega, quem clicou em entrar ainda está entrando: dizer
-                "em andamento · N pessoas" aí mostra a sala para quem não está nela. */}
-                  {session.phase === "joining" ? texts.calls.connecting : stateLabel(call.state)}
-                  {session.phase !== "joining" &&
-                  call.state === "ACTIVE" &&
-                  call.participantCount > 0
-                    ? ` · ${texts.calls.participants(call.participantCount)}`
-                    : ""}
-                </p>
-              </div>
-
-              {session.phase === "live" ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label={texts.calls.minimize}
-                  onClick={() => callSessionStore.minimize()}
-                >
-                  <Minimize2 className="h-4 w-4" />
-                </Button>
-              ) : null}
-            </header>
-
-            {session.phase === "live" && session.join ? (
-              <CallFrame
-                key={session.join.jwt}
-                frameRef={frameRef}
-                url={callEmbedUrl(session.join)}
-                title={title}
-                onClosed={() => callSessionStore.lostCredential()}
-                // A pessoa desligou dentro da sala: fecha o painel e avisa o servidor. Não é
-                // "credencial perdida" — reconectar ali reabriria a chamada que ela encerrou.
-                onLeft={(reason) => void calls.leaveFromRoom(session.join!.callId, reason)}
-              />
-            ) : null}
-
-            <div className="flex flex-col gap-2 px-4 py-3">
-              {session.notice ? <p className="text-xs text-text-muted">{session.notice}</p> : null}
-
-              {held ? (
-                <p className="truncate text-xs text-text-muted" aria-live="polite">
-                  {texts.calls.nextInQueue(held.displayName)}
-                </p>
-              ) : null}
-
-              {session.phase === "calling" || session.phase === "joining" ? (
-                <Button
-                  variant="outline"
-                  className="w-full rounded-full"
-                  onClick={() => void hangUp()}
-                >
-                  <PhoneOff className="mr-2 h-4 w-4" />
-
-                  {call.isInitiator ? texts.calls.cancel : texts.calls.end}
-                </Button>
-              ) : null}
-
-              {session.phase === "live" ? (
-                // Duas ações lado a lado na mesma linha. No celular o par encolhe ~30% (fonte, ícone
-                // e respiro) para caber na largura da tela; a partir de `sm` volta ao tamanho cheio.
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    className="min-w-0 flex-1 gap-1.5 rounded-full px-2.5 text-[0.7rem] whitespace-nowrap sm:gap-2 sm:px-4 sm:text-sm"
-                    onClick={() => setReportOpen(true)}
-                  >
-                    <Flag className="h-3 w-3 shrink-0 sm:h-4 sm:w-4" />
-
-                    {texts.calls.report.action}
-                  </Button>
-
-                  <Button
-                    variant="outline"
-                    className="min-w-0 flex-1 gap-1.5 rounded-full px-2.5 text-[0.7rem] whitespace-nowrap sm:gap-2 sm:px-4 sm:text-sm"
-                    onClick={() => void hangUp()}
-                  >
-                    <PhoneOff className="h-3 w-3 shrink-0 sm:h-4 sm:w-4" />
-
-                    {isGroup ? texts.calls.end : texts.calls.hangUp}
-                  </Button>
-                </div>
-              ) : null}
-
-              {session.phase === "error" ? (
-                <div className="flex flex-col gap-2">
-                  <p className="text-sm text-text-muted">
-                    {session.error ?? texts.calls.loadError}
-                  </p>
-
-                  <Button variant="outline" className="rounded-full" onClick={() => calls.close()}>
-                    {texts.calls.end}
-                  </Button>
-                </div>
-              ) : null}
-
-              {session.phase === "ended" ||
-              (session.phase === "live" && isTerminalState(call.state)) ? (
-                <p className="text-center text-sm text-text-muted">{stateLabel(call.state)}</p>
-              ) : null}
-            </div>
-
-            {session.phase === "live" ? (
-              <CallReportDialog
-                callId={call.id}
-                frameRef={frameRef}
-                open={reportOpen}
-                onOpenChange={setReportOpen}
-              />
-            ) : null}
-          </>
-        )}
-      </div>
-
-      {minimized ? (
-        <CallPill
-          pillRef={pillRef}
-          title={isGroup ? texts.calls.tamoJunto : title}
-          onExpand={expandCall}
-        />
-      ) : null}
-    </>
-  );
-}
-
-/** Aviso pequeno no canto: a chamada continua, o iframe segue montado fora da tela. */
-function CallPill({
-  title,
-  onExpand,
-  pillRef,
-}: {
-  title: string;
-  onExpand: () => void;
-  pillRef: RefObject<HTMLButtonElement | null>;
-}) {
-  return (
-    <button
-      ref={pillRef}
-      type="button"
-      onClick={onExpand}
-      className="fixed right-4 bottom-16 z-[60] flex items-center gap-2 rounded-full border border-border-soft bg-surface-1 px-4 py-2 text-sm font-medium text-text-strong shadow-xl"
-    >
-      <span className="relative flex h-2.5 w-2.5">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60" />
-        <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-primary" />
-      </span>
-
-      {title}
-    </button>
-  );
-}
-
-/** Reabrir a apresentação preserva a sala; falhas de credencial têm recuperação própria. */
-function expandCall() {
-  callSessionStore.expand();
-}
-
-/** O iframe do Jitsi: some só quando a chamada acaba, nunca vira outra aba. */
-function CallFrame({
-  url,
-  title,
-  frameRef,
-  onClosed,
-  onLeft,
-}: {
-  url: string;
-  title: string;
-  frameRef: RefObject<HTMLIFrameElement | null>;
-  onClosed: () => void;
-  /** A sala avisou que a pessoa saiu dela (desligou na barra do próprio Epapo). */
-  onLeft: (reason: string | undefined) => void;
-}) {
-  const [failed, setFailed] = useState(false);
-  const loaded = useRef(false);
-
-  useEffect(() => {
-    // Se o quadro não carregar (rede/CSP), avisamos em vez de mostrar um vazio branco.
-    const timer = setTimeout(() => {
-      if (!loaded.current) setFailed(true);
-    }, 15_000);
-    return () => clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    // A sala é de outro domínio e só se comunica por postMessage: é o aviso de saída que faz o
-    // painel fechar quando a pessoa desliga por dentro dela.
-    return subscribeToRoomExit(frameRef.current, (message) => onLeft(message.reason));
-    // A iframe é remontada a cada credencial (`key` no `<iframe>`), então o aviso é religado com
-    // a janela nova. O `ref` em si é estável, então listá-lo não refaz a escuta à toa.
-  }, [url, onLeft, frameRef]);
-
-  return (
-    <div className="relative min-h-[240px] flex-1 bg-black">
-      {failed ? (
-        <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center">
-          <p className="text-sm text-white/80">{texts.calls.connectionLost}</p>
-
-          <Button variant="outline" size="sm" className="rounded-full" onClick={onClosed}>
-            {texts.calls.loadError}
-          </Button>
-        </div>
-      ) : null}
-
-      <iframe
-        ref={frameRef}
-        src={url}
+      <CallRoom
+        open
         title={title}
-        // Só o necessário para a mídia: câmera e microfone; nada de abrir janelas ou sair daqui.
-        // Este `allow` só repassa o que a página já libera: quem autoriza o domínio da sala é o
-        // `Permissions-Policy` (ver `permissionsPolicy` em `lib/csp.ts`).
-        allow="camera; microphone; autoplay; display-capture; fullscreen"
-        allowFullScreen
-        className={cn("h-full w-full border-0", failed ? "opacity-0" : "opacity-100")}
-        onLoad={() => {
-          loaded.current = true;
+        statusLabel={stateLabel(call.state)}
+        participants={participants}
+        hostUserId={engineState?.hostUserId ?? call.hostUserId}
+        topology={engineState?.topology}
+        elapsedLabel={elapsedLabel ?? undefined}
+        controls={{
+          audioMuted: engineState?.audioMuted ?? false,
+          videoOff: engineState?.videoOff ?? call.kind !== "VIDEO",
+          screenSharing: engineState?.screenSharing ?? false,
+          canShareScreen: engineState?.canShareScreen ?? false,
+          showReport: true,
+          onToggleAudio: () => void getActiveCallEngine()?.toggleAudio(),
+          onToggleVideo: () => void getActiveCallEngine()?.toggleVideo(),
+          onToggleScreenShare: () => void getActiveCallEngine()?.toggleScreenShare(),
+          onOpenSettings: () => setSettingsOpen(true),
+          onReport: () => openReport(),
+          onHangUp: () => void hangUp(),
+          hangUpLabel: isGroup ? texts.calls.end : texts.calls.hangUp,
+          hangUpDestructive: true,
+        }}
+        onToggleMinimize={() => callSessionStore.minimize()}
+        error={engineState?.mediaNotice ?? null}
+        onDismissError={() => getActiveCallEngine()?.clearMediaNotice()}
+        onReportParticipant={(userId) => openReport(userId)}
+        deviceSettings={{
+          open: settingsOpen,
+          onOpenChange: setSettingsOpen,
+          microphones: engineState?.microphones ?? [],
+          cameras: engineState?.cameras ?? [],
+          speakers: engineState?.speakers ?? [],
+          selectedMicrophoneId: engineState?.selectedMicrophoneId ?? undefined,
+          selectedCameraId: engineState?.selectedCameraId ?? undefined,
+          selectedSpeakerId: engineState?.selectedSpeakerId ?? undefined,
+          onSelectMicrophone: (deviceId) => void getActiveCallEngine()?.selectMicrophone(deviceId),
+          onSelectCamera: (deviceId) => void getActiveCallEngine()?.selectCamera(deviceId),
+          onSelectSpeaker: (deviceId) => void getActiveCallEngine()?.selectSpeaker(deviceId),
+          speakerSelectionSupported: engineState?.speakersSupported ?? false,
         }}
       />
-    </div>
+      <CallReportDialog
+        callId={call.id}
+        participants={participants}
+        open={reportOpen}
+        onOpenChange={(open) => {
+          setReportOpen(open);
+          if (!open) setReportTarget(null);
+        }}
+        defaultReportedUserId={reportTarget}
+      />
+    </>
   );
 }

@@ -13,8 +13,11 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { texts } from "@/texts";
-import { isTrustedCallHost } from "@/types/application/call/call-embed-url";
+import type { CallEngineApi } from "@/types/application/call/call-engine-api";
+import type { CallJoin } from "@/types/application/call/call-join";
 import type { CallKind } from "@/types/application/call/call-kind";
+import type { CallMediaOutcome } from "@/types/application/call/call-media-outcome";
+import type { CallMediaResult } from "@/types/application/call/call-media-result";
 import type { CallPhase } from "@/types/application/call/call-phase";
 import type { CallState } from "@/types/application/call/call-state";
 import type { CallView } from "@/types/application/call/call-view";
@@ -23,8 +26,15 @@ import { isTerminalState } from "@/types/application/call/is-terminal-state";
 
 import { ApiError, apiUrl } from "@/lib/api-client";
 import { callsApi } from "@/lib/api/calls";
+import { mentorsApi } from "@/lib/api/mentors";
+import { CallEngine } from "@/lib/calls/call-engine";
+import {
+  clearActiveCallEngine,
+  getActiveCallEngine,
+  setActiveCallEngine,
+} from "@/lib/calls/call-engine-store";
 import { shouldAutoEnter } from "@/lib/calls/call-entry";
-import { requestCallMedia } from "@/lib/calls/call-media-permission";
+import { acquireCallMedia } from "@/lib/calls/call-media-permission";
 import { startPresencePing } from "@/lib/calls/call-presence";
 import {
   callInRoom,
@@ -35,8 +45,9 @@ import {
   wasCallLeft,
 } from "@/lib/calls/call-session";
 import { hangUpOnServer, leaveAnsweredRoom } from "@/lib/calls/use-hang-up";
+import { getCurrentUserId } from "@/lib/current-user";
 import { readEconomicMode } from "@/lib/lite-mode";
-import { subscribeToCallEvents } from "@/lib/message-stream";
+import { subscribeToCallEvents, subscribeToCallSignalEvents } from "@/lib/message-stream";
 import { hasSession } from "@/lib/require-auth";
 import { useIsAuthenticated } from "@/lib/use-auth";
 
@@ -48,10 +59,10 @@ const CallPanel = lazy(() =>
 
 /**
  * A chamada vive no topo do app, não numa tela: começar, receber, atender e encerrar funcionam em
- * qualquer página, e o painel é um overlay interno (iframe do Jitsi) — nunca uma aba nova.
+ * qualquer página, e o painel é um overlay interno (nunca uma aba nova).
  *
- * Quem decide tudo é o servidor. Este componente escuta o stream (`event: call`), confere o
- * estado real pelas rotas de chamadas e traduz para a tela.
+ * O servidor é só o plano de controle: estado, presença, roster, host lógico e sinais efêmeros.
+ * A mídia vai direto de um navegador para o outro pelo motor P2P desta aba.
  */
 
 /** Intervalo de conferência da chamada aberta (o stream avisa antes; isto só cobre queda). */
@@ -60,6 +71,12 @@ const POLL_MS = 10_000;
 /** Quanto tempo a tela de "chamada encerrada" fica antes de sumir sozinha. */
 const ENDED_DISMISS_MS = 2_500;
 
+const engineApi: CallEngineApi = {
+  sendSignal: (callId, input) => callsApi.sendSignal(callId, input),
+  signals: (callId, after) => callsApi.signals(callId, after),
+  roster: (callId) => callsApi.roster(callId),
+};
+
 const noSession: CallsContextValue = {
   startDirect: async () => {},
   startGroup: async () => {},
@@ -67,6 +84,7 @@ const noSession: CallsContextValue = {
   answer: async () => {},
   decline: async () => {},
   open: async () => {},
+  openMentoringSession: async () => {},
   leaveFromRoom: async () => {},
   close: () => {},
   call: null,
@@ -126,27 +144,41 @@ export function useOpenCall(input: {
   return { call: query.data ?? null, isLoading: query.isLoading };
 }
 
-/** O ambiente ainda não tem servidor de chamadas: é aviso, não falha da pessoa. */
-function isNotConfigured(error: unknown): boolean {
-  return error instanceof ApiError && error.code === "CALLS_NOT_CONFIGURED";
-}
-
 function messageFor(error: unknown): string {
-  if (error instanceof ApiError) {
-    if (error.code === "CALLS_NOT_CONFIGURED") return texts.calls.notConfigured;
-    return error.message;
-  }
+  if (error instanceof ApiError) return error.message;
   return texts.calls.loadError;
 }
 
-/** Fecha a tela com o motivo certo: aviso de ambiente em configuração ou erro explícito. */
+/** Fecha a tela com o motivo certo, sem inventar estado de sala. */
 function failWith(error: unknown) {
-  callSessionStore.error(messageFor(error), { notConfigured: isNotConfigured(error) });
+  callSessionStore.error(messageFor(error));
+}
+
+function stopStream(stream: MediaStream | null | undefined) {
+  if (!stream) return;
+  try {
+    stream.getTracks().forEach((track) => {
+      try {
+        track.stop();
+      } catch {
+        // faixa já encerrada
+      }
+    });
+  } catch {
+    // stream já descartado
+  }
+}
+
+function mediaNoticeFor(outcome: CallMediaOutcome): string | null {
+  if (outcome === "denied") return texts.calls.mediaDenied;
+  if (outcome === "unavailable") return texts.calls.mediaUnavailable;
+  if (outcome === "unsupported") return texts.calls.mediaUnsupported;
+  return null;
 }
 
 /**
  * A tela está livre para a próxima da fila. Erro ainda ocupa a tela: a pessoa viu um aviso e é ela
- * que fecha. "Joining" também: a credencial daquela chamada está a caminho.
+ * que fecha. "Joining" também: a entrada na chamada está a caminho.
  */
 function isSlotFree(phase: CallPhase): boolean {
   return phase === "idle" || phase === "ended";
@@ -199,62 +231,110 @@ function CallsRuntime({ active, children }: { active: boolean; children: React.R
   const silent = useRef(readEconomicMode());
   const phaseRef = useRef(session.phase);
   phaseRef.current = session.phase;
+  // Mídia pedida no clique de ligar/atender, guardada até o outro lado atender (1:1).
+  const pendingMediaRef = useRef<{ callId: string; result: CallMediaResult } | null>(null);
 
   const refreshRelated = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["calls"] });
     void queryClient.invalidateQueries({ queryKey: ["conversations"] });
   }, [queryClient]);
 
+  const stopActiveEngine = useCallback((callId?: string) => {
+    const engine = getActiveCallEngine();
+    if (!engine) return;
+    if (callId !== undefined && engine.getState().callId !== callId) return;
+    engine.stop();
+    clearActiveCallEngine(engine);
+  }, []);
+
+  const dropPendingMedia = useCallback((callId?: string) => {
+    const pending = pendingMediaRef.current;
+    if (!pending) return;
+    if (callId !== undefined && pending.callId !== callId) return;
+    pendingMediaRef.current = null;
+    stopStream(pending.result.stream);
+  }, []);
+
   /**
-   * Pede a credencial ao servidor e abre o painel com o Jitsi.
+   * Pede os parâmetros P2P ao servidor e abre o motor da chamada.
    *
-   * Devolve `"left"` quando a credencial chegou mas a sala não abriu: a presença foi liberada
-   * ou pertence à entrada mais nova na mesma chamada. `"failed"` significa que a credencial
-   * nem veio — quem chamou decide se ainda há presença para largar.
+   * Devolve `"left"` quando o join chegou mas a sala não abriu: a pessoa saiu ou outra entrada
+   * mais nova assumiu. `"failed"` quando o join nem veio.
    */
-  const enterRoom = useCallback(async (target: CallView): Promise<"live" | "left" | "failed"> => {
-    // A chamada vai junto: quem clica em "entrar" vê a tela abrir na hora, em vez de achar que
-    // o clique não fez nada enquanto a credencial não chega.
-    const attempt = callSessionStore.joining(target);
-    // A permissão é pedida aqui, na página do app, e não dentro do iframe: no celular, um pedido
-    // que parte de dentro da sala não vira pergunta nenhuma, e a chamada abria muda. Recusar não
-    // impede entrar — a sala tem o botão para pedir de novo; a tela só diz o que aconteceu.
-    const media = await requestCallMedia(target.kind);
-    if (media === "denied") callSessionStore.notice(texts.calls.mediaDenied);
-    else if (media === "unavailable") callSessionStore.notice(texts.calls.mediaUnavailable);
-    else if (media === "unsupported") callSessionStore.notice(texts.calls.mediaUnsupported);
-    try {
-      const join = await callsApi.join(target.id);
-      // O iframe ganha câmera e microfone: só abre no servidor de reunião que a gente hospeda.
-      if (!isTrustedCallHost(join.host)) {
-        // Pedir a credencial já registra a entrada no servidor: sem o aviso de saída a pessoa
-        // fica presa na sala (no 1:1, o outro lado a vê conectada até a tolerância vencer).
-        await leaveAnsweredRoom(target);
-        callSessionStore.error(texts.calls.untrustedRoom);
-        return "left";
+  const enterRoom = useCallback(
+    async (
+      target: CallView,
+      options?: { join?: CallJoin; media?: CallMediaResult },
+    ): Promise<"live" | "left" | "failed"> => {
+      const currentEngine = getActiveCallEngine();
+      const currentSession = getCallSession();
+      if (
+        currentSession.phase === "live" &&
+        currentSession.call?.id === target.id &&
+        currentEngine?.getState().callId === target.id
+      ) {
+        return "live";
       }
-      if (!callSessionStore.live(join, attempt)) {
-        // Uma entrada mais nova na mesma chamada ainda usa a presença: só larga se a tela
-        // já saiu dela.
-        if (getCallSession().call?.id !== target.id) await leaveAnsweredRoom(target);
-        return "left";
-      }
-      return "live";
-    } catch (error) {
-      if (error instanceof ApiError && error.code?.startsWith("CALL_")) {
-        // A chamada terminou entre o clique e a entrada: mostra o motivo, não um erro seco.
-        try {
-          const current = await callsApi.get(target.id);
-          callSessionStore.ended(current);
-          return "failed";
-        } catch {
-          // segue para o erro explícito abaixo
+
+      const attempt = callSessionStore.joining(target);
+      const pending = pendingMediaRef.current;
+      if (pending && pending.callId !== target.id) dropPendingMedia(pending.callId);
+      let media = options?.media;
+      if (!media) {
+        if (pending && pending.callId === target.id) {
+          pendingMediaRef.current = null;
+          media = pending.result;
+        } else {
+          media = await acquireCallMedia(target.kind);
         }
       }
-      failWith(error);
-      return "failed";
-    }
-  }, []);
+      const notice = mediaNoticeFor(media.outcome);
+
+      try {
+        const join = options?.join ?? (await callsApi.join(target.id));
+        if (!callSessionStore.live(join, attempt)) {
+          stopStream(media.stream);
+          if (getCallSession().call?.id !== target.id) await leaveAnsweredRoom(target);
+          return "left";
+        }
+
+        stopActiveEngine();
+        const localUserId = getCurrentUserId() ?? join.hostUserId ?? target.initiatorId;
+        const engine = new CallEngine({
+          callId: join.callId,
+          localUserId,
+          kind: join.kind,
+          join,
+          initialMedia: media.stream,
+          mediaNotice: notice,
+          api: engineApi,
+        });
+        try {
+          engine.start();
+          setActiveCallEngine(engine);
+        } catch (error) {
+          engine.stop();
+          throw error;
+        }
+        return "live";
+      } catch (error) {
+        stopStream(media.stream);
+        if (error instanceof ApiError && error.code?.startsWith("CALL_")) {
+          // A chamada terminou entre o clique e a entrada: mostra o motivo, não um erro seco.
+          try {
+            const latest = await callsApi.get(target.id);
+            callSessionStore.ended(latest);
+            return "failed";
+          } catch {
+            // segue para o erro explícito abaixo
+          }
+        }
+        failWith(error);
+        return "failed";
+      }
+    },
+    [dropPendingMedia, stopActiveEngine],
+  );
 
   /** Aplica o que o servidor respondeu: termina com motivo, segue tocando ou entra na sala. */
   const applyServerState = useCallback(
@@ -306,26 +386,28 @@ function CallsRuntime({ active, children }: { active: boolean; children: React.R
     [enterRoom, refreshRelated],
   );
 
-  // Recuperação de credencial: minimizar/expandir a sala montada não gera uma nova entrada.
-  // O pedido é consumido antes da entrada, para não ser rearmado pela resposta que vem:
-  // `needsCredential` é um pedido de uma vez, não um estado de espera.
-  useEffect(() => {
-    if (!active || !session.needsCredential || !session.call) return;
-    callSessionStore.credentialConsumed();
-    void enterRoom(session.call);
-  }, [active, session.needsCredential, session.call, enterRoom]);
-
-  // O stream avisa na hora; a consulta busca o estado real (o evento só traz ids).
+  // O stream avisa na hora; a consulta busca o estado real (o evento só traz ids). O sinal P2P
+  // só acorda a caixa de entrada da chamada: o conteúdo continua sendo buscado pelo motor.
   useEffect(() => {
     if (!active) return;
-    return subscribeToCallEvents((callId) => {
+    const unsubscribeCalls = subscribeToCallEvents((event) => {
       void callsApi
-        .get(callId)
+        .get(event.callId)
         .then(applyServerState)
         .catch(() => {
           // Chamada que não é nossa (ou já sumiu): ignora, a tela não muda.
         });
+      const engine = getActiveCallEngine();
+      if (engine && engine.getState().callId === event.callId) engine.refreshRoster();
     });
+    const unsubscribeSignals = subscribeToCallSignalEvents((event) => {
+      const engine = getActiveCallEngine();
+      if (engine && engine.getState().callId === event.callId) engine.wakeSignals();
+    });
+    return () => {
+      unsubscribeCalls();
+      unsubscribeSignals();
+    };
   }, [active, applyServerState]);
 
   // Chamada em aberto: confere o estado no servidor de tempos em tempos (o stream avisa antes).
@@ -358,22 +440,22 @@ function CallsRuntime({ active, children }: { active: boolean; children: React.R
       .open()
       .then((open) => {
         if (cancelled || open.length === 0 || phaseRef.current !== "idle") return;
-        const active =
+        const activeCall =
           open.find(
             (candidate) => candidate.state === "RINGING" || candidate.state === "CONNECTING",
           ) ?? open[0];
-        if (active.state === "ACTIVE") {
+        if (activeCall.state === "ACTIVE") {
           // Voltar de outra tela para o 1:1 em que a pessoa estava. O "Tamo junto" fica de fora:
           // abrir o app não é escolher entrar no grupo, e a barra do grupo tem o "Entrar".
-          if (shouldAutoEnter(active, phaseRef.current, wasCallLeft(active.id))) {
-            void enterRoom(active);
+          if (shouldAutoEnter(activeCall, phaseRef.current, wasCallLeft(activeCall.id))) {
+            void enterRoom(activeCall);
           }
-        } else if (active.state === "RINGING" && !isGroupCall(active)) {
-          callSessionStore.ring(active, active.isInitiator ? "calling" : "incoming");
+        } else if (activeCall.state === "RINGING" && !isGroupCall(activeCall)) {
+          callSessionStore.ring(activeCall, activeCall.isInitiator ? "calling" : "incoming");
         }
       })
       .catch(() => {
-        // Sem chamadas abertas (ou chamadas desligadas neste ambiente): nada a retomar.
+        // Sem chamadas abertas: nada a retomar.
       });
     return () => {
       cancelled = true;
@@ -381,6 +463,41 @@ function CallsRuntime({ active, children }: { active: boolean; children: React.R
     // Só na montagem: depois quem manda é o stream e a conferência periódica. `enterRoom` é
     // estável, então pô-lo na lista não refaz o pedido a cada render.
   }, [active, enterRoom]);
+
+  // O motor segue enquanto a chamada está ao vivo; qualquer saída (encerrou, erro, troca de
+  // chamada, desligar) para as conexões, a mídia e os timers dele na hora.
+  useEffect(() => {
+    if (!active) {
+      stopActiveEngine();
+      dropPendingMedia();
+      return;
+    }
+    const engine = getActiveCallEngine();
+    if (
+      engine &&
+      (session.phase !== "live" || !session.call || session.call.id !== engine.getState().callId)
+    ) {
+      stopActiveEngine(engine.getState().callId);
+    }
+    const pending = pendingMediaRef.current;
+    if (
+      pending &&
+      (session.phase === "idle" ||
+        session.phase === "ended" ||
+        session.phase === "error" ||
+        (session.call !== null && session.call.id !== pending.callId))
+    ) {
+      dropPendingMedia(pending.callId);
+    }
+  }, [active, session.phase, session.call, stopActiveEngine, dropPendingMedia]);
+
+  useEffect(
+    () => () => {
+      stopActiveEngine();
+      dropPendingMedia();
+    },
+    [stopActiveEngine, dropPendingMedia],
+  );
 
   // Toque da chamada recebida: só 1:1 (grupo nunca toca) e nunca em modo lite/BATATA. A fila
   // conta: uma 1:1 esperando atrás de uma chamada em grupo também precisa tocar, senão ela chega
@@ -408,8 +525,8 @@ function CallsRuntime({ active, children }: { active: boolean; children: React.R
     return () => clearTimeout(timer);
   }, [active, session.phase]);
 
-  // Fila: chamada que chegou com outra na tela entra quando a de cima termina (ou antes, por
-  // "Atender esta"). O estado real vem do servidor — a fila guarda só quem tocou.
+  // Fila: chamada que chegou com outra na tela entra quando a de cima termina. O estado real vem
+  // do servidor — a fila guarda só quem tocou.
   const heldId = session.waiting[0]?.id ?? null;
   useEffect(() => {
     if (!active || heldId === null) return;
@@ -428,16 +545,19 @@ function CallsRuntime({ active, children }: { active: boolean; children: React.R
       });
   }, [active, heldId, session.phase, applyServerState]);
 
-  // Aba fechada/atualizada dentro da chamada: avisa o servidor para não ficar pendurada.
+  // Aba fechada/atualizada dentro da chamada: para o motor e avisa o servidor para não ficar
+  // pendurada.
   useEffect(() => {
     if (!openCallId) return;
     const onPageHide = () => {
+      stopActiveEngine(openCallId);
+      dropPendingMedia(openCallId);
       // sendBeacon leva a cookie de sessão da mesma origem (não dá para pôr header).
       navigator.sendBeacon?.(apiUrl(`/calls/${openCallId}/leave`));
     };
     window.addEventListener("pagehide", onPageHide);
     return () => window.removeEventListener("pagehide", onPageHide);
-  }, [openCallId]);
+  }, [openCallId, stopActiveEngine, dropPendingMedia]);
 
   // Sinal de vida da sala: presença sem ping recente deixa de contar como gente no servidor,
   // e a sala sem ninguém vivo fecha sozinha. Falha de ping é silenciosa — o próximo intervalo
@@ -448,55 +568,60 @@ function CallsRuntime({ active, children }: { active: boolean; children: React.R
   }, [openCallId]);
 
   /**
-   * Saída pela própria sala: a pessoa desligou dentro do iframe do Epapo.
-   *
-   * O painel escuta o aviso da sala e cai aqui. A tela fecha na hora (o iframe desmonta), o
-   * servidor fica sabendo que a pessoa saiu e a chamada não volta sozinha para a tela — nem se o
-   * servidor responder ACTIVE de novo, porque a saída já está marcada.
+   * Saída explícita da sala: para o motor P2P na hora, fecha a tela e avisa o servidor.
    */
   const leaveFromRoom = useCallback(
     async (callId: string) => {
       // Só a chamada em que a pessoa está: um aviso atrasado da sala anterior não pode fechar a
       // chamada que ela abriu depois.
       if (callInRoom()?.id !== callId) return;
+      stopActiveEngine(callId);
+      dropPendingMedia(callId);
       callSessionStore.markLeft(callId);
       try {
         // `leave` e não `end`: no grupo a sala segue com os outros; no 1:1 o servidor encerra.
         await callsApi.leave(callId);
       } catch {
-        // Chamada já encerrada do outro lado (ou rede fora): a tela fecha do mesmo jeito, e o
-        // servidor a fecha pela tolerância de abandono.
+        // Chamada já encerrada do outro lado (ou rede fora): a tela fecha do mesmo jeito.
       } finally {
         refreshRelated();
       }
     },
-    [refreshRelated],
+    [dropPendingMedia, refreshRelated, stopActiveEngine],
   );
 
   const start = useCallback(
-    async (run: () => Promise<CallView>) => {
+    async (kind: CallKind, run: () => Promise<CallView>) => {
+      let media: CallMediaResult | null = null;
       try {
+        // O pedido de mídia nasce no clique da pessoa; no 1:1 ele fica guardado até o outro lado
+        // atender, para a permissão não ser pedida depois, fora do gesto.
+        media = await acquireCallMedia(kind);
         const started = await run();
-        // Começar a chamada é escolher estar nela: abre logo depois, e a marca de saída anterior
-        // não pode barrar a entrada.
+        // Começar a chamada é escolher estar nela: a marca de saída anterior não pode barrar a
+        // entrada.
         forgetLeftCall(started.id);
         if (started.state === "ACTIVE" || started.state === "CONNECTING") {
           // "Tamo junto" nasce ao vivo: quem abre já entra.
-          await enterRoom(started);
+          await enterRoom(started, { media });
         } else {
+          if (pendingMediaRef.current) dropPendingMedia();
+          pendingMediaRef.current = { callId: started.id, result: media };
           callSessionStore.ring(started, started.isInitiator ? "calling" : "incoming");
         }
         refreshRelated();
       } catch (error) {
+        if (media?.stream) stopStream(media.stream);
         failWith(error);
       }
     },
-    [enterRoom, refreshRelated],
+    [dropPendingMedia, enterRoom, refreshRelated],
   );
 
   /**
    * Atende. Sem id, é a chamada da tela; com id, é a que está na fila: ela assume a tela. Se a
-   * pessoa estava numa sala, o servidor fica sabendo que ela saiu antes de a outra ser atendida.
+   * pessoa estava numa sala, o servidor e o motor são avisados de que ela saiu antes de a outra
+   * ser atendida.
    */
   const answer = useCallback(
     async (callId?: string) => {
@@ -504,24 +629,34 @@ function CallsRuntime({ active, children }: { active: boolean; children: React.R
       if (callId) {
         const swap = callSessionStore.swapWaiting(callId);
         current = swap?.next ?? null;
-        if (swap?.left) await hangUpOnServer(swap.left);
+        if (swap?.left) {
+          stopActiveEngine(swap.left.id);
+          dropPendingMedia(swap.left.id);
+          await hangUpOnServer(swap.left);
+        }
       } else {
         current = getCallSession().call;
       }
       if (!current) return;
+      let mediaPromise: Promise<CallMediaResult> | null = null;
+      let media: CallMediaResult | null = null;
       try {
+        mediaPromise = acquireCallMedia(current.kind);
         const answered = await callsApi.answer(current.id);
+        media = await mediaPromise;
         // `answer` já registrou a presença no servidor: se a sala não abrir, a saída é avisada
         // aqui. Sem isso a pessoa fica contada na chamada até a tolerância de abandono vencer.
-        const outcome = await enterRoom(answered);
+        const outcome = await enterRoom(answered, { media });
         if (outcome === "failed") await leaveAnsweredRoom(answered);
         refreshRelated();
       } catch (error) {
+        if (mediaPromise) media = await mediaPromise.catch(() => null);
+        if (media?.stream) stopStream(media.stream);
         // O atendimento em si falhou: a presença não foi registrada, então não há o que largar.
         failWith(error);
       }
     },
-    [enterRoom, refreshRelated],
+    [dropPendingMedia, enterRoom, refreshRelated, stopActiveEngine],
   );
 
   const decline = useCallback(
@@ -532,6 +667,8 @@ function CallsRuntime({ active, children }: { active: boolean; children: React.R
       if (callId) {
         callSessionStore.removeWaiting(callId);
       } else if (current) {
+        stopActiveEngine(current.id);
+        dropPendingMedia(current.id);
         callSessionStore.markLeft(current.id);
       } else {
         callSessionStore.idle();
@@ -545,7 +682,7 @@ function CallsRuntime({ active, children }: { active: boolean; children: React.R
         refreshRelated();
       }
     },
-    [refreshRelated],
+    [dropPendingMedia, refreshRelated, stopActiveEngine],
   );
 
   const open = useCallback(
@@ -571,25 +708,62 @@ function CallsRuntime({ active, children }: { active: boolean; children: React.R
     [enterRoom],
   );
 
+  const openMentoringSession = useCallback(
+    async (mentorId: string, sessionId: string) => {
+      let media: CallMediaResult | null = null;
+      try {
+        // A sessão de mentoria é uma chamada de vídeo nativa; o servidor autoriza e devolve o join
+        // P2P já com a sala criada/reaproveitada.
+        media = await acquireCallMedia("VIDEO");
+        const access = await mentorsApi.joinSession(mentorId, sessionId);
+        if (!access.call) {
+          stopStream(media.stream);
+          if (access.roomMode === "CUSTOM" && access.roomUrl) {
+            window.open(access.roomUrl, "_blank", "noopener,noreferrer");
+            return;
+          }
+          failWith(new Error(texts.calls.loadError));
+          return;
+        }
+        const target = access.call.call;
+        forgetLeftCall(target.id);
+        const outcome = await enterRoom(target, { join: access.call, media });
+        if (outcome === "failed") await leaveAnsweredRoom(target);
+        refreshRelated();
+      } catch (error) {
+        if (media?.stream) stopStream(media.stream);
+        failWith(error);
+      }
+    },
+    [enterRoom, refreshRelated],
+  );
+
+  const close = useCallback(() => {
+    stopActiveEngine();
+    dropPendingMedia();
+    callSessionStore.idle();
+  }, [dropPendingMedia, stopActiveEngine]);
+
   const value = useMemo<CallsContextValue>(
     () => ({
       startDirect: (conversationId, kind) =>
-        start(() => callsApi.startDirect(conversationId, kind)),
+        start(kind, () => callsApi.startDirect(conversationId, kind)),
       startGroup: (groupId, kind, topicId) =>
-        start(() =>
+        start(kind, () =>
           topicId
             ? callsApi.startTopicCall(groupId, topicId, kind)
             : callsApi.startGroup(groupId, kind),
         ),
-      startEvent: (eventId, kind) => start(() => callsApi.startEvent(eventId, kind)),
+      startEvent: (eventId, kind) => start(kind, () => callsApi.startEvent(eventId, kind)),
       answer,
       decline,
       open,
+      openMentoringSession,
       leaveFromRoom,
-      close: () => callSessionStore.idle(),
+      close,
       call,
     }),
-    [start, answer, decline, open, leaveFromRoom, call],
+    [start, answer, decline, open, openMentoringSession, leaveFromRoom, close, call],
   );
 
   return (

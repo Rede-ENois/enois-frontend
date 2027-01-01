@@ -58,7 +58,7 @@ it("o cartaz do mentor fica com a largura do card até a tela larga (#1383)", as
     price: "Mentoria",
     banner: "cartaz.png",
     sparksPrice: 300_000,
-    roomMode: "EPAPO_SESSION",
+    roomMode: "ENOIS_SESSION",
     nextSlot: null,
   };
   const mentors = { items: [mentor], nextCursor: null };
@@ -118,7 +118,7 @@ it("atualiza sessões e saldo após uma reserva paga", async () => {
     price: "Mentoria",
     banner: null,
     sparksPrice: 300_000,
-    roomMode: "EPAPO_SESSION",
+    roomMode: "ENOIS_SESSION",
     nextSlot: null,
   };
   const mentors = { items: [mentor], nextCursor: null };

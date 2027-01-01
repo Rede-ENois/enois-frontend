@@ -32,12 +32,13 @@ import { RoleplayCampaignPage } from "@rede-enois/design-system/domain";
 import { Button, ConfirmDialog, LoadingState, useToast } from "@rede-enois/design-system/ui";
 import { Dices, Trash2, TriangleAlert } from "lucide-react";
 
-import { callsApi, roleplayApi } from "@/lib/api";
+import { roleplayApi } from "@/lib/api";
 import { getCurrentUserId } from "@/lib/current-user";
 import { isNotFoundError, throwNotFoundOn404 } from "@/lib/route-not-found";
 import { useIsAuthenticated } from "@/lib/use-auth";
 
 import { AppContainer } from "@/components/app-container";
+import { useCalls } from "@/components/calls/calls-provider";
 import { RouteFallbackView } from "@/components/design-system/route-fallback-view";
 
 export const Route = createFileRoute("/roleplay/$slug")({
@@ -257,6 +258,7 @@ function useTablesProps(
 ): RoleplayTablesPanelProps {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const calls = useCalls();
   const [joiningVoiceId, setJoiningVoiceId] = useState<string | null>(null);
   const [creatingTable, setCreatingTable] = useState(false);
 
@@ -307,7 +309,7 @@ function useTablesProps(
       setJoiningVoiceId(table.id);
       roleplayApi
         .openTableVoice(campaignId, table.id)
-        .then((call) => callsApi.join(call.id))
+        .then((call) => calls.open(call.id))
         .catch(() => toast(texts.roleplay.joinError, "error"))
         .finally(() => setJoiningVoiceId(null));
     },

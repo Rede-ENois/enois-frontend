@@ -19,6 +19,8 @@ function call(overrides: Partial<CallView> = {}): CallView {
     groupId: "group_1",
     topicId: null,
     eventId: null,
+    tableId: null,
+    hostUserId: null,
     initiatorId: "user_a",
     displayName: "Geral",
     state: "ACTIVE",

@@ -1,8 +1,6 @@
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
 
-import { trustedCallOrigins } from "./calls/call-origins";
-
 /**
  * Internal request header that carries the per-request CSP nonce from the server entry
  * (`server.ts`, which also writes the CSP header) to the router, which stamps it on every inline
@@ -41,20 +39,15 @@ export function contentSecurityPolicy(nonce: string | null): string {
 /**
  * Permissions-Policy da página.
  *
- * Antes ela era `microphone=(), camera=()`: isso fecha as duas para a página inteira, e o
- * `allow` do iframe não reabre o que a página negou. A sala carregava sem áudio nem vídeo e o
- * navegador não chegava a perguntar nada — nem no computador, nem no celular. Agora a própria
- * página pode usar as duas (é ela que pede a permissão ao usuário antes de abrir a sala) e só o
- * servidor de reunião hospedado por nós entra no `allow`, que é o mesmo que vai no iframe. Um
- * endereço de reunião de outro domínio não ganha a câmera. O resto continua fechado.
+ * A mídia da chamada P2P é captada pela própria página (o motor WebRTC roda aqui); não existe
+ * mais iframe de outro domínio para autorizar. A página pode pedir microfone, câmera e captura de
+ * tela, e todo o resto continua fechado.
  */
-export function permissionsPolicy(origins: string[] = trustedCallOrigins()): string {
-  const callHosts = origins.map((origin) => origin.replace(/\/$/, "")).join(" ");
-  const media = callHosts ? `self ${callHosts}` : "self";
+export function permissionsPolicy(): string {
   return [
     "geolocation=()",
-    `microphone=(${media})`,
-    `camera=(${media})`,
+    "microphone=(self)",
+    "camera=(self)",
     "display-capture=(self)",
     "payment=()",
     "usb=()",

@@ -3,7 +3,7 @@ import type { CallModality } from "./call-modality";
 import type { CallParticipantState } from "./call-participant-state";
 import type { CallState } from "./call-state";
 
-/** A chamada como o servidor conta para esta pessoa. Nunca carrega token nem nome de sala. */
+/** A chamada como o servidor conta para esta pessoa. O host lógico vem calculado daqui. */
 export interface CallView {
   id: string;
   kind: CallKind;
@@ -14,7 +14,11 @@ export interface CallView {
   topicId: string | null;
   /** Encontro dono da sala "Tamo junto"; nulo nas chamadas de conversa e de grupo. */
   eventId: string | null;
+  /** Mesa do Éroleplay quando a chamada é a voz da mesa; nulo nos demais vínculos. */
+  tableId: string | null;
   initiatorId: string;
+  /** Host lógico: primeiro presente no roster; não é âncora de mídia. */
+  hostUserId: string | null;
   displayName: string;
   state: CallState;
   createdAt: string;

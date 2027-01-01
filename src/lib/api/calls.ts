@@ -1,16 +1,18 @@
 import type { CallJoin } from "@/types/application/call/call-join";
 import type { CallKind } from "@/types/application/call/call-kind";
+import type { CallPostedSignal } from "@/types/application/call/call-posted-signal";
 import type { CallReportInput } from "@/types/application/call/call-report-input";
 import type { CallReportParticipant } from "@/types/application/call/call-report-participant";
+import type { CallRoster } from "@/types/application/call/call-roster";
+import type { CallSignalInput } from "@/types/application/call/call-signal-input";
+import type { CallSignalView } from "@/types/application/call/call-signal-view";
 import type { CallView } from "@/types/application/call/call-view";
 
 import { api } from "../api-client";
 
 /**
- * Chamadas: 1:1 na conversa e "Tamo junto" no grupo.
- *
- * Toda regra fica no servidor. Aqui só se pede e se mostra o que voltou — inclusive o token de
- * entrada, que já vem assinado e é usado direto no iframe do Jitsi.
+ * Chamadas nativas P2P: o backend é só o plano de controle (estado, presença, host lógico,
+ * sinalização efêmera e credenciais ICE). Áudio e vídeo vão direto entre os navegadores.
  */
 export const callsApi = {
   /** Começa (ou devolve) a chamada 1:1 da conversa. */
@@ -49,7 +51,7 @@ export const callsApi = {
   answer: (callId: string) => api.post<CallView>(`/calls/${callId}/answer`),
   decline: (callId: string) => api.post<CallView>(`/calls/${callId}/decline`),
   cancel: (callId: string) => api.post<CallView>(`/calls/${callId}/cancel`),
-  /** Autoriza a entrada e devolve a credencial da sala. */
+  /** Registra presença e devolve os parâmetros P2P (ICE, roster, host, intervalo de sinais). */
   join: (callId: string) => api.post<CallJoin>(`/calls/${callId}/join`),
   /** Sinal de vida de quem está na sala: mantém a presença contada e a sala ao vivo. */
   presence: (callId: string) => api.post<CallView>(`/calls/${callId}/presence`),
@@ -57,6 +59,17 @@ export const callsApi = {
   end: (callId: string) => api.post<CallView>(`/calls/${callId}/end`),
   /** A tela perdeu a mídia: fecha explicitamente em vez de ficar pendurada. */
   fail: (callId: string) => api.post<CallView>(`/calls/${callId}/fail`),
+
+  /** Roster e host lógico atuais (recalculados pelo servidor a cada leitura). */
+  roster: (callId: string) => api.get<CallRoster>(`/calls/${callId}/roster`),
+
+  /** Caixa de entrada de sinais P2P destinados a quem pede; `after` é o cursor numérico. */
+  signals: (callId: string, after: number) =>
+    api.get<CallSignalView[]>(`/calls/${callId}/signals?after=${after}`),
+
+  /** Envia oferta/resposta/candidato ICE a outra pessoa presente na sala. */
+  sendSignal: (callId: string, input: CallSignalInput) =>
+    api.post<CallPostedSignal>(`/calls/${callId}/signals`, input),
 
   /**
    * Quem esteve na sala e pode ser apontado. A lista vem do servidor: quem não entrou não aparece,

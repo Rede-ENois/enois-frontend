@@ -42,10 +42,6 @@ const session = (overrides: Partial<CallSessionState> = {}): CallSessionState =>
   join: null,
   minimized: false,
   error: null,
-  notConfigured: false,
-  needsRejoin: false,
-  needsCredential: false,
-  notice: null,
   waiting: [],
   ...overrides,
 });
@@ -112,21 +108,6 @@ describe("/call/$callId", () => {
     const voltar = host.querySelector("a");
     expect(voltar?.getAttribute("href")).toBe("/mensagens");
     expect(voltar?.textContent).toBe(texts.calls.backToMessages);
-  });
-
-  it("avisa quando as chamadas ainda não estão configuradas e não oferece retry inútil", async () => {
-    await render(
-      session({
-        phase: "error",
-        notConfigured: true,
-        error: texts.calls.notConfigured,
-      }),
-    );
-
-    expect(host.textContent).toContain(texts.calls.notConfiguredTitle);
-    expect(host.textContent).toContain(texts.calls.notConfigured);
-    expect(host.querySelector("button")).toBeNull();
-    expect(host.querySelector("a")?.getAttribute("href")).toBe("/mensagens");
   });
 
   it("volta para a conversa de origem quando a chamada entra na tela", async () => {
