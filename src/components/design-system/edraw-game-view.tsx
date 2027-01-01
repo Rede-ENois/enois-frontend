@@ -6,6 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { useEdrawPaletteStore } from "@/stores/edraw-palette.store";
 import type { EdrawBooster } from "@/types/application/edraw/edraw-booster";
 import type { EdrawChunk } from "@/types/application/edraw/edraw-chunk";
+import type { EdrawPaintQueueState } from "@/types/application/edraw/edraw-paint-queue-state";
 import type { EdrawPixel } from "@/types/application/edraw/edraw-pixel";
 import { useToast } from "@rede-enois/design-system/ui";
 import { Paperclip, X } from "lucide-react";
@@ -30,6 +31,11 @@ import {
   isEdrawTap,
   pinchEdrawZoom,
 } from "@/lib/edraw/gesture";
+import {
+  EdrawPaintQueue,
+  applyEdrawPixelsToChunks,
+  pendingEdrawPixels,
+} from "@/lib/edraw/paint-queue";
 import { useIsAuthenticated } from "@/lib/use-auth";
 import { useMediaUpload } from "@/lib/use-media-upload";
 import { cn } from "@/lib/utils";
@@ -76,6 +82,14 @@ export function EdrawGame() {
     staleTime: 5 * 60_000,
   });
   const state = stateQuery.data;
+  const stateRef = useRef(state);
+  const toastRef = useRef(toast);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+  useEffect(() => {
+    toastRef.current = toast;
+  }, [toast]);
   const [viewSize, setViewSize] = useState({ w: VIEW_W, h: VIEW_H });
   const viewW = viewSize.w;
   const viewH = viewSize.h;
@@ -121,6 +135,13 @@ export function EdrawGame() {
   const [selected, setSelected] = useState<{ x: number; y: number } | null>(null);
   const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 0.333333 });
   const [chunks, setChunks] = useState<Record<string, EdrawChunk>>({});
+  const [queueState, setQueueState] = useState<EdrawPaintQueueState>({
+    pending: [],
+    status: "idle",
+  });
+  const queueRef = useRef<EdrawPaintQueue | null>(null);
+  const pendingBatches = queueState.pending;
+  const pendingPixels = useMemo(() => pendingEdrawPixels(pendingBatches), [pendingBatches]);
   const [fullscreen, setFullscreen] = useState(false);
   const loadingChunksRef = useRef(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -276,6 +297,14 @@ export function EdrawGame() {
         ctx.fillRect(px, py, size, size);
       }
     }
+    for (const pixel of pendingPixels) {
+      if (pixel.x < minX || pixel.x > maxX || pixel.y < minY || pixel.y > maxY) continue;
+      ctx.fillStyle = pixel.colorHex;
+      const px = Math.floor((pixel.x - minX) * zoom);
+      const py = Math.floor((pixel.y - minY) * zoom);
+      const size = Math.max(1, Math.ceil(zoom));
+      ctx.fillRect(px, py, size, size);
+    }
     if (selected) {
       const bloco = brushBlock(selected, brushSize, state.width, state.height);
       const tamanho = Math.max(1, Math.ceil(zoom));
@@ -308,7 +337,7 @@ export function EdrawGame() {
         ctx.strokeRect(left, top, right - left, bottom - top);
       }
     }
-  }, [brushSize, camera, chunks, color, selected, state, viewH, viewW]);
+  }, [brushSize, camera, chunks, color, pendingPixels, selected, state, viewH, viewW]);
 
   useEffect(() => {
     draw();
@@ -523,18 +552,7 @@ export function EdrawGame() {
         setSelected(target);
         if (last && last.x === target.x && last.y === target.y && now - last.time <= 350) {
           lastTapRef.current = null;
-          const total = (energyQuery.data?.available ?? 0) + (energyQuery.data?.boosterPixels ?? 0);
-          const necessario = state
-            ? brushBlock(target, brushSize, state.width, state.height).cells.length
-            : 1;
-          if (authenticated && total >= necessario && !paint.isPending) {
-            paint.mutate(target);
-          } else if (authenticated && total < necessario) {
-            toast(
-              `O pincel ${brushSize}×${brushSize} gasta ${necessario} pixels e você tem ${total}.`,
-              "error",
-            );
-          }
+          if (authenticated) requestPaint(target);
         } else {
           lastTapRef.current = { time: now, x: target.x, y: target.y };
         }
@@ -566,57 +584,50 @@ export function EdrawGame() {
     [brushSize, color, state],
   );
 
-  const paint = useMutation({
-    mutationFn: (target: { x: number; y: number }) => {
-      if (
-        state &&
-        (target.x < 0 || target.y < 0 || target.x >= state.width || target.y >= state.height)
-      ) {
-        throw new Error("Pixel fora do canvas.");
-      }
-      const pixels = brushPixels(target);
-      if (pixels.length === 0) throw new Error("Pixel fora do canvas.");
-      return edrawApi.paint(randomUUID(), pixels);
-    },
-    onSuccess: (result) => {
-      if (state) {
-        setChunks((current) => {
-          const next = { ...current };
-          for (const painted of result.pixels) {
-            const cx = Math.floor(painted.x / state.chunkSize);
-            const cy = Math.floor(painted.y / state.chunkSize);
-            const key = chunkKey(cx, cy);
-            const existing = next[key] ?? { cx, cy, size: state.chunkSize, pixels: [] };
-            const others = existing.pixels.filter((p) => !(p.x === painted.x && p.y === painted.y));
-            next[key] = { ...existing, pixels: [...others, painted] };
-          }
-          return next;
-        });
+  useEffect(() => {
+    const queue = new EdrawPaintQueue({
+      send: (requestId, pixels) => edrawApi.paint(requestId, pixels),
+      onChange: (snapshot) => setQueueState(snapshot),
+      onSuccess: (_batch, result) => {
+        const current = stateRef.current;
+        if (current) {
+          setChunks((existing) =>
+            applyEdrawPixelsToChunks(existing, current.chunkSize, result.pixels),
+          );
+        }
         for (const painted of result.pixels) {
           void queryClient.invalidateQueries({
             queryKey: ["edraw", "pixel", painted.x, painted.y],
           });
         }
-      }
-      queryClient.setQueryData(["edraw", "energy"], result.energy);
-      void queryClient.invalidateQueries({ queryKey: ["edraw", "stats"] });
-      void queryClient.invalidateQueries({ queryKey: ["edraw", "ranking"] });
-      void queryClient.invalidateQueries({ queryKey: ["edraw", "history"] });
-      toast(
-        result.alreadyApplied
-          ? "Esses pixels já tinham sido registrados."
-          : result.pixels.length === 1
-            ? "Pixel pintado no canvas!"
-            : `${result.pixels.length} pixels pintados no canvas!`,
-        "success",
-      );
-    },
-    onError: (error) =>
-      toast(
-        error instanceof ApiError ? error.message : "Não foi possível pintar o pixel.",
-        "error",
-      ),
-  });
+        queryClient.setQueryData(["edraw", "energy"], result.energy);
+        void queryClient.invalidateQueries({ queryKey: ["edraw", "stats"] });
+        void queryClient.invalidateQueries({ queryKey: ["edraw", "ranking"] });
+        void queryClient.invalidateQueries({ queryKey: ["edraw", "history"] });
+        if ((queueRef.current?.snapshot().pending.length ?? 0) === 0) {
+          toastRef.current(
+            result.alreadyApplied
+              ? "Esses pixels já tinham sido registrados."
+              : result.pixels.length === 1
+                ? "Pixel pintado no canvas!"
+                : `${result.pixels.length} pixels pintados no canvas!`,
+            "success",
+          );
+        }
+      },
+      onError: (_batch, error) => {
+        toastRef.current(
+          error instanceof ApiError ? error.message : "Não foi possível pintar o pixel.",
+          "error",
+        );
+      },
+    });
+    queueRef.current = queue;
+    return () => {
+      queue.dispose();
+      queueRef.current = null;
+    };
+  }, [queryClient]);
 
   const undo = useMutation({
     mutationFn: () => edrawApi.undo(),
@@ -656,12 +667,57 @@ export function EdrawGame() {
   });
 
   const energy = energyQuery.data;
-  const totalPixels = (energy?.available ?? 0) + (energy?.boosterPixels ?? 0);
+  const serverAvailable = energy?.available ?? 0;
+  const serverBooster = energy?.boosterPixels ?? 0;
+  const serverTotalPixels = serverAvailable + serverBooster;
+  const pendingCost = pendingBatches.reduce((total, batch) => total + batch.pixels.length, 0);
+  const totalPixels = Math.max(0, serverTotalPixels - pendingCost);
+  const commonPixels = Math.max(0, serverAvailable - Math.min(pendingCost, serverAvailable));
+  const boosterPixels = Math.max(0, serverBooster - Math.max(0, pendingCost - serverAvailable));
   const pixelsDoPincel =
     selected && state
       ? brushBlock(selected, brushSize, state.width, state.height).cells.length
       : brushSize * brushSize;
-  const paintDisabled = !selected || paint.isPending || totalPixels < pixelsDoPincel;
+  const paintDisabled = !selected || totalPixels < pixelsDoPincel;
+  const undoDisabled = undo.isPending || pendingBatches.length > 0;
+
+  const requestPaint = useCallback(
+    (target: { x: number; y: number } | null) => {
+      if (!authenticated || !state || !target) return;
+      if (target.x < 0 || target.y < 0 || target.x >= state.width || target.y >= state.height) {
+        toast("Pixel fora do canvas.", "error");
+        return;
+      }
+      const queue = queueRef.current;
+      if (!queue) return;
+      const pixels = brushBlock(target, brushSize, state.width, state.height).cells.map((cell) => ({
+        x: cell.x,
+        y: cell.y,
+        colorHex: color,
+      }));
+      if (pixels.length === 0) {
+        toast("Pixel fora do canvas.", "error");
+        return;
+      }
+      const available = Math.max(
+        0,
+        (energyQuery.data?.available ?? 0) +
+          (energyQuery.data?.boosterPixels ?? 0) -
+          queue.pendingPixelCount(),
+      );
+      if (available < pixels.length) {
+        toast(
+          `O pincel ${brushSize}×${brushSize} gasta ${pixels.length} pixels e você tem ${available}.`,
+          "error",
+        );
+        return;
+      }
+      if (!queue.enqueue(pixels, randomUUID())) {
+        toast("Muitas pinturas na fila. Aguarde o envio terminar.", "error");
+      }
+    },
+    [authenticated, brushSize, color, energyQuery.data, state, toast],
+  );
 
   useEffect(() => {
     if (!state) return;
@@ -671,7 +727,7 @@ export function EdrawGame() {
       if (target?.isContentEditable) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
         event.preventDefault();
-        if (!undo.isPending) undo.mutate();
+        if (!undoDisabled) undo.mutate();
         return;
       }
       if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -695,20 +751,31 @@ export function EdrawGame() {
       if (event.key === "Enter") {
         if (!selected || paintDisabled || event.repeat) return;
         event.preventDefault();
-        paint.mutate(selected);
+        requestPaint(selected);
         return;
       }
       if (["1", "2", "3", "4"].includes(event.key)) {
         setBrushSize(Number(event.key));
         return;
       }
-      if (event.key.toLowerCase() === "z" && !undo.isPending) {
+      if (event.key.toLowerCase() === "z" && !undoDisabled) {
         undo.mutate();
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [brushSize, camera, paint, paintDisabled, selected, state, undo, viewH, viewW]);
+  }, [
+    brushSize,
+    camera,
+    paintDisabled,
+    requestPaint,
+    selected,
+    state,
+    undo,
+    undoDisabled,
+    viewH,
+    viewW,
+  ]);
 
   const colorPicker = (
     <div className="flex flex-wrap items-center gap-2">
@@ -719,7 +786,7 @@ export function EdrawGame() {
         value={color}
         onChange={(event) => setColor(event.target.value.toUpperCase())}
         aria-label="Escolher cor"
-        className="h-9 w-11 cursor-pointer rounded border border-border-soft bg-transparent"
+        className="h-10 w-12 cursor-pointer rounded border border-border-soft bg-transparent sm:h-9 sm:w-11"
       />
       {EDRAW_PALETTE.map((swatch) => (
         <button
@@ -727,7 +794,7 @@ export function EdrawGame() {
           type="button"
           aria-label={`Cor ${swatch}`}
           onClick={() => setColor(swatch)}
-          className={`h-8 w-8 rounded-full border ${
+          className={`h-10 w-10 rounded-full border sm:h-8 sm:w-8 ${
             color === swatch ? "border-text-strong ring-2 ring-primary" : "border-border-soft"
           }`}
           style={{ backgroundColor: swatch }}
@@ -738,7 +805,7 @@ export function EdrawGame() {
         type="button"
         onClick={() => addCustomColor(color)}
         disabled={customColors.includes(color)}
-        className="inline-flex h-8 items-center rounded-full border border-border-soft px-3 text-xs font-medium hover:bg-surface-2 disabled:opacity-50"
+        className="inline-flex h-10 items-center rounded-full border border-border-soft px-3 text-xs font-medium hover:bg-surface-2 disabled:opacity-50 sm:h-8"
       >
         Salvar cor
       </button>
@@ -749,7 +816,7 @@ export function EdrawGame() {
             type="button"
             aria-label={`Cor personalizada ${swatch}`}
             onClick={() => setColor(swatch)}
-            className={`h-8 w-8 rounded-full border ${
+            className={`h-10 w-10 rounded-full border sm:h-8 sm:w-8 ${
               color === swatch ? "border-text-strong ring-2 ring-primary" : "border-border-soft"
             }`}
             style={{ backgroundColor: swatch }}
@@ -779,7 +846,7 @@ export function EdrawGame() {
             type="button"
             aria-pressed={brushSize === size}
             onClick={() => setBrushSize(size)}
-            className={`inline-flex h-8 items-center rounded-full border px-3 text-xs font-medium transition ${
+            className={`inline-flex h-10 items-center rounded-full border px-3 text-xs font-medium transition sm:h-8 ${
               brushSize === size
                 ? "border-primary bg-primary-soft text-primary-text"
                 : "border-border-soft hover:bg-surface-2"
@@ -792,7 +859,7 @@ export function EdrawGame() {
           type="button"
           disabled={!selectedInfo.data}
           onClick={() => selectedInfo.data && setColor(selectedInfo.data.colorHex)}
-          className="inline-flex h-8 items-center rounded-full border border-border-soft px-3 text-xs font-medium hover:bg-surface-2 disabled:opacity-50"
+          className="inline-flex h-10 items-center rounded-full border border-border-soft px-3 text-xs font-medium hover:bg-surface-2 disabled:opacity-50 sm:h-8"
         >
           Conta-gotas
         </button>
@@ -802,6 +869,47 @@ export function EdrawGame() {
         </span>
       </div>
     </div>
+  );
+
+  const queuePendingCount = pendingBatches.length;
+  const undoLabel = undo.isPending
+    ? "Desfazendo…"
+    : queuePendingCount > 0
+      ? "Aguardando envio…"
+      : "Desfazer";
+  const undoDesktopLabel = undo.isPending
+    ? "Desfazendo…"
+    : queuePendingCount > 0
+      ? "Aguardando envio…"
+      : "Desfazer pintura (Ctrl+Z)";
+  const syncLabel =
+    queueState.status === "retrying"
+      ? `Sem conexão: tentando de novo (${queuePendingCount} na fila)…`
+      : queuePendingCount > 0
+        ? `Enviando ${queuePendingCount} ${queuePendingCount === 1 ? "pintura" : "pinturas"} (${pendingCost} px)…`
+        : "Tudo salvo no canvas";
+  const syncStatus = (
+    <p
+      className="flex items-center gap-1.5 text-xs text-text-subtle"
+      role="status"
+      aria-live="polite"
+      data-testid="edraw-sync-status"
+      data-status={queueState.status}
+      data-pending={queuePendingCount}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "inline-block h-2 w-2 rounded-full",
+          queuePendingCount === 0
+            ? "bg-emerald-500"
+            : queueState.status === "retrying"
+              ? "bg-amber-500"
+              : "bg-primary",
+        )}
+      />
+      {syncLabel}
+    </p>
   );
 
   return (
@@ -821,7 +929,7 @@ export function EdrawGame() {
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <button
               type="button"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border-soft text-base font-medium hover:bg-surface-2"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-border-soft text-base font-medium hover:bg-surface-2 sm:h-10 sm:w-10"
               onClick={() => zoomBy(1.25)}
               aria-label="Aumentar zoom"
             >
@@ -830,7 +938,7 @@ export function EdrawGame() {
 
             <button
               type="button"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border-soft text-base font-medium hover:bg-surface-2"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-border-soft text-base font-medium hover:bg-surface-2 sm:h-10 sm:w-10"
               onClick={() => zoomBy(0.8)}
               aria-label="Diminuir zoom"
             >
@@ -839,7 +947,7 @@ export function EdrawGame() {
 
             <button
               type="button"
-              className="inline-flex h-10 items-center rounded-full border border-border-soft px-4 text-sm font-medium hover:bg-surface-2"
+              className="inline-flex h-11 items-center rounded-full border border-border-soft px-4 text-sm font-medium hover:bg-surface-2 sm:h-10"
               onClick={resetCamera}
             >
               Ver tudo
@@ -847,7 +955,7 @@ export function EdrawGame() {
 
             <button
               type="button"
-              className="inline-flex h-10 items-center rounded-full border border-border-soft px-4 text-sm font-medium hover:bg-surface-2"
+              className="inline-flex h-11 items-center rounded-full border border-border-soft px-4 text-sm font-medium hover:bg-surface-2 sm:h-10"
               onClick={openCanvasFullscreen}
               aria-label="Abrir canvas em tela cheia"
             >
@@ -891,7 +999,7 @@ export function EdrawGame() {
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border-soft text-base font-medium hover:bg-surface-2"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-border-soft text-base font-medium hover:bg-surface-2 sm:h-10 sm:w-10"
                     onClick={() => zoomBy(0.8)}
                     aria-label="Diminuir zoom"
                   >
@@ -900,7 +1008,7 @@ export function EdrawGame() {
 
                   <button
                     type="button"
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border-soft text-base font-medium hover:bg-surface-2"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-border-soft text-base font-medium hover:bg-surface-2 sm:h-10 sm:w-10"
                     onClick={() => zoomBy(1.25)}
                     aria-label="Aumentar zoom"
                   >
@@ -909,7 +1017,7 @@ export function EdrawGame() {
 
                   <button
                     type="button"
-                    className="inline-flex h-10 items-center rounded-full border border-border-soft px-4 text-sm font-medium hover:bg-surface-2"
+                    className="inline-flex h-11 items-center rounded-full border border-border-soft px-4 text-sm font-medium hover:bg-surface-2 sm:h-10"
                     onClick={resetCamera}
                   >
                     Ver tudo
@@ -972,8 +1080,8 @@ export function EdrawGame() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs text-text-subtle">
                       Pixels disponíveis:{" "}
-                      <strong className="text-text-strong">{totalPixels}</strong> (
-                      {energy?.available ?? 0} comuns + {energy?.boosterPixels ?? 0} de Booster)
+                      <strong className="text-text-strong">{totalPixels}</strong> ({commonPixels}{" "}
+                      comuns + {boosterPixels} de Booster)
                       {selected
                         ? ` · pincel ${brushSize}×${brushSize} em (${selected.x}, ${selected.y}) = ${pixelsDoPincel} px`
                         : " · toque em um pixel"}
@@ -982,26 +1090,23 @@ export function EdrawGame() {
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        disabled={undo.isPending}
+                        disabled={undoDisabled}
                         onClick={() => undo.mutate()}
                         className="inline-flex h-11 items-center rounded-full border border-border-soft px-4 text-sm font-medium hover:bg-surface-2 disabled:opacity-50"
                       >
-                        {undo.isPending ? "Desfazendo…" : "Desfazer"}
+                        {undoLabel}
                       </button>
 
                       <button
                         type="button"
                         disabled={paintDisabled}
-                        onClick={() => {
-                          if (selected) paint.mutate(selected);
-                        }}
+                        onClick={() => requestPaint(selected)}
                         className="inline-flex h-11 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
                       >
-                        {paint.isPending
-                          ? "Pintando…"
-                          : `Pintar ${brushSize}×${brushSize} (${pixelsDoPincel} px)`}
+                        {`Pintar ${brushSize}×${brushSize} (${pixelsDoPincel} px)`}
                       </button>
                     </div>
+                    {syncStatus}
                   </div>
                 ) : (
                   <p className="text-sm text-text-subtle">
@@ -1049,7 +1154,7 @@ export function EdrawGame() {
                       </span>
 
                       <span className="text-text-subtle">
-                        {energy?.available ?? 0} comuns + {energy?.boosterPixels ?? 0} de Booster
+                        {commonPixels} comuns + {boosterPixels} de Booster
                       </span>
                       {energy?.nextRegenAt && (
                         <span className="text-xs text-text-subtle">
@@ -1061,26 +1166,23 @@ export function EdrawGame() {
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        disabled={undo.isPending}
+                        disabled={undoDisabled}
                         onClick={() => undo.mutate()}
-                        className="inline-flex h-10 items-center rounded-full border border-border-soft px-4 text-sm font-medium hover:bg-surface-2 disabled:opacity-50"
+                        className="inline-flex h-11 items-center rounded-full border border-border-soft px-4 text-sm font-medium hover:bg-surface-2 disabled:opacity-50 sm:h-10"
                       >
-                        {undo.isPending ? "Desfazendo…" : "Desfazer pintura (Ctrl+Z)"}
+                        {undoDesktopLabel}
                       </button>
 
                       <button
                         type="button"
                         disabled={paintDisabled}
-                        onClick={() => {
-                          if (selected) paint.mutate(selected);
-                        }}
-                        className="inline-flex h-10 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+                        onClick={() => requestPaint(selected)}
+                        className="inline-flex h-11 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50 sm:h-10"
                       >
-                        {paint.isPending
-                          ? "Pintando…"
-                          : `Pintar ${brushSize}×${brushSize} (${pixelsDoPincel} px)`}
+                        {`Pintar ${brushSize}×${brushSize} (${pixelsDoPincel} px)`}
                       </button>
                     </div>
+                    {syncStatus}
                     {!selected && (
                       <p className="text-xs text-text-subtle">
                         Toque em um pixel do canvas para selecionar (arraste para mover). Toque duas
