@@ -115,6 +115,48 @@ export const texts = {
         description:
           "Cada peça é um gato com personalidade e dez falas próprias. Complete linhas para pontuar; se um gato fugir pelo topo, a torre cai e cada fuga custa 1 faísca do seu saldo, que volta para o cofre.",
       },
+      labirinto: {
+        title: "Labirinto",
+        category: "Habilidade",
+        tagline: "Incline o tabuleiro e role até a saída",
+        description:
+          "Incline o tabuleiro com o dedo, o mouse ou as setas para rolar a bolinha, pegar estrelas e alcançar a saída. Cada queda em buraco custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
+      circuito: {
+        title: "Circuito",
+        category: "Lógica",
+        tagline: "Gire os tubos e ligue a luz",
+        description:
+          "Gire os tubos do quadro para conectar a fonte às lâmpadas e aperte Ligar. Se a luz não acender, é curto-circuito e custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
+      cesta: {
+        title: "Cesta",
+        category: "Esporte",
+        tagline: "Arraste e solte para encestar",
+        description:
+          "Arraste para trás e solte para arremessar na cesta que se move. Bola limpa vale mais; cada bola perdida custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
+      pula: {
+        title: "Pula",
+        category: "Corrida",
+        tagline: "Pule os obstáculos e colete moedas",
+        description:
+          "Toque na pista ou aperte Espaço para pular os obstáculos do chão, fique no chão ao passar pelas aves e colete moedas no pulo. Cada tropeço custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
+      balanca: {
+        title: "Balança",
+        category: "Precisão",
+        tagline: "Equilibre os pesos que caem na tábua",
+        description:
+          "Mova o apoio para acompanhar os pesos que caem e mantenha a tábua equilibrada: cada peso estabilizado vale 50 pontos. Se a tábua desandar, cada desequilíbrio custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
+      traco: {
+        title: "Traço",
+        category: "Criativo",
+        tagline: "Desenhe a rampa e leve a bola à cesta",
+        description:
+          "Arraste o dedo ou o mouse para desenhar uma rampa e solte a bola até a cesta. Cada sala concluída vale 200 pontos; se a bola parar fora da cesta, cada bola perdida custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
     },
   },
 

@@ -33,11 +33,21 @@ export function ExperienciasHubPage() {
               ? "rhythm"
               : id === "anzol"
                 ? "fishing"
-                : id === "desvia"
+                : id === "desvia" || id === "labirinto"
                   ? "dodge"
                   : id === "pares"
                     ? "pairs"
-                    : "cats",
+                    : id === "circuito"
+                      ? "circuit"
+                      : id === "cesta"
+                        ? "aim"
+                        : id === "pula"
+                          ? "timing"
+                          : id === "balanca"
+                            ? "aim"
+                            : id === "traco"
+                              ? "aim"
+                              : "cats",
     bestScore: best[id] ?? 0,
   }));
 

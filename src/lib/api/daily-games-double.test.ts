@@ -44,3 +44,34 @@ describe("dailyWordsApi — Dobrar aposta (Duetto)", () => {
     });
   });
 });
+
+describe("dailyWordsApi — Ache Fácil", () => {
+  afterEach(() => {
+    get.mockReset();
+    post.mockReset();
+  });
+
+  it("consulta o estado do Ache Fácil do dia", async () => {
+    await dailyWordsApi.acheFacilToday("2026-12-29");
+
+    expect(get).toHaveBeenCalledWith("/daily-games/words/ache-facil/today?date=2026-12-29");
+  });
+
+  it("inicia o Ache Fácil", async () => {
+    await dailyWordsApi.startAcheFacil("2026-12-29");
+
+    expect(post).toHaveBeenCalledWith(
+      "/daily-games/words/ache-facil/today/start?date=2026-12-29",
+      undefined,
+    );
+  });
+
+  it("envia o palpite de sete letras para os quatro quadros", async () => {
+    await dailyWordsApi.guessAcheFacil("ESTAMOS", "ache_req_1", "2026-12-29");
+
+    expect(post).toHaveBeenCalledWith(
+      "/daily-games/words/ache-facil/today/guesses?date=2026-12-29",
+      { guess: "ESTAMOS", requestId: "ache_req_1" },
+    );
+  });
+});

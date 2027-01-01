@@ -71,21 +71,21 @@ uma lista de formulários com cronômetro.
 - **Backlog do mantenedor (para fazer por ondas):**
   1. **Aposentar o Blocos de vez** (backend, endpoints, dados e prêmios dos jogos diários) depois
      de completar ~15 minigames. Por ora, só oculto no front.
-  2. **Recriar o Labirinto como minigame/experiência** (novo jogo em `/experiencias`, com verbo
-     próprio e risco de faíscas).
-  3. **Palavras — teclado nativo no mobile:** permitir digitar pelo teclado nativo do aparelho
-     sem esconder o teclado desenhado na tela, melhorando também o toque/clique no mobile.
-  4. **Palavras — terceiro modo "Ache Fácil":** 4 palavras de 7 letras para resolver
-     simultaneamente, com **dicionário novo só desse modo (~1200 palavras)**, regra de não repetir
-     palavra como nos outros modos, **4 tentativas (linhas) a mais** e prêmio **o dobro do "Dobrar
-     aposta"** quando ganhar (mais difícil que o Dobrar aposta).
-  5. **Competitividade em todos os minigames (economia):** (a) **perdoar a perda de faíscas** se a
-     pessoa bateu a meta ou o recorde (pessoal/global) antes de cair/errar — a rodada não desconta
-     faíscas por erros posteriores (backend devolve perda zerada/perdoada e a UI explica em todos
-     os jogos com risco); (b) **bônus em faíscas ao superar recorde global de outra conta** (só
-     quando havia recorde anterior de outro jogador; pago via ledger com referência idempotente
-     por rodada, conta elegível; ex.: 5 faíscas por rodada, teto antiabuso reaproveitado),
-     exibido na tela final e no ranking.
+  2. ~~**Recriar o Labirinto como minigame/experiência**~~ **feito em 2027-01-01:** backend #1503,
+     DS 0.56.9 (PR #591) e frontend desta onda — verbo _inclinar_ o tabuleiro, 9×13, sala/estrelas,
+     3 quedas em buraco, meta 800 e perda de 1 faísca por queda.
+  3. ~~**Palavras — teclado nativo no mobile**~~ **feito em 2027-01-01:** DS 0.56.8 (PR #590) +
+     frontend desta onda — campo de texto nativo visível no mobile (abre o teclado do aparelho)
+     sem esconder o teclado virtual; tocar no tabuleiro foca o campo; teclas virtuais com altura
+     mínima de 44 px.
+  4. ~~**Palavras — terceiro modo "Ache Fácil"**~~ **feito em 2027-01-01:** backend #1502 (V430) +
+     frontend desta onda — 4 palavras de 7 letras simultâneas, 10 tentativas (6 do dia + 4),
+     banco próprio de 1.200 respostas e 21.613 palpites de 7 letras, sem repetir palavra em 120
+     desafios e prêmio 4× (dobro do Dobrar aposta) quando ganha.
+  5. ~~**Competitividade em todos os minigames (economia)**~~ **feito em 2027-01-01:** backend #1500
+     (V429), DS 0.56.7 (PR #589) e frontend desta rodada — perda perdoada ao bater meta/recorde
+     pessoal/global e bônus de 10 faíscas ao superar recorde global de outra conta, com retry
+     idempotente e UI nas telas finais dos 8 minigames.
   6. ~~**Gatos — lore e espelho**~~ **feito no DS 0.56.6 (PR #588):** 100 frases por gato sem
      repetir até esgotar o baralho + espelhar peça (botão "Espelhar"/tecla M, com wall kick).
 
@@ -107,6 +107,7 @@ uma lista de formulários com cronômetro.
 - **Desvia:** a nave desvia dos meteoros com mouse/dedo/setas; estrelas valem 60, rasante 25 e distância 16 pts/s ao longo de uma rota de 45 s. Cada batida em meteoro custa **1 faísca** do saldo (até 3 batidas, máximo 3 faíscas), devolvida ao cofre; o prêmio é 5 faíscas por partida ao bater 800 pontos. Ao completar a rota o jogo encerra sem penalidade extra.
 - **Pares:** memória visual em tabuleiro 4×4 com 16 cartas (8 pares de ícones). Ao iniciar, há **5 segundos de prévia** com todas as cartas abertas e contagem regressiva (cliques bloqueados até virar — ajuste após feedback do mantenedor em 2026-01-01, já que sem prévia era quase impossível zerar); cada par errado fica visível por 1 s. Cada par vale 100 pontos + 20 por combo em sequência e completar os 8 pares dá +200 (máximo 1560). Cada par errado custa 1 vida e **1 faísca** do saldo (até 3 erros, máximo 3 faíscas), devolvida ao cofre; o prêmio é 5 faíscas por partida ao bater 600 pontos.
 - **Gatos (ideia do mantenedor):** torre 10×15 de peças tetrominó em que cada peça é um gato com cor, olhos, forma, personalidade e **100 falas próprias** (700 falas no total, sorteadas por um baralho por gato que não repete nenhuma antes de esgotar as 100) em balão na hora que encaixa. A peça também pode ser **espelhada** no eixo vertical (botão "Espelhar" ou tecla M), mantendo o gato e a fala. O gato preto **Zeca** tem olhos amarelos e fala "Quero cigarro", "Cadê meu Chevette?", "Bora pro Paraguay" etc. Peça encaixada vale 10, linhas valem 100/300/500/800 e combo consecutivo soma +50; quando um gato não cabe no topo (fuga), a torre é limpa, você perde 1 das 3 vidas e **1 faísca** do saldo volta para o cofre (até 3 fugas); na 3ª a partida encerra. O prêmio é 5 faíscas por partida ao bater 600 pontos.
+- **Competitividade (2027-01-01):** em todos os minigames com risco, a perda de faíscas da rodada é **perdoada** (`lostMf=0`, `lossWaived=true`) quando a pessoa bateu a **meta**, superou o **próprio recorde** (exige recorde anterior > 0) ou superou o **recorde global de outra conta** antes de cair. Rodadas abaixo da meta sem recorde continuam pagando a perda normal. Além disso, quem supera o **recorde global de outra pessoa** (estritamente) recebe um **bônus de 10 faíscas** via `CoinService.reward` com ref idempotente `experiencias:<jogo>:recorde:<conta>:<runId>` (só conta verificada/estabelecida; bater o próprio recorde não paga bônus, só perdoa a perda). Retry da rodada devolve os mesmos valores sem pagar/debitar de novo.
 - **Na Mosca não tem perda de faíscas:** o piloto continua só ganhando 5 faíscas por partida vencedora.
 
 ## Arquitetura
@@ -133,40 +134,46 @@ uma lista de formulários com cronômetro.
 
 ## Etapas
 
-| Etapa                           | Entrega                                                                                                                                                                                                                                                                                                                                                                                                                                        | Critério de aceite                                                                                                                                                                     | Estado                                                                                                                |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| **A — Corte**                   | Remover os 8 minigames antigos (frontend), `ExperienceScoreController`/tests antigos e `experience_scores` (`V425`); item do Explorar atualizado.                                                                                                                                                                                                                                                                                              | Nada do código antigo fica; rota e `routeTree` coerentes; migration idempotente.                                                                                                       | entregue                                                                                                              |
-| **B — Faíscas com contrato**    | `Experiencia`, `GET /experiencias/regras`, `POST /experiencias/resultado`; prêmio diário pequeno e idempotente; perda por erro devolvida ao cofre com idempotência por rodada.                                                                                                                                                                                                                                                                 | Testes de 401/400, faixa/duração/erros, pagamento único por jogo/dia, conta nova, perda com saldo e sem saldo, retry idempotente, lançamentos no ledger.                               | entregue — backend #1477 e #1478                                                                                      |
-| **C — Piloto Na Mosca**         | Clicker **infinito de verdade**: sem cronômetro, sem vidas e sem fim automático — só termina quando a pessoa aperta **Encerrar** (que envia o resultado). Moscas bem mais rápidas (0,24 → ~0,79 da arena por segundo, com a dificuldade subindo em ~35 s), menores e com menos tempo; vespas a partir de 8 s (até ~26%), ouro 3×, combo, som, partículas, teclado/toque, recorde local e recompensa de 5 faíscas.                              | Motor puro + view em jsdom + Playwright real (desktop e 390 px): partida não acaba ao deixar escapar, encerrar manual, pontuação, recompensa, reload/recorde, compartilhar e reinício. | entregue — DS #572/#573/#574, ajustes pós-playtest                                                                    |
-| **D — Hub e segundo brinquedo** | Hub `/experiencias` com cartões e rotas `/experiencias/na_mosca` e `/experiencias/eco`; **Eco** (Simon de 4 pads com som, sequência aleatória, níveis crescentes, 3 vidas, teclado 1–4 e perda de 2 faíscas por erro devolvidas ao cofre).                                                                                                                                                                                                     | Dois jogos com verbos diferentes (mirar vs memorizar); Playwright real dos dois + hub; nenhum placeholder; perda exibida na tela final.                                                | entregue — DS #573 + este PR                                                                                          |
-| **E — Progressão e social**     | Rodada emitida pelo servidor (`POST /rodada`), validação de duração contra o relógio do servidor, checagem de plausibilidade de placar/erros, limite de rodadas (80/24 h), ranking por jogo com ordenação estável (`best_score desc, achieved_at asc, user_id asc`) e painel de ranking; compartilhar resultado nos jogos; sequência diária (`GET /experiencias/perfil`, backend #1483) e painel `ExperienciasPerfil` consumido pelo frontend. | Testes de rodada feliz/inválida/idempotente/409, ranking com empate/ordem, validação de duração e placar, perfil/streak, UI de ranking/perfil e Playwright real.                       | entregue — backend #1480/#1483, DS #574/#578 e frontend do Anzol                                                      |
-| **F — Biblioteca e polimento**  | Chegar a ~15 jogos de qualidade com verbos próprios, cada novo com ganho e perda de faíscas, placar/ranking e Playwright real (automação a cada 20 min adiciona jogos/etapas incrementalmente); extrair shell reutilizável (HUD, arena, fim, som) no DS; acessibilidade, temas e playtest.                                                                                                                                                     | Checklist de jogo abaixo cumprido para cada jogo; Playwright mobile+desktop; nenhum jogo de formulário; economia íntegra.                                                              | em andamento — 8 jogos no ar (Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos); faltam ~7; automação ativa |
+| Etapa                           | Entrega                                                                                                                                                                                                                                                                                                                                                                                                                                        | Critério de aceite                                                                                                                                                                     | Estado                                                                                                                                       |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A — Corte**                   | Remover os 8 minigames antigos (frontend), `ExperienceScoreController`/tests antigos e `experience_scores` (`V425`); item do Explorar atualizado.                                                                                                                                                                                                                                                                                              | Nada do código antigo fica; rota e `routeTree` coerentes; migration idempotente.                                                                                                       | entregue                                                                                                                                     |
+| **B — Faíscas com contrato**    | `Experiencia`, `GET /experiencias/regras`, `POST /experiencias/resultado`; prêmio diário pequeno e idempotente; perda por erro devolvida ao cofre com idempotência por rodada.                                                                                                                                                                                                                                                                 | Testes de 401/400, faixa/duração/erros, pagamento único por jogo/dia, conta nova, perda com saldo e sem saldo, retry idempotente, lançamentos no ledger.                               | entregue — backend #1477 e #1478                                                                                                             |
+| **C — Piloto Na Mosca**         | Clicker **infinito de verdade**: sem cronômetro, sem vidas e sem fim automático — só termina quando a pessoa aperta **Encerrar** (que envia o resultado). Moscas bem mais rápidas (0,24 → ~0,79 da arena por segundo, com a dificuldade subindo em ~35 s), menores e com menos tempo; vespas a partir de 8 s (até ~26%), ouro 3×, combo, som, partículas, teclado/toque, recorde local e recompensa de 5 faíscas.                              | Motor puro + view em jsdom + Playwright real (desktop e 390 px): partida não acaba ao deixar escapar, encerrar manual, pontuação, recompensa, reload/recorde, compartilhar e reinício. | entregue — DS #572/#573/#574, ajustes pós-playtest                                                                                           |
+| **D — Hub e segundo brinquedo** | Hub `/experiencias` com cartões e rotas `/experiencias/na_mosca` e `/experiencias/eco`; **Eco** (Simon de 4 pads com som, sequência aleatória, níveis crescentes, 3 vidas, teclado 1–4 e perda de 2 faíscas por erro devolvidas ao cofre).                                                                                                                                                                                                     | Dois jogos com verbos diferentes (mirar vs memorizar); Playwright real dos dois + hub; nenhum placeholder; perda exibida na tela final.                                                | entregue — DS #573 + este PR                                                                                                                 |
+| **E — Progressão e social**     | Rodada emitida pelo servidor (`POST /rodada`), validação de duração contra o relógio do servidor, checagem de plausibilidade de placar/erros, limite de rodadas (80/24 h), ranking por jogo com ordenação estável (`best_score desc, achieved_at asc, user_id asc`) e painel de ranking; compartilhar resultado nos jogos; sequência diária (`GET /experiencias/perfil`, backend #1483) e painel `ExperienciasPerfil` consumido pelo frontend. | Testes de rodada feliz/inválida/idempotente/409, ranking com empate/ordem, validação de duração e placar, perfil/streak, UI de ranking/perfil e Playwright real.                       | entregue — backend #1480/#1483, DS #574/#578 e frontend do Anzol                                                                             |
+| **F — Biblioteca e polimento**  | Chegar a **20 jogos** de qualidade (Minigames 2.0: 15 minigames + 5 jogos de longa duração — Taverna Idle, Mina Infinita, Crônicas de Énóis, Última Fortaleza, Pescaria de Bolso), cada um com identidade, progressão, economia integrada, assets Kenney com créditos, Playwright real e hub 2.0 (categorias, favoritos, histórico, conquistas, lojas cosméticas).                                                                             | Checklist de jogo abaixo cumprido para cada jogo; Playwright mobile+desktop; nenhum jogo de formulário; economia íntegra e orçamento de emissão; créditos de assets.                   | em andamento — 14 minigames no ar; plano 20 jogos em `docs/minigames-2.0-plano.md`; próximo: Quebra-cabeça (15º) e depois os 5 novos (16–20) |
 
 ### Catálogo atual (2027-01-01)
 
-| Jogo         | Verbo central                                                                            | Como ganha 5 faíscas                                                  | Como perde faíscas (até 3 erros)                                      | Limites do contrato                       | Status |
-| ------------ | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------- | ------ |
-| **Na Mosca** | mirar/patar moscas em arena infinita                                                     | bater 1000 pontos e encerrar no botão                                 | não perde faíscas                                                     | max 50000, mín 3 s, máx 24 h, erros 0     | no ar  |
-| **Eco**      | memorizar e repetir sequência de 4 pads                                                  | bater 600 pontos (placar triangular válido)                           | 2 faíscas por erro (máx 6)                                            | max 10000, mín 2 s, máx 10 min, erros ≤ 3 | no ar  |
-| **Empilha**  | soltar bloco deslizante na hora certa                                                    | bater 800 pontos                                                      | 1 faísca por bloco perdido (máx 3)                                    | max 20000, mín 1 s, máx 30 min, erros ≤ 3 | no ar  |
-| **Ritmo**    | acertar notas na batida em 4 faixas                                                      | bater 800 pontos                                                      | 1 faísca por nota perdida/aperto vazio (máx 3)                        | max 10000, mín 3 s, máx 60 s, erros ≤ 3   | no ar  |
-| **Anzol**    | fisgar peixes quando cruzam o anzol (e não pegar o lixo)                                 | bater 800 pontos (comum, espada, dourado; combo e perfeito)           | 1 faísca por fisgar vazio, pegar lixo ou deixar peixe escapar (máx 3) | max 10000, mín 2 s, máx 30 min, erros ≤ 3 | no ar  |
-| **Desvia**   | mover a nave para desviar de meteoros e pegar estrelas                                   | bater 800 pontos (estrela 60, rasante 25, distância 16/s, rota 45 s)  | 1 faísca por batida em meteoro (máx 3)                                | max 10000, mín 2 s, máx 2 min, erros ≤ 3  | no ar  |
-| **Pares**    | memorizar na prévia de 5 s e virar cartas para achar os 8 pares (4×4)                    | bater 600 pontos (par 100 + 20×combo, +200 ao completar; máximo 1560) | 1 faísca por par errado (máx 3; erro visível 1 s)                     | max 5000, mín 1 s, máx 10 min, erros ≤ 3  | no ar  |
-| **Gatos**    | encaixar peças-gato que caem e completar linhas (7 gatos, 100 falas cada; espelhar peça) | bater 600 pontos (peça 10 + linha 100/300/500/800 + combo 50)         | 1 faísca por fuga do topo (máx 3; a fuga limpa a torre)               | max 10000, mín 3 s, máx 5 min, erros ≤ 3  | no ar  |
+| Jogo          | Verbo central                                                                            | Como ganha 5 faíscas                                                        | Como perde faíscas (até 3 erros)                                      | Limites do contrato                       | Status |
+| ------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------- | ------ |
+| **Na Mosca**  | mirar/patar moscas em arena infinita                                                     | bater 1000 pontos e encerrar no botão                                       | não perde faíscas                                                     | max 50000, mín 3 s, máx 24 h, erros 0     | no ar  |
+| **Eco**       | memorizar e repetir sequência de 4 pads                                                  | bater 600 pontos (placar triangular válido)                                 | 2 faíscas por erro (máx 6)                                            | max 10000, mín 2 s, máx 10 min, erros ≤ 3 | no ar  |
+| **Empilha**   | soltar bloco deslizante na hora certa                                                    | bater 800 pontos                                                            | 1 faísca por bloco perdido (máx 3)                                    | max 20000, mín 1 s, máx 30 min, erros ≤ 3 | no ar  |
+| **Ritmo**     | acertar notas na batida em 4 faixas                                                      | bater 800 pontos                                                            | 1 faísca por nota perdida/aperto vazio (máx 3)                        | max 10000, mín 3 s, máx 60 s, erros ≤ 3   | no ar  |
+| **Anzol**     | fisgar peixes quando cruzam o anzol (e não pegar o lixo)                                 | bater 800 pontos (comum, espada, dourado; combo e perfeito)                 | 1 faísca por fisgar vazio, pegar lixo ou deixar peixe escapar (máx 3) | max 10000, mín 2 s, máx 30 min, erros ≤ 3 | no ar  |
+| **Desvia**    | mover a nave para desviar de meteoros e pegar estrelas                                   | bater 800 pontos (estrela 60, rasante 25, distância 16/s, rota 45 s)        | 1 faísca por batida em meteoro (máx 3)                                | max 10000, mín 2 s, máx 2 min, erros ≤ 3  | no ar  |
+| **Pares**     | memorizar na prévia de 5 s e virar cartas para achar os 8 pares (4×4)                    | bater 600 pontos (par 100 + 20×combo, +200 ao completar; máximo 1560)       | 1 faísca por par errado (máx 3; erro visível 1 s)                     | max 5000, mín 1 s, máx 10 min, erros ≤ 3  | no ar  |
+| **Gatos**     | encaixar peças-gato que caem e completar linhas (7 gatos, 100 falas cada; espelhar peça) | bater 600 pontos (peça 10 + linha 100/300/500/800 + combo 50)               | 1 faísca por fuga do topo (máx 3; a fuga limpa a torre)               | max 10000, mín 3 s, máx 5 min, erros ≤ 3  | no ar  |
+| **Labirinto** | inclinar o tabuleiro 9×13 (dedo, mouse ou setas/WASD) para rolar a bolinha até a saída   | bater 800 pontos (sala concluída 300 + estrela 100; tempo 60 s)             | 1 faísca por queda em buraco (máx 3; renasce no início com pausa)     | max 10000, mín 2 s, máx 2 min, erros ≤ 3  | no ar  |
+| **Circuito**  | girar tubos do quadro 4×4 e ligar a energia para acender as lâmpadas                     | bater 800 pontos (quadro ligado 200; tempo 60 s)                            | 1 faísca por curto-circuito ao ligar apagado (máx 3)                  | max 10000, mín 2 s, máx 2 min, erros ≤ 3  | no ar  |
+| **Cesta**     | arrastar para trás e soltar para arremessar na cesta que se move                         | bater 800 pontos (cesta 150 + bola limpa 50; tempo 60 s)                    | 1 faísca por bola perdida (máx 3)                                     | max 10000, mín 2 s, máx 2 min, erros ≤ 3  | no ar  |
+| **Pula**      | correr e saltar obstáculos do chão, ficar no chão para as aves e coletar moedas no pulo  | bater 800 pontos (10 pts/s de distância + 100 por moeda; tempo 60 s)        | 1 faísca por tropeço (máx 3; invulnerável 1,2 s)                      | max 10000, mín 2 s, máx 2 min, erros ≤ 3  | no ar  |
+| **Balança**   | mover o apoio para manter a tábua equilibrada com os pesos que caem                      | bater 800 pontos (10 pts/s + 50 por peso equilibrado por 1,8 s; tempo 60 s) | 1 faísca por desequilíbrio (máx 3; derruba os pesos)                  | max 10000, mín 2 s, máx 2 min, erros ≤ 3  | no ar  |
+| **Traço**     | desenhar uma rampa com dedo/mouse e soltar a bola para rolar até a cesta                 | bater 800 pontos (sala concluída 200; tempo 60 s)                           | 1 faísca por bola parada fora da cesta (máx 3)                        | max 10000, mín 2 s, máx 2 min, erros ≤ 3  | no ar  |
 
 ## Checklist de aceite de cada jogo (portão de diversão)
 
-- [x] Explico o jogo em **uma frase** e a pessoa joga sem tutorial longo. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares e Gatos)_
-- [x] A interação principal responde em **<100 ms** com som + animação + estado. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares e Gatos)_
-- [x] Tem **variação real** (RNG/seed) e uma razão para jogar de novo. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares e Gatos)_
-- [x] Roda a **390 px** e no desktop, mouse/toque/teclado, sem scroll durante a partida. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares e Gatos)_
-- [x] Som pode ser mutado; movimento reduzido respeitado (`prefers-reduced-motion`). _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares e Gatos)_
+- [x] Explico o jogo em **uma frase** e a pessoa joga sem tutorial longo. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula, Balança e Traço)_
+- [x] A interação principal responde em **<100 ms** com som + animação + estado. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula, Balança e Traço)_
+- [x] Tem **variação real** (RNG/seed) e uma razão para jogar de novo. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula, Balança e Traço)_
+- [x] Roda a **390 px** e no desktop, mouse/toque/teclado, sem scroll durante a partida. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula, Balança e Traço)_
+- [x] Som pode ser mutado; movimento reduzido respeitado (`prefers-reduced-motion`). _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula, Balança e Traço)_
 - [x] Fim de partida mostra pontuação, recorde, estatísticas e **resultado da faísca** (ganhou,
       já resgatou hoje, abaixo da meta, conta inelegível, login ou erro com tentar de novo); no Eco
-      mostra também quanto foi devolvido ao cofre. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares e Gatos)_
-- [x] Motor puro com testes de unidade dos casos-limite; Playwright real no Chrome. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares e Gatos)_
-- [x] Nenhum `catch` silencioso, nenhum texto “em breve”, nenhum jogo que seja formulário. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares e Gatos)_
+      mostra também quanto foi devolvido ao cofre. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula, Balança e Traço)_
+- [x] Motor puro com testes de unidade dos casos-limite; Playwright real no Chrome. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula, Balança e Traço)_
+- [x] Nenhum `catch` silencioso, nenhum texto “em breve”, nenhum jogo que seja formulário. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula, Balança e Traço)_
 
 ## Contrato de faíscas (etapas B/D/E)
 
@@ -179,6 +186,18 @@ uma lista de formulários com cronômetro.
   - `desvia`: `goal 800`, `rewardMf 5000`, `minDurationMs 2000`, `maxScore 10000`, `lossPerMistakeMf 1000`.
   - `pares`: `goal 600`, `rewardMf 5000`, `minDurationMs 1000`, `maxScore 5000`, `lossPerMistakeMf 1000`.
   - `gatos`: `goal 600`, `rewardMf 5000`, `minDurationMs 3000`, `maxScore 10000`, `lossPerMistakeMf 1000`.
+  - `labirinto`: `goal 800`, `rewardMf 5000`, `minDurationMs 2000`, `maxScore 10000`, `lossPerMistakeMf 1000`
+    (plausibilidade: `400 + 250 pts/s`, cobrindo sala 300 + estrelas 100 por sala em ~2 s).
+  - `circuito`: `goal 800`, `rewardMf 5000`, `minDurationMs 2000`, `maxScore 10000`, `lossPerMistakeMf 1000`
+    (plausibilidade: `400 + 180 pts/s`, cobrindo quadros de 200 pontos com várias rotações cada).
+  - `cesta`: `goal 800`, `rewardMf 5000`, `minDurationMs 2000`, `maxScore 10000`, `lossPerMistakeMf 1000`
+    (plausibilidade: `300 + 220 pts/s`, cobrindo arremessos com voo de ~1 s e bola limpa valendo 50 a mais).
+  - `pula`: `goal 800`, `rewardMf 5000`, `minDurationMs 2000`, `maxScore 10000`, `lossPerMistakeMf 1000`
+    (plausibilidade: `300 + 220 pts/s`, cobrindo 10 pts/s de distância + moedas de 100 a cada ~1 s).
+  - `balanca`: `goal 800`, `rewardMf 5000`, `minDurationMs 2000`, `maxScore 10000`, `lossPerMistakeMf 1000`
+    (plausibilidade: `300 + 200 pts/s`, cobrindo 10 pts/s + 50 por peso estabilizado a cada ~1,8 s).
+  - `traco`: `goal 800`, `rewardMf 5000`, `minDurationMs 2000`, `maxScore 10000`, `lossPerMistakeMf 1000`
+    (plausibilidade: `300 + 220 pts/s`, cobrindo 200 por sala com desenho + rolagem de ~1 s cada).
 - `POST /experiencias/rodada` (sessão obrigatória) com `{ game }` → `{ runId, game, seed, startedAt }`;
   limite de 80 rodadas/24 h por pessoa/jogo (429 `EXPERIENCIA_LIMITE_RODADAS`).
 - `POST /experiencias/resultado` (sessão obrigatória) com
@@ -202,7 +221,12 @@ uma lista de formulários com cronômetro.
   - `GET /experiencias/ranking?game=...` (público) → `{ game, entries: [{ position, username, name, score }] }`
     com até 20 posições; empate desempata por `achieved_at` e `user_id`.
   - `status`: `GRANTED`, `ALREADY_CLAIMED`, `INELIGIBLE`, `BELOW_GOAL`; `lostMf`: faíscas devolvidas ao
-    cofre nesta rodada (0 quando não houve perda ou quando o saldo era zero).
+    cofre nesta rodada (0 quando não houve perda ou quando o saldo era zero); `lossWaived`: `true`
+    quando a perda foi perdoada por bater meta/recorde (UI mostra “Perda perdoada”); `recordBonusMf`:
+    bônus de recorde pago em mf (10 faíscas quando supera o recorde global de outra conta; 0 caso
+    contrário).
+  - A migração `V429__experiencias_competitividade.sql` adiciona `loss_waived` e `record_bonus_mf`
+    em `experiencia_runs` (aditiva/idempotente) para preservar o retry idempotente.
   - Erros: `EXPERIENCIA_DESCONHECIDA`, `EXPERIENCIA_PONTUACAO_INVALIDA`,
     `EXPERIENCIA_DURACAO_INVALIDA`, `EXPERIENCIA_ERROS_INVALIDOS`, `EXPERIENCIA_RODADA_INVALIDA`
     (HTTP 400); sem sessão, 401.
@@ -277,15 +301,254 @@ uma lista de formulários com cronômetro.
   mobile 390×844, com a fileira de 5 controles ainda dentro de 844 px; suíte Playwright completa
   verde localmente.
 
+## Evidências — Competitividade (2027-01-01)
+
+- **Backend #1500:** `ExperienciasTests` com **19 testes verdes** (novo caso cobre perda cobrada
+  abaixo da meta sem recorde, perdoada ao superar recorde pessoal, perdoada + prêmio de 5 +
+  bônus de 10 faíscas ao superar recorde global de B, retry idempotente, superar o próprio
+  recorde global sem novo bônus e conta nova sem bônus); migração V429 aplicada; `lossWaived` e
+  `recordBonusMf` na resposta de `/resultado`.
+- **Design system 0.56.7 (PR #589):** loss states com `waived`, 8 props `recordBonusLabel`,
+  mensagens `lossWaived`/`recordBonus`, exibição `<jogo>-record-bonus` e `data-loss-status="waived"`
+  nas views; teste da view do Gatos cobre o bônus; lint/typecheck/build/`test:dist`/rules verdes.
+- **Frontend:** `experiencias-result-response` com `lossWaived`/`recordBonusMf`,
+  `useExperienciaSessao` mapeando `waived` + `recordBonusLabel` (reset no início/retry) e as 8
+  páginas repassando ao jogo; novo Playwright do Gatos (mobile 390×844) valida “Perda perdoada:
+  você bateu a meta ou o recorde antes de cair.” e “Bônus de recorde: 10 faíscas!”; suíte
+  Playwright real agora com **23 testes**.
+
+## Evidências — Palavras: teclado nativo mobile + Ache Fácil (2027-01-01)
+
+- **Backend #1502 (mergeado, deploy QA):** modo **Ache Fácil** do Palavras diário.
+  - 4 palavras de 7 letras simultâneas, 10 tentativas compartilhadas; cada palpite é avaliado nos
+    4 tabuleiros com `WordRules.evaluate` (contagem de ocorrências de letras repetidas).
+  - Dicionário próprio só do modo: `ache-facil-respostas-pt-br.txt` (1.200 respostas de 7 letras
+    curadas por frequência, com bloqueio de termos impróprios) + `ache-facil-palpites-pt-br.txt`
+    (21.613 palpites válidos de 7 letras, léxico br.ispell documentado em `ATRIBUICAO.md`).
+  - Sorteio diário determinístico (RNG pela data), 4 palavras distintas e sem repetir nenhuma
+    palavra usada nos últimos 120 desafios; respostas só aparecem ao terminar.
+  - Endpoints `GET/POST /daily-games/words/ache-facil/today[/start|/guesses]` (aliases
+    `/today/ache-facil/...`); exige ter vencido o desafio principal (`ACHE_FACIL_REQUIRES_WIN`);
+    idempotência por `requestId` (replay devolve o mesmo estado, conflito 409), palavra repetida
+    não consome tentativa, `INVALID_GUESS`/`INVALID_REQUEST_ID`/`GAME_FINISHED`, integridade
+    `TOO_FAST`; falhar nas 10 tentativas desfaz a vitória do dia e tira do ranking.
+  - Prêmio: ganhar marca `ache_facil_bonus` e o fechamento diário paga **4× o prêmio base** (o
+    dobro do Dobrar aposta, que paga 2×); precedência Ache Fácil > Dobrar aposta.
+  - Migração aditiva/idempotente `V430__daily_word_ache_facil.sql`; `WordRules.evaluate` aceita
+    palavras de qualquer tamanho (5 ou 7).
+  - Testes: `DailyWordAcheFacilTests` (5 verdes: banco de 1.200, exigência de vitória no
+    principal + 4 palavras distintas, acerto das 4 + bônus + idempotência/conflito/repetição/
+    inválidas, derrota em 10 tentativas, não-repetição em 15 dias) + `DailyGameRewardsDoubleTests`
+    (prêmio 4×); suítes de Dobrar aposta/Palavras/recompensas verdes (23 testes no recorte).
+- **Design system 0.56.8 (PR #590):** `DailyWord` ganhou campo de texto nativo no mobile
+  (`data-testid="daily-word-native-input"`, `sm:hidden`) que abre o teclado do aparelho sem
+  esconder o teclado virtual; tocar na grade foca o campo; handler de teclado físico ignora
+  eventos de inputs; Enter envia e Backspace apaga; teclas virtuais com altura mínima de 44 px;
+  mensagens `nativeInputLabel`/`nativeInputPlaceholder`; lint/typecheck/testes/build/`test:dist`
+  verdes.
+- **Frontend (esta onda):** tipos `WordAcheFacilState`/`WordAcheFacilGuess`, API
+  `acheFacilToday`/`startAcheFacil`/`guessAcheFacil` (6 testes de API verdes), view
+  `WordAcheFacilView` com os 4 tabuleiros de 7 letras × 10 linhas, teclado virtual + teclado
+  nativo no mobile, toque maior no `WordDoubleView` (também com teclado nativo), estado final com
+  as 4 respostas e aviso de prêmio quadruplicado/perda da vitória; `handleKey` funcional (evita
+  perder letras em digitação rápida/colada). Portão local: lint, typecheck, 3030 testes (514
+  arquivos), build, `test:eslint-rules`, `test:scripts` e **Playwright real 24/24** (os dois testes
+  novos cobrem o teclado nativo no Palavras e o fluxo completo do Ache Fácil em 390×844).
+
+## Evidências — Labirinto: inclinar o tabuleiro (2027-01-01)
+
+- **Backend #1503 (mergeado, deploy QA):** novo jogo `labirinto` no catálogo `Experiencia`
+  (`maxScore 10000`, `goal 800`, `reward 5 faíscas`, `loss 1 faísca/queda`, `maxMistakes 3`,
+  duração 2 s–120 s); plausibilidade `400 + 250 pts/s` em `scorePlausible`; `ExperienciasTests`
+  com 20 testes verdes (novo caso cobre pagamento, perda idempotente, salto grande recusado,
+  perda perdoada ao bater a meta e erros inválidos).
+- **Design system 0.56.9 (PR #591):** motor puro `lib/games/labirinto.ts` (tabuleiro 9×13 gerado
+  por recursive-backtracker com ciclos, saída no canto oposto, buracos fora do caminho mais curto
+  via BFS, 3 estrelas/sala, colisão círculo×parede em subpassos de 8 ms, inclinação normalizada,
+  respawn 0,7 s, fim por tempo 60 s/3 quedas/manual) com 7 testes de unidade; view `Labirinto`
+  (HUD pontos/sala/tempo/vidas, tabuleiro com tiles, bolinha, estrelas, saída, respawn, floats,
+  overlays de início/fim, recompensa, bônus de recorde, perda idle/pending/charged/empty/waived/
+  error, compartilhar, jogar de novo) com 3 testes de view; mensagens `LabirintoMessages`, som
+  WebAudio, estilos `.labirinto-*` com tokens e `prefers-reduced-motion`; lint/typecheck/build/
+  `test:dist` verdes.
+- **Frontend (esta onda):** tipo `ExperienciasGameId` + `labirinto`, cartão no hub com destaque
+  visual (tom `dodge`) e link `/experiencias/labirinto`, rota própria, página
+  `ExperienciasLabirintoPage` usando `useExperienciaSessao("labirinto")` com ranking/perfil,
+  textos PT-BR, fixture `experiencias-labirinto-smoke`; Playwright real cobre desktop (inclinar
+  com teclado, guiar a bolinha até estrela pelo labirinto, cair 3 vezes em buracos, fim por
+  quedas, recompensa 5 faíscas, perda de 3 faíscas, envio da rodada e reinício) e mobile 390×844
+  (cabe na tela sem scroll horizontal, pontua inclinando por toque, encerra e recebe a faísca);
+  caso do hub valida o cartão do Labirinto.
+
+## Evidências — Circuito: girar tubos e ligar a luz (2027-01-01)
+
+- **Backend #1504 (mergeado):** novo jogo `circuito` no catálogo `Experiencia` (`maxScore 10000`,
+  `goal 800`, `reward 5 faíscas`, `loss 1 faísca/curto`, `maxMistakes 3`, duração 2 s–120 s);
+  plausibilidade `400 + 180 pts/s` em `scorePlausible`; `ExperienciasTests` com **21 testes
+  verdes** (novo caso cobre pagamento, perda idempotente, salto grande recusado, perda perdoada ao
+  bater a meta e erros inválidos).
+- **Design system 0.57.0 (PR #592):** motor puro `lib/games/circuito.ts` (árvore geradora
+  aleatória conectando as 16 casas, fonte na entrada oeste da casa 0,0, 2 lâmpadas, embaralhamento
+  com ≥7 tubos fora do lugar e quadro inicial sempre apagado, máscara rotativa N/L/S/O, BFS de
+  energia exigindo conexão dos dois lados, `energizeCircuito` com curto-circuito/3 vidas e +200
+  por quadro, tempo de 60 s, encerrar manual) com **8 testes de unidade**; view `Circuito` (HUD
+  pontos/quadro/tempo/recorde/vidas, tabuleiro 4×4 com tubos em SVG, lâmpadas e fonte destacadas,
+  cursor de teclado, botão **Ligar** com trava anti-duplo-clique, flash/float, overlays de
+  início/fim com recompensa, bônus de recorde, perda idle/pending/charged/empty/waived/error,
+  compartilhar e jogar de novo) com **3 testes de view** (inclui resolver o quadro inteiro pela
+  UI e somar 200); mensagens `CircuitoMessages`, som WebAudio, estilos `.circuito-*` com tokens e
+  `prefers-reduced-motion`; **novo tom `circuit` no hub** (`Zap`); lint/typecheck/build/
+  `test:dist` verdes.
+- **Frontend (esta onda):** `ExperienciasGameId` + `circuito`, cartão no hub com tom `circuit` e
+  link `/experiencias/circuito`, rota própria, página `ExperienciasCircuitoPage` via
+  `useExperienciaSessao("circuito")` (ranking/perfil), textos PT-BR, fixture
+  `experiencias-circuito-smoke`; Playwright real cobre desktop (gira tubo por clique e teclado,
+  curto-circuito custa vida, resolve o quadro girando os tubos até a solução, liga e soma 200,
+  encerra, recebe 5 faíscas e perde 1 faísca, reinicia) e mobile 390×844 (cabe sem scroll
+  horizontal, botão Ligar dentro da tela, gira tocando, resolve o 1º quadro e recebe a faísca);
+  hub valida o cartão do Circuito.
+
+## Evidências — Cesta: arremessar na cesta (2027-01-01)
+
+- **Backend #1505 (mergeado):** novo jogo `cesta` no catálogo `Experiencia` (`maxScore 10000`,
+  `goal 800`, `reward 5 faíscas`, `loss 1 faísca/bola perdida`, `maxMistakes 3`, duração
+  2 s–120 s); plausibilidade `300 + 220 pts/s` em `scorePlausible`; `ExperienciasTests` com
+  **22 testes verdes** (novo caso cobre pagamento, perda idempotente, salto grande recusado,
+  perda perdoada ao bater a meta e erros inválidos).
+- **Design system 0.57.1 (PR #593):** motor puro `lib/games/cesta.ts` (gravidade 2,0, velocidade
+  1,0–2,8 pela força, cesta oscilando em 0,82 ± 0,03, colisão com aro em dois círculos e tabela,
+  cesta na descida com janela de passe, bola limpa +50, bola perdida = erro e 3 encerram, tempo de
+  60 s, fim manual, prévia da trajetória) com **8 testes de unidade** (inclui arremesso padrão
+  fazendo cesta limpa de 200, aro/tabela valendo 150 e 3 bolas perdidas); view `Cesta` (quadra
+  quadrada com cesta móvel, bola, pontinhos de mira, slingshot por ponteiro, teclado com setas +
+  Espaço, HUD pontos/cestas/tempo/recorde/vidas, overlays de início/fim com cestas/bolas limpas/
+  erros/recorde, recompensa, bônus de recorde, perda idle/pending/charged/empty/waived/error,
+  compartilhar e jogar de novo) com **3 testes de view** (inclui encestar 200 com arrasto real e
+  fim em 60 s); mensagens `CestaMessages` (sem travessões), som WebAudio, estilos `.cesta-*` com
+  tokens e `prefers-reduced-motion`; suíte completa do DS com **3234 testes**, lint/typecheck/
+  build/`test:dist` verdes.
+- **Frontend (esta onda):** `ExperienciasGameId` + `cesta`, cartão no hub (tom `aim`) com link
+  `/experiencias/cesta`, rota própria, página `ExperienciasCestaPage` via
+  `useExperienciaSessao("cesta")` (ranking/perfil), textos PT-BR, fixture
+  `experiencias-cesta-smoke`; Playwright real cobre desktop (arrasto na mira padrão encesta e
+  pontua 150–200, teclado baixa a força e Espaço arremessa fraco perdendo uma bola/vida, encerra,
+  recebe 5 faíscas e perde 1 faísca, reinicia) e mobile 390×844 (cabe sem scroll horizontal,
+  arremessa arrastando, encerra e recebe a faísca sem perda); hub valida o cartão do Cesta.
+
+## Evidências — Pula: saltar obstáculos (2027-01-01)
+
+- **Backend #1506 (mergeado):** novo jogo `pula` no catálogo `Experiencia` (`maxScore 10000`,
+  `goal 800`, `reward 5 faíscas`, `loss 1 faísca/tropeço`, `maxMistakes 3`, duração 2 s–120 s);
+  plausibilidade `300 + 220 pts/s` em `scorePlausible`; `ExperienciasTests` com **23 testes
+  verdes** (novo caso cobre pagamento, perda idempotente, salto grande recusado, perda perdoada
+  ao bater a meta e erros inválidos).
+- **Design system 0.57.2 (PR #594):** motor puro `lib/games/pula.ts` (velocidade 0,42
+  até 0,9 da arena/s, gravidade 3,0, impulso de pulo 0,95, obstáculos terrestres e aves que só
+  machucam no ar, moedas no ar, invulnerabilidade de 1,2 s, spawns determinísticos por seed,
+  distância 10 pts/s + moeda 100, fim em 3 tropeços/60 s/manual) com **7 testes de unidade**;
+  view `Pula` (pista 4:3 com cenário animado, corredor com olhinhos, obstáculos, aves, moedas,
+  flash/float, pulo por ponteiro/toque e Espaço/Enter/↑/W, HUD pontos/moedas/tempo/recorde/
+  vidas, overlays de início/fim com moedas/tropeços/recorde, recompensa, bônus de recorde, perda
+  idle/pending/charged/empty/waived/error, compartilhar e jogar de novo) com **3 testes de
+  view**; mensagens `PulaMessages` (sem travessões), som WebAudio, estilos `.pula-*` com tokens e
+  `prefers-reduced-motion`; suíte completa do DS com **3244 testes**, lint/typecheck/build/
+  `test:dist` verdes.
+- **Frontend (esta onda):** `ExperienciasGameId` + `pula`, cartão no hub (tom `timing`) com link
+  `/experiencias/pula`, rota própria, página `ExperienciasPulaPage` via
+  `useExperienciaSessao("pula")` (ranking/perfil), textos PT-BR, fixture
+  `experiencias-pula-smoke`; Playwright real cobre desktop (pulo por clique na pista e por
+  Espaço com volta ao chão, corrida até 3 tropeços em obstáculos, fim por erros com pontuação
+  por distância, 5 faíscas ganhas, 3 faíscas devolvidas ao cofre e reinício) e mobile 390×844
+  (pista cabe sem scroll, pula tocando, encerra após 2 s e recebe a faísca sem perda); hub valida
+  o cartão do Pula.
+
+## Evidências — Balança: equilibrar pesos (2027-01-01)
+
+- **Backend #1507 (mergeado):** novo jogo `balanca` no catálogo `Experiencia` (`maxScore 10000`,
+  `goal 800`, `reward 5 faíscas`, `loss 1 faísca/desequilíbrio`, `maxMistakes 3`, duração
+  2 s–120 s); plausibilidade `300 + 200 pts/s` em `scorePlausible`; `ExperienciasTests` com
+  **24 testes verdes** (novo caso cobre pagamento, perda idempotente, salto grande recusado,
+  perda perdoada ao bater a meta e erros inválidos).
+- **Design system 0.57.3 (PR #595):** motor puro `lib/games/balanca.ts` (spawns a cada
+  1,5–2,2 s com massa 1–3 e queda de 700 ms, torque `Σ peso × (x − apoio)`, apoio limitado a ±0,7
+  via ponteiro ou setas/A/D, peso equilibrado por 1,8 s some e vale 50, desequilíbrio quando
+  |torque| > 1,25 derruba os pesos e custa uma vida, 10 pts/s de sobrevivência, 60 s/manual) com
+  **6 testes de unidade**; view `Balanca` (tábua 5:3 com viga inclinando pelo torque e ficando
+  vermelha perto do limite, apoio em cunha acompanhando o ponteiro, pesos coloridos por massa
+  caindo/pousando, flash/float de equilibrado e desequilíbrio, teclado contínuo, HUD pontos/
+  equilibrados/tempo/recorde/vidas, overlays de início/fim com equilibrados/desequilíbrios/
+  recorde, recompensa, bônus de recorde, perda idle/pending/charged/empty/waived/error,
+  compartilhar e jogar de novo) com **3 testes de view** (apoio por ponteiro/teclado; equilibrar e
+  encerrar com perda perdoada/bônus; 3 desequilíbrios com perda cobrada e reinício); mensagens
+  `BalancaMessages` (sem travessões), som WebAudio, estilos `.balanca-*` com tokens e
+  `prefers-reduced-motion`; suíte completa do DS com **3253 testes**, lint/typecheck/build/
+  `test:dist` verdes.
+- **Frontend (esta onda):** `ExperienciasGameId` + `balanca`, cartão no hub (tom `aim`) com link
+  `/experiencias/balanca`, rota própria, página `ExperienciasBalancaPage` via
+  `useExperienciaSessao("balanca")` (ranking/perfil), textos PT-BR, fixture
+  `experiencias-balanca-smoke`; Playwright real cobre desktop (segue o centro de massa dos pesos
+  e estabiliza o primeiro peso somando ≥50 sem erros, encerra e recebe 5 faíscas; depois joga de
+  novo e sabota o apoio para 3 desequilíbrios, encerrando por erros com 3 faíscas devolvidas ao
+  cofre) e mobile 390×844 (tábua cabe sem scroll, equilibra um peso e recebe a faísca sem perda);
+  hub valida o cartão da Balança.
+
+## Expansão Minigames 2.0 — plano para 20 jogos (2027-01-01)
+
+Pedido do mantenedor: preservar os jogos atuais, fechar os 15 minigames e expandir para **20
+jogos independentes** — 5 novos de longa duração (**Taverna Idle**, **Mina Infinita**, **Crônicas
+de Énóis** RPG, **Última Fortaleza** tower defense, **Pescaria de Bolso**), melhorar
+substancialmente os 13 existentes (Palavras com banco maior/dificuldade, Édraw, Gatos/Tetris sem
+travar em rede, cosméticos/colecionáveis), hub 2.0 (categorias, favoritos, histórico, conquistas,
+fichas com créditos/licenças, lojas próprias na carteira oficial) e integridade econômica
+(1 faísca = 1.000 fagulhas, emissão x gasto contabilizados separadamente, orçamento de emissão
+por jogo/período, antifraude, risco voluntário com confirmação, sem moeda/ledger paralelos).
+O plano completo — auditoria real do código, desenho de cada jogo, assets Kenney CC0 verificados
+e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](minigames-2.0-plano.md).
+
+## Evidências — Traço: desenhar rampa e guiar a bola (2027-01-01)
+
+- **Backend #1509 (mergeado):** novo jogo `traco` no catálogo `Experiencia` (`maxScore 10000`,
+  `goal 800`, `reward 5 faíscas`, `loss 1 faísca/bola perdida`, `maxMistakes 3`, duração
+  2 s–120 s); plausibilidade `300 + 220 pts/s` em `scorePlausible`; `ExperienciasTests` com
+  **25 testes verdes** (novo caso cobre pagamento, perda idempotente, salto grande recusado,
+  perda perdoada ao bater a meta e erros inválidos).
+- **Design system 0.57.4 (PR #596):** motor puro `lib/games/traco.ts` (sala 1 sempre
+  sem obstáculos e cesta fixa em 0,78/0,72; salas seguintes com cesta sorteada e blocos longe do
+  início/cesta; traço com passo mínimo 0,012, máximo 220 pontos e clamp na área; física em
+  subpassos de 8 ms com gravidade 2,0, colisão círculo×segmento e círculo×AABB, quique leve nas
+  paredes, cesta de raio 0,06 e repouso de 0,9 s como bola perdida; `beginTracoStroke`,
+  `extendTracoStroke`, `clearTracoStroke`, `launchTraco`, `tickTraco`, `finishTraco`,
+  `resultOfTraco`) com **8 testes de unidade** (sala 1 simples, traço/reinício/limites, soltar,
+  rampa até a cesta em 8 seeds, 3 bolas perdidas, obstáculo, tempo/fim manual, geração
+  determinística); view `Traco` (quadro quadrado com grade, marcador de início, cesta pulsante,
+  obstáculos, traço em SVG, bola, flash/float de sala/bola perdida, HUD pontos/sala/tempo/
+  recorde/vidas, botão Soltar a bola desabilitado sem traço, overlays de início/fim com salas/
+  erros/recorde, recompensa, bônus de recorde, perda idle/pending/charged/empty/waived/error,
+  compartilhar e jogar de novo) com **3 testes de view**; mensagens `TracoMessages` (sem
+  travessões), som WebAudio, estilos `.traco-*` com tokens e `prefers-reduced-motion`; suíte
+  completa do DS com **3264 testes**, lint/typecheck/build/`test:dist` verdes.
+- **Frontend (esta onda):** `ExperienciasGameId` + `traco`, cartão no hub com link
+  `/experiencias/traco`, rota própria, página `ExperienciasTracoPage` via
+  `useExperienciaSessao("traco")` (ranking/perfil), textos PT-BR, fixture
+  `experiencias-traco-smoke`; Playwright real cobre desktop (desenha a rampa até a cesta e soma
+  200, desenha traço curto e solta com Espaço perdendo uma bola/vida, encerra, recebe 5 faíscas
+  e perde 1 faísca, reinicia) e mobile 390×844 (quadro cabe sem scroll, desenha a rampa, encesta
+  e recebe a faísca sem perda); hub valida o cartão do Traço.
+
 ## Próximo passo
 
-1. Adicionar o 9º jogo com verbo próprio — incluindo a ideia do mantenedor de **recriar o
-   Labirinto como minigame** (versão nova, já que a antiga simples saiu do front) ou
-   Circuito/Cesta/Pula — mantendo o mesmo portão: backend + DS + frontend + Playwright
-   desktop/mobile + doc. Hoje são 8 de ~15 jogos no ar. Depois dos ~15, executar o backlog do
-   mantenedor (aposentadoria do Blocos e do Labirinto antigos; Palavras com teclado nativo e modo
-   Ache Fácil com dicionário próprio de ~1200 palavras).
-2. Playtest do Gatos (peso das peças, linhas/combo, 3 fugas que limpam a torre, meta 600),
+1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
+   0.56.8, frontend desta onda).
+2. ~~**R1 — Traço (14º minigame)**~~ **entregue em 2027-01-01** (backend #1509, DS PR #596,
+   frontend desta onda) — **14 jogos no ar**. Próximo (Minigames 2.0, fila em
+   `docs/minigames-2.0-plano.md`): **R2 — 15º Quebra-cabeça deslizante** (fecha os 15), depois
+   **R3 — auditoria/melhorias dos 14** (Palavras com banco maior/dificuldade, Gatos/Tetris sem
+   travar em rede, acessibilidade/mobile/performance), **R4 — Hub 2.0 + créditos/licenças/
+   favoritos/histórico/conquistas**, **R5 — fundações de jogos persistentes + orçamento de
+   emissão + loja cosmética**, e então **R6+ — Taverna Idle, Mina Infinita, Crônicas de Énóis,
+   Última Fortaleza e Pescaria de Bolso** (20 jogos). Após os 20, executar a aposentadoria do
+   Blocos e do Labirinto antigos no backend/dados/prêmios.
+3. Playtest do Gatos (peso das peças, linhas/combo, 3 fugas que limpam a torre, meta 600),
    do Pares com a prévia de 5 s, do Desvia e dos demais jogos com risco; ajustar só com evidência.
-3. Endurecer a validação do ranking com replay determinístico (a seed já vem da rodada) se o
+4. Endurecer a validação do ranking com replay determinístico (a seed já vem da rodada) se o
    ranking virar competitivo, e regras de abuso mais finas para além do teto de 80 rodadas/24 h.
