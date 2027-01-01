@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Énóis — smoke do Gatos</title>
+    <script>
+      localStorage.setItem("session_active", "1");
+      document.cookie = "enois_auth=1; Path=/; SameSite=Lax";
+    </script>
+  </head>
+  <body>
+    <div id="experiencias-root"></div>
+    <script type="module" src="./experiencias-gatos-smoke.ts"></script>
+  </body>
+</html>

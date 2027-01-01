@@ -32,7 +32,9 @@ export function ExperienciasHubPage() {
                 ? "fishing"
                 : id === "desvia"
                   ? "dodge"
-                  : "pairs",
+                  : id === "pares"
+                    ? "pairs"
+                    : "cats",
     bestScore: best[id] ?? 0,
   }));
 

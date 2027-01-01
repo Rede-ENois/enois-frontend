@@ -66,4 +66,24 @@ describe("experienciasApi", () => {
       runId: "pares-run-0001",
     });
   });
+
+  it("abre rodada e envia resultado do Gatos com fugas", async () => {
+    mocks.post.mockResolvedValue({ runId: "gatos-run-0001" });
+    await experienciasApi.startRun("gatos");
+    await experienciasApi.submitResult({
+      game: "gatos",
+      score: 640,
+      durationMs: 42000,
+      mistakes: 2,
+      runId: "gatos-run-0001",
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(1, "/experiencias/rodada", { game: "gatos" });
+    expect(mocks.post).toHaveBeenNthCalledWith(2, "/experiencias/resultado", {
+      game: "gatos",
+      score: 640,
+      durationMs: 42000,
+      mistakes: 2,
+      runId: "gatos-run-0001",
+    });
+  });
 });
