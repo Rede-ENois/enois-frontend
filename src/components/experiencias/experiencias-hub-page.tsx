@@ -1,59 +1,98 @@
 import { useEffect } from "react";
 
+import { useQuery } from "@tanstack/react-query";
+
 import { hydrateExperiencias, useExperienciasStore } from "@/stores/experiencias.store";
 import { texts } from "@/texts";
 import type {
   ExperienciasHubHighlight,
+  ExperienciasHubHistoryEntry,
   ExperienciasHubItem,
 } from "@rede-enois/design-system/domain";
 import { ExperienciasHub } from "@rede-enois/design-system/domain";
 
+import { experienciasApi } from "@/lib/api/experiencias";
+import { dataHora } from "@/lib/date/format";
 import { EXPERIENCIAS_GAME_IDS, isExperienciasGameId } from "@/lib/experiencias/jogos";
+import { formatFaisca } from "@/lib/faisca";
 
-/** Minigames (/experiencias): destaques de Palavras e Édraw no topo e cartões com recordes locais. */
+/** Minigames (/experiencias): destaques, histórico recente, filtros, favoritos e cartões. */
 export function ExperienciasHubPage() {
   const best = useExperienciasStore((state) => state.best);
   const favorites = useExperienciasStore((state) => state.favorites);
+  const history = useExperienciasStore((state) => state.history);
   const toggleFavorite = useExperienciasStore((state) => state.toggleFavorite);
 
   useEffect(() => {
     hydrateExperiencias();
   }, []);
 
-  const items: ExperienciasHubItem[] = EXPERIENCIAS_GAME_IDS.map((id) => ({
-    id,
-    ...texts.experiencias.jogos[id],
-    href: `/experiencias/${id}`,
-    tone:
-      id === "na_mosca"
-        ? "aim"
-        : id === "eco"
-          ? "memory"
-          : id === "empilha"
-            ? "timing"
-            : id === "ritmo"
-              ? "rhythm"
-              : id === "anzol"
-                ? "fishing"
-                : id === "desvia" || id === "labirinto"
-                  ? "dodge"
-                  : id === "pares"
-                    ? "pairs"
-                    : id === "circuito"
-                      ? "circuit"
-                      : id === "cesta"
-                        ? "aim"
-                        : id === "pula"
-                          ? "timing"
-                          : id === "balanca"
-                            ? "aim"
-                            : id === "traco"
+  const rules = useQuery({
+    queryKey: ["experiencias", "regras"],
+    queryFn: () => experienciasApi.rules(),
+    staleTime: 5 * 60_000,
+  });
+  const ruleById = new Map((rules.data?.games ?? []).map((rule) => [rule.id, rule]));
+
+  const items: ExperienciasHubItem[] = EXPERIENCIAS_GAME_IDS.map((id) => {
+    const rule = ruleById.get(id);
+    const riskFree = rule ? rule.lossPerMistakeMf <= 0 : false;
+    return {
+      id,
+      ...texts.experiencias.jogos[id],
+      href: `/experiencias/${id}`,
+      tone:
+        id === "na_mosca"
+          ? "aim"
+          : id === "eco"
+            ? "memory"
+            : id === "empilha"
+              ? "timing"
+              : id === "ritmo"
+                ? "rhythm"
+                : id === "anzol"
+                  ? "fishing"
+                  : id === "desvia" || id === "labirinto"
+                    ? "dodge"
+                    : id === "pares"
+                      ? "pairs"
+                      : id === "circuito"
+                        ? "circuit"
+                        : id === "cesta"
+                          ? "aim"
+                          : id === "pula"
+                            ? "timing"
+                            : id === "balanca"
                               ? "aim"
-                              : id === "quebra_cabeca"
-                                ? "pairs"
-                                : "cats",
-    bestScore: best[id] ?? 0,
-  }));
+                              : id === "traco"
+                                ? "aim"
+                                : id === "quebra_cabeca"
+                                  ? "pairs"
+                                  : "cats",
+      bestScore: best[id] ?? 0,
+      ...(rule
+        ? {
+            rewardLabel: texts.experiencias.cards.reward(formatFaisca(rule.rewardMf), rule.goal),
+            riskLabel: riskFree
+              ? texts.experiencias.cards.noRisk
+              : texts.experiencias.cards.risk(formatFaisca(rule.lossPerMistakeMf)),
+            riskFree,
+          }
+        : {}),
+    };
+  });
+
+  const historyEntries: ExperienciasHubHistoryEntry[] = history
+    .filter((entry) => isExperienciasGameId(entry.game))
+    .slice(0, 4)
+    .map((entry) => ({
+      id: entry.id,
+      gameId: entry.game,
+      title: texts.experiencias.jogos[entry.game].title,
+      href: `/experiencias/${entry.game}`,
+      score: entry.score,
+      playedAtLabel: dataHora(entry.playedAt),
+    }));
 
   const highlights: ExperienciasHubHighlight[] = [
     {
@@ -70,6 +109,7 @@ export function ExperienciasHubPage() {
     <ExperienciasHub
       items={items}
       highlights={highlights}
+      history={historyEntries}
       favorites={favorites}
       onToggleFavorite={(id) => {
         if (isExperienciasGameId(id)) toggleFavorite(id);

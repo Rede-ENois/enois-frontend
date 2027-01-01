@@ -381,9 +381,40 @@ test.describe("Hub de Experiências — navegador real", () => {
         body: "<!doctype html><html><body><h1>destino eco</h1></body></html>",
       }),
     );
+    await page.route("**/api/experiencias/regras", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          games: [
+            {
+              id: "eco",
+              goal: 600,
+              rewardMf: 5000,
+              minDurationMs: 2000,
+              maxScore: 10000,
+              lossPerMistakeMf: 2000,
+            },
+            {
+              id: "na_mosca",
+              goal: 1000,
+              rewardMf: 5000,
+              minDurationMs: 3000,
+              maxScore: 50000,
+              lossPerMistakeMf: 0,
+            },
+          ],
+        }),
+      }),
+    );
     await page.goto("/e2e/fixture/experiencias-hub-smoke.html");
     await expect(page.getByRole("heading", { name: "Minigames", exact: true })).toBeVisible();
     await expect(page.getByText("Comece por aqui")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Últimas partidas" })).toBeVisible();
+    const historicoEco = page.locator('[data-testid="experiencias-history-eco:1767300000000"]');
+    await expect(historicoEco).toHaveAttribute("href", "/experiencias/eco");
+    await expect(historicoEco).toContainText("Eco");
+    await expect(historicoEco).toContainText("300 pontos");
     const palavras = page.locator('[data-testid="experiencias-highlight-palavras"]');
     const edraw = page.locator('[data-testid="experiencias-highlight-edraw"]');
     await expect(palavras).toHaveAttribute("href", "/palavras");
@@ -403,7 +434,11 @@ test.describe("Hub de Experiências — navegador real", () => {
     await expect(anzol).toHaveAttribute("href", "/experiencias/anzol");
     await expect(desvia).toHaveAttribute("href", "/experiencias/desvia");
     await expect(mosca).toContainText("Recorde: 1250");
+    await expect(mosca).toContainText("Prêmio: 5 faíscas · meta 1000");
+    await expect(mosca).toContainText("Sem risco de faíscas");
     await expect(eco).toContainText("Recorde: 300");
+    await expect(eco).toContainText("Prêmio: 5 faíscas · meta 600");
+    await expect(eco).toContainText("Risco: 2 faíscas por erro");
     await expect(eco).toContainText("2 faíscas");
     await expect(anzol).toContainText("1 faísca");
     await expect(desvia).toContainText("Recorde: 500");
