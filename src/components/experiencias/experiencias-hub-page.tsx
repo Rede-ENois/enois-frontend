@@ -30,7 +30,9 @@ export function ExperienciasHubPage() {
               ? "rhythm"
               : id === "anzol"
                 ? "fishing"
-                : "dodge",
+                : id === "desvia"
+                  ? "dodge"
+                  : "pairs",
     bestScore: best[id] ?? 0,
   }));
 

@@ -69,6 +69,13 @@ export const texts = {
         description:
           "Mova a nave com o dedo, o mouse ou as setas, raspe nos meteoros para bônus e complete a rota. Cada batida custa 1 faísca do seu saldo, que volta para o cofre.",
       },
+      pares: {
+        title: "Pares",
+        category: "Memória",
+        tagline: "Encontre os oito pares de cartas",
+        description:
+          "Vire duas cartas por vez e ache os oito pares; pares em sequência valem mais. Cada par errado custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
     },
   },
 

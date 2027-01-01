@@ -10,6 +10,7 @@ import { ExperienciasDesviaPage } from "@/components/experiencias/experiencias-d
 import { ExperienciasEcoPage } from "@/components/experiencias/experiencias-eco-page";
 import { ExperienciasEmpilhaPage } from "@/components/experiencias/experiencias-empilha-page";
 import { ExperienciasNaMoscaPage } from "@/components/experiencias/experiencias-na-mosca-page";
+import { ExperienciasParesPage } from "@/components/experiencias/experiencias-pares-page";
 import { ExperienciasRitmoPage } from "@/components/experiencias/experiencias-ritmo-page";
 
 export const Route = createFileRoute("/experiencias/$jogo")({
@@ -36,6 +37,8 @@ function ExperienciaJogoRoute() {
         <ExperienciasAnzolPage />
       ) : jogo === "desvia" ? (
         <ExperienciasDesviaPage />
+      ) : jogo === "pares" ? (
+        <ExperienciasParesPage />
       ) : (
         <ExperienciasNaMoscaPage />
       )}

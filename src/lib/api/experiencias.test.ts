@@ -46,4 +46,24 @@ describe("experienciasApi", () => {
     expect(mocks.get).toHaveBeenCalledWith("/experiencias/ranking?game=desvia");
     expect(mocks.post).toHaveBeenCalledWith("/experiencias/rodada", { game: "desvia" });
   });
+
+  it("abre rodada e envia resultado do Pares com erros", async () => {
+    mocks.post.mockResolvedValue({ runId: "pares-run-0001" });
+    await experienciasApi.startRun("pares");
+    await experienciasApi.submitResult({
+      game: "pares",
+      score: 220,
+      durationMs: 12000,
+      mistakes: 3,
+      runId: "pares-run-0001",
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(1, "/experiencias/rodada", { game: "pares" });
+    expect(mocks.post).toHaveBeenNthCalledWith(2, "/experiencias/resultado", {
+      game: "pares",
+      score: 220,
+      durationMs: 12000,
+      mistakes: 3,
+      runId: "pares-run-0001",
+    });
+  });
 });

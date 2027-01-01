@@ -23,10 +23,13 @@ describe("store das experiências", () => {
     useExperienciasStore.getState().recordScore("anzol", 120);
     useExperienciasStore.getState().recordScore("desvia", 310);
     useExperienciasStore.getState().recordScore("desvia", 180);
+    useExperienciasStore.getState().recordScore("pares", 520);
+    useExperienciasStore.getState().recordScore("pares", 900);
     expect(useExperienciasStore.getState().best.na_mosca).toBe(900);
     expect(useExperienciasStore.getState().best.eco).toBe(500);
     expect(useExperienciasStore.getState().best.anzol).toBe(250);
     expect(useExperienciasStore.getState().best.desvia).toBe(310);
+    expect(useExperienciasStore.getState().best.pares).toBe(900);
   });
 
   it("guarda a preferência de som", () => {

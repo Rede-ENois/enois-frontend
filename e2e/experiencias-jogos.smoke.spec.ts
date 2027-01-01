@@ -50,6 +50,14 @@ const RULES = {
       maxScore: 10000,
       lossPerMistakeMf: 1000,
     },
+    {
+      id: "pares",
+      goal: 600,
+      rewardMf: 5000,
+      minDurationMs: 1000,
+      maxScore: 5000,
+      lossPerMistakeMf: 1000,
+    },
   ],
 };
 
@@ -106,6 +114,7 @@ async function mockApi(
           { id: "ritmo", bestScore: 800, rank: 1 },
           { id: "anzol", bestScore: 900, rank: 2 },
           { id: "desvia", bestScore: 700, rank: 3 },
+          { id: "pares", bestScore: 620, rank: 2 },
         ],
       }),
     }),
@@ -130,12 +139,13 @@ async function mockApi(
         score: body.score,
         goal: 600,
         rewardMf: 5000,
-        status: "GRANTED",
+        status: body.game === "pares" && body.score < 600 ? "BELOW_GOAL" : "GRANTED",
         lostMf:
           body.game === "empilha" ||
           body.game === "ritmo" ||
           body.game === "anzol" ||
-          body.game === "desvia"
+          body.game === "desvia" ||
+          body.game === "pares"
             ? (body.mistakes ?? 0) * 1000
             : (body.mistakes ?? 0) * 2000,
         bestScore: body.score,
@@ -285,6 +295,7 @@ test.describe("Hub de Experiências — navegador real", () => {
     const eco = page.locator('[data-testid="experiencias-card-eco"]');
     const anzol = page.locator('[data-testid="experiencias-card-anzol"]');
     const desvia = page.locator('[data-testid="experiencias-card-desvia"]');
+    const pares = page.locator('[data-testid="experiencias-card-pares"]');
     await expect(mosca).toHaveAttribute("href", "/experiencias/na_mosca");
     await expect(eco).toHaveAttribute("href", "/experiencias/eco");
     await expect(anzol).toHaveAttribute("href", "/experiencias/anzol");
@@ -295,6 +306,9 @@ test.describe("Hub de Experiências — navegador real", () => {
     await expect(anzol).toContainText("1 faísca");
     await expect(desvia).toContainText("Recorde: 500");
     await expect(desvia).toContainText("1 faísca");
+    await expect(pares).toHaveAttribute("href", "/experiencias/pares");
+    await expect(pares).toContainText("Recorde: 620");
+    await expect(pares).toContainText("1 faísca");
     await eco.click();
     await expect(page).toHaveURL(/\/experiencias\/eco$/);
     await expect(page.getByRole("heading", { name: "destino eco" })).toBeVisible();
@@ -952,5 +966,181 @@ test.describe("Desvia — desviar de meteoros em navegador real", () => {
       "data-reward-status",
       "granted",
     );
+  });
+});
+
+async function paresSymbols(page: Page): Promise<string[]> {
+  return page
+    .locator('[data-testid="pares-card"]')
+    .evaluateAll((elements) =>
+      elements.map((element) => element.getAttribute("data-symbol") ?? ""),
+    );
+}
+
+async function matchParesPair(page: Page, symbol: string) {
+  const cards = page.locator('[data-testid="pares-card"]');
+  const symbols = await paresSymbols(page);
+  const indexes = symbols
+    .map((value, index) => (value === symbol ? index : -1))
+    .filter((index) => index >= 0);
+  expect(indexes).toHaveLength(2);
+  await cards.nth(indexes[0]!).click();
+  await cards.nth(indexes[1]!).click();
+}
+
+test.describe("Pares — memória 4×4 em navegador real", () => {
+  test("encontra pares, erra três vezes e mostra recompensa, perda e reinício", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+      origin: "http://127.0.0.1:4173",
+    });
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 1180, height: 920 });
+    const submissions: Array<{
+      game: string;
+      score: number;
+      durationMs: number;
+      mistakes?: number;
+      runId?: string;
+    }> = [];
+    await mockApi(page, submissions);
+
+    await page.goto("/e2e/fixture/experiencias-pares-smoke.html");
+    await expect(page.getByRole("heading", { name: "Pares", exact: true })).toBeVisible();
+    await expect(page.getByText("5 faíscas por partida")).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
+    const perfil = page.locator('[data-testid="experiencias-perfil"]');
+    await expect(perfil).toContainText("4 dias seguidos");
+    await expect(perfil).toContainText("Pares: 620 pts · 2º no ranking");
+
+    const sound = page.locator('[data-testid="pares-sound"]');
+    await expect(sound).toHaveAttribute("aria-pressed", "true");
+    await sound.click();
+    await expect(sound).toHaveAttribute("aria-pressed", "false");
+    await sound.click();
+    await expect(sound).toHaveAttribute("aria-pressed", "true");
+
+    await page.locator('[data-testid="pares-start"]').click();
+    const board = page.locator('[data-testid="pares-board"]');
+    const cards = page.locator('[data-testid="pares-card"]');
+    await expect(board).toHaveAttribute("data-status", "playing");
+    await expect(cards).toHaveCount(16);
+    const lives = page.locator('[data-testid="pares-lives"]');
+    await expect(lives).toHaveAttribute("data-lives", "3");
+    const score = page.locator('[data-testid="pares-score"]');
+
+    const symbols = await paresSymbols(page);
+    const distinct = symbols.filter((symbol, index) => symbols.indexOf(symbol) === index);
+    expect(distinct).toHaveLength(8);
+
+    await matchParesPair(page, distinct[0]!);
+    await expect(score).toHaveText("100");
+    await matchParesPair(page, distinct[1]!);
+    await expect(score).toHaveText("220");
+    await expect(page.locator('[data-testid="pares-combo"]')).toContainText("Combo ×2");
+
+    const mismatch = async (leftSymbol: string, rightSymbol: string) => {
+      const current = await paresSymbols(page);
+      const left = current.indexOf(leftSymbol);
+      const right = current.indexOf(rightSymbol);
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(right).toBeGreaterThanOrEqual(0);
+      await cards.nth(left).click();
+      await cards.nth(right).click();
+    };
+    await mismatch(distinct[2]!, distinct[3]!);
+    await expect(lives).toHaveAttribute("data-lives", "2");
+    await expect(cards.nth(symbols.indexOf(distinct[3]!))).toHaveAttribute("data-state", "hidden");
+    await mismatch(distinct[2]!, distinct[4]!);
+    await expect(lives).toHaveAttribute("data-lives", "1");
+    await expect(cards.nth(symbols.indexOf(distinct[4]!))).toHaveAttribute("data-state", "hidden");
+    await mismatch(distinct[2]!, distinct[5]!);
+
+    await expect(page.locator('[data-testid="pares-finish"]')).toBeVisible();
+    await expect(board).toHaveAttribute("data-status", "finished");
+    await expect(board).toHaveAttribute("data-mistakes", "3");
+    expect(await page.locator('[data-testid="pares-final-score"]').textContent()).toBe("220");
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]).toMatchObject({ game: "pares", score: 220, mistakes: 3 });
+    expect(submissions[0]!.durationMs).toBeGreaterThanOrEqual(1000);
+    expect(submissions[0]!.runId).toMatch(/^[0-9a-f-]{8,}$/);
+
+    const reward = page.locator('[data-testid="pares-reward"]');
+    await expect(reward).toHaveAttribute("data-reward-status", "below_goal");
+    await expect(reward).toContainText("Faltaram 380 pontos para a meta de 600.");
+    const loss = page.locator('[data-testid="pares-loss"]');
+    await expect(loss).toHaveAttribute("data-loss-status", "charged");
+    await expect(loss).toContainText("Perdeu 3 faíscas: voltaram para o cofre.");
+
+    await page.locator('[data-testid="pares-share"]').click();
+    await expect(page.locator('[data-testid="pares-share-status"]')).toContainText(
+      /Resultado (copiado|compartilhado)!/,
+    );
+
+    await page.locator('[data-testid="pares-again"]').click();
+    await expect(board).toHaveAttribute("data-status", "playing");
+    await expect(score).toHaveText("0");
+    await expect(lives).toHaveAttribute("data-lives", "3");
+    await expect(cards).toHaveCount(16);
+    expect(errors).toEqual([]);
+  });
+
+  test("cabe no celular, completa os oito pares e ganha a faísca", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const submissions: Array<{
+      game: string;
+      score: number;
+      durationMs: number;
+      mistakes?: number;
+      runId?: string;
+    }> = [];
+    await mockApi(page, submissions);
+    await page.goto("/e2e/fixture/experiencias-pares-smoke.html");
+    await expect(page.getByRole("heading", { name: "Pares", exact: true })).toBeVisible();
+    await page.locator('[data-testid="pares-start"]').click();
+    const board = page.locator('[data-testid="pares-board"]');
+    await expect(board).toHaveAttribute("data-status", "playing");
+    const box = await board.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+    expect(box!.width).toBeGreaterThan(280);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+
+    await page.waitForTimeout(1_100);
+    const symbols = await paresSymbols(page);
+    const distinct = symbols.filter((symbol, index) => symbols.indexOf(symbol) === index);
+    expect(distinct).toHaveLength(8);
+    for (const symbol of distinct) {
+      await matchParesPair(page, symbol);
+    }
+
+    await expect(page.locator('[data-testid="pares-finish"]')).toBeVisible();
+    await expect(board).toHaveAttribute("data-status", "finished");
+    expect(await page.locator('[data-testid="pares-final-score"]').textContent()).toBe("1560");
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]).toMatchObject({ game: "pares", score: 1560, mistakes: 0 });
+    expect(submissions[0]!.durationMs).toBeGreaterThanOrEqual(1000);
+
+    const reward = page.locator('[data-testid="pares-reward"]');
+    await expect(reward).toHaveAttribute("data-reward-status", "granted");
+    await expect(reward).toContainText("Você ganhou 5 faíscas!");
+    const loss = page.locator('[data-testid="pares-loss"]');
+    await expect(loss).toHaveAttribute("data-loss-status", "idle");
+    await expect(loss).toContainText("Nenhuma faísca perdida: zero erros.");
+    await expect(page.locator('[data-testid="pares-best"]')).toContainText("Recorde: 1560");
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+
+    await page.locator('[data-testid="pares-again"]').click();
+    await expect(board).toHaveAttribute("data-status", "playing");
+    await expect(page.locator('[data-testid="pares-score"]')).toHaveText("0");
   });
 });
