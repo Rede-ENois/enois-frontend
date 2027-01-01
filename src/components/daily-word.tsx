@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useWordAnswerStore } from "@/stores/word-answer.store";
+import type { WordAcheFacilState } from "@/types/application/daily-games/word-ache-facil-state";
 import type { WordDoubleState } from "@/types/application/daily-games/word-double-state";
 import {
   DailyWord as DailyWordView,
@@ -14,6 +15,7 @@ import { randomUUID } from "@/lib/api-client";
 import { dailyWordsApi, previousChallengeDate } from "@/lib/api/daily-games";
 import { dailyDateLabel, useDailyShare } from "@/lib/daily-share";
 
+import { WordAcheFacilView } from "@/components/design-system/word-ache-facil-view";
 import { WordDoubleView } from "@/components/design-system/word-double-view";
 import { WordRankingName } from "@/components/design-system/word-ranking-name";
 
@@ -22,6 +24,7 @@ import { WordRankingName } from "@/components/design-system/word-ranking-name";
 const STATS_STORAGE_KEY = "enois_wordle_stats_v1";
 const TODAY_KEY = ["daily-games", "words", "today"] as const;
 const WORD_PATTERN = /^[A-Z]{5}$/;
+const ACHE_FACIL_PATTERN = /^[A-Z]{7}$/;
 
 function loadWordStats(): UserWordStats {
   try {
@@ -104,8 +107,11 @@ export function DailyWord() {
   const [stats, setStats] = useState<UserWordStats>(loadWordStats);
   const [doubleDraft, setDoubleDraft] = useState("");
   const [doubleLocalError, setDoubleLocalError] = useState<string | null>(null);
+  const [acheFacilDraft, setAcheFacilDraft] = useState("");
+  const [acheFacilLocalError, setAcheFacilLocalError] = useState<string | null>(null);
   const requestIdRef = useRef<string>(randomUUID());
   const doubleRequestIdRef = useRef<string>(randomUUID());
+  const acheFacilRequestIdRef = useRef<string>(randomUUID());
 
   const today = useQuery({
     queryKey: TODAY_KEY,
@@ -137,6 +143,13 @@ export function DailyWord() {
   const doubleQuery = useQuery({
     queryKey: ["daily-games", "words", "double", state?.date],
     queryFn: () => dailyWordsApi.doubleToday(state!.date),
+    enabled: Boolean(state?.date) && finished,
+    retry: false,
+  });
+
+  const acheFacilQuery = useQuery({
+    queryKey: ["daily-games", "words", "acheFacil", state?.date],
+    queryFn: () => dailyWordsApi.acheFacilToday(state!.date),
     enabled: Boolean(state?.date) && finished,
     retry: false,
   });
@@ -211,6 +224,9 @@ export function DailyWord() {
       if (data.status === "WON" || data.status === "LOST") {
         void client.invalidateQueries({ queryKey: ["daily-games", "words", "leaderboard"] });
         void client.invalidateQueries({ queryKey: ["daily-games", "words", "today"] });
+        void client.invalidateQueries({
+          queryKey: ["daily-games", "words", "acheFacil", date ?? state?.date],
+        });
         if (date) {
           void client.invalidateQueries({ queryKey: ["daily-games", "words", "previous", date] });
         }
@@ -222,6 +238,69 @@ export function DailyWord() {
       );
     },
   });
+
+  const startAcheFacil = useMutation({
+    mutationFn: () => dailyWordsApi.startAcheFacil(state?.date),
+    onSuccess: (data) => {
+      client.setQueryData(["daily-games", "words", "acheFacil", data.date], data);
+      setAcheFacilDraft("");
+      setAcheFacilLocalError(null);
+    },
+    onError: (error) => {
+      setAcheFacilLocalError(
+        error instanceof Error ? error.message : "Não foi possível iniciar o Ache Fácil.",
+      );
+    },
+  });
+
+  const guessAcheFacil = useMutation({
+    mutationFn: ({ word, requestId, date }: { word: string; requestId: string; date?: string }) =>
+      dailyWordsApi.guessAcheFacil(word, requestId, date),
+    onSuccess: (data, { date }) => {
+      client.setQueryData(["daily-games", "words", "acheFacil", data.date], data);
+      setAcheFacilDraft("");
+      setAcheFacilLocalError(null);
+      acheFacilRequestIdRef.current = randomUUID();
+      if (data.status === "WON" || data.status === "LOST") {
+        void client.invalidateQueries({ queryKey: ["daily-games", "words", "leaderboard"] });
+        void client.invalidateQueries({ queryKey: ["daily-games", "words", "today"] });
+        void client.invalidateQueries({
+          queryKey: ["daily-games", "words", "double", date ?? state?.date],
+        });
+      }
+    },
+    onError: (error) => {
+      setAcheFacilLocalError(
+        error instanceof Error ? error.message : "Não foi possível registrar o palpite.",
+      );
+    },
+  });
+
+  const handleAcheFacilKey = useCallback(
+    (key: string) => {
+      const acheState: WordAcheFacilState | undefined = acheFacilQuery.data;
+      if (!acheState || acheState.status !== "IN_PROGRESS" || guessAcheFacil.isPending) return;
+      setAcheFacilLocalError(null);
+      if (key === "ENTER") {
+        if (!ACHE_FACIL_PATTERN.test(acheFacilDraft)) {
+          setAcheFacilLocalError("A palavra precisa ter 7 letras.");
+          return;
+        }
+        guessAcheFacil.mutate({
+          word: acheFacilDraft,
+          requestId: acheFacilRequestIdRef.current,
+          date: state?.date,
+        });
+        return;
+      }
+      if (key === "⌫") {
+        setAcheFacilDraft((value) => value.slice(0, -1));
+      } else if (/^[A-Z]$/.test(key)) {
+        setAcheFacilDraft((value) => (value.length < 7 ? value + key : value));
+      }
+    },
+    [acheFacilDraft, acheFacilQuery.data, guessAcheFacil, state?.date],
+  );
 
   const handleDoubleKey = useCallback(
     (key: string) => {
@@ -242,8 +321,8 @@ export function DailyWord() {
       }
       if (key === "⌫") {
         setDoubleDraft((value) => value.slice(0, -1));
-      } else if (/^[A-Z]$/.test(key) && doubleDraft.length < WORD_LENGTH) {
-        setDoubleDraft((value) => value + key);
+      } else if (/^[A-Z]$/.test(key)) {
+        setDoubleDraft((value) => (value.length < 5 ? value + key : value));
       }
     },
     [doubleDraft, doubleQuery.data, guessDouble, state?.date],
@@ -287,11 +366,11 @@ export function DailyWord() {
         submit();
       } else if (key === "⌫") {
         setDraft((d) => d.slice(0, -1));
-      } else if (/^[A-Z]$/.test(key) && draft.length < WORD_LENGTH) {
-        setDraft((d) => d + key);
+      } else if (/^[A-Z]$/.test(key)) {
+        setDraft((d) => (d.length < WORD_LENGTH ? d + key : d));
       }
     },
-    [state, guess.isPending, draft, submit],
+    [state, guess.isPending, submit],
   );
 
   const confirmedGuesses = state?.guesses ?? [];
@@ -323,6 +402,9 @@ export function DailyWord() {
           setDoubleDraft("");
           setDoubleLocalError(null);
           doubleRequestIdRef.current = randomUUID();
+          setAcheFacilDraft("");
+          setAcheFacilLocalError(null);
+          acheFacilRequestIdRef.current = randomUUID();
         }}
         state={state}
         onStart={() => start.mutate()}
@@ -377,6 +459,24 @@ export function DailyWord() {
           onKey={handleDoubleKey}
           guessPending={guessDouble.isPending}
           localError={doubleLocalError}
+        />
+      )}
+      {finished && (
+        <WordAcheFacilView
+          state={acheFacilQuery.data}
+          loading={acheFacilQuery.isPending}
+          error={acheFacilQuery.isError}
+          onRetry={() => void acheFacilQuery.refetch()}
+          onStart={() => {
+            setAcheFacilLocalError(null);
+            startAcheFacil.mutate();
+          }}
+          startPending={startAcheFacil.isPending}
+          startError={startAcheFacil.isError ? acheFacilLocalError : null}
+          draft={acheFacilDraft}
+          onKey={handleAcheFacilKey}
+          guessPending={guessAcheFacil.isPending}
+          localError={acheFacilLocalError}
         />
       )}
     </>

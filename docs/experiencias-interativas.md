@@ -73,12 +73,14 @@ uma lista de formulários com cronômetro.
      de completar ~15 minigames. Por ora, só oculto no front.
   2. **Recriar o Labirinto como minigame/experiência** (novo jogo em `/experiencias`, com verbo
      próprio e risco de faíscas).
-  3. **Palavras — teclado nativo no mobile:** permitir digitar pelo teclado nativo do aparelho
-     sem esconder o teclado desenhado na tela, melhorando também o toque/clique no mobile.
-  4. **Palavras — terceiro modo "Ache Fácil":** 4 palavras de 7 letras para resolver
-     simultaneamente, com **dicionário novo só desse modo (~1200 palavras)**, regra de não repetir
-     palavra como nos outros modos, **4 tentativas (linhas) a mais** e prêmio **o dobro do "Dobrar
-     aposta"** quando ganhar (mais difícil que o Dobrar aposta).
+  3. ~~**Palavras — teclado nativo no mobile**~~ **feito em 2027-01-01:** DS 0.56.8 (PR #590) +
+     frontend desta onda — campo de texto nativo visível no mobile (abre o teclado do aparelho)
+     sem esconder o teclado virtual; tocar no tabuleiro foca o campo; teclas virtuais com altura
+     mínima de 44 px.
+  4. ~~**Palavras — terceiro modo "Ache Fácil"**~~ **feito em 2027-01-01:** backend #1502 (V430) +
+     frontend desta onda — 4 palavras de 7 letras simultâneas, 10 tentativas (6 do dia + 4),
+     banco próprio de 1.200 respostas e 21.613 palpites de 7 letras, sem repetir palavra em 120
+     desafios e prêmio 4× (dobro do Dobrar aposta) quando ganha.
   5. ~~**Competitividade em todos os minigames (economia)**~~ **feito em 2027-01-01:** backend #1500
      (V429), DS 0.56.7 (PR #589) e frontend desta rodada — perda perdoada ao bater meta/recorde
      pessoal/global e bônus de 10 faíscas ao superar recorde global de outra conta, com retry
@@ -296,18 +298,54 @@ uma lista de formulários com cronômetro.
   você bateu a meta ou o recorde antes de cair.” e “Bônus de recorde: 10 faíscas!”; suíte
   Playwright real agora com **23 testes**.
 
+## Evidências — Palavras: teclado nativo mobile + Ache Fácil (2027-01-01)
+
+- **Backend #1502 (mergeado, deploy QA):** modo **Ache Fácil** do Palavras diário.
+  - 4 palavras de 7 letras simultâneas, 10 tentativas compartilhadas; cada palpite é avaliado nos
+    4 tabuleiros com `WordRules.evaluate` (contagem de ocorrências de letras repetidas).
+  - Dicionário próprio só do modo: `ache-facil-respostas-pt-br.txt` (1.200 respostas de 7 letras
+    curadas por frequência, com bloqueio de termos impróprios) + `ache-facil-palpites-pt-br.txt`
+    (21.613 palpites válidos de 7 letras, léxico br.ispell documentado em `ATRIBUICAO.md`).
+  - Sorteio diário determinístico (RNG pela data), 4 palavras distintas e sem repetir nenhuma
+    palavra usada nos últimos 120 desafios; respostas só aparecem ao terminar.
+  - Endpoints `GET/POST /daily-games/words/ache-facil/today[/start|/guesses]` (aliases
+    `/today/ache-facil/...`); exige ter vencido o desafio principal (`ACHE_FACIL_REQUIRES_WIN`);
+    idempotência por `requestId` (replay devolve o mesmo estado, conflito 409), palavra repetida
+    não consome tentativa, `INVALID_GUESS`/`INVALID_REQUEST_ID`/`GAME_FINISHED`, integridade
+    `TOO_FAST`; falhar nas 10 tentativas desfaz a vitória do dia e tira do ranking.
+  - Prêmio: ganhar marca `ache_facil_bonus` e o fechamento diário paga **4× o prêmio base** (o
+    dobro do Dobrar aposta, que paga 2×); precedência Ache Fácil > Dobrar aposta.
+  - Migração aditiva/idempotente `V430__daily_word_ache_facil.sql`; `WordRules.evaluate` aceita
+    palavras de qualquer tamanho (5 ou 7).
+  - Testes: `DailyWordAcheFacilTests` (5 verdes: banco de 1.200, exigência de vitória no
+    principal + 4 palavras distintas, acerto das 4 + bônus + idempotência/conflito/repetição/
+    inválidas, derrota em 10 tentativas, não-repetição em 15 dias) + `DailyGameRewardsDoubleTests`
+    (prêmio 4×); suítes de Dobrar aposta/Palavras/recompensas verdes (23 testes no recorte).
+- **Design system 0.56.8 (PR #590):** `DailyWord` ganhou campo de texto nativo no mobile
+  (`data-testid="daily-word-native-input"`, `sm:hidden`) que abre o teclado do aparelho sem
+  esconder o teclado virtual; tocar na grade foca o campo; handler de teclado físico ignora
+  eventos de inputs; Enter envia e Backspace apaga; teclas virtuais com altura mínima de 44 px;
+  mensagens `nativeInputLabel`/`nativeInputPlaceholder`; lint/typecheck/testes/build/`test:dist`
+  verdes.
+- **Frontend (esta onda):** tipos `WordAcheFacilState`/`WordAcheFacilGuess`, API
+  `acheFacilToday`/`startAcheFacil`/`guessAcheFacil` (6 testes de API verdes), view
+  `WordAcheFacilView` com os 4 tabuleiros de 7 letras × 10 linhas, teclado virtual + teclado
+  nativo no mobile, toque maior no `WordDoubleView` (também com teclado nativo), estado final com
+  as 4 respostas e aviso de prêmio quadruplicado/perda da vitória; `handleKey` funcional (evita
+  perder letras em digitação rápida/colada). Portão local: lint, typecheck, 3030 testes (514
+  arquivos), build, `test:eslint-rules`, `test:scripts` e **Playwright real 24/24** (os dois testes
+  novos cobrem o teclado nativo no Palavras e o fluxo completo do Ache Fácil em 390×844).
+
 ## Próximo passo
 
-1. **Palavras (próxima onda):** teclado nativo no mobile sem esconder o teclado da tela + melhoria
-   de toque; e o modo **Ache Fácil** (4 palavras de 7 letras simultâneas, dicionário novo só desse
-   modo com ~1200 palavras, regra de não repetir palavra como nos outros modos, +4 tentativas e
-   prêmio em dobro do “Dobrar aposta”).
+1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
+   0.56.8, frontend desta onda).
 2. Adicionar o 9º jogo com verbo próprio — incluindo a ideia do mantenedor de **recriar o
    Labirinto como minigame** (versão nova, já que a antiga simples saiu do front) ou
    Circuito/Cesta/Pula — mantendo o mesmo portão: backend + DS + frontend + Playwright
    desktop/mobile + doc. Hoje são 8 de ~15 jogos no ar. Depois dos ~15, executar a aposentadoria
    do Blocos e do Labirinto antigos no backend/dados/prêmios.
-2. Playtest do Gatos (peso das peças, linhas/combo, 3 fugas que limpam a torre, meta 600),
+3. Playtest do Gatos (peso das peças, linhas/combo, 3 fugas que limpam a torre, meta 600),
    do Pares com a prévia de 5 s, do Desvia e dos demais jogos com risco; ajustar só com evidência.
-3. Endurecer a validação do ranking com replay determinístico (a seed já vem da rodada) se o
+4. Endurecer a validação do ranking com replay determinístico (a seed já vem da rodada) se o
    ranking virar competitivo, e regras de abuso mais finas para além do teto de 80 rodadas/24 h.

@@ -1512,8 +1512,159 @@ test.describe("Palavras — tela própria em navegador real", () => {
     expect(starts).toBe(1);
     await expect(page.getByRole("button", { name: "Começar desafio" })).toHaveCount(0);
     await expect(page.getByRole("grid", { name: "Grade de palpites" })).toBeVisible();
+
+    // Teclado nativo disponível no mobile sem esconder o teclado virtual.
+    const nativeInput = page.locator('[data-testid="daily-word-native-input"]');
+    await expect(nativeInput).toBeVisible();
+    await expect(page.getByRole("group", { name: "Teclado virtual" })).toBeVisible();
+    await nativeInput.focus();
+    await nativeInput.fill("TE");
+    await expect(page.getByRole("grid", { name: "Grade de palpites" })).toContainText("TE");
+    await nativeInput.press("Backspace");
+    await expect(page.getByRole("grid", { name: "Grade de palpites" })).toContainText("T");
     await expect(page.getByText("Labirinto", { exact: false })).toHaveCount(0);
     await expect(page.getByText("Édraw", { exact: false })).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("Ache Fácil: inicia, digita 7 letras no teclado nativo e mostra as 4 respostas", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 390, height: 844 });
+    const date = "2026-10-30";
+    const wonMain = {
+      date,
+      status: "WON",
+      guesses: [{ word: "TERMO", marks: ["CORRECT", "CORRECT", "CORRECT", "CORRECT", "CORRECT"] }],
+      streak: 1,
+      answer: "TERMO",
+    };
+    const acheNotStarted = {
+      date,
+      status: "NOT_STARTED",
+      guesses: [],
+      attempts: 0,
+      maxAttempts: 10,
+      canStart: true,
+      answerA: null,
+      answerB: null,
+      answerC: null,
+      answerD: null,
+    };
+    let acheStarts = 0;
+    const guesses: Array<{ guess: string; requestId: string }> = [];
+    await page.route("**/api/daily-games/words/**", async (route) => {
+      const request = route.request();
+      const url = request.url();
+      const method = request.method();
+      if (url.includes("/ache-facil/today/start") && method === "POST") {
+        acheStarts += 1;
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ ...acheNotStarted, status: "IN_PROGRESS", canStart: false }),
+        });
+        return;
+      }
+      if (url.includes("/ache-facil/today/guesses") && method === "POST") {
+        const body = request.postDataJSON() as { guess: string; requestId: string };
+        guesses.push(body);
+        const correct = Array.from({ length: 7 }, () => "CORRECT");
+        const wrong = Array.from({ length: 7 }, () => "ABSENT");
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            ...acheNotStarted,
+            status: "WON",
+            canStart: false,
+            attempts: 1,
+            guesses: [
+              { word: body.guess, marksA: correct, marksB: wrong, marksC: wrong, marksD: wrong },
+            ],
+            answerA: "ESTAMOS",
+            answerB: "PESSOAS",
+            answerC: "VERDADE",
+            answerD: "PRECISO",
+          }),
+        });
+        return;
+      }
+      if (url.includes("/ache-facil/today") && method === "GET") {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(acheNotStarted),
+        });
+        return;
+      }
+      if (url.includes("/double/today")) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            date,
+            status: "NOT_STARTED",
+            guesses: [],
+            attempts: 0,
+            canStart: false,
+            answerA: null,
+            answerB: null,
+          }),
+        });
+        return;
+      }
+      if (url.includes("/leaderboard")) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ items: [] }),
+        });
+        return;
+      }
+      if (url.includes("/today") && method === "GET") {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(
+            url.includes("?date=") ? { ...wonMain, date: "2026-10-29" } : wonMain,
+          ),
+        });
+        return;
+      }
+      await route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
+    });
+
+    await page.goto("/e2e/fixture/palavras-smoke.html");
+    await expect(page.getByRole("heading", { name: "Palavras", exact: true })).toBeVisible();
+    await expect(page.getByTestId("ache-facil")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Ache Fácil" })).toBeVisible();
+    await expect(page.getByText("quatro palavras de 7 letras", { exact: false })).toBeVisible();
+    await page.getByTestId("ache-facil-start").click();
+    expect(acheStarts).toBe(1);
+    await expect(page.getByTestId("ache-facil-attempts")).toContainText("1/10");
+    await expect(page.getByTestId("ache-facil-board-a")).toBeVisible();
+    await expect(page.getByTestId("ache-facil-board-d")).toBeVisible();
+    await expect(page.getByRole("group", { name: "Teclado do Ache Fácil" })).toBeVisible();
+    const nativeInput = page.getByTestId("ache-facil-native-input");
+    await expect(nativeInput).toBeVisible();
+    await nativeInput.focus();
+    await nativeInput.fill("ESTAMOS");
+    await nativeInput.press("Enter");
+    expect(guesses).toHaveLength(1);
+    expect(guesses[0]!.guess).toBe("ESTAMOS");
+    await expect(page.getByTestId("ache-facil-result")).toBeVisible();
+    await expect(page.getByTestId("ache-facil-result")).toContainText(
+      "Ache Fácil vencido! Prêmio quadruplicado.",
+    );
+    for (const answer of ["ESTAMOS", "PESSOAS", "VERDADE", "PRECISO"]) {
+      await expect(page.getByTestId("ache-facil-result")).toContainText(answer);
+    }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
     expect(errors).toEqual([]);
   });
 });

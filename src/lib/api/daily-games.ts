@@ -5,6 +5,7 @@ import type { GamePrizeTable } from "@/types/application/daily-games/game-prize-
 import type { MazeDirection } from "@/types/application/daily-games/maze-direction";
 import type { MazeLeaderboard } from "@/types/application/daily-games/maze-leaderboard";
 import type { MazeState } from "@/types/application/daily-games/maze-state";
+import type { WordAcheFacilState } from "@/types/application/daily-games/word-ache-facil-state";
 import type { WordDoubleState } from "@/types/application/daily-games/word-double-state";
 import type { WordLeaderboard } from "@/types/application/daily-games/word-leaderboard";
 import type { WordState } from "@/types/application/daily-games/word-state";
@@ -34,6 +35,19 @@ export const dailyWordsApi = {
   guessDouble: (guess: string, requestId: string, date?: string) =>
     api.post<WordDoubleState>(
       `/daily-games/words/double/today/guesses${date ? `?date=${encodeURIComponent(date)}` : ""}`,
+      { guess, requestId },
+    ),
+  acheFacilToday: (date?: string) =>
+    api.get<WordAcheFacilState>(
+      `/daily-games/words/ache-facil/today${date ? `?date=${encodeURIComponent(date)}` : ""}`,
+    ),
+  startAcheFacil: (date?: string) =>
+    api.post<WordAcheFacilState>(
+      `/daily-games/words/ache-facil/today/start${date ? `?date=${encodeURIComponent(date)}` : ""}`,
+    ),
+  guessAcheFacil: (guess: string, requestId: string, date?: string) =>
+    api.post<WordAcheFacilState>(
+      `/daily-games/words/ache-facil/today/guesses${date ? `?date=${encodeURIComponent(date)}` : ""}`,
       { guess, requestId },
     ),
 };
