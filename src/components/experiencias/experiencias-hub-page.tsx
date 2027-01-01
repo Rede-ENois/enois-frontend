@@ -19,7 +19,7 @@ export function ExperienciasHubPage() {
     id,
     ...texts.experiencias.jogos[id],
     href: `/experiencias/${id}`,
-    tone: id === "na_mosca" ? "aim" : "memory",
+    tone: id === "na_mosca" ? "aim" : id === "eco" ? "memory" : "timing",
     bestScore: best[id] ?? 0,
   }));
 

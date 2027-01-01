@@ -18,6 +18,14 @@ const RULES = {
       maxScore: 10000,
       lossPerMistakeMf: 2000,
     },
+    {
+      id: "empilha",
+      goal: 800,
+      rewardMf: 5000,
+      minDurationMs: 1000,
+      maxScore: 20000,
+      lossPerMistakeMf: 1000,
+    },
   ],
 };
 
@@ -80,7 +88,7 @@ async function mockApi(
         goal: 600,
         rewardMf: 5000,
         status: "GRANTED",
-        lostMf: (body.mistakes ?? 0) * 2000,
+        lostMf: body.game === "empilha" ? (body.mistakes ?? 0) * 1000 : (body.mistakes ?? 0) * 2000,
         bestScore: body.score,
         rank: 1,
       }),
@@ -234,5 +242,150 @@ test.describe("Hub de Experiências — navegador real", () => {
     await eco.click();
     await expect(page).toHaveURL(/\/experiencias\/eco$/);
     await expect(page.getByRole("heading", { name: "destino eco" })).toBeVisible();
+  });
+});
+
+test.describe("Empilha — torre de timing em navegador real", () => {
+  test("empilha, perde vidas ao cair fora, encerra com recompensa e perda", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 1180, height: 920 });
+    const submissions: Array<{
+      game: string;
+      score: number;
+      durationMs: number;
+      mistakes?: number;
+      runId?: string;
+    }> = [];
+    await mockApi(page, submissions);
+
+    await page.goto("/e2e/fixture/experiencias-empilha-smoke.html");
+    await expect(page.getByRole("heading", { name: "Empilha", exact: true })).toBeVisible();
+    await expect(page.getByText("5 faíscas por dia")).toBeVisible();
+    await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
+
+    await page.locator('[data-testid="empilha-start"]').click();
+    const board = page.locator('[data-testid="empilha-board"]');
+    await expect(board).toHaveAttribute("data-status", "playing");
+    const score = page.locator('[data-testid="empilha-score"]');
+    const lives = page.locator('[data-testid="empilha-lives"]');
+    await expect(lives).toHaveAttribute("data-lives", "3");
+
+    // Primeiro bloco: solta perto da borda para a torre afinar e ficar fácil errar.
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const check = () => {
+            const moving = document.querySelector(
+              '[data-testid="empilha-moving"]',
+            ) as HTMLElement | null;
+            const x = Number.parseFloat(moving?.style.getPropertyValue("--empilha-x") ?? "50");
+            if (x <= 26 || x >= 74) {
+              document
+                .querySelector('[data-testid="empilha-board"]')!
+                .dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+              resolve();
+              return;
+            }
+            requestAnimationFrame(check);
+          };
+          check();
+        }),
+    );
+    await expect.poll(async () => Number(await score.textContent())).toBeGreaterThan(0);
+    expect(await board.getAttribute("data-status")).toBe("playing");
+
+    const dropFar = () =>
+      page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            const check = () => {
+              const placed = document.querySelectorAll('[data-testid="empilha-block"]');
+              const last = placed[placed.length - 1] as HTMLElement | undefined;
+              const moving = document.querySelector(
+                '[data-testid="empilha-moving"]',
+              ) as HTMLElement | null;
+              if (last && moving) {
+                const tx = Number.parseFloat(last.style.getPropertyValue("--empilha-x"));
+                const tw = Number.parseFloat(last.style.getPropertyValue("--empilha-w"));
+                const mx = Number.parseFloat(moving.style.getPropertyValue("--empilha-x"));
+                if (Math.abs(mx - tx) > tw + 5) {
+                  document
+                    .querySelector('[data-testid="empilha-board"]')!
+                    .dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+                  resolve();
+                  return;
+                }
+              }
+              requestAnimationFrame(check);
+            };
+            check();
+          }),
+      );
+
+    await dropFar();
+    await expect(lives).toHaveAttribute("data-lives", "2");
+    await dropFar();
+    await expect(lives).toHaveAttribute("data-lives", "1");
+    await page.waitForTimeout(1_100);
+    await dropFar();
+
+    await expect(page.locator('[data-testid="empilha-finish"]')).toBeVisible();
+    const finalScore = Number(
+      await page.locator('[data-testid="empilha-final-score"]').textContent(),
+    );
+    expect(finalScore).toBeGreaterThan(0);
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]).toMatchObject({ game: "empilha", score: finalScore, mistakes: 3 });
+    expect(submissions[0]!.durationMs).toBeGreaterThanOrEqual(1000);
+    await expect(page.locator('[data-testid="empilha-reward"]')).toHaveAttribute(
+      "data-reward-status",
+      "granted",
+    );
+    await expect(page.locator('[data-testid="empilha-reward"]')).toContainText(
+      "Você ganhou 5 faíscas!",
+    );
+    await expect(page.locator('[data-testid="empilha-loss"]')).toHaveAttribute(
+      "data-loss-status",
+      "charged",
+    );
+    await expect(page.locator('[data-testid="empilha-loss"]')).toContainText("Perdeu 3 faíscas");
+
+    await page.locator('[data-testid="empilha-again"]').click();
+    await expect(board).toHaveAttribute("data-status", "playing");
+    expect(await score.textContent()).toBe("0");
+    await expect(lives).toHaveAttribute("data-lives", "3");
+    expect(errors).toEqual([]);
+  });
+
+  test("cabe na tela de celular e pontua no toque", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const submissions: Array<{
+      game: string;
+      score: number;
+      durationMs: number;
+      mistakes?: number;
+      runId?: string;
+    }> = [];
+    await mockApi(page, submissions);
+    await page.goto("/e2e/fixture/experiencias-empilha-smoke.html");
+    await expect(page.getByRole("heading", { name: "Empilha", exact: true })).toBeVisible();
+    await page.locator('[data-testid="empilha-start"]').click();
+    const board = page.locator('[data-testid="empilha-board"]');
+    await expect(board).toHaveAttribute("data-status", "playing");
+    const box = await board.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+    expect(box!.width).toBeGreaterThan(280);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+    await board.click();
+    await expect
+      .poll(async () => Number(await page.locator('[data-testid="empilha-score"]').textContent()))
+      .toBeGreaterThan(0);
+    await page.locator('[data-testid="empilha-finish-button"]').click();
+    await expect(page.locator('[data-testid="empilha-finish"]')).toBeVisible();
   });
 });

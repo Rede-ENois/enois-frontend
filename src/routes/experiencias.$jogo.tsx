@@ -6,6 +6,7 @@ import { isExperienciasGameId } from "@/lib/experiencias/jogos";
 
 import { AppContainer } from "@/components/app-container";
 import { ExperienciasEcoPage } from "@/components/experiencias/experiencias-eco-page";
+import { ExperienciasEmpilhaPage } from "@/components/experiencias/experiencias-empilha-page";
 import { ExperienciasNaMoscaPage } from "@/components/experiencias/experiencias-na-mosca-page";
 
 export const Route = createFileRoute("/experiencias/$jogo")({
@@ -22,7 +23,13 @@ function ExperienciaJogoRoute() {
   const { jogo } = Route.useParams();
   return (
     <AppContainer>
-      {jogo === "eco" ? <ExperienciasEcoPage /> : <ExperienciasNaMoscaPage />}
+      {jogo === "eco" ? (
+        <ExperienciasEcoPage />
+      ) : jogo === "empilha" ? (
+        <ExperienciasEmpilhaPage />
+      ) : (
+        <ExperienciasNaMoscaPage />
+      )}
     </AppContainer>
   );
 }
