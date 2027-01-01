@@ -58,6 +58,11 @@ export const texts = {
         tone: "edraw",
       },
     },
+    cards: {
+      reward: (reward: string, goal: number) => `Prêmio: ${reward} · meta ${goal}`,
+      risk: (loss: string) => `Risco: ${loss} por erro`,
+      noRisk: "Sem risco de faíscas",
+    },
     jogos: {
       na_mosca: {
         title: "Na Mosca",

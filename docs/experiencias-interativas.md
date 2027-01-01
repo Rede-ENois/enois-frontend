@@ -655,6 +655,26 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
   sem navegar, filtro `Favoritos` mostrando só o favorito, voltar para `Todas` e a navegação
   para o jogo.
 
+## Evidências — R4 Hub 2.0 (fatia 2): últimas partidas e indicadores de recompensa/risco (2027-01-01)
+
+- **Design system 0.57.7 (PR #599):** `ExperienciasHub` ganha a seção **Últimas partidas**
+  (prop opcional `history?: readonly ExperienciasHubHistoryEntry[]`, tipo exportado no
+  `domain`; cada item é um link com jogo, placar e data/hora formatados pelo app, antes dos
+  filtros) e chips opcionais nos cartões (`rewardLabel`, `riskLabel`, `riskFree`) com visual
+  âmbar para prêmio, rosa para risco e esmeralda para jogo sem risco. Novas mensagens
+  `historyTitle`/`historyScore` em PT-BR; **3 testes novos** de view (histórico com
+  jogo/placar/data/link e ordem, seção oculta quando vazia, chips de recompensa/risco/sem
+  risco) somados aos 5 do hub; suíte completa do DS com **3282 testes**, lint, typecheck,
+  build e `test:dist` verdes.
+- **Frontend:** store `enois-experiencias-v2` ganha `history` persistido (até 20 partidas
+  recentes com jogo, placar e horário) e `recordPlay`, chamado uma vez por partida em
+  `useExperienciaSessao.handleRunFinished` (retry do mesmo resultado não duplica histórico).
+  O hub busca `GET /experiencias/regras` para mostrar **Prêmio: X · meta Y** e
+  **Risco: X por erro** ou **Sem risco de faíscas** em cada cartão, e exibe as 4 últimas
+  partidas no topo. Teste do store cobre ordem, teto de 20 e persistência; Playwright do hub
+  valida "Últimas partidas" com `Eco · 300 pontos`, link, chips de prêmio/risco/sem risco,
+  filtros, favoritos e navegação (com `/api/experiencias/regras` mockado).
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
@@ -667,12 +687,13 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
    otimista, retry e ferramentas mobile~~ **entregue em 2027-01-01** (frontend desta onda).
    ~~Auditoria do Gatos/Tetris (envio assíncrono e estados pendente/erro/retry)~~
    **registrada em 2027-01-01** com prova real em Playwright. **R4 — Hub 2.0** em andamento:
-   ~~filtros por categoria e favoritos no hub~~ **entregues em 2027-01-01** (DS 0.57.6, frontend
-   desta onda). Próximo (Minigames 2.0, fila em `docs/minigames-2.0-plano.md`): continuar
-   **R4** com histórico de partidas no hub, ficha do jogo (como jogar/ganhar, risco, recompensa,
-   créditos e licenças), indicadores de recompensa/risco/saldo e base de conquistas
-   compartilhada, **R5 — fundações de jogos persistentes + orçamento de emissão + loja
-   cosmética**, e então **R6+ — Taverna
+   ~~filtros por categoria e favoritos no hub~~ **entregues em 2027-01-01** (DS 0.57.6,
+   frontend #1664) e ~~últimas partidas + indicadores de recompensa/risco~~ **entregues em
+   2027-01-01** (DS 0.57.7, frontend desta onda). Próximo (Minigames 2.0, fila em
+   `docs/minigames-2.0-plano.md`): continuar
+   **R4** com a ficha do jogo (como jogar/ganhar, risco, recompensa, créditos e licenças),
+   saldo/indicadores de conquistas e a base de conquistas compartilhada, **R5 — fundações de
+   jogos persistentes + orçamento de emissão + loja cosmética**, e então **R6+ — Taverna
    Idle, Mina Infinita, Crônicas de Énóis, Última Fortaleza e Pescaria de Bolso** (20 jogos).
    Após os 20, executar a aposentadoria do Blocos e do Labirinto antigos no
    backend/dados/prêmios. **Trilha futura independente (depois do plano 20 jogos, sem alterar
