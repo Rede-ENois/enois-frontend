@@ -2684,6 +2684,11 @@ test.describe("Balança — equilibrar pesos em navegador real", () => {
     await sound.click();
     await expect(sound).toHaveAttribute("aria-pressed", "true");
 
+    // Pesos determinísticos no centro (x=0, massa 2): evita configurações em que a remoção de
+    // dois pesos pesados afastados deixa um torque impossível de equilibrar.
+    await page.evaluate(() => {
+      Math.random = () => 0.5;
+    });
     await startBalancaAuto(page, "balance");
     await page.locator('[data-testid="balanca-start"]').click();
     const arena = page.locator('[data-testid="balanca-arena"]');
@@ -2767,6 +2772,9 @@ test.describe("Balança — equilibrar pesos em navegador real", () => {
     await mockApi(page, submissions);
     await page.goto("/e2e/fixture/experiencias-balanca-smoke.html");
     await expect(page.getByRole("heading", { name: "Balança", exact: true })).toBeVisible();
+    await page.evaluate(() => {
+      Math.random = () => 0.5;
+    });
     await startBalancaAuto(page, "balance");
     await page.locator('[data-testid="balanca-start"]').click();
     const arena = page.locator('[data-testid="balanca-arena"]');
