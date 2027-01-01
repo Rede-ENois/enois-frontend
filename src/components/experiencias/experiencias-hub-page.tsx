@@ -41,7 +41,9 @@ export function ExperienciasHubPage() {
                       ? "circuit"
                       : id === "cesta"
                         ? "aim"
-                        : "cats",
+                        : id === "pula"
+                          ? "timing"
+                          : "cats",
     bestScore: best[id] ?? 0,
   }));
 
