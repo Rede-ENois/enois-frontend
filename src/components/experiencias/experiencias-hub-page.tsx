@@ -43,7 +43,9 @@ export function ExperienciasHubPage() {
                         ? "aim"
                         : id === "pula"
                           ? "timing"
-                          : "cats",
+                          : id === "balanca"
+                            ? "aim"
+                            : "cats",
     bestScore: best[id] ?? 0,
   }));
 

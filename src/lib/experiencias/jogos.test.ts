@@ -3,12 +3,13 @@ import { describe, expect, it } from "vitest";
 import { EXPERIENCIAS_GAME_IDS, isExperienciasGameId } from "./jogos";
 
 describe("catálogo de jogos de /experiencias", () => {
-  it("inclui Labirinto, Circuito, Cesta e Pula e reconhece todos os doze ids", () => {
+  it("inclui os 13 jogos, Inclusive Balança, e reconhece todos os ids", () => {
     expect(EXPERIENCIAS_GAME_IDS).toContain("labirinto");
     expect(EXPERIENCIAS_GAME_IDS).toContain("circuito");
     expect(EXPERIENCIAS_GAME_IDS).toContain("cesta");
     expect(EXPERIENCIAS_GAME_IDS).toContain("pula");
-    expect(EXPERIENCIAS_GAME_IDS).toHaveLength(12);
+    expect(EXPERIENCIAS_GAME_IDS).toContain("balanca");
+    expect(EXPERIENCIAS_GAME_IDS).toHaveLength(13);
     for (const id of EXPERIENCIAS_GAME_IDS) {
       expect(isExperienciasGameId(id)).toBe(true);
     }
@@ -16,6 +17,7 @@ describe("catálogo de jogos de /experiencias", () => {
     expect(isExperienciasGameId("circuito")).toBe(true);
     expect(isExperienciasGameId("cesta")).toBe(true);
     expect(isExperienciasGameId("pula")).toBe(true);
+    expect(isExperienciasGameId("balanca")).toBe(true);
     expect(isExperienciasGameId("nao_existe")).toBe(false);
   });
 });
