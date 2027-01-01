@@ -37,7 +37,9 @@ export function ExperienciasHubPage() {
                   ? "dodge"
                   : id === "pares"
                     ? "pairs"
-                    : "cats",
+                    : id === "circuito"
+                      ? "circuit"
+                      : "cats",
     bestScore: best[id] ?? 0,
   }));
 

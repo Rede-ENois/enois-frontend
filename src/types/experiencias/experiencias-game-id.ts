@@ -1,3 +1,12 @@
 /** Identificadores das brincadeiras de /experiencias aceitos pelo servidor. */
 export type ExperienciasGameId =
-  "na_mosca" | "eco" | "empilha" | "ritmo" | "anzol" | "desvia" | "pares" | "gatos" | "labirinto";
+  | "na_mosca"
+  | "eco"
+  | "empilha"
+  | "ritmo"
+  | "anzol"
+  | "desvia"
+  | "pares"
+  | "gatos"
+  | "labirinto"
+  | "circuito";

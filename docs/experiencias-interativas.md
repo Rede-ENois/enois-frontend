@@ -134,14 +134,14 @@ uma lista de formulários com cronômetro.
 
 ## Etapas
 
-| Etapa                           | Entrega                                                                                                                                                                                                                                                                                                                                                                                                                                        | Critério de aceite                                                                                                                                                                     | Estado                                                                                                                           |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| **A — Corte**                   | Remover os 8 minigames antigos (frontend), `ExperienceScoreController`/tests antigos e `experience_scores` (`V425`); item do Explorar atualizado.                                                                                                                                                                                                                                                                                              | Nada do código antigo fica; rota e `routeTree` coerentes; migration idempotente.                                                                                                       | entregue                                                                                                                         |
-| **B — Faíscas com contrato**    | `Experiencia`, `GET /experiencias/regras`, `POST /experiencias/resultado`; prêmio diário pequeno e idempotente; perda por erro devolvida ao cofre com idempotência por rodada.                                                                                                                                                                                                                                                                 | Testes de 401/400, faixa/duração/erros, pagamento único por jogo/dia, conta nova, perda com saldo e sem saldo, retry idempotente, lançamentos no ledger.                               | entregue — backend #1477 e #1478                                                                                                 |
-| **C — Piloto Na Mosca**         | Clicker **infinito de verdade**: sem cronômetro, sem vidas e sem fim automático — só termina quando a pessoa aperta **Encerrar** (que envia o resultado). Moscas bem mais rápidas (0,24 → ~0,79 da arena por segundo, com a dificuldade subindo em ~35 s), menores e com menos tempo; vespas a partir de 8 s (até ~26%), ouro 3×, combo, som, partículas, teclado/toque, recorde local e recompensa de 5 faíscas.                              | Motor puro + view em jsdom + Playwright real (desktop e 390 px): partida não acaba ao deixar escapar, encerrar manual, pontuação, recompensa, reload/recorde, compartilhar e reinício. | entregue — DS #572/#573/#574, ajustes pós-playtest                                                                               |
-| **D — Hub e segundo brinquedo** | Hub `/experiencias` com cartões e rotas `/experiencias/na_mosca` e `/experiencias/eco`; **Eco** (Simon de 4 pads com som, sequência aleatória, níveis crescentes, 3 vidas, teclado 1–4 e perda de 2 faíscas por erro devolvidas ao cofre).                                                                                                                                                                                                     | Dois jogos com verbos diferentes (mirar vs memorizar); Playwright real dos dois + hub; nenhum placeholder; perda exibida na tela final.                                                | entregue — DS #573 + este PR                                                                                                     |
-| **E — Progressão e social**     | Rodada emitida pelo servidor (`POST /rodada`), validação de duração contra o relógio do servidor, checagem de plausibilidade de placar/erros, limite de rodadas (80/24 h), ranking por jogo com ordenação estável (`best_score desc, achieved_at asc, user_id asc`) e painel de ranking; compartilhar resultado nos jogos; sequência diária (`GET /experiencias/perfil`, backend #1483) e painel `ExperienciasPerfil` consumido pelo frontend. | Testes de rodada feliz/inválida/idempotente/409, ranking com empate/ordem, validação de duração e placar, perfil/streak, UI de ranking/perfil e Playwright real.                       | entregue — backend #1480/#1483, DS #574/#578 e frontend do Anzol                                                                 |
-| **F — Biblioteca e polimento**  | Chegar a ~15 jogos de qualidade com verbos próprios, cada novo com ganho e perda de faíscas, placar/ranking e Playwright real (automação a cada 20 min adiciona jogos/etapas incrementalmente); extrair shell reutilizável (HUD, arena, fim, som) no DS; acessibilidade, temas e playtest.                                                                                                                                                     | Checklist de jogo abaixo cumprido para cada jogo; Playwright mobile+desktop; nenhum jogo de formulário; economia íntegra.                                                              | em andamento — 9 jogos no ar (Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto); faltam ~6; automação ativa |
+| Etapa                           | Entrega                                                                                                                                                                                                                                                                                                                                                                                                                                        | Critério de aceite                                                                                                                                                                     | Estado                                                                                                                                      |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A — Corte**                   | Remover os 8 minigames antigos (frontend), `ExperienceScoreController`/tests antigos e `experience_scores` (`V425`); item do Explorar atualizado.                                                                                                                                                                                                                                                                                              | Nada do código antigo fica; rota e `routeTree` coerentes; migration idempotente.                                                                                                       | entregue                                                                                                                                    |
+| **B — Faíscas com contrato**    | `Experiencia`, `GET /experiencias/regras`, `POST /experiencias/resultado`; prêmio diário pequeno e idempotente; perda por erro devolvida ao cofre com idempotência por rodada.                                                                                                                                                                                                                                                                 | Testes de 401/400, faixa/duração/erros, pagamento único por jogo/dia, conta nova, perda com saldo e sem saldo, retry idempotente, lançamentos no ledger.                               | entregue — backend #1477 e #1478                                                                                                            |
+| **C — Piloto Na Mosca**         | Clicker **infinito de verdade**: sem cronômetro, sem vidas e sem fim automático — só termina quando a pessoa aperta **Encerrar** (que envia o resultado). Moscas bem mais rápidas (0,24 → ~0,79 da arena por segundo, com a dificuldade subindo em ~35 s), menores e com menos tempo; vespas a partir de 8 s (até ~26%), ouro 3×, combo, som, partículas, teclado/toque, recorde local e recompensa de 5 faíscas.                              | Motor puro + view em jsdom + Playwright real (desktop e 390 px): partida não acaba ao deixar escapar, encerrar manual, pontuação, recompensa, reload/recorde, compartilhar e reinício. | entregue — DS #572/#573/#574, ajustes pós-playtest                                                                                          |
+| **D — Hub e segundo brinquedo** | Hub `/experiencias` com cartões e rotas `/experiencias/na_mosca` e `/experiencias/eco`; **Eco** (Simon de 4 pads com som, sequência aleatória, níveis crescentes, 3 vidas, teclado 1–4 e perda de 2 faíscas por erro devolvidas ao cofre).                                                                                                                                                                                                     | Dois jogos com verbos diferentes (mirar vs memorizar); Playwright real dos dois + hub; nenhum placeholder; perda exibida na tela final.                                                | entregue — DS #573 + este PR                                                                                                                |
+| **E — Progressão e social**     | Rodada emitida pelo servidor (`POST /rodada`), validação de duração contra o relógio do servidor, checagem de plausibilidade de placar/erros, limite de rodadas (80/24 h), ranking por jogo com ordenação estável (`best_score desc, achieved_at asc, user_id asc`) e painel de ranking; compartilhar resultado nos jogos; sequência diária (`GET /experiencias/perfil`, backend #1483) e painel `ExperienciasPerfil` consumido pelo frontend. | Testes de rodada feliz/inválida/idempotente/409, ranking com empate/ordem, validação de duração e placar, perfil/streak, UI de ranking/perfil e Playwright real.                       | entregue — backend #1480/#1483, DS #574/#578 e frontend do Anzol                                                                            |
+| **F — Biblioteca e polimento**  | Chegar a ~15 jogos de qualidade com verbos próprios, cada novo com ganho e perda de faíscas, placar/ranking e Playwright real (automação a cada 20 min adiciona jogos/etapas incrementalmente); extrair shell reutilizável (HUD, arena, fim, som) no DS; acessibilidade, temas e playtest.                                                                                                                                                     | Checklist de jogo abaixo cumprido para cada jogo; Playwright mobile+desktop; nenhum jogo de formulário; economia íntegra.                                                              | em andamento — 10 jogos no ar (Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito); faltam ~5; automação ativa |
 
 ### Catálogo atual (2027-01-01)
 
@@ -156,19 +156,20 @@ uma lista de formulários com cronômetro.
 | **Pares**     | memorizar na prévia de 5 s e virar cartas para achar os 8 pares (4×4)                    | bater 600 pontos (par 100 + 20×combo, +200 ao completar; máximo 1560) | 1 faísca por par errado (máx 3; erro visível 1 s)                     | max 5000, mín 1 s, máx 10 min, erros ≤ 3  | no ar  |
 | **Gatos**     | encaixar peças-gato que caem e completar linhas (7 gatos, 100 falas cada; espelhar peça) | bater 600 pontos (peça 10 + linha 100/300/500/800 + combo 50)         | 1 faísca por fuga do topo (máx 3; a fuga limpa a torre)               | max 10000, mín 3 s, máx 5 min, erros ≤ 3  | no ar  |
 | **Labirinto** | inclinar o tabuleiro 9×13 (dedo, mouse ou setas/WASD) para rolar a bolinha até a saída   | bater 800 pontos (sala concluída 300 + estrela 100; tempo 60 s)       | 1 faísca por queda em buraco (máx 3; renasce no início com pausa)     | max 10000, mín 2 s, máx 2 min, erros ≤ 3  | no ar  |
+| **Circuito**  | girar tubos do quadro 4×4 e ligar a energia para acender as lâmpadas                     | bater 800 pontos (quadro ligado 200; tempo 60 s)                      | 1 faísca por curto-circuito ao ligar apagado (máx 3)                  | max 10000, mín 2 s, máx 2 min, erros ≤ 3  | no ar  |
 
 ## Checklist de aceite de cada jogo (portão de diversão)
 
-- [x] Explico o jogo em **uma frase** e a pessoa joga sem tutorial longo. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos e Labirinto)_
-- [x] A interação principal responde em **<100 ms** com som + animação + estado. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos e Labirinto)_
-- [x] Tem **variação real** (RNG/seed) e uma razão para jogar de novo. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos e Labirinto)_
-- [x] Roda a **390 px** e no desktop, mouse/toque/teclado, sem scroll durante a partida. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos e Labirinto)_
-- [x] Som pode ser mutado; movimento reduzido respeitado (`prefers-reduced-motion`). _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos e Labirinto)_
+- [x] Explico o jogo em **uma frase** e a pessoa joga sem tutorial longo. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto e Circuito)_
+- [x] A interação principal responde em **<100 ms** com som + animação + estado. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto e Circuito)_
+- [x] Tem **variação real** (RNG/seed) e uma razão para jogar de novo. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto e Circuito)_
+- [x] Roda a **390 px** e no desktop, mouse/toque/teclado, sem scroll durante a partida. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto e Circuito)_
+- [x] Som pode ser mutado; movimento reduzido respeitado (`prefers-reduced-motion`). _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto e Circuito)_
 - [x] Fim de partida mostra pontuação, recorde, estatísticas e **resultado da faísca** (ganhou,
       já resgatou hoje, abaixo da meta, conta inelegível, login ou erro com tentar de novo); no Eco
-      mostra também quanto foi devolvido ao cofre. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos e Labirinto)_
-- [x] Motor puro com testes de unidade dos casos-limite; Playwright real no Chrome. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos e Labirinto)_
-- [x] Nenhum `catch` silencioso, nenhum texto “em breve”, nenhum jogo que seja formulário. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos e Labirinto)_
+      mostra também quanto foi devolvido ao cofre. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto e Circuito)_
+- [x] Motor puro com testes de unidade dos casos-limite; Playwright real no Chrome. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto e Circuito)_
+- [x] Nenhum `catch` silencioso, nenhum texto “em breve”, nenhum jogo que seja formulário. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto e Circuito)_
 
 ## Contrato de faíscas (etapas B/D/E)
 
@@ -183,6 +184,8 @@ uma lista de formulários com cronômetro.
   - `gatos`: `goal 600`, `rewardMf 5000`, `minDurationMs 3000`, `maxScore 10000`, `lossPerMistakeMf 1000`.
   - `labirinto`: `goal 800`, `rewardMf 5000`, `minDurationMs 2000`, `maxScore 10000`, `lossPerMistakeMf 1000`
     (plausibilidade: `400 + 250 pts/s`, cobrindo sala 300 + estrelas 100 por sala em ~2 s).
+  - `circuito`: `goal 800`, `rewardMf 5000`, `minDurationMs 2000`, `maxScore 10000`, `lossPerMistakeMf 1000`
+    (plausibilidade: `400 + 180 pts/s`, cobrindo quadros de 200 pontos com várias rotações cada).
 - `POST /experiencias/rodada` (sessão obrigatória) com `{ game }` → `{ runId, game, seed, startedAt }`;
   limite de 80 rodadas/24 h por pessoa/jogo (429 `EXPERIENCIA_LIMITE_RODADAS`).
 - `POST /experiencias/resultado` (sessão obrigatória) com
@@ -365,13 +368,41 @@ uma lista de formulários com cronômetro.
   (cabe na tela sem scroll horizontal, pontua inclinando por toque, encerra e recebe a faísca);
   caso do hub valida o cartão do Labirinto.
 
+## Evidências — Circuito: girar tubos e ligar a luz (2027-01-01)
+
+- **Backend #1504 (mergeado):** novo jogo `circuito` no catálogo `Experiencia` (`maxScore 10000`,
+  `goal 800`, `reward 5 faíscas`, `loss 1 faísca/curto`, `maxMistakes 3`, duração 2 s–120 s);
+  plausibilidade `400 + 180 pts/s` em `scorePlausible`; `ExperienciasTests` com **21 testes
+  verdes** (novo caso cobre pagamento, perda idempotente, salto grande recusado, perda perdoada ao
+  bater a meta e erros inválidos).
+- **Design system 0.57.0 (PR #592):** motor puro `lib/games/circuito.ts` (árvore geradora
+  aleatória conectando as 16 casas, fonte na entrada oeste da casa 0,0, 2 lâmpadas, embaralhamento
+  com ≥7 tubos fora do lugar e quadro inicial sempre apagado, máscara rotativa N/L/S/O, BFS de
+  energia exigindo conexão dos dois lados, `energizeCircuito` com curto-circuito/3 vidas e +200
+  por quadro, tempo de 60 s, encerrar manual) com **8 testes de unidade**; view `Circuito` (HUD
+  pontos/quadro/tempo/recorde/vidas, tabuleiro 4×4 com tubos em SVG, lâmpadas e fonte destacadas,
+  cursor de teclado, botão **Ligar** com trava anti-duplo-clique, flash/float, overlays de
+  início/fim com recompensa, bônus de recorde, perda idle/pending/charged/empty/waived/error,
+  compartilhar e jogar de novo) com **3 testes de view** (inclui resolver o quadro inteiro pela
+  UI e somar 200); mensagens `CircuitoMessages`, som WebAudio, estilos `.circuito-*` com tokens e
+  `prefers-reduced-motion`; **novo tom `circuit` no hub** (`Zap`); lint/typecheck/build/
+  `test:dist` verdes.
+- **Frontend (esta onda):** `ExperienciasGameId` + `circuito`, cartão no hub com tom `circuit` e
+  link `/experiencias/circuito`, rota própria, página `ExperienciasCircuitoPage` via
+  `useExperienciaSessao("circuito")` (ranking/perfil), textos PT-BR, fixture
+  `experiencias-circuito-smoke`; Playwright real cobre desktop (gira tubo por clique e teclado,
+  curto-circuito custa vida, resolve o quadro girando os tubos até a solução, liga e soma 200,
+  encerra, recebe 5 faíscas e perde 1 faísca, reinicia) e mobile 390×844 (cabe sem scroll
+  horizontal, botão Ligar dentro da tela, gira tocando, resolve o 1º quadro e recebe a faísca);
+  hub valida o cartão do Circuito.
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
    0.56.8, frontend desta onda).
-2. ~~**Labirinto novo**~~ **entregue em 2027-01-01** (backend #1503, DS 0.56.9, frontend desta
-   onda) — 9 de ~15 jogos no ar. Próximo: adicionar o 10º jogo com verbo próprio (Circuito/Liga
-   como ideia do roteiro, ou Cesta/Pula/Balança) mantendo o mesmo portão: backend + DS +
+2. ~~**Circuito/Liga**~~ **entregue em 2027-01-01** (backend #1504, DS 0.57.0, frontend desta
+   onda) — **10 de ~15 jogos no ar**. Próximo: adicionar o 11º jogo com verbo próprio (Cesta,
+   Pula, Balança ou Traço como ideias do roteiro) mantendo o mesmo portão: backend + DS +
    frontend + Playwright desktop/mobile + doc. Depois dos ~15, executar a aposentadoria do
    Blocos e do Labirinto antigos no backend/dados/prêmios.
 3. Playtest do Gatos (peso das peças, linhas/combo, 3 fugas que limpam a torre, meta 600),

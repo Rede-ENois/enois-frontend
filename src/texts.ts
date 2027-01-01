@@ -122,6 +122,13 @@ export const texts = {
         description:
           "Incline o tabuleiro com o dedo, o mouse ou as setas para rolar a bolinha, pegar estrelas e alcançar a saída. Cada queda em buraco custa 1 faísca do seu saldo, que volta para o cofre.",
       },
+      circuito: {
+        title: "Circuito",
+        category: "Lógica",
+        tagline: "Gire os tubos e ligue a luz",
+        description:
+          "Gire os tubos do quadro para conectar a fonte às lâmpadas e aperte Ligar. Se a luz não acender, é curto-circuito e custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
     },
   },
 
