@@ -62,6 +62,13 @@ export const texts = {
         description:
           "Toque quando o peixe cruzar o anzol e deixe o lixo passar. Cada erro custa 1 faísca do seu saldo, que volta para o cofre.",
       },
+      desvia: {
+        title: "Desvia",
+        category: "Ação",
+        tagline: "Desvie dos meteoros e pegue estrelas",
+        description:
+          "Mova a nave com o dedo, o mouse ou as setas, raspe nos meteoros para bônus e complete a rota. Cada batida custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
     },
   },
 

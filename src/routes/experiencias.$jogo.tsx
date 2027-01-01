@@ -6,6 +6,7 @@ import { isExperienciasGameId } from "@/lib/experiencias/jogos";
 
 import { AppContainer } from "@/components/app-container";
 import { ExperienciasAnzolPage } from "@/components/experiencias/experiencias-anzol-page";
+import { ExperienciasDesviaPage } from "@/components/experiencias/experiencias-desvia-page";
 import { ExperienciasEcoPage } from "@/components/experiencias/experiencias-eco-page";
 import { ExperienciasEmpilhaPage } from "@/components/experiencias/experiencias-empilha-page";
 import { ExperienciasNaMoscaPage } from "@/components/experiencias/experiencias-na-mosca-page";
@@ -33,6 +34,8 @@ function ExperienciaJogoRoute() {
         <ExperienciasRitmoPage />
       ) : jogo === "anzol" ? (
         <ExperienciasAnzolPage />
+      ) : jogo === "desvia" ? (
+        <ExperienciasDesviaPage />
       ) : (
         <ExperienciasNaMoscaPage />
       )}

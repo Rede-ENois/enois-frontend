@@ -42,6 +42,14 @@ const RULES = {
       maxScore: 10000,
       lossPerMistakeMf: 1000,
     },
+    {
+      id: "desvia",
+      goal: 800,
+      rewardMf: 5000,
+      minDurationMs: 2000,
+      maxScore: 10000,
+      lossPerMistakeMf: 1000,
+    },
   ],
 };
 
@@ -97,6 +105,7 @@ async function mockApi(
           { id: "empilha", bestScore: 800, rank: 1 },
           { id: "ritmo", bestScore: 800, rank: 1 },
           { id: "anzol", bestScore: 900, rank: 2 },
+          { id: "desvia", bestScore: 700, rank: 3 },
         ],
       }),
     }),
@@ -123,7 +132,10 @@ async function mockApi(
         rewardMf: 5000,
         status: "GRANTED",
         lostMf:
-          body.game === "empilha" || body.game === "ritmo" || body.game === "anzol"
+          body.game === "empilha" ||
+          body.game === "ritmo" ||
+          body.game === "anzol" ||
+          body.game === "desvia"
             ? (body.mistakes ?? 0) * 1000
             : (body.mistakes ?? 0) * 2000,
         bestScore: body.score,
@@ -272,13 +284,17 @@ test.describe("Hub de Experiências — navegador real", () => {
     const mosca = page.locator('[data-testid="experiencias-card-na_mosca"]');
     const eco = page.locator('[data-testid="experiencias-card-eco"]');
     const anzol = page.locator('[data-testid="experiencias-card-anzol"]');
+    const desvia = page.locator('[data-testid="experiencias-card-desvia"]');
     await expect(mosca).toHaveAttribute("href", "/experiencias/na_mosca");
     await expect(eco).toHaveAttribute("href", "/experiencias/eco");
     await expect(anzol).toHaveAttribute("href", "/experiencias/anzol");
+    await expect(desvia).toHaveAttribute("href", "/experiencias/desvia");
     await expect(mosca).toContainText("Recorde: 1250");
     await expect(eco).toContainText("Recorde: 300");
     await expect(eco).toContainText("2 faíscas");
     await expect(anzol).toContainText("1 faísca");
+    await expect(desvia).toContainText("Recorde: 500");
+    await expect(desvia).toContainText("1 faísca");
     await eco.click();
     await expect(page).toHaveURL(/\/experiencias\/eco$/);
     await expect(page.getByRole("heading", { name: "destino eco" })).toBeVisible();
@@ -719,5 +735,222 @@ test.describe("Ritmo — faixas na batida em navegador real", () => {
       .toBeGreaterThanOrEqual(100);
     await page.locator('[data-testid="ritmo-finish-button"]').click();
     await expect(page.locator('[data-testid="ritmo-finish"]')).toBeVisible();
+  });
+});
+
+async function collectFirstStar(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const deadline = Date.now() + 10_000;
+        const check = () => {
+          const board = document.querySelector<HTMLElement>('[data-testid="desvia-board"]');
+          if (board && Number(board.dataset.stars ?? "0") >= 1) {
+            resolve();
+            return;
+          }
+          const star = document.querySelector<HTMLElement>('[data-testid="desvia-star"]');
+          if (board && star) {
+            const x = Number.parseFloat(star.style.getPropertyValue("--desvia-x") || "50");
+            const rect = board.getBoundingClientRect();
+            board.dispatchEvent(
+              new MouseEvent("pointermove", {
+                bubbles: true,
+                clientX: rect.left + (x / 100) * rect.width,
+                clientY: rect.top + rect.height * 0.84,
+              }),
+            );
+          }
+          if (Date.now() > deadline) {
+            reject(new Error("A estrela não foi coletada a tempo."));
+            return;
+          }
+          requestAnimationFrame(check);
+        };
+        check();
+      }),
+  );
+}
+
+async function crashUntil(page: Page, mistakes: number): Promise<void> {
+  await page.evaluate(
+    (targetMistakes) =>
+      new Promise<void>((resolve, reject) => {
+        const deadline = Date.now() + 18_000;
+        const check = () => {
+          const board = document.querySelector<HTMLElement>('[data-testid="desvia-board"]');
+          if (!board) {
+            reject(new Error("Arena do Desvia ausente."));
+            return;
+          }
+          const current = Number(board.dataset.mistakes ?? "0");
+          if (current >= targetMistakes || board.dataset.status === "finished") {
+            resolve();
+            return;
+          }
+          const target = Array.from(
+            document.querySelectorAll<HTMLElement>('[data-testid="desvia-meteor"]'),
+          )
+            .map((element) => ({
+              element,
+              y: Number.parseFloat(element.style.getPropertyValue("--desvia-y") || "0"),
+            }))
+            .filter((item) => item.y < 84)
+            .sort((left, right) => right.y - left.y)[0];
+          if (target) {
+            const x = Number.parseFloat(
+              target.element.style.getPropertyValue("--desvia-x") || "50",
+            );
+            const rect = board.getBoundingClientRect();
+            board.dispatchEvent(
+              new MouseEvent("pointermove", {
+                bubbles: true,
+                clientX: rect.left + (x / 100) * rect.width,
+                clientY: rect.top + rect.height * 0.84,
+              }),
+            );
+          }
+          if (Date.now() > deadline) {
+            reject(new Error("O Desvia não registrou as batidas a tempo."));
+            return;
+          }
+          requestAnimationFrame(check);
+        };
+        check();
+      }),
+    mistakes,
+  );
+}
+
+test.describe("Desvia — desviar de meteoros em navegador real", () => {
+  test("pega estrela, bate três vezes e mostra recompensa, perda e reinício", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 1180, height: 920 });
+    const submissions: Array<{
+      game: string;
+      score: number;
+      durationMs: number;
+      mistakes?: number;
+      runId?: string;
+    }> = [];
+    await mockApi(page, submissions);
+
+    await page.goto("/e2e/fixture/experiencias-desvia-smoke.html");
+    await expect(page.getByRole("heading", { name: "Desvia", exact: true })).toBeVisible();
+    await expect(page.getByText("5 faíscas por partida")).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
+    const perfil = page.locator('[data-testid="experiencias-perfil"]');
+    await expect(perfil).toContainText("4 dias seguidos");
+    await expect(perfil).toContainText("Hoje já conta");
+    await expect(perfil).toContainText("Desvia: 700 pts · 3º no ranking");
+
+    const sound = page.locator('[data-testid="desvia-sound"]');
+    await expect(sound).toHaveAttribute("aria-pressed", "true");
+    await sound.click();
+    await expect(sound).toHaveAttribute("aria-pressed", "false");
+    await sound.click();
+    await expect(sound).toHaveAttribute("aria-pressed", "true");
+
+    await page.locator('[data-testid="desvia-start"]').click();
+    const board = page.locator('[data-testid="desvia-board"]');
+    await expect(board).toHaveAttribute("data-status", "playing");
+    const score = page.locator('[data-testid="desvia-score"]');
+    const lives = page.locator('[data-testid="desvia-lives"]');
+    await expect(lives).toHaveAttribute("data-lives", "3");
+
+    const beforeKey = Number(await board.getAttribute("data-ship-x"));
+    await page.keyboard.down("ArrowRight");
+    await page.waitForTimeout(160);
+    await page.keyboard.up("ArrowRight");
+    await expect
+      .poll(async () => Number(await board.getAttribute("data-ship-x")))
+      .toBeGreaterThan(beforeKey);
+
+    const box = await board.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(box!.x + box!.width * 0.2, box!.y + box!.height * 0.5);
+    await expect
+      .poll(async () => Number(await board.getAttribute("data-ship-x")))
+      .toBeLessThan(0.32);
+
+    await collectFirstStar(page);
+    await expect(board).toHaveAttribute("data-stars", "1");
+    await expect.poll(async () => Number(await score.textContent())).toBeGreaterThanOrEqual(60);
+
+    await crashUntil(page, 3);
+    await expect(page.locator('[data-testid="desvia-finish"]')).toBeVisible();
+    await expect(board).toHaveAttribute("data-status", "finished");
+    await expect(board).toHaveAttribute("data-finish-reason", "mistakes");
+    const finalScore = Number(
+      await page.locator('[data-testid="desvia-final-score"]').textContent(),
+    );
+    expect(finalScore).toBeGreaterThanOrEqual(60);
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]).toMatchObject({ game: "desvia", score: finalScore, mistakes: 3 });
+    expect(submissions[0]!.durationMs).toBeGreaterThanOrEqual(2000);
+    expect(submissions[0]!.runId).toMatch(/^[0-9a-f-]{8,}$/);
+
+    const reward = page.locator('[data-testid="desvia-reward"]');
+    await expect(reward).toHaveAttribute("data-reward-status", "granted");
+    await expect(reward).toContainText("Você ganhou 5 faíscas!");
+    await expect(page.locator('[data-testid="desvia-loss"]')).toHaveAttribute(
+      "data-loss-status",
+      "charged",
+    );
+    await expect(page.locator('[data-testid="desvia-loss"]')).toContainText("Perdeu 3 faíscas");
+
+    await page.locator('[data-testid="desvia-again"]').click();
+    await expect(board).toHaveAttribute("data-status", "playing");
+    expect(await score.textContent()).toBe("0");
+    await expect(lives).toHaveAttribute("data-lives", "3");
+    expect(errors).toEqual([]);
+  });
+
+  test("cabe na tela de celular e pontua movendo o dedo", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const submissions: Array<{
+      game: string;
+      score: number;
+      durationMs: number;
+      mistakes?: number;
+      runId?: string;
+    }> = [];
+    await mockApi(page, submissions);
+    await page.goto("/e2e/fixture/experiencias-desvia-smoke.html");
+    await expect(page.getByRole("heading", { name: "Desvia", exact: true })).toBeVisible();
+    await page.locator('[data-testid="desvia-start"]').click();
+    const board = page.locator('[data-testid="desvia-board"]');
+    await expect(board).toHaveAttribute("data-status", "playing");
+    const box = await board.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+    expect(box!.width).toBeGreaterThan(280);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+    const before = Number(await board.getAttribute("data-ship-x"));
+    await page.mouse.move(box!.x + box!.width * 0.72, box!.y + box!.height * 0.5);
+    await expect
+      .poll(async () => Number(await board.getAttribute("data-ship-x")))
+      .toBeGreaterThan(before);
+    await expect
+      .poll(async () => Number(await page.locator('[data-testid="desvia-score"]').textContent()))
+      .toBeGreaterThan(0);
+    await page.waitForTimeout(2_100);
+    await page.locator('[data-testid="desvia-finish-button"]').click();
+    await expect(page.locator('[data-testid="desvia-finish"]')).toBeVisible();
+    const finalScore = Number(
+      await page.locator('[data-testid="desvia-final-score"]').textContent(),
+    );
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]).toMatchObject({ game: "desvia", score: finalScore });
+    expect(submissions[0]!.durationMs).toBeGreaterThanOrEqual(2000);
+    await expect(page.locator('[data-testid="desvia-reward"]')).toHaveAttribute(
+      "data-reward-status",
+      "granted",
+    );
   });
 });

@@ -28,7 +28,9 @@ export function ExperienciasHubPage() {
             ? "timing"
             : id === "ritmo"
               ? "rhythm"
-              : "fishing",
+              : id === "anzol"
+                ? "fishing"
+                : "dodge",
     bestScore: best[id] ?? 0,
   }));
 

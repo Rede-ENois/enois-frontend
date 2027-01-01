@@ -37,4 +37,13 @@ describe("experienciasApi", () => {
       runId: "eco-run-0001",
     });
   });
+
+  it("abre rodada e consulta ranking do Desvia", async () => {
+    mocks.get.mockResolvedValue({ game: "desvia", entries: [] });
+    mocks.post.mockResolvedValue({ runId: "desvia-run-0001" });
+    await experienciasApi.ranking("desvia");
+    await experienciasApi.startRun("desvia");
+    expect(mocks.get).toHaveBeenCalledWith("/experiencias/ranking?game=desvia");
+    expect(mocks.post).toHaveBeenCalledWith("/experiencias/rodada", { game: "desvia" });
+  });
 });
