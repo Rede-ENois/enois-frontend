@@ -449,6 +449,28 @@ test.describe("Hub de Experiências — navegador real", () => {
     await expect(quebraCard).toContainText("Quebra-cabeça");
     await expect(quebraCard).toContainText("Recorde: 680");
     await expect(quebraCard).toContainText("1 faísca");
+    await expect(page.locator('[data-testid="experiencias-filters"]')).toBeVisible();
+    await expect(page.locator('[data-testid="experiencias-filter-all"]')).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await page.getByRole("button", { name: "Raciocínio", exact: true }).click();
+    await expect(page.locator('[data-testid="experiencias-card-quebra_cabeca"]')).toBeVisible();
+    await expect(page.locator('[data-testid="experiencias-card-na_mosca"]')).toHaveCount(0);
+    await page.locator('[data-testid="experiencias-filter-all"]').click();
+    await expect(page.locator('[data-testid="experiencias-card-na_mosca"]')).toBeVisible();
+    const favoriteTraco = page.locator('[data-testid="experiencias-favorite-traco"]');
+    await expect(favoriteTraco).toHaveAttribute("aria-pressed", "false");
+    await expect(favoriteTraco).toHaveAttribute("aria-label", "Favoritar Traço");
+    await favoriteTraco.click();
+    await expect(favoriteTraco).toHaveAttribute("aria-pressed", "true");
+    await expect(favoriteTraco).toHaveAttribute("aria-label", "Remover Traço dos favoritos");
+    await expect(page).toHaveURL(/\/e2e\/fixture\/experiencias-hub-smoke\.html$/);
+    await page.locator('[data-testid="experiencias-filter-favorites"]').click();
+    await expect(page.locator('[data-testid="experiencias-card-traco"]')).toBeVisible();
+    await expect(page.locator('[data-testid="experiencias-card-na_mosca"]')).toHaveCount(0);
+    await page.locator('[data-testid="experiencias-filter-all"]').click();
+    await expect(page.locator('[data-testid="experiencias-card-na_mosca"]')).toBeVisible();
     await eco.click();
     await expect(page).toHaveURL(/\/experiencias\/eco$/);
     await expect(page.getByRole("heading", { name: "destino eco" })).toBeVisible();
