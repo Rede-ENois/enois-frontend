@@ -1,4 +1,5 @@
 import type { ExperienciasGameId } from "@/types/experiencias/experiencias-game-id";
+import type { ExperienciasProfileResponse } from "@/types/experiencias/experiencias-profile-response";
 import type { ExperienciasRankingResponse } from "@/types/experiencias/experiencias-ranking-response";
 import type { ExperienciasResultRequest } from "@/types/experiencias/experiencias-result-request";
 import type { ExperienciasResultResponse } from "@/types/experiencias/experiencias-result-response";
@@ -19,4 +20,6 @@ export const experienciasApi = {
   /** Ranking público do jogo (top validado pelo servidor). */
   ranking: (game: ExperienciasGameId) =>
     api.get<ExperienciasRankingResponse>(`/experiencias/ranking?game=${encodeURIComponent(game)}`),
+  /** Sequência diária e recorde/posição pessoal por jogo (sessão obrigatória). */
+  profile: () => api.get<ExperienciasProfileResponse>("/experiencias/perfil"),
 };

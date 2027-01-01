@@ -34,6 +34,14 @@ const RULES = {
       maxScore: 10000,
       lossPerMistakeMf: 1000,
     },
+    {
+      id: "anzol",
+      goal: 800,
+      rewardMf: 5000,
+      minDurationMs: 2000,
+      maxScore: 10000,
+      lossPerMistakeMf: 1000,
+    },
   ],
 };
 
@@ -84,6 +92,24 @@ async function mockExperienciasApi(
       }),
     }),
   );
+  await page.route("**/api/experiencias/perfil", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        streakDays: 4,
+        longestStreak: 9,
+        playedToday: true,
+        games: [
+          { id: "na_mosca", bestScore: 1200, rank: 2 },
+          { id: "eco", bestScore: 600, rank: 1 },
+          { id: "empilha", bestScore: 800, rank: 1 },
+          { id: "ritmo", bestScore: 800, rank: 1 },
+          { id: "anzol", bestScore: 900, rank: 2 },
+        ],
+      }),
+    }),
+  );
   await page.route("**/api/experiencias/regras", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(RULES) }),
   );
@@ -108,7 +134,7 @@ async function mockExperienciasApi(
         lostMf:
           body.game === "eco"
             ? (body.mistakes ?? 0) * 2000
-            : body.game === "empilha" || body.game === "ritmo"
+            : body.game === "empilha" || body.game === "ritmo" || body.game === "anzol"
               ? (body.mistakes ?? 0) * 1000
               : 0,
         bestScore: body.score,

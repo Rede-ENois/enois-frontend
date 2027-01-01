@@ -1,5 +1,5 @@
 import { texts } from "@/texts";
-import { Empilha, ExperienciasRanking } from "@rede-enois/design-system/domain";
+import { Empilha, ExperienciasPerfil, ExperienciasRanking } from "@rede-enois/design-system/domain";
 
 import { useExperienciaSessao } from "./use-experiencia-sessao";
 
@@ -32,6 +32,19 @@ export function ExperienciasEmpilhaPage() {
         loading={session.ranking.loading}
         error={session.ranking.error}
         onRetry={session.ranking.retry}
+      />
+      <ExperienciasPerfil
+        gameTitle={texts.experiencias.jogos.empilha.title}
+        authenticated={session.perfil.authenticated}
+        loading={session.perfil.loading}
+        error={session.perfil.error}
+        onRetry={session.perfil.retry}
+        loginHref={session.loginHref}
+        streakDays={session.perfil.streakDays}
+        longestStreak={session.perfil.longestStreak}
+        playedToday={session.perfil.playedToday}
+        bestScore={session.perfil.bestScore}
+        rank={session.perfil.rank}
       />
     </>
   );

@@ -1,5 +1,5 @@
 import { texts } from "@/texts";
-import { ExperienciasRanking, NaMosca } from "@rede-enois/design-system/domain";
+import { ExperienciasPerfil, ExperienciasRanking, NaMosca } from "@rede-enois/design-system/domain";
 
 import { useExperienciaSessao } from "./use-experiencia-sessao";
 
@@ -30,6 +30,19 @@ export function ExperienciasNaMoscaPage() {
         loading={session.ranking.loading}
         error={session.ranking.error}
         onRetry={session.ranking.retry}
+      />
+      <ExperienciasPerfil
+        gameTitle={texts.experiencias.jogos.na_mosca.title}
+        authenticated={session.perfil.authenticated}
+        loading={session.perfil.loading}
+        error={session.perfil.error}
+        onRetry={session.perfil.retry}
+        loginHref={session.loginHref}
+        streakDays={session.perfil.streakDays}
+        longestStreak={session.perfil.longestStreak}
+        playedToday={session.perfil.playedToday}
+        bestScore={session.perfil.bestScore}
+        rank={session.perfil.rank}
       />
     </>
   );
