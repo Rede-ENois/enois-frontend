@@ -32,6 +32,10 @@ export const texts = {
     seoTitle: "Édraw · Énóis",
   },
 
+  minigames: {
+    backLink: "Todas as brincadeiras",
+  },
+
   experiencias: {
     seoTitle: "Minigames · Énóis",
     highlights: {

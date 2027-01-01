@@ -1427,6 +1427,10 @@ test.describe("Palavras — tela própria em navegador real", () => {
     });
 
     await page.goto("/e2e/fixture/palavras-smoke.html");
+    const back = page.locator('[data-testid="minigames-back-link"]');
+    await expect(back).toBeVisible();
+    await expect(back).toHaveAttribute("href", "/experiencias");
+    await expect(back).toContainText("Todas as brincadeiras");
     await expect(page.getByRole("heading", { name: "Palavras", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Começar desafio" })).toBeVisible();
     await expect(page.getByText("Labirinto", { exact: false })).toHaveCount(0);

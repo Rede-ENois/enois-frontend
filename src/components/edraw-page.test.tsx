@@ -38,5 +38,8 @@ describe("tela própria do Édraw", () => {
     expect(host.textContent).toContain("so o edraw");
     expect(host.textContent).not.toContain("palavras nao deveria aparecer");
     expect(host.textContent).not.toMatch(/Labirinto|Blocos|Palavras/i);
+    const back = host.querySelector('[data-testid="minigames-back-link"]');
+    expect(back?.getAttribute("href")).toBe("/experiencias");
+    expect(back?.textContent).toContain("Todas as brincadeiras");
   });
 });
