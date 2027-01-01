@@ -573,22 +573,44 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
   resolve os três quadros até 800 e recebe a faísca sem perda); hub valida o cartão do
   Quebra-cabeça. **15 minigames no ar.**
 
+## Evidências — R3 Palavras: banco de 1.000 respostas e rotação de dificuldade (2027-01-01)
+
+- **Backend #1513:** banco principal de 5 letras ampliado de 290 para **1.000 respostas** em
+  `dailygames/respostas-pt-br.tsv`. As 710 novas palavras foram selecionadas por frequência
+  aproximada (`FrequencyWords pt_50k`, usada só na curadoria) entre as candidatas de 5 letras já
+  presentes no léxico de palpites do br.ispell, com bloqueio de 30 termos impróprios, vulgares,
+  nomes próprios e países. Dificuldade por faixa de frequência: 190 `FACIL`, 350 `MEDIO` e 170
+  `DIFICIL`; distribuição final **252 FACIL / 537 MEDIO / 211 DIFICIL** e 1.000 respostas
+  únicas no formato `[A-Z]{5}`.
+- **Seleção diária:** ciclo determinístico de dificuldade (`FACIL, MEDIO, DIFICIL, MEDIO`),
+  cada dificuldade percorre seu próprio ciclo embaralhado (tende a passar por todas as palavras
+  daquela dificuldade) e o histórico de bloqueio sobe de 120 para **180 dias**, sem mudar o
+  contrato nem os desafios já gravados.
+- **Testes:** `DailyWordExpansionTests` (3 verdes, incluindo a nova prova de rotação de 12 dias),
+  `DailyWordServiceTest` (4), `DailyWordAcheFacilTests` (5) e `DailyWordDoubleBetTests` (3) —
+  **15 testes verdes** no recorte; `./mvnw -q -DskipTests compile` verde.
+- **Docs:** `ATRIBUICAO.md` registra a metodologia/fonte de curadoria e `docs/EDRAW.md` atualiza
+  o tamanho do banco e a regra de seleção.
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
    0.56.8, frontend desta onda).
 2. ~~**R1 — Traço (14º minigame)**~~ **entregue em 2027-01-01** (backend #1509, DS 0.57.4,
    frontend #1657) e ~~**R2 — Quebra-cabeça deslizante (15º minigame)**~~ **entregue em
-   2027-01-01** (backend #1510, DS 0.57.5, frontend desta onda) — **15 jogos no ar**. Próximo
-   (Minigames 2.0, fila em `docs/minigames-2.0-plano.md`): **R3 — auditoria/melhorias dos 15**
-   (Palavras com banco maior/dificuldade, Édraw sync/ferramentas mobile, Gatos/Tetris sem
-   travar em rede, acessibilidade/mobile/performance), **R4 — Hub 2.0 + créditos/licenças/
-   favoritos/histórico/conquistas**, **R5 — fundações de jogos persistentes + orçamento de
-   emissão + loja cosmética**, e então **R6+ — Taverna Idle, Mina Infinita, Crônicas de Énóis,
-   Última Fortaleza e Pescaria de Bolso** (20 jogos). Após os 20, executar a aposentadoria do
-   Blocos e do Labirinto antigos no backend/dados/prêmios. **Trilha futura independente
-   (depois do plano 20 jogos, sem alterar esta fila):** Universo Épranta + SparkleWar — briefing
-   e rodadas em `docs/epranta-sparklewar-plano.md`.
+   2027-01-01** (backend #1510, DS 0.57.5, frontend #1658) — **15 jogos no ar**. **R3 —
+   auditoria/melhorias dos 15** em andamento: primeiro item ~~Palavras com banco de 1.000
+   respostas e rotação de dificuldade~~ **entregue em 2027-01-01** (backend #1513). Próximo
+   (Minigames 2.0, fila em `docs/minigames-2.0-plano.md`): continuar **R3** (ampliar palpites do
+   Palavras se houver fonte confiável, Édraw sync/fila de retry/ferramentas mobile, Gatos/Tetris
+   sem travar em rede com estados de envio, acessibilidade/mobile/performance/flakiness),
+   depois **R4 — Hub 2.0 + créditos/licenças/favoritos/histórico/conquistas**, **R5 — fundações
+   de jogos persistentes + orçamento de emissão + loja cosmética**, e então **R6+ — Taverna
+   Idle, Mina Infinita, Crônicas de Énóis, Última Fortaleza e Pescaria de Bolso** (20 jogos).
+   Após os 20, executar a aposentadoria do Blocos e do Labirinto antigos no
+   backend/dados/prêmios. **Trilha futura independente (depois do plano 20 jogos, sem alterar
+   esta fila):** Universo Épranta + SparkleWar — briefing e rodadas em
+   `docs/epranta-sparklewar-plano.md`.
 3. Playtest do Gatos (peso das peças, linhas/combo, 3 fugas que limpam a torre, meta 600),
    do Pares com a prévia de 5 s, do Desvia e dos demais jogos com risco; ajustar só com evidência.
 4. Endurecer a validação do ranking com replay determinístico (a seed já vem da rodada) se o
