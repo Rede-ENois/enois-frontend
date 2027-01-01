@@ -592,6 +592,33 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
 - **Docs:** `ATRIBUICAO.md` registra a metodologia/fonte de curadoria e `docs/EDRAW.md` atualiza
   o tamanho do banco e a regra de seleção.
 
+## Evidências — R3 Édraw: fila de pintura otimista com retry e ferramentas mobile (2027-01-01)
+
+- **Pintura não bloqueia mais na rede:** o `EdrawGame` agora usa uma fila sequencial própria
+  (`EdrawPaintQueue` em `src/lib/edraw/paint-queue.ts`) em vez de mutação única que esperava a
+  resposta para liberar o próximo traço. Cada pedido entra na fila com `requestId` idempotente,
+  os pixels aparecem imediatamente no canvas (overlay otimista desenhado sobre os chunks) e a
+  energia é debitada localmente enquanto o envio acontece.
+- **Retry e resiliência:** falhas transitórias (rede/`TypeError`, timeout, 408, 429 e 5xx) são
+  repetidas até 3 vezes com backoff `300/600/1.200/2.400 ms` (respeitando `Retry-After` em
+  429, teto de 8 s); erros de contrato (4xx, como falta de energia) e o esgotamento de
+  tentativas removem o lote otimista e mostram o erro, sem duplicar pixels no servidor.
+- **Consistência:** sucesso aplica os pixels confirmados aos chunks via
+  `applyEdrawPixelsToChunks`, atualiza a energia oficial, invalida pixel/stats/ranking/histórico
+  e só dispara o toast de sucesso quando a fila esvazia (sem spam em rajadas). Desfazer fica
+  desabilitado enquanto há envio pendente ("Aguardando envio…"); o limite da fila é 16 lotes e
+  a checagem de energia considera o custo dos lotes ainda não confirmados.
+- **Mobile e clareza:** status ao vivo (`Tudo salvo no canvas` / `Enviando N pinturas…` /
+  `Sem conexão: tentando de novo…`) com `aria-live` e indicador visual, presente tanto na
+  barra normal quanto no fullscreen; alvos de toque de cores, pincéis, conta-gotas e ações
+  sobem para 40–44 px no mobile (`sm:` mantém o tamanho compacto no desktop) e os botões de
+  pintar/desfazer usam altura de 44 px no celular.
+- **Testes:** `src/lib/edraw/paint-queue.test.ts` com **7 testes** (classificação de erro e
+  backoff, aplicação de pixels/chunks e última cor pendente, envio sequencial sem bloquear
+  novos lotes, retry com sucesso, erro de contrato sem retry, limite de tentativas/fila e
+  descarte após destruir). `src/lib/edraw/` + `edraw-page.test.tsx`: **18 testes verdes**;
+  lint, typecheck e build verdes.
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
@@ -599,11 +626,12 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
 2. ~~**R1 — Traço (14º minigame)**~~ **entregue em 2027-01-01** (backend #1509, DS 0.57.4,
    frontend #1657) e ~~**R2 — Quebra-cabeça deslizante (15º minigame)**~~ **entregue em
    2027-01-01** (backend #1510, DS 0.57.5, frontend #1658) — **15 jogos no ar**. **R3 —
-   auditoria/melhorias dos 15** em andamento: primeiro item ~~Palavras com banco de 1.000
-   respostas e rotação de dificuldade~~ **entregue em 2027-01-01** (backend #1513). Próximo
-   (Minigames 2.0, fila em `docs/minigames-2.0-plano.md`): continuar **R3** (ampliar palpites do
-   Palavras se houver fonte confiável, Édraw sync/fila de retry/ferramentas mobile, Gatos/Tetris
-   sem travar em rede com estados de envio, acessibilidade/mobile/performance/flakiness),
+   auditoria/melhorias dos 15** em andamento: ~~Palavras com banco de 1.000 respostas e rotação
+   de dificuldade~~ **entregue em 2027-01-01** (backend #1513) e ~~Édraw com fila de pintura
+   otimista, retry e ferramentas mobile~~ **entregue em 2027-01-01** (frontend desta onda).
+   Próximo (Minigames 2.0, fila em `docs/minigames-2.0-plano.md`): continuar **R3** (auditar
+   Gatos/Tetris sem travar em rede com estados de envio explícitos, ampliar palpites do
+   Palavras se houver fonte confiável, acessibilidade/mobile/performance/flakiness dos jogos),
    depois **R4 — Hub 2.0 + créditos/licenças/favoritos/histórico/conquistas**, **R5 — fundações
    de jogos persistentes + orçamento de emissão + loja cosmética**, e então **R6+ — Taverna
    Idle, Mina Infinita, Crônicas de Énóis, Última Fortaleza e Pescaria de Bolso** (20 jogos).
