@@ -106,6 +106,14 @@ const RULES = {
       maxScore: 10000,
       lossPerMistakeMf: 1000,
     },
+    {
+      id: "traco",
+      goal: 800,
+      rewardMf: 5000,
+      minDurationMs: 2000,
+      maxScore: 10000,
+      lossPerMistakeMf: 1000,
+    },
   ],
 };
 
@@ -170,6 +178,7 @@ async function mockApi(
           { id: "cesta", bestScore: 760, rank: 2 },
           { id: "pula", bestScore: 780, rank: 2 },
           { id: "balanca", bestScore: 760, rank: 2 },
+          { id: "traco", bestScore: 780, rank: 2 },
         ],
       }),
     }),
@@ -213,7 +222,8 @@ async function mockApi(
                 body.game === "circuito" ||
                 body.game === "cesta" ||
                 body.game === "pula" ||
-                body.game === "balanca"
+                body.game === "balanca" ||
+                body.game === "traco"
               ? (body.mistakes ?? 0) * 1000
               : (body.mistakes ?? 0) * 2000,
         lossWaived: Boolean(
@@ -419,6 +429,11 @@ test.describe("Hub de Experiências — navegador real", () => {
     await expect(balancaCard).toContainText("Balança");
     await expect(balancaCard).toContainText("Recorde: 610");
     await expect(balancaCard).toContainText("1 faísca");
+    const tracoCard = page.locator('[data-testid="experiencias-card-traco"]');
+    await expect(tracoCard).toHaveAttribute("href", "/experiencias/traco");
+    await expect(tracoCard).toContainText("Traço");
+    await expect(tracoCard).toContainText("Recorde: 600");
+    await expect(tracoCard).toContainText("1 faísca");
     await eco.click();
     await expect(page).toHaveURL(/\/experiencias\/eco$/);
     await expect(page.getByRole("heading", { name: "destino eco" })).toBeVisible();
@@ -2573,76 +2588,54 @@ test.describe("Pula — saltar obstáculos em navegador real", () => {
   });
 });
 
-async function steerBalanca(
-  page: Page,
-  mode: "balance" | "sabotage",
-  target: { type: "settled"; value: number } | { type: "finished" },
-): Promise<void> {
-  await page.evaluate(
-    ({ controlMode, goal }) =>
-      new Promise<void>((resolve, reject) => {
-        const arena = document.querySelector<HTMLElement>('[data-testid="balanca-arena"]');
-        if (!arena) {
-          reject(new Error("Tábua da Balança ausente."));
-          return;
+async function startBalancaAuto(page: Page, mode: "balance" | "sabotage"): Promise<void> {
+  await page.evaluate((controlMode) => {
+    document.documentElement.dataset.balancaAuto = controlMode;
+    const tick = () => {
+      const arena = document.querySelector<HTMLElement>('[data-testid="balanca-arena"]');
+      if (
+        !arena ||
+        arena.dataset.status !== "playing" ||
+        document.documentElement.dataset.balancaAuto !== controlMode
+      ) {
+        return;
+      }
+      const rect = arena.getBoundingClientRect();
+      const weights = Array.from(
+        arena.querySelectorAll<HTMLElement>('[data-testid="balanca-weight"]'),
+      ).map((element) => ({
+        x: Number(element.dataset.x ?? "0"),
+        w: Number(element.dataset.weight ?? "0"),
+        landed: element.dataset.landed === "true",
+      }));
+      let fulcrum: number;
+      if (controlMode === "sabotage") {
+        const total = weights.reduce((sum, item) => sum + item.w, 0);
+        const com = total > 0 ? weights.reduce((sum, item) => sum + item.w * item.x, 0) / total : 0;
+        fulcrum = com >= 0 ? -0.7 : 0.7;
+      } else {
+        const landed = weights.filter((item) => item.landed);
+        const falling = weights.filter((item) => !item.landed);
+        const wl = landed.reduce((sum, item) => sum + item.w, 0);
+        const a = landed.reduce((sum, item) => sum + item.w * item.x, 0);
+        if (wl === 0) {
+          fulcrum = falling.length > 0 ? falling[0]!.x : 0;
+        } else if (falling.length === 0) {
+          fulcrum = a / wl;
+        } else {
+          // Minimax: iguala em módulo o torque atual (pesos pousados) e o torque logo após o
+          // pouso do próximo peso, mantendo os dois longe do limite de 1,25.
+          const next = falling[0]!;
+          fulcrum = (2 * a + next.w * next.x) / (2 * wl + next.w);
         }
-        const rect = arena.getBoundingClientRect();
-        const deadline = Date.now() + 22_000;
-        const tick = () => {
-          if (goal.type === "settled" && Number(arena.dataset.settledCount ?? "0") >= goal.value) {
-            resolve();
-            return;
-          }
-          if (goal.type === "finished" && arena.dataset.status !== "playing") {
-            resolve();
-            return;
-          }
-          if (Date.now() > deadline) {
-            reject(
-              new Error(
-                `Balança travou: status=${arena.dataset.status} settled=${arena.dataset.settledCount} mistakes=${arena.dataset.mistakes}`,
-              ),
-            );
-            return;
-          }
-          const weights = Array.from(
-            arena.querySelectorAll<HTMLElement>('[data-testid="balanca-weight"]'),
-          ).map((element) => ({
-            x: Number(element.dataset.x ?? "0"),
-            w: Number(element.dataset.weight ?? "0"),
-            landed: element.dataset.landed === "true",
-          }));
-          let fulcrum: number;
-          if (controlMode === "sabotage") {
-            const total = weights.reduce((sum, item) => sum + item.w, 0);
-            const com =
-              total > 0 ? weights.reduce((sum, item) => sum + item.w * item.x, 0) / total : 0;
-            fulcrum = com >= 0 ? -0.7 : 0.7;
-          } else {
-            const landed = weights.filter((item) => item.landed);
-            const falling = weights.filter((item) => !item.landed);
-            const wl = landed.reduce((sum, item) => sum + item.w, 0);
-            const a = landed.reduce((sum, item) => sum + item.w * item.x, 0);
-            if (wl === 0) {
-              fulcrum = falling.length > 0 ? falling[0]!.x : 0;
-            } else if (falling.length === 0) {
-              fulcrum = a / wl;
-            } else {
-              // Minimax: iguala em módulo o torque atual (pesos pousados) e o torque logo após o
-              // pouso do próximo peso, mantendo os dois longe do limite de 1,25.
-              const next = falling[0]!;
-              fulcrum = (2 * a + next.w * next.x) / (2 * wl + next.w);
-            }
-            fulcrum = Math.max(-0.7, Math.min(0.7, fulcrum));
-          }
-          const clientX = rect.left + rect.width * ((fulcrum / 0.7 + 1) / 2);
-          arena.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX }));
-          requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-      }),
-    { controlMode: mode, goal: target },
-  );
+        fulcrum = Math.max(-0.7, Math.min(0.7, fulcrum));
+      }
+      const clientX = rect.left + rect.width * ((fulcrum / 0.7 + 1) / 2);
+      arena.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX }));
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }, mode);
 }
 
 test.describe("Balança — equilibrar pesos em navegador real", () => {
@@ -2687,9 +2680,12 @@ test.describe("Balança — equilibrar pesos em navegador real", () => {
     await expect(arena.locator('[data-testid="balanca-weight"]')).not.toHaveCount(0);
     await expect(page.getByText("Arraste na tábua", { exact: false })).toBeVisible();
 
-    // Mantém o apoio sob o centro de massa dos pesos: o primeiro peso estabiliza (+50).
-    await steerBalanca(page, "balance", { type: "settled", value: 1 });
-    await expect(arena).toHaveAttribute("data-settled-count", "1");
+    // Mantém o apoio sob o centro de massa dos pesos (loop em background): o primeiro peso
+    // estabiliza (+50) e a tábua continua equilibrada até encerrarmos.
+    await startBalancaAuto(page, "balance");
+    await expect
+      .poll(async () => Number(await arena.getAttribute("data-settled-count")), { timeout: 10_000 })
+      .toBeGreaterThanOrEqual(1);
     await expect(arena).toHaveAttribute("data-mistakes", "0");
     const firstScore = Number(await score.textContent());
     expect(firstScore).toBeGreaterThanOrEqual(50);
@@ -2723,8 +2719,8 @@ test.describe("Balança — equilibrar pesos em navegador real", () => {
     await page.locator('[data-testid="balanca-again"]').click();
     await expect(arena).toHaveAttribute("data-status", "playing");
     await expect(lives).toHaveAttribute("data-lives", "3");
-    await steerBalanca(page, "sabotage", { type: "finished" });
-    await expect(arena).toHaveAttribute("data-status", "finished");
+    await startBalancaAuto(page, "sabotage");
+    await expect(arena).toHaveAttribute("data-status", "finished", { timeout: 20_000 });
     await expect(arena).toHaveAttribute("data-finish-reason", "mistakes");
     await expect(arena).toHaveAttribute("data-mistakes", "3");
     await expect(lives).toHaveAttribute("data-lives", "0");
@@ -2772,8 +2768,10 @@ test.describe("Balança — equilibrar pesos em navegador real", () => {
     ).toBe(true);
     await expect(page.locator('[data-testid="balanca-finish-button"]')).toBeVisible();
 
-    await steerBalanca(page, "balance", { type: "settled", value: 1 });
-    await expect(arena).toHaveAttribute("data-settled-count", "1");
+    await startBalancaAuto(page, "balance");
+    await expect
+      .poll(async () => Number(await arena.getAttribute("data-settled-count")), { timeout: 10_000 })
+      .toBeGreaterThanOrEqual(1);
     await expect(arena).toHaveAttribute("data-mistakes", "0");
     const scored = Number(await page.locator('[data-testid="balanca-score"]').textContent());
     expect(scored).toBeGreaterThanOrEqual(50);
@@ -2792,6 +2790,190 @@ test.describe("Balança — equilibrar pesos em navegador real", () => {
       "granted",
     );
     await expect(page.locator('[data-testid="balanca-loss"]')).toHaveAttribute(
+      "data-loss-status",
+      "idle",
+    );
+  });
+});
+
+async function drawTracoRamp(page: Page): Promise<void> {
+  const arena = page.locator('[data-testid="traco-arena"]');
+  const box = await arena.boundingBox();
+  expect(box).not.toBeNull();
+  const startX = Number(await arena.getAttribute("data-start-x"));
+  const startY = Number(await arena.getAttribute("data-start-y"));
+  const cupX = Number(await arena.getAttribute("data-cup-x"));
+  const cupY = Number(await arena.getAttribute("data-cup-y"));
+  await page.mouse.move(
+    box!.x + (startX - 0.025) * box!.width,
+    box!.y + (startY + 0.045) * box!.height,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    box!.x + (cupX - 0.035) * box!.width,
+    box!.y + (cupY - 0.03) * box!.height,
+    { steps: 10 },
+  );
+  await page.mouse.up();
+}
+
+async function drawTracoTinyLine(page: Page): Promise<void> {
+  const arena = page.locator('[data-testid="traco-arena"]');
+  const box = await arena.boundingBox();
+  expect(box).not.toBeNull();
+  const startX = Number(await arena.getAttribute("data-start-x"));
+  const startY = Number(await arena.getAttribute("data-start-y"));
+  await page.mouse.move(box!.x + startX * box!.width, box!.y + (startY + 0.04) * box!.height);
+  await page.mouse.down();
+  await page.mouse.move(
+    box!.x + (startX + 0.04) * box!.width,
+    box!.y + (startY + 0.04) * box!.height,
+    { steps: 4 },
+  );
+  await page.mouse.up();
+}
+
+test.describe("Traço — desenhar rampa e guiar a bola em navegador real", () => {
+  test("desenha rampa, encesta, erra a segunda bola pelo teclado, encerra e mostra recompensa, perda e reinício", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 1180, height: 920 });
+    const submissions: Array<{
+      game: string;
+      score: number;
+      durationMs: number;
+      mistakes?: number;
+      runId?: string;
+    }> = [];
+    await mockApi(page, submissions);
+
+    await page.goto("/e2e/fixture/experiencias-traco-smoke.html");
+    await expect(page.getByRole("heading", { name: "Traço", exact: true })).toBeVisible();
+    await expect(page.getByText("5 faíscas por partida")).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
+    const perfil = page.locator('[data-testid="experiencias-perfil"]');
+    await expect(perfil).toContainText("4 dias seguidos");
+    await expect(perfil).toContainText("Hoje já conta");
+    await expect(perfil).toContainText("Traço: 780 pts · 2º no ranking");
+
+    const sound = page.locator('[data-testid="traco-sound"]');
+    await expect(sound).toHaveAttribute("aria-pressed", "true");
+    await sound.click();
+    await expect(sound).toHaveAttribute("aria-pressed", "false");
+    await sound.click();
+    await expect(sound).toHaveAttribute("aria-pressed", "true");
+
+    await page.locator('[data-testid="traco-start"]').click();
+    const arena = page.locator('[data-testid="traco-arena"]');
+    await expect(arena).toHaveAttribute("data-status", "playing");
+    const score = page.locator('[data-testid="traco-score"]');
+    const lives = page.locator('[data-testid="traco-lives"]');
+    await expect(lives).toHaveAttribute("data-lives", "3");
+    await expect(page.locator('[data-testid="traco-room"]')).toContainText("Sala 1");
+    await expect(page.locator('[data-testid="traco-launch"]')).toBeDisabled();
+    await expect(arena.locator('[data-testid="traco-cup"]')).toBeVisible();
+
+    await drawTracoRamp(page);
+    await expect
+      .poll(async () => Number(await arena.getAttribute("data-stroke-points")))
+      .toBeGreaterThanOrEqual(2);
+    await expect(arena.locator('[data-testid="traco-stroke"]')).toBeVisible();
+    await expect(page.locator('[data-testid="traco-launch"]')).toBeEnabled();
+    await page.locator('[data-testid="traco-launch"]').click();
+    await expect(arena).toHaveAttribute("data-rooms", "1", { timeout: 5_000 });
+    await expect(score).toHaveText("200");
+    await expect(arena).toHaveAttribute("data-flying", "false");
+    await expect(arena).toHaveAttribute("data-stroke-points", "0");
+    await expect(page.locator('[data-testid="traco-room"]')).toContainText("Sala 2");
+
+    // Desenha um traço curto e solta com Espaço: a bola para fora da cesta e perde uma vida.
+    await drawTracoTinyLine(page);
+    await expect
+      .poll(async () => Number(await arena.getAttribute("data-stroke-points")))
+      .toBeGreaterThanOrEqual(2);
+    await page.keyboard.press("Space");
+    await expect(arena).toHaveAttribute("data-mistakes", "1", { timeout: 5_000 });
+    await expect(lives).toHaveAttribute("data-lives", "2");
+    await expect(score).toHaveText("200");
+    await page.waitForTimeout(400);
+
+    await page.locator('[data-testid="traco-finish-button"]').click();
+    await expect(page.locator('[data-testid="traco-finish"]')).toBeVisible();
+    await expect(arena).toHaveAttribute("data-status", "finished");
+    await expect(arena).toHaveAttribute("data-finish-reason", "manual");
+    const finalScore = Number(
+      await page.locator('[data-testid="traco-final-score"]').textContent(),
+    );
+    expect(finalScore).toBe(200);
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]).toMatchObject({ game: "traco", score: 200, mistakes: 1 });
+    expect(submissions[0]!.durationMs).toBeGreaterThanOrEqual(2_000);
+    expect(submissions[0]!.runId).toMatch(/^[0-9a-f-]{8,}$/);
+
+    const reward = page.locator('[data-testid="traco-reward"]');
+    await expect(reward).toHaveAttribute("data-reward-status", "granted");
+    await expect(reward).toContainText("Você ganhou 5 faíscas!");
+    await expect(page.locator('[data-testid="traco-loss"]')).toHaveAttribute(
+      "data-loss-status",
+      "charged",
+    );
+    await expect(page.locator('[data-testid="traco-loss"]')).toContainText("Perdeu 1 faísca");
+
+    await page.locator('[data-testid="traco-again"]').click();
+    await expect(arena).toHaveAttribute("data-status", "playing");
+    await expect(score).toHaveText("0");
+    await expect(lives).toHaveAttribute("data-lives", "3");
+    expect(errors).toEqual([]);
+  });
+
+  test("cabe na tela de celular, desenha a rampa com o dedo e recebe a faísca", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const submissions: Array<{
+      game: string;
+      score: number;
+      durationMs: number;
+      mistakes?: number;
+      runId?: string;
+    }> = [];
+    await mockApi(page, submissions);
+    await page.goto("/e2e/fixture/experiencias-traco-smoke.html");
+    await expect(page.getByRole("heading", { name: "Traço", exact: true })).toBeVisible();
+    await page.locator('[data-testid="traco-start"]').click();
+    const arena = page.locator('[data-testid="traco-arena"]');
+    await expect(arena).toHaveAttribute("data-status", "playing");
+    const box = await arena.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+    expect(box!.width).toBeGreaterThan(260);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(844);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+    await expect(page.locator('[data-testid="traco-finish-button"]')).toBeVisible();
+    await expect(page.locator('[data-testid="traco-launch"]')).toBeVisible();
+
+    await drawTracoRamp(page);
+    await expect(page.locator('[data-testid="traco-launch"]')).toBeEnabled();
+    await page.locator('[data-testid="traco-launch"]').click();
+    await expect(arena).toHaveAttribute("data-rooms", "1", { timeout: 5_000 });
+    await expect(page.locator('[data-testid="traco-score"]')).toHaveText("200");
+    await page.waitForTimeout(2_000);
+    await page.locator('[data-testid="traco-finish-button"]').click();
+    await expect(page.locator('[data-testid="traco-finish"]')).toBeVisible();
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]).toMatchObject({ game: "traco", score: 200, mistakes: 0 });
+    expect(submissions[0]!.durationMs).toBeGreaterThanOrEqual(2_000);
+    await expect(page.locator('[data-testid="traco-reward"]')).toHaveAttribute(
+      "data-reward-status",
+      "granted",
+    );
+    await expect(page.locator('[data-testid="traco-loss"]')).toHaveAttribute(
       "data-loss-status",
       "idle",
     );

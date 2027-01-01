@@ -18,6 +18,7 @@ import { ExperienciasNaMoscaPage } from "@/components/experiencias/experiencias-
 import { ExperienciasParesPage } from "@/components/experiencias/experiencias-pares-page";
 import { ExperienciasPulaPage } from "@/components/experiencias/experiencias-pula-page";
 import { ExperienciasRitmoPage } from "@/components/experiencias/experiencias-ritmo-page";
+import { ExperienciasTracoPage } from "@/components/experiencias/experiencias-traco-page";
 
 export const Route = createFileRoute("/experiencias/$jogo")({
   beforeLoad: ({ params }) => {
@@ -57,6 +58,8 @@ function ExperienciaJogoRoute() {
         <ExperienciasPulaPage />
       ) : jogo === "balanca" ? (
         <ExperienciasBalancaPage />
+      ) : jogo === "traco" ? (
+        <ExperienciasTracoPage />
       ) : (
         <ExperienciasNaMoscaPage />
       )}

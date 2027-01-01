@@ -150,6 +150,13 @@ export const texts = {
         description:
           "Mova o apoio para acompanhar os pesos que caem e mantenha a tábua equilibrada: cada peso estabilizado vale 50 pontos. Se a tábua desandar, cada desequilíbrio custa 1 faísca do seu saldo, que volta para o cofre.",
       },
+      traco: {
+        title: "Traço",
+        category: "Criativo",
+        tagline: "Desenhe a rampa e leve a bola à cesta",
+        description:
+          "Arraste o dedo ou o mouse para desenhar uma rampa e solte a bola até a cesta. Cada sala concluída vale 200 pontos; se a bola parar fora da cesta, cada bola perdida custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
     },
   },
 
