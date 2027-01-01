@@ -40,5 +40,8 @@ describe("tela própria de Palavras", () => {
     expect(host.textContent).not.toContain("edraw nao deveria aparecer");
     expect(host.textContent).not.toContain("labirinto nao deveria aparecer");
     expect(host.textContent).not.toMatch(/Édraw|Labirinto|Blocos/i);
+    const back = host.querySelector('[data-testid="minigames-back-link"]');
+    expect(back?.getAttribute("href")).toBe("/experiencias");
+    expect(back?.textContent).toContain("Todas as brincadeiras");
   });
 });

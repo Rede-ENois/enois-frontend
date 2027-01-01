@@ -52,10 +52,11 @@ uma lista de formulários com cronômetro.
 - **Palavras tem tela própria (`/palavras`):** rota dedicada protegida por sessão que renderiza só
   `DailyWord` dentro do `AppContainer` — sem abas, sem Édraw e sem Labirinto/Blocos na mesma
   página; inclui o desafio do dia, estatísticas, compartilhar, ranking e o Dobrar aposta. O
-  compartilhamento aponta para `https://enois.ia.br/palavras`.
+  compartilhamento aponta para `https://enois.ia.br/palavras`. No topo há o mesmo caminho de volta
+  dos outros minigames (`MinigamesBackLink`: "← Todas as brincadeiras" → `/experiencias`).
 - **Édraw tem tela própria (`/edraw`):** a rota deixou de redirecionar para `/games` e renderiza
-  só `EdrawGame` dentro do `AppContainer`; o `/games?categoria=edraw` antigo redireciona para
-  `/edraw`.
+  só `EdrawGame` dentro do `AppContainer`, com o mesmo `MinigamesBackLink` no topo; o
+  `/games?categoria=edraw` antigo redireciona para `/edraw`.
 - **Blocos e Labirinto ocultos no front (sem tocar no backend):** o antigo painel de Jogos Diários
   não é mais renderizado em `/games`; o frontend não consulta mais `/daily-games/blocks/today` nem
   o estado do Labirinto, e `DailyGamesPanel`, `DailyBlocks`, `DailyMaze` e as APIs continuam no
