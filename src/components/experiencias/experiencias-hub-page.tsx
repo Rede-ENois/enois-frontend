@@ -47,7 +47,9 @@ export function ExperienciasHubPage() {
                             ? "aim"
                             : id === "traco"
                               ? "aim"
-                              : "cats",
+                              : id === "quebra_cabeca"
+                                ? "pairs"
+                                : "cats",
     bestScore: best[id] ?? 0,
   }));
 

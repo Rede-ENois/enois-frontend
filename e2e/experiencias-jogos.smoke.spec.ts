@@ -114,6 +114,14 @@ const RULES = {
       maxScore: 10000,
       lossPerMistakeMf: 1000,
     },
+    {
+      id: "quebra_cabeca",
+      goal: 800,
+      rewardMf: 5000,
+      minDurationMs: 2000,
+      maxScore: 10000,
+      lossPerMistakeMf: 1000,
+    },
   ],
 };
 
@@ -179,6 +187,7 @@ async function mockApi(
           { id: "pula", bestScore: 780, rank: 2 },
           { id: "balanca", bestScore: 760, rank: 2 },
           { id: "traco", bestScore: 780, rank: 2 },
+          { id: "quebra_cabeca", bestScore: 760, rank: 2 },
         ],
       }),
     }),
@@ -223,7 +232,8 @@ async function mockApi(
                 body.game === "cesta" ||
                 body.game === "pula" ||
                 body.game === "balanca" ||
-                body.game === "traco"
+                body.game === "traco" ||
+                body.game === "quebra_cabeca"
               ? (body.mistakes ?? 0) * 1000
               : (body.mistakes ?? 0) * 2000,
         lossWaived: Boolean(
@@ -434,6 +444,11 @@ test.describe("Hub de Experiências — navegador real", () => {
     await expect(tracoCard).toContainText("Traço");
     await expect(tracoCard).toContainText("Recorde: 600");
     await expect(tracoCard).toContainText("1 faísca");
+    const quebraCard = page.locator('[data-testid="experiencias-card-quebra_cabeca"]');
+    await expect(quebraCard).toHaveAttribute("href", "/experiencias/quebra_cabeca");
+    await expect(quebraCard).toContainText("Quebra-cabeça");
+    await expect(quebraCard).toContainText("Recorde: 680");
+    await expect(quebraCard).toContainText("1 faísca");
     await eco.click();
     await expect(page).toHaveURL(/\/experiencias\/eco$/);
     await expect(page.getByRole("heading", { name: "destino eco" })).toBeVisible();
@@ -2593,11 +2608,9 @@ async function startBalancaAuto(page: Page, mode: "balance" | "sabotage"): Promi
     document.documentElement.dataset.balancaAuto = controlMode;
     const tick = () => {
       const arena = document.querySelector<HTMLElement>('[data-testid="balanca-arena"]');
-      if (
-        !arena ||
-        arena.dataset.status !== "playing" ||
-        document.documentElement.dataset.balancaAuto !== controlMode
-      ) {
+      if (document.documentElement.dataset.balancaAuto !== controlMode) return;
+      if (!arena || arena.dataset.status !== "playing") {
+        requestAnimationFrame(tick);
         return;
       }
       const rect = arena.getBoundingClientRect();
@@ -2671,6 +2684,12 @@ test.describe("Balança — equilibrar pesos em navegador real", () => {
     await sound.click();
     await expect(sound).toHaveAttribute("aria-pressed", "true");
 
+    // Pesos determinísticos no centro (x=0, massa 2): evita configurações em que a remoção de
+    // dois pesos pesados afastados deixa um torque impossível de equilibrar.
+    await page.evaluate(() => {
+      Math.random = () => 0.5;
+    });
+    await startBalancaAuto(page, "balance");
     await page.locator('[data-testid="balanca-start"]').click();
     const arena = page.locator('[data-testid="balanca-arena"]');
     await expect(arena).toHaveAttribute("data-status", "playing");
@@ -2680,9 +2699,8 @@ test.describe("Balança — equilibrar pesos em navegador real", () => {
     await expect(arena.locator('[data-testid="balanca-weight"]')).not.toHaveCount(0);
     await expect(page.getByText("Arraste na tábua", { exact: false })).toBeVisible();
 
-    // Mantém o apoio sob o centro de massa dos pesos (loop em background): o primeiro peso
-    // estabiliza (+50) e a tábua continua equilibrada até encerrarmos.
-    await startBalancaAuto(page, "balance");
+    // Mantém o apoio sob o centro de massa dos pesos (loop em background desde antes de Jogar):
+    // o primeiro peso estabiliza (+50) e a tábua continua equilibrada até encerrarmos.
     await expect
       .poll(async () => Number(await arena.getAttribute("data-settled-count")), { timeout: 10_000 })
       .toBeGreaterThanOrEqual(1);
@@ -2716,10 +2734,10 @@ test.describe("Balança — equilibrar pesos em navegador real", () => {
     );
 
     // Joga de novo e sabota o apoio (sempre oposto ao centro de massa): 3 desequilíbrios encerram.
+    await startBalancaAuto(page, "sabotage");
     await page.locator('[data-testid="balanca-again"]').click();
     await expect(arena).toHaveAttribute("data-status", "playing");
     await expect(lives).toHaveAttribute("data-lives", "3");
-    await startBalancaAuto(page, "sabotage");
     await expect(arena).toHaveAttribute("data-status", "finished", { timeout: 20_000 });
     await expect(arena).toHaveAttribute("data-finish-reason", "mistakes");
     await expect(arena).toHaveAttribute("data-mistakes", "3");
@@ -2754,6 +2772,10 @@ test.describe("Balança — equilibrar pesos em navegador real", () => {
     await mockApi(page, submissions);
     await page.goto("/e2e/fixture/experiencias-balanca-smoke.html");
     await expect(page.getByRole("heading", { name: "Balança", exact: true })).toBeVisible();
+    await page.evaluate(() => {
+      Math.random = () => 0.5;
+    });
+    await startBalancaAuto(page, "balance");
     await page.locator('[data-testid="balanca-start"]').click();
     const arena = page.locator('[data-testid="balanca-arena"]');
     await expect(arena).toHaveAttribute("data-status", "playing");
@@ -2768,7 +2790,6 @@ test.describe("Balança — equilibrar pesos em navegador real", () => {
     ).toBe(true);
     await expect(page.locator('[data-testid="balanca-finish-button"]')).toBeVisible();
 
-    await startBalancaAuto(page, "balance");
     await expect
       .poll(async () => Number(await arena.getAttribute("data-settled-count")), { timeout: 10_000 })
       .toBeGreaterThanOrEqual(1);
@@ -2974,6 +2995,263 @@ test.describe("Traço — desenhar rampa e guiar a bola em navegador real", () =
       "granted",
     );
     await expect(page.locator('[data-testid="traco-loss"]')).toHaveAttribute(
+      "data-loss-status",
+      "idle",
+    );
+  });
+});
+
+/**
+ * Reproduz o embaralhamento do motor com Math.random fixo em 0,5 (definido no teste antes de
+ * jogar). O caminho de solução é o inverso exato das jogadas válidas do embaralhamento.
+ */
+function planQuebraBoard(boardIndex: number): { size: 3 | 4; solveClicks: number[] } {
+  const size: 3 | 4 = boardIndex >= 2 ? 4 : 3;
+  const cells = size * size;
+  const tiles = Array.from({ length: cells }, (_, index) => (index === cells - 1 ? 0 : index + 1));
+  let empty = cells - 1;
+  let previousEmpty = -1;
+  const shuffleClicks: number[] = [];
+  const shuffle = (depth: number, allowPrevious: boolean) => {
+    for (let step = 0; step < depth; step++) {
+      const row = Math.floor(empty / size);
+      const col = empty % size;
+      const neighbors: number[] = [];
+      if (row > 0) neighbors.push(empty - size);
+      if (row < size - 1) neighbors.push(empty + size);
+      if (col > 0) neighbors.push(empty - 1);
+      if (col < size - 1) neighbors.push(empty + 1);
+      const options = allowPrevious
+        ? neighbors
+        : neighbors.filter((candidate) => candidate !== previousEmpty);
+      const pick = options[Math.floor(0.5 * options.length)]!;
+      shuffleClicks.push(empty);
+      tiles[empty] = tiles[pick]!;
+      tiles[pick] = 0;
+      previousEmpty = empty;
+      empty = pick;
+    }
+  };
+  const depth =
+    boardIndex === 0
+      ? 8 + Math.floor(0.5 * 5)
+      : boardIndex === 1
+        ? 12 + Math.floor(0.5 * 5)
+        : boardIndex === 2
+          ? 10 + Math.floor(0.5 * 5)
+          : 14 + Math.floor(0.5 * 7);
+  shuffle(depth, false);
+  const solved = tiles.every((tile, index) => tile === (index === cells - 1 ? 0 : index + 1));
+  if (solved) shuffle(1, true);
+  return { size, solveClicks: shuffleClicks.slice().reverse() };
+}
+
+async function playQuebraBoard(
+  page: Page,
+  boardIndex: number,
+): Promise<{ size: 3 | 4; solveClicks: number[] }> {
+  const plan = planQuebraBoard(boardIndex);
+  for (const index of plan.solveClicks) {
+    await page.locator(`[data-testid="quebra-tile"][data-index="${index}"]`).click();
+  }
+  return plan;
+}
+
+async function failQuebraBoard(page: Page): Promise<void> {
+  const arena = page.locator('[data-testid="quebra-arena"]');
+  const empty = Number(await arena.getAttribute("data-empty"));
+  const row = Math.floor(empty / 3);
+  const neighbor = row > 0 ? empty - 3 : empty + 3;
+  for (let move = 0; move < 32; move += 1) {
+    const index = move % 2 === 0 ? neighbor : empty;
+    await page.locator(`[data-testid="quebra-tile"][data-index="${index}"]`).click();
+  }
+}
+
+test.describe("Quebra-cabeça — deslizar peças em navegador real", () => {
+  test("resolve 3x3 e 4x4 até a meta, encerra, erra no reinício e mostra recompensa, perda e reinício", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 1180, height: 920 });
+    const submissions: Array<{
+      game: string;
+      score: number;
+      durationMs: number;
+      mistakes?: number;
+      runId?: string;
+    }> = [];
+    await mockApi(page, submissions);
+
+    await page.goto("/e2e/fixture/experiencias-quebra-smoke.html");
+    await expect(page.getByRole("heading", { name: "Quebra-cabeça", exact: true })).toBeVisible();
+    await expect(page.getByText("5 faíscas por partida")).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
+    const perfil = page.locator('[data-testid="experiencias-perfil"]');
+    await expect(perfil).toContainText("4 dias seguidos");
+    await expect(perfil).toContainText("Hoje já conta");
+    await expect(perfil).toContainText("Quebra-cabeça: 760 pts · 2º no ranking");
+
+    const sound = page.locator('[data-testid="quebra-sound"]');
+    await expect(sound).toHaveAttribute("aria-pressed", "true");
+    await sound.click();
+    await expect(sound).toHaveAttribute("aria-pressed", "false");
+    await sound.click();
+    await expect(sound).toHaveAttribute("aria-pressed", "true");
+
+    // Tabuleiro determinístico para o teste: todas as chamadas de Math.random devolvem 0,5.
+    await page.evaluate(() => {
+      Math.random = () => 0.5;
+    });
+    await page.locator('[data-testid="quebra-start"]').click();
+    const arena = page.locator('[data-testid="quebra-arena"]');
+    await expect(arena).toHaveAttribute("data-status", "playing");
+    await expect(arena).toHaveAttribute("data-size", "3");
+    await expect(arena).toHaveAttribute("data-moves", "0");
+    await expect(arena).toHaveAttribute("data-move-limit", "32");
+    await expect(page.locator('[data-testid="quebra-lives"]')).toHaveAttribute("data-lives", "3");
+    await expect(page.locator('[data-testid="quebra-board"]')).toContainText("Quadro 1");
+    await expect(page.locator('[data-testid="quebra-size"]')).toContainText("Tabuleiro 3×3");
+    await expect(page.locator('[data-testid="quebra-tile"]')).toHaveCount(8);
+    await expect(page.locator('[data-testid="quebra-hole"]')).toHaveCount(1);
+
+    // Teclado: seta desce a peça acima e a seta oposta restaura o tabuleiro.
+    const empty = Number(await arena.getAttribute("data-empty"));
+    const row = Math.floor(empty / 3);
+    await page.keyboard.press(row > 0 ? "ArrowDown" : "ArrowUp");
+    await expect(arena).toHaveAttribute("data-moves", "1");
+    await page.keyboard.press(row > 0 ? "ArrowUp" : "ArrowDown");
+    await expect(arena).toHaveAttribute("data-moves", "2");
+
+    await playQuebraBoard(page, 0);
+    await expect(arena).toHaveAttribute("data-boards", "1");
+    await expect(arena).toHaveAttribute("data-moves", "0");
+    await expect(arena).toHaveAttribute("data-score", "200");
+    await expect(page.locator('[data-testid="quebra-score"]')).toHaveText("200");
+    await expect(page.locator('[data-testid="quebra-board"]')).toContainText("Quadro 2");
+    await expect(page.locator('[data-testid="quebra-size"]')).toContainText("Tabuleiro 3×3");
+
+    await playQuebraBoard(page, 1);
+    await expect(arena).toHaveAttribute("data-boards", "2");
+    await expect(page.locator('[data-testid="quebra-score"]')).toHaveText("400");
+    await expect(page.locator('[data-testid="quebra-board"]')).toContainText("Quadro 3");
+    await expect(arena).toHaveAttribute("data-size", "4");
+    await expect(arena).toHaveAttribute("data-move-limit", "64");
+    await expect(page.locator('[data-testid="quebra-size"]')).toContainText("Tabuleiro 4×4");
+    await expect(page.locator('[data-testid="quebra-tile"]')).toHaveCount(15);
+    await expect(page.locator('[data-testid="quebra-hole"]')).toHaveCount(1);
+
+    await playQuebraBoard(page, 2);
+    await expect(arena).toHaveAttribute("data-boards", "3");
+    await expect(page.locator('[data-testid="quebra-score"]')).toHaveText("800");
+    await expect(page.getByText("Meta batida!")).toBeVisible();
+    await expect(page.locator('[data-testid="quebra-board"]')).toContainText("Quadro 4");
+    await page.waitForTimeout(2_100);
+
+    await page.locator('[data-testid="quebra-finish-button"]').click();
+    await expect(page.locator('[data-testid="quebra-finish"]')).toBeVisible();
+    await expect(arena).toHaveAttribute("data-status", "finished");
+    await expect(arena).toHaveAttribute("data-finish-reason", "manual");
+    await expect(page.locator('[data-testid="quebra-final-score"]')).toHaveText("800");
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]).toMatchObject({ game: "quebra_cabeca", score: 800, mistakes: 0 });
+    expect(submissions[0]!.durationMs).toBeGreaterThanOrEqual(2_000);
+    expect(submissions[0]!.runId).toMatch(/^[0-9a-f-]{8,}$/);
+    await expect(page.locator('[data-testid="quebra-reward"]')).toHaveAttribute(
+      "data-reward-status",
+      "granted",
+    );
+    await expect(page.locator('[data-testid="quebra-reward"]')).toContainText(
+      "Você ganhou 5 faíscas!",
+    );
+    await expect(page.locator('[data-testid="quebra-loss"]')).toHaveAttribute(
+      "data-loss-status",
+      "idle",
+    );
+    await expect(page.locator('[data-testid="quebra-loss"]')).toContainText(
+      "Nenhuma faísca perdida",
+    );
+
+    // Reinício: zera placar e vidas e permite errar um quadro por limite de jogadas.
+    await page.locator('[data-testid="quebra-again"]').click();
+    await expect(arena).toHaveAttribute("data-status", "playing");
+    await expect(arena).toHaveAttribute("data-score", "0");
+    await expect(arena).toHaveAttribute("data-boards", "0");
+    await expect(page.locator('[data-testid="quebra-score"]')).toHaveText("0");
+    await expect(page.locator('[data-testid="quebra-lives"]')).toHaveAttribute("data-lives", "3");
+    await failQuebraBoard(page);
+    await expect(arena).toHaveAttribute("data-mistakes", "1");
+    await expect(arena).toHaveAttribute("data-moves", "0");
+    await expect(arena).toHaveAttribute("data-boards", "0");
+    await expect(page.locator('[data-testid="quebra-lives"]')).toHaveAttribute("data-lives", "2");
+    await expect(arena).toHaveAttribute("data-status", "playing");
+    await page.waitForTimeout(2_100);
+    await page.locator('[data-testid="quebra-finish-button"]').click();
+    await expect(page.locator('[data-testid="quebra-finish"]')).toBeVisible();
+    expect(submissions).toHaveLength(2);
+    expect(submissions[1]).toMatchObject({ game: "quebra_cabeca", score: 0, mistakes: 1 });
+    expect(submissions[1]!.durationMs).toBeGreaterThanOrEqual(2_000);
+    await expect(page.locator('[data-testid="quebra-loss"]')).toHaveAttribute(
+      "data-loss-status",
+      "charged",
+    );
+    await expect(page.locator('[data-testid="quebra-loss"]')).toContainText("Perdeu 1 faísca");
+    expect(errors).toEqual([]);
+  });
+
+  test("cabe na tela de celular, resolve os três quadros até 800 e recebe a faísca", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const submissions: Array<{
+      game: string;
+      score: number;
+      durationMs: number;
+      mistakes?: number;
+      runId?: string;
+    }> = [];
+    await mockApi(page, submissions);
+    await page.goto("/e2e/fixture/experiencias-quebra-smoke.html");
+    await expect(page.getByRole("heading", { name: "Quebra-cabeça", exact: true })).toBeVisible();
+    await page.evaluate(() => {
+      Math.random = () => 0.5;
+    });
+    await page.locator('[data-testid="quebra-start"]').click();
+    const arena = page.locator('[data-testid="quebra-arena"]');
+    await expect(arena).toHaveAttribute("data-status", "playing");
+    const box = await arena.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+    expect(box!.width).toBeGreaterThan(260);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(844);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+    await expect(page.locator('[data-testid="quebra-finish-button"]')).toBeVisible();
+    await expect(page.locator('[data-testid="quebra-moves"]')).toBeVisible();
+
+    await playQuebraBoard(page, 0);
+    await expect(page.locator('[data-testid="quebra-score"]')).toHaveText("200");
+    await playQuebraBoard(page, 1);
+    await expect(page.locator('[data-testid="quebra-score"]')).toHaveText("400");
+    await expect(page.locator('[data-testid="quebra-size"]')).toContainText("Tabuleiro 4×4");
+    await playQuebraBoard(page, 2);
+    await expect(page.locator('[data-testid="quebra-score"]')).toHaveText("800");
+    await expect(arena).toHaveAttribute("data-boards", "3");
+    await page.waitForTimeout(2_100);
+    await page.locator('[data-testid="quebra-finish-button"]').click();
+    await expect(page.locator('[data-testid="quebra-finish"]')).toBeVisible();
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]).toMatchObject({ game: "quebra_cabeca", score: 800, mistakes: 0 });
+    expect(submissions[0]!.durationMs).toBeGreaterThanOrEqual(2_000);
+    await expect(page.locator('[data-testid="quebra-reward"]')).toHaveAttribute(
+      "data-reward-status",
+      "granted",
+    );
+    await expect(page.locator('[data-testid="quebra-loss"]')).toHaveAttribute(
       "data-loss-status",
       "idle",
     );
