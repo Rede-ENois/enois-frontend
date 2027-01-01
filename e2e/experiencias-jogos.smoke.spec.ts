@@ -1752,7 +1752,7 @@ async function steerLabirinto(
   await page.evaluate(
     ({ kind, goal }) =>
       new Promise<void>((resolve, reject) => {
-        const deadline = Date.now() + 18_000;
+        const deadline = Date.now() + 22_000;
         const board = document.querySelector<HTMLElement>('[data-testid="labirinto-board"]');
         if (!board) {
           reject(new Error("Tabuleiro do Labirinto ausente."));
@@ -1764,6 +1764,20 @@ async function steerLabirinto(
         let waypoints: Array<{ col: number; row: number }> = [];
         let lastKey = "";
         const prev = { x: 0, y: 0, t: 0, vx: 0, vy: 0 };
+        let frame = 0;
+        let progressFrame = 0;
+        let progressX = 0;
+        let progressY = 0;
+        let started = false;
+        let escapeUntil = 0;
+        let escapeStep = 0;
+        const dispatchTilt = (tx: number, ty: number) => {
+          const px = rect.left + rect.width * (0.5 + tx * 0.36);
+          const py = rect.top + rect.height * (0.5 + ty * 0.36);
+          board.dispatchEvent(
+            new MouseEvent("pointermove", { bubbles: true, clientX: px, clientY: py }),
+          );
+        };
         const readOpen = () => {
           const open = new Set<string>();
           const holes: Array<{ col: number; row: number }> = [];
@@ -1851,6 +1865,52 @@ async function steerLabirinto(
           }
           const bx = Number(board.dataset.ballX);
           const by = Number(board.dataset.ballY);
+          frame += 1;
+          if (!started) {
+            started = true;
+            progressFrame = frame;
+            progressX = bx;
+            progressY = by;
+          }
+          if (escapeUntil > 0) {
+            if (frame < escapeUntil) {
+              const dirs = [
+                [1, 0],
+                [-1, 0],
+                [0, 1],
+                [0, -1],
+              ] as const;
+              const [ex, ey] = dirs[escapeStep % 4]!;
+              dispatchTilt(ex * 0.55, ey * 0.55);
+              requestAnimationFrame(tick);
+              return;
+            }
+            escapeUntil = 0;
+            lastKey = "";
+            waypoints = [];
+            prev.t = 0;
+            progressFrame = frame;
+            progressX = bx;
+            progressY = by;
+          }
+          if (board.dataset.respawning === "true") {
+            progressFrame = frame;
+            progressX = bx;
+            progressY = by;
+          } else if (frame - progressFrame >= 60) {
+            if (Math.hypot(bx - progressX, by - progressY) < 0.04) {
+              escapeStep += 1;
+              escapeUntil = frame + 12;
+              progressFrame = frame;
+              progressX = bx;
+              progressY = by;
+              requestAnimationFrame(tick);
+              return;
+            }
+            progressFrame = frame;
+            progressX = bx;
+            progressY = by;
+          }
           const from = { col: Math.floor(bx), row: Math.floor(by) };
           const { open, holes, exits, stars } = readOpen();
           const holesBlocked = new Set(holes.map((hole) => `${hole.col},${hole.row}`));
@@ -1893,20 +1953,16 @@ async function steerLabirinto(
           prev.t = frameNow;
           const clamp = (value: number, min: number, max: number) =>
             Math.min(max, Math.max(min, value));
-          const desiredVx = clamp(dx * 5, -2.8, 2.8);
-          const desiredVy = clamp(dy * 5, -2.8, 2.8);
-          let tiltX = clamp((desiredVx - prev.vx) * 0.8, -1, 1);
-          let tiltY = clamp((desiredVy - prev.vy) * 0.8, -1, 1);
+          const desiredVx = clamp(dx * 5.5, -3, 3);
+          const desiredVy = clamp(dy * 5.5, -3, 3);
+          let tiltX = clamp((desiredVx - prev.vx) * 0.85, -1, 1);
+          let tiltY = clamp((desiredVy - prev.vy) * 0.85, -1, 1);
           const tiltLength = Math.hypot(tiltX, tiltY);
           if (tiltLength > 1) {
             tiltX /= tiltLength;
             tiltY /= tiltLength;
           }
-          const px = rect.left + rect.width * (0.5 + tiltX * 0.36);
-          const py = rect.top + rect.height * (0.5 + tiltY * 0.36);
-          board.dispatchEvent(
-            new MouseEvent("pointermove", { bubbles: true, clientX: px, clientY: py }),
-          );
+          dispatchTilt(tiltX, tiltY);
           requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
@@ -2551,21 +2607,34 @@ async function steerBalanca(
           }
           const weights = Array.from(
             arena.querySelectorAll<HTMLElement>('[data-testid="balanca-weight"]'),
-          );
-          const total = weights.reduce(
-            (sum, element) => sum + Number(element.dataset.weight ?? "0"),
-            0,
-          );
-          const com =
-            total > 0
-              ? weights.reduce(
-                  (sum, element) =>
-                    sum + Number(element.dataset.weight ?? "0") * Number(element.dataset.x ?? "0"),
-                  0,
-                ) / total
-              : 0;
-          const fulcrum =
-            controlMode === "balance" ? Math.max(-0.7, Math.min(0.7, com)) : com >= 0 ? -0.7 : 0.7;
+          ).map((element) => ({
+            x: Number(element.dataset.x ?? "0"),
+            w: Number(element.dataset.weight ?? "0"),
+            landed: element.dataset.landed === "true",
+          }));
+          let fulcrum: number;
+          if (controlMode === "sabotage") {
+            const total = weights.reduce((sum, item) => sum + item.w, 0);
+            const com =
+              total > 0 ? weights.reduce((sum, item) => sum + item.w * item.x, 0) / total : 0;
+            fulcrum = com >= 0 ? -0.7 : 0.7;
+          } else {
+            const landed = weights.filter((item) => item.landed);
+            const falling = weights.filter((item) => !item.landed);
+            const wl = landed.reduce((sum, item) => sum + item.w, 0);
+            const a = landed.reduce((sum, item) => sum + item.w * item.x, 0);
+            if (wl === 0) {
+              fulcrum = falling.length > 0 ? falling[0]!.x : 0;
+            } else if (falling.length === 0) {
+              fulcrum = a / wl;
+            } else {
+              // Minimax: iguala em módulo o torque atual (pesos pousados) e o torque logo após o
+              // pouso do próximo peso, mantendo os dois longe do limite de 1,25.
+              const next = falling[0]!;
+              fulcrum = (2 * a + next.w * next.x) / (2 * wl + next.w);
+            }
+            fulcrum = Math.max(-0.7, Math.min(0.7, fulcrum));
+          }
           const clientX = rect.left + rect.width * ((fulcrum / 0.7 + 1) / 2);
           arena.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX }));
           requestAnimationFrame(tick);
