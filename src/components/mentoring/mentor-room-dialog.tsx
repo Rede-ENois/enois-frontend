@@ -32,7 +32,7 @@ export function MentorRoomDialog({ mentorId }: { mentorId: string }) {
 
   const roomUrl = data?.roomUrl ?? null;
   const modeLabel =
-    data?.roomMode === "EPAPO_PERMANENT"
+    data?.roomMode === "ENOIS_PERMANENT"
       ? texts.mentoring.roomModePermanent
       : data?.roomMode === "CUSTOM"
         ? texts.mentoring.roomModeCustom
@@ -104,7 +104,11 @@ export function MentorRoomDialog({ mentorId }: { mentorId: string }) {
                   </Button>
                 </div>
               ) : (
-                <p className="text-xs text-text-subtle">{texts.mentoring.roomPerSessionNote}</p>
+                <p className="text-xs text-text-subtle">
+                  {data.roomMode === "ENOIS_PERMANENT"
+                    ? `${data.roomSlug ?? texts.mentoring.permanentRoomTitle} · ${texts.mentoring.permanentRoomHint}`
+                    : texts.mentoring.roomPerSessionNote}
+                </p>
               )}
             </>
           )}

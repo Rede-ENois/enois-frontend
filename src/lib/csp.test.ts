@@ -48,29 +48,18 @@ describe("createCspNonce", () => {
 });
 
 describe("permissionsPolicy", () => {
-  it("abre microfone e câmera para a própria página e para o servidor de reunião", () => {
-    const policy = permissionsPolicy(["https://meet.enois.ia.br"]);
-    expect(policy).toContain("microphone=(self https://meet.enois.ia.br)");
-    expect(policy).toContain("camera=(self https://meet.enois.ia.br)");
-  });
-
-  it("não abre câmera para um servidor de reunião que não é o nosso", () => {
-    const policy = permissionsPolicy(["https://meet.enois.ia.br"]);
-    expect(policy).not.toContain("outro.exemplo");
-    // A página continua fechada para o resto.
-    expect(policy).toContain("geolocation=()");
-    expect(policy).toContain("payment=()");
-  });
-
-  it("sem origem de chamada configurada, só a própria página tem câmera e microfone", () => {
-    const policy = permissionsPolicy([]);
+  it("libera microfone, câmera e captura de tela só para a própria página", () => {
+    const policy = permissionsPolicy();
     expect(policy).toContain("microphone=(self)");
     expect(policy).toContain("camera=(self)");
+    expect(policy).toContain("display-capture=(self)");
+    expect(policy).not.toContain("https://");
   });
 
-  it("a barra final da origem não vira origem inválida na política", () => {
-    expect(permissionsPolicy(["https://meet.enois.ia.br/"])).toContain(
-      "camera=(self https://meet.enois.ia.br)",
-    );
+  it("mantém fechadas as permissões que a chamada nativa não usa", () => {
+    const policy = permissionsPolicy();
+    expect(policy).toContain("geolocation=()");
+    expect(policy).toContain("payment=()");
+    expect(policy).toContain("usb=()");
   });
 });

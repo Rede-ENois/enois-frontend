@@ -1,42 +1,55 @@
 import type { CallKind } from "@/types/application/call/call-kind";
-import type { CallMediaOutcome } from "@/types/application/call/call-media-outcome";
+import type { CallMediaResult } from "@/types/application/call/call-media-result";
 
-/** Microfone e câmera já liberados nesta sessão da página: não vale perguntar de novo. */
-let granted = false;
+const AUDIO_CONSTRAINTS: MediaTrackConstraints = {
+  echoCancellation: true,
+  noiseSuppression: true,
+  autoGainControl: true,
+};
+
+function isDenied(error: unknown): boolean {
+  const name = error instanceof DOMException ? error.name : "";
+  return name === "NotAllowedError" || name === "SecurityError" || name === "PermissionDeniedError";
+}
 
 /**
- * Pede a permissão de microfone e câmera antes de a sala abrir.
+ * Obtém microfone (e câmera, quando a chamada pede vídeo) e devolve o stream vivo para o motor
+ * P2P enviar aos outros navegadores.
  *
- * Por que isso existe: o painel abre um iframe do servidor de reunião, que é outro domínio. Se o
- * pedido partir de dentro do iframe, alguns navegadores móveis não mostram a pergunta — a sala
- * carrega sem áudio e sem vídeo e a pessoa não entende o motivo. Pedindo aqui, no clique dela e
- * na página do app, a pergunta aparece no celular também, e o painel só abre depois da resposta.
+ * O pedido parte do clique da pessoa, na página do app: no celular, um pedido que só nascesse
+ * depois de um await longo perderia o gesto e abriria a chamada muda. A recusa não derruba a
+ * chamada — o motor segue só ouvindo e a tela explica o que houve.
  *
- * As faixas são paradas logo em seguida de propósito: isto não é a chamada, é só a autorização.
- * Segurar a câmera aqui impediria o Epapo de abri-la depois.
+ * Se a câmera não existir/estiver ocupada numa chamada de vídeo, tenta de novo só com o
+ * microfone: é melhor entrar falando do que não entrar.
  */
-export async function requestCallMedia(kind: CallKind): Promise<CallMediaOutcome> {
+export async function acquireCallMedia(kind: CallKind): Promise<CallMediaResult> {
   if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-    return "unsupported";
+    return { outcome: "unsupported", stream: null };
   }
-  // Já autorizado nesta sessão da página: não pede de novo. Reabrir o painel ou reconectar não
-  // pode acender a câmera outra vez só para conferir uma permissão que já existe.
-  if (granted) return "granted";
   const wantsVideo = kind === "VIDEO";
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
-      // Voz pede só o microfone: abrir a câmera para uma chamada de áudio assusta e acende a luz
-      // do aparelho sem motivo.
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      audio: AUDIO_CONSTRAINTS,
       video: wantsVideo ? { facingMode: "user" } : false,
     });
-    stream.getTracks().forEach((track) => track.stop());
-    granted = true;
-    return "granted";
+    return { outcome: "granted", stream };
   } catch (error) {
-    // `NotAllowedError`/`SecurityError` = recusa; o resto (aparelho ausente, ocupado) é falta de
-    // dispositivo. Os dois merecem um texto diferente na tela.
-    const name = error instanceof DOMException ? error.name : "";
-    return name === "NotAllowedError" || name === "SecurityError" ? "denied" : "unavailable";
+    const denied = isDenied(error);
+    if (wantsVideo && !denied) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: AUDIO_CONSTRAINTS,
+          video: false,
+        });
+        return { outcome: "granted", stream };
+      } catch (fallbackError) {
+        return {
+          outcome: isDenied(fallbackError) ? "denied" : "unavailable",
+          stream: null,
+        };
+      }
+    }
+    return { outcome: denied ? "denied" : "unavailable", stream: null };
   }
 }

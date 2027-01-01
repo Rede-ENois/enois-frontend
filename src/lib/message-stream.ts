@@ -2,6 +2,9 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 
+import type { CallSignalEvent } from "@/types/application/call/call-signal-event";
+import type { CallStreamEvent } from "@/types/application/call/call-stream-event";
+
 import { apiUrl } from "./api-client";
 import { refreshConversation, refreshNotifications, resyncInbox } from "./inbox-sync";
 import { liteInterval } from "./lite-mode";
@@ -21,13 +24,23 @@ const RETRY_CLOSED_MS = 30_000;
 let live = false;
 const listeners = new Set<() => void>();
 /** Quem quer saber dos eventos de chamada (o provider de chamadas), além do refetch do stream. */
-const callListeners = new Set<(callId: string, state: string) => void>();
+const callListeners = new Set<(event: CallStreamEvent) => void>();
+/** Quem escuta sinais P2P: acorda o polling da caixa de entrada daquela chamada. */
+const callSignalListeners = new Set<(event: CallSignalEvent) => void>();
 
 /** Assina o evento `call` do stream. Devolve a função de cancelar. */
-export function subscribeToCallEvents(listener: (callId: string, state: string) => void) {
+export function subscribeToCallEvents(listener: (event: CallStreamEvent) => void) {
   callListeners.add(listener);
   return () => {
     callListeners.delete(listener);
+  };
+}
+
+/** Assina o evento `call-signal` do stream. Devolve a função de cancelar. */
+export function subscribeToCallSignalEvents(listener: (event: CallSignalEvent) => void) {
+  callSignalListeners.add(listener);
+  return () => {
+    callSignalListeners.delete(listener);
   };
 }
 
@@ -92,21 +105,63 @@ export function handleNotificationCreated(queryClient: QueryClient, data: string
 export function handleCallChanged(
   queryClient: QueryClient,
   data: string,
-  onCall?: (callId: string, state: string) => void,
+  onCall?: (event: CallStreamEvent) => void,
 ) {
-  let payload: { callId?: unknown; state?: unknown };
+  let payload: {
+    callId?: unknown;
+    state?: unknown;
+    hostUserId?: unknown;
+    mentoringSessionId?: unknown;
+    mentoringMentorId?: unknown;
+  };
   try {
-    payload = JSON.parse(data) as { callId?: unknown; state?: unknown };
+    payload = JSON.parse(data) as typeof payload;
   } catch {
     return;
   }
   if (typeof payload.callId !== "string" || typeof payload.state !== "string") return;
   void queryClient.invalidateQueries({ queryKey: ["calls"] });
-  onCall?.(payload.callId, payload.state);
+  onCall?.({
+    callId: payload.callId,
+    state: payload.state,
+    hostUserId: typeof payload.hostUserId === "string" ? payload.hostUserId : null,
+    mentoringSessionId:
+      typeof payload.mentoringSessionId === "string" ? payload.mentoringSessionId : null,
+    mentoringMentorId:
+      typeof payload.mentoringMentorId === "string" ? payload.mentoringMentorId : null,
+  });
+}
+
+/**
+ * "Chegou um sinal P2P para você" (`event: call-signal`): o corpo só diz qual chamada e de quem;
+ * o sinal em si é buscado na caixa de entrada da chamada. Não invalida consultas: sinal é
+ * transitório e não muda o estado da sala.
+ */
+export function handleCallSignal(data: string, onSignal?: (event: CallSignalEvent) => void) {
+  let payload: { callId?: unknown; signalId?: unknown; fromUserId?: unknown; kind?: unknown };
+  try {
+    payload = JSON.parse(data) as typeof payload;
+  } catch {
+    return;
+  }
+  if (
+    typeof payload.callId !== "string" ||
+    typeof payload.signalId !== "string" ||
+    typeof payload.fromUserId !== "string" ||
+    typeof payload.kind !== "string"
+  ) {
+    return;
+  }
+  onSignal?.({
+    callId: payload.callId,
+    signalId: payload.signalId,
+    fromUserId: payload.fromUserId,
+    kind: payload.kind,
+  });
 }
 
 /** Opens the stream for the signed-in user; mount once, only with a session. */
-export function useMessageStream(onCall?: (callId: string, state: string) => void) {
+export function useMessageStream(onCall?: (event: CallStreamEvent) => void) {
   const queryClient = useQueryClient();
   // Callback em ref: reconectar o stream a cada render não é aceitável.
   const callListener = useRef(onCall);
@@ -131,9 +186,14 @@ export function useMessageStream(onCall?: (callId: string, state: string) => voi
         handleNotificationCreated(queryClient, (event as MessageEvent<string>).data),
       );
       source.addEventListener("call", (event) =>
-        handleCallChanged(queryClient, (event as MessageEvent<string>).data, (id, state) => {
-          callListener.current?.(id, state);
-          callListeners.forEach((listener) => listener(id, state));
+        handleCallChanged(queryClient, (event as MessageEvent<string>).data, (callEvent) => {
+          callListener.current?.(callEvent);
+          callListeners.forEach((listener) => listener(callEvent));
+        }),
+      );
+      source.addEventListener("call-signal", (event) =>
+        handleCallSignal((event as MessageEvent<string>).data, (signalEvent) => {
+          callSignalListeners.forEach((listener) => listener(signalEvent));
         }),
       );
       source.onerror = () => {

@@ -12,13 +12,12 @@ export interface CallsContextValue {
   answer: (callId?: string) => Promise<void>;
   /** Sem id, recusa a chamada da tela; com id, recusa a que está na fila. */
   decline: (callId?: string) => Promise<void>;
-  /** Pede credencial ao servidor e abre a sala (usado por notificações e pelo banner do grupo). */
+  /** Pede o estado real e entra na chamada (usado por notificações e pelo banner do grupo). */
   open: (callId: string) => Promise<void>;
-  /**
-   * A pessoa saiu pela própria sala (desligou dentro do iframe). Fecha o painel, avisa o servidor
-   * e não reabre: a sala que ela encerrou não volta para a tela.
-   */
-  leaveFromRoom: (callId: string, reason?: string) => Promise<void>;
+  /** Entra na sala nativa de uma sessão de mentoria (o backend cria/reaproveita a chamada). */
+  openMentoringSession: (mentorId: string, sessionId: string) => Promise<void>;
+  /** Fecha o painel da chamada e avisa o servidor que a pessoa saiu. */
+  leaveFromRoom: (callId: string) => Promise<void>;
   close: () => void;
   call: CallView | null;
 }

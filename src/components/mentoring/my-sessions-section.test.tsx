@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   openDirect: vi.fn(),
   navigate: vi.fn(),
   me: vi.fn(),
+  openMentoringSession: vi.fn(async () => {}),
 }));
 
 vi.mock("@/lib/api", () => ({
@@ -35,6 +36,9 @@ vi.mock("@/lib/api", () => ({
 vi.mock("@/lib/api/media", () => ({ resolveCdnUrl: (url: string) => url }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
 vi.mock("@/lib/current-user", () => ({ useCurrentUser: () => ({ data: mocks.me() }) }));
+vi.mock("@/components/calls/calls-provider", () => ({
+  useCalls: () => ({ openMentoringSession: mocks.openMentoringSession }),
+}));
 
 const paid: MySession = {
   id: "session_paid",
@@ -78,6 +82,7 @@ beforeEach(() => {
   mocks.navigate.mockReset();
   mocks.me.mockReset();
   mocks.me.mockReturnValue({ id: "user_mentee" });
+  mocks.openMentoringSession.mockClear();
 });
 
 afterEach(() => {
@@ -112,10 +117,6 @@ const tabByLabel = (text: string) =>
     (item) => item.textContent?.trim() === text,
   );
 
-/** Sala própria do mentor: "Entrar na sala" é um link (abre em outra aba). */
-const linkByText = (text: string) =>
-  Array.from(container.querySelectorAll("a")).find((item) => item.textContent?.includes(text));
-
 /**
  * O mentorado precisa ver o que agendou, quanto pagou e conseguir cancelar antes do horário —
  * antes dessa seção, o pedido só existia na conversa de mensagens.
@@ -131,48 +132,45 @@ describe("MySessionsSection", () => {
     expect(container.textContent).toContain("Agendada");
   });
 
-  it("abre a sala do Epapo embutida, com o token pedido ao servidor", async () => {
-    const epapo: MySession = {
+  it("entra na sala nativa da sessão pelo provider da chamada, sem moldura nem token local", async () => {
+    const native: MySession = {
       ...paid,
-      id: "session_epapo",
-      roomUrl: "https://meet.example.test/rede-mentoria-session_epapo",
-      roomMode: "EPAPO_SESSION",
+      id: "session_native",
+      roomUrl: "https://meet.example.test/rede-mentoria-session_native",
+      roomMode: "ENOIS_SESSION",
     };
-    mocks.joinSession.mockResolvedValue({
-      sessionId: epapo.id,
-      roomUrl: epapo.roomUrl,
-      jwt: "token-da-sala",
-      tokenTtlSeconds: 7200,
-    });
-    await render([epapo]);
+    await render([native]);
 
-    // Sala do Epapo não é um link: a entrada é um botão que abre o quadro dentro do app.
-    expect(linkByText("Entrar na sala")).toBeUndefined();
     const enter = buttonByText("Entrar na sala");
     expect(enter).toBeDefined();
+    expect(document.querySelector("iframe")).toBeNull();
 
     await act(async () => {
       enter?.click();
       await Promise.resolve();
     });
-    for (let attempt = 0; attempt < 20; attempt += 1) {
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      });
-      if (document.querySelector("iframe")) break;
-    }
 
-    expect(mocks.joinSession).toHaveBeenCalledWith("mentor_1", "session_epapo");
-    const frame = document.querySelector("iframe");
-    expect(frame?.getAttribute("src")).toContain("jwt=token-da-sala");
-    expect(frame?.getAttribute("src")).toContain("meet.example.test/rede-mentoria-session_epapo");
+    expect(mocks.openMentoringSession).toHaveBeenCalledWith("mentor_1", "session_native");
+    expect(mocks.joinSession).not.toHaveBeenCalled();
+    expect(document.querySelector("iframe")).toBeNull();
   });
 
-  it("sala própria do mentor abre em outra aba, sem pedir token", async () => {
-    await render([paid]);
+  it("sala externa do mentor abre em outra aba, sem pedir token", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    try {
+      await render([paid]);
 
-    expect(linkByText("Entrar na sala")?.getAttribute("href")).toBe(paid.roomUrl);
-    expect(mocks.joinSession).not.toHaveBeenCalled();
+      expect(container.textContent).toContain(paid.roomUrl!);
+      const enter = buttonByText("Entrar na sala");
+      expect(enter).toBeDefined();
+      act(() => enter?.click());
+
+      expect(open).toHaveBeenCalledWith(paid.roomUrl, "_blank", "noopener,noreferrer");
+      expect(mocks.joinSession).not.toHaveBeenCalled();
+      expect(mocks.openMentoringSession).not.toHaveBeenCalled();
+    } finally {
+      open.mockRestore();
+    }
   });
 
   it("distingue a sessão gratuita no histórico", async () => {
@@ -235,7 +233,7 @@ describe("MySessionsSection", () => {
         status: "SCHEDULED",
         priceSparks: 300_000,
         roomUrl: "https://meet.example.test/rede-mentoria-mentor_session_1",
-        roomMode: "EPAPO_SESSION",
+        roomMode: "ENOIS_SESSION",
         createdAt: "2026-10-30T12:00:00Z",
       },
     ]);

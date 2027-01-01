@@ -6,9 +6,9 @@ export type CallPhase =
   | "calling"
   /** Recebi uma chamada 1:1 e ainda não decidi. */
   | "incoming"
-  /** Entrando na sala (pedido de token ao servidor). */
+  /** Entrando na chamada (pedido de join P2P ao servidor). */
   | "joining"
-  /** Dentro da sala: o iframe do Jitsi está na tela. */
+  /** Dentro da chamada: o motor P2P está na tela. */
   | "live"
   /** Terminou (mostra o motivo e o botão de fechar). */
   | "ended"

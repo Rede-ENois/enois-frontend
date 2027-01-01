@@ -20,7 +20,10 @@ vi.mock("@/lib/api", () => ({
 }));
 vi.mock("@/lib/use-auth", () => ({ useIsAuthenticated: () => true }));
 vi.mock("@/lib/require-auth", () => ({ hasSession: () => true }));
-vi.mock("@/lib/message-stream", () => ({ subscribeToCallEvents: () => () => {} }));
+vi.mock("@/lib/message-stream", () => ({
+  subscribeToCallEvents: () => () => {},
+  subscribeToCallSignalEvents: () => () => {},
+}));
 vi.mock("@/lib/lite-mode", () => ({ readEconomicMode: () => false }));
 vi.mock("./call-ringtone", () => ({ startRingtone: () => () => {} }));
 vi.mock("./call-panel", () => {

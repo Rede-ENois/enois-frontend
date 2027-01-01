@@ -1,84 +1,79 @@
 // @vitest-environment jsdom
+import type { CallParticipantData } from "@rede-enois/design-system/domain";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { captureToFile, requestCallCapture } from "./call-capture";
+import { captureCallFrame, captureToFile } from "./call-capture";
 
-const ORIGIN = "https://chamada.exemplo";
-
-/** Iframe de mentira: só o que a captura usa (src e contentWindow.postMessage). */
-function fakeFrame() {
-  const postMessage = vi.fn();
-  const frame = {
-    src: `${ORIGIN}/sala?jwt=abc`,
-    contentWindow: { postMessage },
-  } as unknown as HTMLIFrameElement;
-  return { frame, postMessage, target: frame.contentWindow as unknown as Window };
+function participant(mediaStream: MediaStream | null, videoOff = false): CallParticipantData {
+  return {
+    userId: "user_a",
+    displayName: "Ana",
+    videoOff,
+    mediaStream,
+  };
 }
 
-function reply(target: Window, data: unknown, origin = ORIGIN) {
-  window.dispatchEvent(
-    new MessageEvent("message", { data, origin, source: target as unknown as MessageEventSource }),
-  );
+function streamWithTracks(tracks: Array<{ readyState: string }>): MediaStream {
+  return {
+    getVideoTracks: () => tracks,
+  } as unknown as MediaStream;
 }
 
 describe("captura do momento da denúncia", () => {
-  afterEach(() => vi.useRealTimers());
-
-  it("pede a foto à sala e devolve a imagem que ela mandou", async () => {
-    const { frame, postMessage, target } = fakeFrame();
-    const pending = requestCallCapture(frame);
-
-    expect(postMessage).toHaveBeenCalledTimes(1);
-    const [request, origin] = postMessage.mock.calls[0];
-    expect(origin).toBe(ORIGIN);
-    expect(request.type).toBe("enois:call-capture-request");
-
-    reply(target, {
-      type: "enois:call-capture-response",
-      requestId: request.requestId,
-      image: "data:image/jpeg;base64,AAAA",
-    });
-
-    await expect(pending).resolves.toBe("data:image/jpeg;base64,AAAA");
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(globalThis, "MediaStream");
   });
 
-  it("ignora resposta de outra origem, de outra janela ou com outro pedido", async () => {
-    const { frame, postMessage, target } = fakeFrame();
-    const pending = requestCallCapture(frame, 50);
-    const requestId = postMessage.mock.calls[0][0].requestId;
+  it("sem ninguém com câmera ligada não há imagem para capturar", async () => {
+    await expect(captureCallFrame([])).resolves.toBeNull();
+    await expect(
+      captureCallFrame([participant(streamWithTracks([{ readyState: "live" }]), true)]),
+    ).resolves.toBeNull();
+    await expect(
+      captureCallFrame([participant(streamWithTracks([{ readyState: "ended" }]))]),
+    ).resolves.toBeNull();
+  });
 
-    reply(
-      target,
-      { type: "enois:call-capture-response", requestId, image: "data:image/jpeg;base64,XX" },
-      "https://outro.exemplo",
+  it("monta a foto das faixas de vídeo vivas num canvas local", async () => {
+    const drawImage = vi.fn();
+    const fillRect = vi.fn();
+    const context = { fillStyle: "", fillRect, drawImage };
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: () => context,
+      toDataURL: () => "data:image/jpeg;base64,AAAA",
+    };
+    const video = {
+      muted: false,
+      playsInline: false,
+      srcObject: null,
+      readyState: 2,
+      videoWidth: 320,
+      videoHeight: 180,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      play: () => Promise.resolve(),
+    };
+    vi.spyOn(document, "createElement").mockImplementation((tag: string) =>
+      tag === "canvas" ? (canvas as unknown as HTMLElement) : (video as unknown as HTMLElement),
     );
-    reply(target, {
-      type: "enois:call-capture-response",
-      requestId: "outro",
-      image: "data:image/jpeg;base64,XX",
-    });
-    reply(window, {
-      type: "enois:call-capture-response",
-      requestId,
-      image: "data:image/jpeg;base64,XX",
+    Object.defineProperty(globalThis, "MediaStream", {
+      configurable: true,
+      value: class {
+        constructor(readonly tracks: unknown[]) {}
+      },
     });
 
-    // Nada disso vale: sem resposta legítima, a denúncia segue sem imagem.
-    await expect(pending).resolves.toBeNull();
-  });
+    const result = await captureCallFrame([
+      participant(streamWithTracks([{ readyState: "live" }])),
+    ]);
 
-  it("sala sem imagem legível responde falha e a denúncia segue sem captura", async () => {
-    const { frame, postMessage, target } = fakeFrame();
-    const pending = requestCallCapture(frame);
-    const requestId = postMessage.mock.calls[0][0].requestId;
-
-    reply(target, { type: "enois:call-capture-failed", requestId, reason: "NOTHING_VISIBLE" });
-
-    await expect(pending).resolves.toBeNull();
-  });
-
-  it("sem iframe não há pedido nem espera", async () => {
-    await expect(requestCallCapture(null)).resolves.toBeNull();
+    expect(result).toBe("data:image/jpeg;base64,AAAA");
+    expect(fillRect).toHaveBeenCalled();
+    expect(drawImage).toHaveBeenCalledTimes(1);
+    expect(video.srcObject).toBeNull();
   });
 
   it("a data URL vira arquivo JPEG para subir pelo storage", () => {

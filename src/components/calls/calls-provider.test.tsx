@@ -3,88 +3,174 @@ import { act } from "react";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
+import { texts } from "@/texts";
+import type { CallJoin } from "@/types/application/call/call-join";
 import type { CallView } from "@/types/application/call/call-view";
 import type { CallsContextValue } from "@/types/application/call/calls-context-value";
+import type { SessionAccess } from "@/types/application/mentor/session-access";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ApiError } from "@/lib/api-client";
+import { setActiveCallEngine } from "@/lib/calls/call-engine-store";
 import { callSessionStore, forgetLeftCall, getCallSession } from "@/lib/calls/call-session";
 
 import { CallsProvider, useCalls } from "./calls-provider";
 
-const mocks = vi.hoisted(() => ({
-  open: vi.fn(() => Promise.resolve([] as CallView[])),
-  startDirect: vi.fn(),
-  ringtone: vi.fn(() => () => {}),
-  current: null as CallView | null,
-  get: vi.fn(),
-  join: vi.fn(),
-  answer: vi.fn(),
-  decline: vi.fn(),
-  end: vi.fn<(callId: string) => Promise<void>>(() => Promise.resolve()),
-  cancel: vi.fn<(callId: string) => Promise<void>>(() => Promise.resolve()),
-  leave: vi.fn<(callId: string) => Promise<void>>(() => Promise.resolve()),
-  onCallEvent: null as ((callId: string) => void) | null,
-}));
-
-const { chamadasApiFalsa } = vi.hoisted(() => ({
-  chamadasApiFalsa: {} as Record<string, unknown>,
-}));
-Object.assign(chamadasApiFalsa, {
-  open: mocks.open,
-  startDirect: mocks.startDirect,
-  get: mocks.get,
-  join: mocks.join,
-  answer: mocks.answer,
-  decline: mocks.decline,
-  end: mocks.end,
-  cancel: mocks.cancel,
-  leave: mocks.leave,
+const mocks = vi.hoisted(() => {
+  const calls = new Map<string, CallView>();
+  return {
+    calls,
+    open: vi.fn<() => Promise<CallView[]>>(),
+    get: vi.fn<(id: string) => Promise<CallView>>(),
+    join: vi.fn<(id: string) => Promise<CallJoin>>(),
+    startDirect: vi.fn<(conversationId: string, kind: string) => Promise<CallView>>(),
+    startGroup: vi.fn<(groupId: string, kind: string) => Promise<CallView>>(),
+    startTopicCall: vi.fn<(groupId: string, topicId: string, kind: string) => Promise<CallView>>(),
+    startEvent: vi.fn<(eventId: string, kind: string) => Promise<CallView>>(),
+    answer: vi.fn<(id: string) => Promise<CallView>>(),
+    decline: vi.fn<(id: string) => Promise<unknown>>(),
+    cancel: vi.fn<(id: string) => Promise<unknown>>(),
+    leave: vi.fn<(id: string) => Promise<unknown>>(),
+    end: vi.fn<(id: string) => Promise<unknown>>(),
+    fail: vi.fn<(id: string) => Promise<unknown>>(),
+    presence: vi.fn<(id: string) => Promise<unknown>>(),
+    roster: vi.fn(),
+    signals: vi.fn(),
+    sendSignal: vi.fn(),
+    reportable: vi.fn(),
+    report: vi.fn(),
+    openOfConversation: vi.fn(),
+    openOfGroup: vi.fn(),
+    openOfTopic: vi.fn(),
+    openOfEvent: vi.fn(),
+    joinSession: vi.fn<(mentorId: string, sessionId: string) => Promise<SessionAccess>>(),
+    acquireCallMedia: vi.fn(),
+    ringtone: vi.fn(() => () => {}),
+    onCallEvent: null as ((event: { callId: string }) => void) | null,
+    onCallSignalEvent: null as ((event: { callId: string }) => void) | null,
+    engineInstances: [] as unknown[],
+    startError: null as Error | null,
+  };
 });
-vi.mock("@/lib/api", () => ({
-  ApiError: class extends Error {},
-  apiUrl: (path: string) => `/api${path}`,
-  callsApi: chamadasApiFalsa,
+
+vi.mock("@/lib/api/calls", () => ({
+  callsApi: {
+    open: mocks.open,
+    get: mocks.get,
+    join: mocks.join,
+    startDirect: mocks.startDirect,
+    startGroup: mocks.startGroup,
+    startTopicCall: mocks.startTopicCall,
+    startEvent: mocks.startEvent,
+    answer: mocks.answer,
+    decline: mocks.decline,
+    cancel: mocks.cancel,
+    leave: mocks.leave,
+    end: mocks.end,
+    fail: mocks.fail,
+    presence: mocks.presence,
+    roster: mocks.roster,
+    signals: mocks.signals,
+    sendSignal: mocks.sendSignal,
+    reportable: mocks.reportable,
+    report: mocks.report,
+    openOfConversation: mocks.openOfConversation,
+    openOfGroup: mocks.openOfGroup,
+    openOfTopic: mocks.openOfTopic,
+    openOfEvent: mocks.openOfEvent,
+  },
 }));
-vi.mock("@/lib/api/calls", () => ({ callsApi: chamadasApiFalsa }));
+vi.mock("@/lib/api/mentors", () => ({
+  mentorsApi: { joinSession: mocks.joinSession },
+}));
 vi.mock("@/lib/use-auth", () => ({ useIsAuthenticated: () => true }));
 vi.mock("@/lib/require-auth", () => ({ hasSession: () => true }));
+vi.mock("@/lib/lite-mode", () => ({ readEconomicMode: () => false }));
+vi.mock("@/lib/current-user", () => ({ getCurrentUserId: () => "user_a" }));
+vi.mock("@/lib/calls/call-media-permission", () => ({
+  acquireCallMedia: mocks.acquireCallMedia,
+}));
 vi.mock("@/lib/message-stream", () => ({
-  subscribeToCallEvents: (listener: (callId: string) => void) => {
+  subscribeToCallEvents: (listener: (event: { callId: string }) => void) => {
     mocks.onCallEvent = listener;
     return () => {
       if (mocks.onCallEvent === listener) mocks.onCallEvent = null;
     };
   },
+  subscribeToCallSignalEvents: (listener: (event: { callId: string }) => void) => {
+    mocks.onCallSignalEvent = listener;
+    return () => {
+      if (mocks.onCallSignalEvent === listener) mocks.onCallSignalEvent = null;
+    };
+  },
 }));
-vi.mock("@/lib/lite-mode", () => ({ readEconomicMode: () => false }));
+vi.mock("@/lib/calls/call-engine", () => ({
+  CallEngine: class {
+    options: Record<string, unknown>;
+    started = false;
+    stopped = false;
+    listeners = new Set<() => void>();
+    start = vi.fn(() => {
+      if (mocks.startError) throw mocks.startError;
+      this.started = true;
+    });
+    stop = vi.fn(() => {
+      this.stopped = true;
+    });
+    refreshRoster = vi.fn();
+    wakeSignals = vi.fn();
+    toggleAudio = vi.fn(async () => {});
+    toggleVideo = vi.fn(async () => {});
+    toggleScreenShare = vi.fn(async () => {});
+    selectMicrophone = vi.fn(async () => {});
+    selectCamera = vi.fn(async () => {});
+    selectSpeaker = vi.fn();
+    clearMediaNotice = vi.fn();
+    constructor(options: Record<string, unknown>) {
+      this.options = options;
+      mocks.engineInstances.push(this);
+    }
+    getState() {
+      const options = this.options as {
+        callId: string;
+        join: CallJoin;
+        mediaNotice: string | null;
+      };
+      return {
+        callId: options.callId,
+        topology: "mesh",
+        hostUserId: options.join.hostUserId,
+        roster: options.join.roster,
+        participants: [],
+        audioMuted: false,
+        videoOff: false,
+        screenSharing: false,
+        canShareScreen: false,
+        speakersSupported: false,
+        microphones: [],
+        cameras: [],
+        speakers: [],
+        selectedMicrophoneId: null,
+        selectedCameraId: null,
+        selectedSpeakerId: null,
+        mediaNotice: options.mediaNotice,
+      };
+    }
+    subscribe(listener: () => void) {
+      this.listeners.add(listener);
+      return () => {
+        this.listeners.delete(listener);
+      };
+    }
+  },
+}));
 vi.mock("./call-ringtone", () => ({ startRingtone: mocks.ringtone }));
 vi.mock("./call-panel", () => ({ CallPanel: () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/**
- * Deixa as promessas pendentes resolverem. Com relógio falso, avança 0 ms — que também esvazia a
- * fila de microtarefas, sem esperar tempo real.
- */
-const flush = () =>
-  act(async () => {
-    if (vi.isFakeTimers()) {
-      await vi.advanceTimersByTimeAsync(0);
-      return;
-    }
-    for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0));
-  });
-
-/** `idle()` preserva a fila de propósito; para um teste, comece do zero de verdade. */
-function clearSession() {
-  callSessionStore.idle();
-  for (const held of [...getCallSession().waiting]) callSessionStore.removeWaiting(held.id);
-  // A marca de sala largada vive fora do estado e vaza entre testes: o guard de live() a consulta.
-  forgetLeftCall();
-}
-
-function call(overrides: Partial<CallView>): CallView {
+function call(overrides: Partial<CallView> = {}): CallView {
   return {
     id: "call_1",
     kind: "AUDIO",
@@ -93,6 +179,8 @@ function call(overrides: Partial<CallView>): CallView {
     groupId: null,
     topicId: null,
     eventId: null,
+    tableId: null,
+    hostUserId: "user_a",
     initiatorId: "user_a",
     displayName: "Ana",
     state: "RINGING",
@@ -101,733 +189,817 @@ function call(overrides: Partial<CallView>): CallView {
     endedAt: null,
     endReason: null,
     expiresAt: null,
-    participantCount: 0,
+    participantCount: 1,
     isInitiator: false,
     myState: "INVITED",
     ...overrides,
   };
 }
 
-/** As ações ativas publicadas pelo provider, para o teste clicar em "entrar" como a tela faz. */
-const actions: { current: CallsContextValue | null } = { current: null };
+function joinFor(target: CallView): CallJoin {
+  return {
+    callId: target.id,
+    kind: target.kind,
+    modality: target.modality,
+    roomId: `room_${target.id}`,
+    hostUserId: target.hostUserId ?? "user_a",
+    iceServers: [{ urls: ["stun:stun.l.google.com:19302"] }],
+    signalPollIntervalMs: 200,
+    signalTtlSeconds: 180,
+    roster: [
+      {
+        userId: "user_a",
+        displayName: "Ana",
+        host: true,
+        initiator: true,
+        joinedAt: "2026-11-03T12:00:00Z",
+      },
+      {
+        userId: "user_b",
+        displayName: "Bia",
+        host: false,
+        initiator: false,
+        joinedAt: "2026-11-03T12:00:01Z",
+      },
+    ],
+    call: target,
+  };
+}
+
+function fakeStream() {
+  const tracks = [{ stop: vi.fn(), kind: "audio" }];
+  const stream = {
+    getTracks: () => tracks,
+    getAudioTracks: () => tracks,
+    getVideoTracks: () => [],
+  } as unknown as MediaStream;
+  return { stream, tracks };
+}
+
+function callEvent(callId: string) {
+  return {
+    callId,
+    state: "RINGING",
+    hostUserId: null,
+    mentoringSessionId: null,
+    mentoringMentorId: null,
+  };
+}
+
+function serve(target: CallView) {
+  mocks.calls.set(target.id, target);
+}
+
+function engineAt(index = 0) {
+  return mocks.engineInstances[index] as unknown as {
+    options: {
+      callId: string;
+      localUserId: string;
+      kind: string;
+      join: CallJoin;
+      initialMedia: MediaStream | null;
+      mediaNotice: string | null;
+      api: unknown;
+    };
+    start: ReturnType<typeof vi.fn>;
+    stop: ReturnType<typeof vi.fn>;
+    getState: () => Record<string, unknown>;
+    subscribe: (listener: () => void) => () => void;
+    refreshRoster: ReturnType<typeof vi.fn>;
+    wakeSignals: ReturnType<typeof vi.fn>;
+  };
+}
+
+const actionRef: { current: CallsContextValue | null } = { current: null };
 
 function CaptureActions() {
-  actions.current = useCalls();
+  actionRef.current = useCalls();
   return null;
 }
 
-describe("toque da chamada", () => {
-  let root: Root;
-  let client: QueryClient;
-
-  beforeEach(() => {
-    mocks.ringtone.mockClear();
-    mocks.open.mockClear();
-    mocks.get.mockReset();
-    mocks.get.mockImplementation(() => Promise.resolve(mocks.current));
-    mocks.join.mockReset();
-    mocks.answer.mockReset();
-    mocks.decline.mockReset();
-    mocks.current = null;
-    clearSession();
-    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const host = document.createElement("div");
-    document.body.append(host);
-    root = createRoot(host);
-    act(() => {
-      root.render(
-        <QueryClientProvider client={client}>
-          <CallsProvider>
-            <CaptureActions />
-
-            <p>conteúdo</p>
-          </CallsProvider>
-        </QueryClientProvider>,
-      );
-    });
-  });
-
-  afterEach(() => {
-    act(() => root.unmount());
-    document.body.innerHTML = "";
-    clearSession();
-    actions.current = null;
-    vi.useRealTimers();
-  });
-
-  it("toca quando recebo uma chamada 1:1", async () => {
-    await flush();
-    act(() => callSessionStore.ring(call({}), "incoming"));
-    await flush();
-    expect(mocks.ringtone).toHaveBeenCalledTimes(1);
-    expect(getCallSession()).toMatchObject({ phase: "incoming", call: { id: "call_1" } });
-  });
-
-  it("nunca toca no 'Tamo junto' (grupo)", async () => {
-    await flush();
-    act(() =>
-      callSessionStore.ring(
-        call({ modality: "GROUP", conversationId: null, groupId: "grupo_1" }),
-        "incoming",
-      ),
-    );
-    await flush();
-    expect(mocks.ringtone).not.toHaveBeenCalled();
-  });
-
-  it("não toca na chamada que eu mesmo fiz", async () => {
-    await flush();
-    act(() => callSessionStore.ring(call({ isInitiator: true }), "calling"));
-    await flush();
-    expect(mocks.ringtone).not.toHaveBeenCalled();
-  });
-
-  it("ligar sem servidor de chamadas configurado mostra o aviso, não um erro seco", async () => {
-    const { ApiError } = await import("@/lib/api-client");
-    mocks.startDirect.mockRejectedValueOnce(
-      new ApiError(503, "CALLS_NOT_CONFIGURED", "As chamadas ainda nao estao configuradas."),
-    );
-    act(() => root.unmount());
-    const host = document.createElement("div");
-    document.body.append(host);
-    root = createRoot(host);
-
-    function Harness() {
-      const calls = useCalls();
-      return (
-        <button type="button" onClick={() => void calls.startDirect("conv_1", "AUDIO")}>
-          ligar
-        </button>
-      );
+async function flush() {
+  await act(async () => {
+    for (let index = 0; index < 6; index += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
     }
+  });
+}
 
-    act(() => {
-      root.render(
-        <QueryClientProvider client={client}>
-          <CallsProvider>
-            <Harness />
-          </CallsProvider>
-        </QueryClientProvider>,
-      );
+let root: Root | null = null;
+let host: HTMLDivElement | null = null;
+let client: QueryClient;
+
+async function mount() {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  act(() => {
+    root!.render(
+      <QueryClientProvider client={client}>
+        <CallsProvider>
+          <CaptureActions />
+        </CallsProvider>
+      </QueryClientProvider>,
+    );
+  });
+  await flush();
+}
+
+beforeEach(() => {
+  mocks.calls.clear();
+  mocks.engineInstances.length = 0;
+  mocks.startError = null;
+  mocks.onCallEvent = null;
+  mocks.onCallSignalEvent = null;
+  for (const held of [...getCallSession().waiting]) callSessionStore.removeWaiting(held.id);
+  callSessionStore.idle();
+  forgetLeftCall();
+  setActiveCallEngine(null);
+
+  mocks.open.mockReset();
+  mocks.open.mockResolvedValue([]);
+  mocks.get.mockReset();
+  mocks.get.mockImplementation(async (id: string) => {
+    const found = mocks.calls.get(id);
+    if (!found) throw new ApiError(404, "CALL_NOT_FOUND", "Chamada não encontrada.");
+    return found;
+  });
+  mocks.join.mockReset();
+  mocks.join.mockImplementation(async (id: string) => {
+    const found = mocks.calls.get(id);
+    if (!found) throw new ApiError(404, "CALL_NOT_FOUND", "Chamada não encontrada.");
+    return joinFor(found);
+  });
+  mocks.startDirect.mockReset();
+  mocks.startGroup.mockReset();
+  mocks.startEvent.mockReset();
+  mocks.answer.mockReset();
+  mocks.answer.mockImplementation(async (id: string) => {
+    const found = mocks.calls.get(id);
+    return { ...(found ?? call({ id })), state: "CONNECTING" };
+  });
+  mocks.decline.mockReset();
+  mocks.decline.mockResolvedValue({});
+  mocks.cancel.mockReset();
+  mocks.cancel.mockResolvedValue({});
+  mocks.leave.mockReset();
+  mocks.leave.mockResolvedValue({});
+  mocks.end.mockReset();
+  mocks.end.mockResolvedValue({});
+  mocks.presence.mockReset();
+  mocks.presence.mockResolvedValue({});
+  mocks.joinSession.mockReset();
+  mocks.acquireCallMedia.mockReset();
+  mocks.acquireCallMedia.mockImplementation(async () => ({
+    outcome: "granted",
+    stream: fakeStream().stream,
+  }));
+  mocks.ringtone.mockClear();
+  actionRef.current = null;
+});
+
+afterEach(() => {
+  if (root) {
+    act(() => root!.unmount());
+    root = null;
+  }
+  if (host) {
+    host.remove();
+    host = null;
+  }
+  client?.clear();
+  setActiveCallEngine(null);
+  for (const held of [...getCallSession().waiting]) callSessionStore.removeWaiting(held.id);
+  callSessionStore.idle();
+  forgetLeftCall();
+  actionRef.current = null;
+});
+
+describe("toque e aviso de chamada", () => {
+  it("toca quando recebe uma chamada 1:1 pelo stream", async () => {
+    const incoming = call({ isInitiator: false });
+    serve(incoming);
+    await mount();
+
+    await act(async () => {
+      mocks.onCallEvent?.(callEvent(incoming.id));
     });
     await flush();
-    const button = host.querySelector("button");
-    act(() => button!.click());
+
+    expect(mocks.get).toHaveBeenCalledWith(incoming.id);
+    expect(getCallSession()).toMatchObject({ phase: "incoming", call: { id: incoming.id } });
+    expect(mocks.ringtone).toHaveBeenCalledTimes(1);
+  });
+
+  it("não toca para chamada de grupo nem abre a sala do grupo sozinho", async () => {
+    const group = call({
+      modality: "GROUP",
+      conversationId: null,
+      groupId: "grupo_1",
+      state: "RINGING",
+      isInitiator: false,
+    });
+    serve(group);
+    await mount();
+
+    await act(async () => {
+      mocks.onCallEvent?.(callEvent(group.id));
+    });
     await flush();
 
+    expect(mocks.ringtone).not.toHaveBeenCalled();
+    expect(getCallSession().phase).toBe("idle");
+  });
+
+  it("não toca na chamada que eu mesmo iniciei", async () => {
+    act(() => callSessionStore.ring(call({ isInitiator: true }), "calling"));
+    await mount();
+    expect(mocks.ringtone).not.toHaveBeenCalled();
+  });
+
+  it("retoma ao abrir o app a chamada 1:1 que ficou tocando", async () => {
+    const waiting = call({ id: "call_restore", isInitiator: false });
+    serve(waiting);
+    mocks.open.mockResolvedValueOnce([waiting]);
+
+    await mount();
+
+    expect(getCallSession()).toMatchObject({ phase: "incoming", call: { id: "call_restore" } });
+    expect(mocks.ringtone).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("começar chamada e atender", () => {
+  it("ligar pede mídia no clique e, quando o outro atende, entra com o mesmo stream", async () => {
+    const media = fakeStream();
+    mocks.acquireCallMedia.mockResolvedValueOnce({ outcome: "granted", stream: media.stream });
+    const ringing = call({ state: "RINGING", isInitiator: true });
+    serve(ringing);
+    mocks.startDirect.mockResolvedValue(ringing);
+    await mount();
+
+    await act(async () => {
+      await actionRef.current?.startDirect("conv_1", "AUDIO");
+    });
+
+    expect(mocks.acquireCallMedia).toHaveBeenCalledWith("AUDIO");
+    expect(mocks.startDirect).toHaveBeenCalledWith("conv_1", "AUDIO");
+    expect(getCallSession()).toMatchObject({ phase: "calling", call: { id: ringing.id } });
+    expect(mocks.ringtone).not.toHaveBeenCalled();
+
+    const active = { ...ringing, state: "ACTIVE" as const };
+    serve(active);
+    await act(async () => {
+      mocks.onCallEvent?.(callEvent(ringing.id));
+    });
+    await flush();
+
+    expect(getCallSession().phase).toBe("live");
+    expect(mocks.engineInstances).toHaveLength(1);
+    const engine = engineAt();
+    expect(engine.options.callId).toBe(ringing.id);
+    expect(engine.options.localUserId).toBe("user_a");
+    expect(engine.options.initialMedia).toBe(media.stream);
+    expect(engine.options.mediaNotice).toBeNull();
+    expect(engine.start).toHaveBeenCalledTimes(1);
+    // A permissão foi pedida uma vez, no clique; o atendimento reaproveitou o stream.
+    expect(mocks.acquireCallMedia).toHaveBeenCalledTimes(1);
+    expect(mocks.join).toHaveBeenCalledWith(ringing.id);
+  });
+
+  it("Tamo junto nasce ao vivo e entra na sala na hora", async () => {
+    const media = fakeStream();
+    mocks.acquireCallMedia.mockResolvedValueOnce({ outcome: "granted", stream: media.stream });
+    const group = call({
+      id: "call_group",
+      modality: "GROUP",
+      conversationId: null,
+      groupId: "grupo_1",
+      kind: "VIDEO",
+      state: "ACTIVE",
+      isInitiator: true,
+      hostUserId: "user_b",
+    });
+    serve(group);
+    mocks.startGroup.mockResolvedValue(group);
+    await mount();
+
+    await act(async () => {
+      await actionRef.current?.startGroup("grupo_1", "VIDEO");
+    });
+    await flush();
+
+    expect(mocks.acquireCallMedia).toHaveBeenCalledWith("VIDEO");
+    expect(mocks.startGroup).toHaveBeenCalledWith("grupo_1", "VIDEO");
+    expect(getCallSession().phase).toBe("live");
+    const engine = engineAt();
+    expect(engine.options.join).toMatchObject({
+      callId: "call_group",
+      kind: "VIDEO",
+      hostUserId: "user_b",
+    });
+    expect(engine.options.mediaNotice).toBeNull();
+  });
+
+  it("sem permissão de câmera a sala abre do mesmo jeito, com o aviso de mídia", async () => {
+    mocks.acquireCallMedia.mockResolvedValueOnce({ outcome: "denied", stream: null });
+    const active = call({ id: "call_g", modality: "GROUP", groupId: "g1", state: "ACTIVE" });
+    serve(active);
+    mocks.startGroup.mockResolvedValue(active);
+    await mount();
+
+    await act(async () => {
+      await actionRef.current?.startGroup("g1", "AUDIO");
+    });
+    await flush();
+
+    expect(getCallSession().phase).toBe("live");
+    expect(engineAt().options.initialMedia).toBeNull();
+    expect(engineAt().options.mediaNotice).toBe(texts.calls.mediaDenied);
+  });
+
+  it("se começar a chamada falha depois da permissão, o stream é parado e o erro aparece", async () => {
+    const media = fakeStream();
+    mocks.acquireCallMedia.mockResolvedValueOnce({ outcome: "granted", stream: media.stream });
+    mocks.startDirect.mockRejectedValueOnce(
+      new ApiError(403, "NOT_PARTICIPANT", "Você não participa desta conversa."),
+    );
+    await mount();
+
+    await act(async () => {
+      await actionRef.current?.startDirect("conv_1", "AUDIO");
+    });
+
+    expect(media.tracks[0].stop).toHaveBeenCalledTimes(1);
     expect(getCallSession()).toMatchObject({
       phase: "error",
-      notConfigured: true,
-      error: "Ops, ainda estamos configurando tudo por aqui.",
+      error: "Você não participa desta conversa.",
       join: null,
     });
   });
 
-  it("entrada recusada por limite não é repetida sozinha pela conferência", async () => {
-    const { ApiError } = await import("@/lib/api-client");
-    // 1:1 com a pessoa já dentro: a conferência é a única que reabre a sala sozinha. (O grupo
-    // nem chega aqui, e é isso que o teste do `shouldAutoEnter` cobre.)
-    const live = call({
-      modality: "DIRECT",
-      conversationId: "conv_1",
-      groupId: null,
-      state: "ACTIVE",
-      participantCount: 2,
+  it("atender pede mídia, registra presença, busca o join P2P e sobe o motor", async () => {
+    const media = fakeStream();
+    mocks.acquireCallMedia.mockResolvedValueOnce({ outcome: "granted", stream: media.stream });
+    const incoming = call({ state: "RINGING", isInitiator: false });
+    const active = { ...incoming, state: "ACTIVE" as const };
+    serve(active);
+    act(() => callSessionStore.ring(incoming, "incoming"));
+    await mount();
+
+    await act(async () => {
+      await actionRef.current?.answer();
     });
-    mocks.current = live;
-    mocks.join.mockRejectedValue(
-      new ApiError(429, "RATE_LIMITED", "Muitas requisicoes. Tente novamente em instantes."),
+    await flush();
+
+    expect(mocks.answer).toHaveBeenCalledWith(incoming.id);
+    expect(mocks.join).toHaveBeenCalledWith(incoming.id);
+    expect(mocks.engineInstances).toHaveLength(1);
+    expect(engineAt().options.initialMedia).toBe(media.stream);
+    expect(getCallSession()).toMatchObject({ phase: "live", join: { callId: incoming.id } });
+  });
+
+  it("se atender falha, o stream é parado e nenhum motor sobe", async () => {
+    const media = fakeStream();
+    mocks.acquireCallMedia.mockResolvedValueOnce({ outcome: "granted", stream: media.stream });
+    mocks.answer.mockRejectedValueOnce(
+      new ApiError(403, "FORBIDDEN", "Você não participa desta chamada."),
     );
-
-    vi.useFakeTimers();
-    act(() => callSessionStore.ring(live, "calling"));
-    await flush();
-
-    // Uma entrada, uma recusa. Antes, cada resposta do servidor reabria a entrada e a tela
-    // alternava entre o estado da sala e o aviso de limite várias vezes por segundo.
-    expect(mocks.join.mock.calls.length).toBe(1);
-    expect(getCallSession()).toMatchObject({ phase: "error" });
-
-    // Avança o relógio por três ciclos de conferência: a falha não pode disparar entrada nova.
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(35_000);
-    });
-    expect(mocks.join.mock.calls.length).toBe(1);
-    expect(getCallSession()).toMatchObject({ phase: "error" });
-  });
-
-  it("quem está de fora e clica em entrar pede a credencial uma vez e entra", async () => {
-    const live = call({
-      modality: "GROUP",
-      conversationId: null,
-      groupId: "grupo_1",
-      state: "ACTIVE",
-      participantCount: 1,
-    });
-    mocks.current = live;
-    mocks.join.mockResolvedValue({
-      call: live,
-      host: "https://meet.enois.ia.br",
-      roomId: "sala_1",
-      appId: "app",
-      jwt: "token",
-      tokenTtlSeconds: 3600,
-    });
-
-    vi.useFakeTimers();
-    await flush();
-    act(() => {
-      void actions.current?.open(live.id);
-    });
-    await flush();
-
-    // Entrou: uma única credencial foi pedida, e a tela está na sala em vez de ficar no aviso.
-    expect(mocks.join.mock.calls.length).toBe(1);
-    expect(getCallSession()).toMatchObject({ phase: "live", call: { id: live.id } });
+    const incoming = call({ isInitiator: false });
+    serve(incoming);
+    act(() => callSessionStore.ring(incoming, "incoming"));
+    await mount();
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(35_000);
+      await actionRef.current?.answer();
     });
-    expect(mocks.join.mock.calls.length).toBe(1);
+
+    expect(media.tracks[0].stop).toHaveBeenCalledTimes(1);
+    expect(mocks.engineInstances).toHaveLength(0);
+    expect(getCallSession()).toMatchObject({
+      phase: "error",
+      error: "Você não participa desta chamada.",
+    });
   });
 
-  it("retoma ao abrir o app a chamada 1:1 que ficou tocando", async () => {
-    // A retomada acontece na montagem: a montagem do beforeEach já rodou, então refazemos aqui.
-    act(() => root.unmount());
-    const waiting = call({ id: "call_2" });
-    mocks.current = waiting;
-    mocks.open.mockResolvedValue([waiting]);
-    const host = document.createElement("div");
-    document.body.append(host);
-    root = createRoot(host);
-    act(() => {
-      root.render(
-        <QueryClientProvider client={client}>
-          <CallsProvider>
-            <p>conteúdo</p>
-          </CallsProvider>
-        </QueryClientProvider>,
-      );
+  it("se o join falha depois do atendimento, avisa a saída da sala respondida", async () => {
+    const incoming = call({ state: "RINGING", isInitiator: false });
+    const answered = { ...incoming, state: "CONNECTING" as const };
+    serve(answered);
+    mocks.join.mockRejectedValueOnce(new Error("rede fora"));
+    act(() => callSessionStore.ring(incoming, "incoming"));
+    await mount();
+
+    await act(async () => {
+      await actionRef.current?.answer();
     });
     await flush();
-    expect(mocks.ringtone).toHaveBeenCalledTimes(1);
-    expect(getCallSession().call?.id).toBe("call_2");
-    mocks.open.mockResolvedValue([]);
+
+    expect(mocks.leave).toHaveBeenCalledWith(incoming.id);
+    expect(getCallSession().phase).toBe("error");
   });
 });
 
-describe("fila de chamadas no provider", () => {
-  let root: Root;
-  let client: QueryClient;
+describe("abrir e sair da sala", () => {
+  it("abrir uma chamada ativa busca o join, cria o motor e fica ao vivo", async () => {
+    const active = call({ state: "ACTIVE", hostUserId: "user_b" });
+    serve(active);
+    await mount();
 
-  beforeEach(() => {
-    mocks.ringtone.mockClear();
-    mocks.open.mockClear();
-    mocks.open.mockResolvedValue([]);
-    mocks.get.mockReset();
-    mocks.get.mockImplementation(() => Promise.resolve(mocks.current));
-    mocks.join.mockReset();
-    mocks.answer.mockReset();
-    mocks.decline.mockReset();
-    mocks.current = null;
-    clearSession();
-    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const host = document.createElement("div");
-    document.body.append(host);
-    root = createRoot(host);
-    act(() => {
-      root.render(
-        <QueryClientProvider client={client}>
-          <CallsProvider>
-            <CaptureActions />
-          </CallsProvider>
-        </QueryClientProvider>,
-      );
+    await act(async () => {
+      await actionRef.current?.open(active.id);
     });
+    await flush();
+
+    expect(mocks.join).toHaveBeenCalledWith(active.id);
+    expect(getCallSession()).toMatchObject({
+      phase: "live",
+      call: { id: active.id },
+      minimized: false,
+    });
+    expect(engineAt().options.localUserId).toBe("user_a");
+    expect(engineAt().options.join.hostUserId).toBe("user_b");
+    expect(engineAt().start).toHaveBeenCalledTimes(1);
   });
 
-  afterEach(() => {
-    act(() => root.unmount());
-    document.body.innerHTML = "";
-    clearSession();
-    actions.current = null;
-    vi.useRealTimers();
+  it("abrir uma chamada encerrada só mostra o motivo, sem join", async () => {
+    const ended = call({ state: "ENDED" });
+    serve(ended);
+    await mount();
+
+    await act(async () => {
+      await actionRef.current?.open(ended.id);
+    });
+
+    expect(mocks.join).not.toHaveBeenCalled();
+    expect(getCallSession()).toMatchObject({ phase: "ended", call: { id: ended.id } });
   });
+
+  it("abrir chamada ainda tocando mostra o toque em vez de entrar", async () => {
+    const ringing = call({ state: "RINGING", isInitiator: false });
+    serve(ringing);
+    await mount();
+
+    await act(async () => {
+      await actionRef.current?.open(ringing.id);
+    });
+
+    expect(mocks.join).not.toHaveBeenCalled();
+    expect(getCallSession()).toMatchObject({ phase: "incoming", call: { id: ringing.id } });
+  });
+
+  it("entrada recusada por limite não é repetida sozinha quando o stream avisa de novo", async () => {
+    const active = call({ state: "ACTIVE" });
+    serve(active);
+    mocks.join.mockRejectedValueOnce(
+      new ApiError(429, "RATE_LIMITED", "Muitas requisicoes. Tente novamente em instantes."),
+    );
+    await mount();
+
+    await act(async () => {
+      await actionRef.current?.open(active.id);
+    });
+    await flush();
+    expect(mocks.join).toHaveBeenCalledTimes(1);
+    expect(getCallSession()).toMatchObject({ phase: "error" });
+
+    await act(async () => {
+      mocks.onCallEvent?.(callEvent(active.id));
+    });
+    await flush();
+
+    expect(mocks.join).toHaveBeenCalledTimes(1);
+    expect(getCallSession().phase).toBe("error");
+  });
+
+  it("chamada que terminou entre o clique e o join vira o aviso de encerrada, não erro seco", async () => {
+    const target = call({ state: "ACTIVE" });
+    const ended = { ...target, state: "ENDED" as const };
+    serve(target);
+    mocks.get.mockReset().mockResolvedValueOnce(target).mockResolvedValue(ended);
+    mocks.join.mockRejectedValueOnce(new ApiError(409, "CALL_ENDED", "A chamada terminou."));
+    await mount();
+
+    await act(async () => {
+      await actionRef.current?.open(target.id);
+    });
+    await flush();
+
+    expect(getCallSession()).toMatchObject({ phase: "ended", call: { state: "ENDED" } });
+  });
+
+  it("sair da sala para o motor, fecha a tela e avisa o servidor com leave", async () => {
+    const active = call({ state: "ACTIVE" });
+    serve(active);
+    await mount();
+    await act(async () => {
+      await actionRef.current?.open(active.id);
+    });
+    await flush();
+    const engine = engineAt();
+
+    await act(async () => {
+      await actionRef.current?.leaveFromRoom(active.id);
+    });
+    await flush();
+
+    expect(engine.stop).toHaveBeenCalled();
+    expect(mocks.leave).toHaveBeenCalledWith(active.id);
+    expect(mocks.end).not.toHaveBeenCalled();
+    expect(getCallSession().phase).toBe("idle");
+  });
+
+  it("aviso de saída atrasado de outra chamada não fecha a sala atual", async () => {
+    const active = call({ state: "ACTIVE" });
+    serve(active);
+    await mount();
+    await act(async () => {
+      await actionRef.current?.open(active.id);
+    });
+    await flush();
+
+    await act(async () => {
+      await actionRef.current?.leaveFromRoom("call_anterior");
+    });
+
+    expect(mocks.leave).not.toHaveBeenCalled();
+    expect(getCallSession().phase).toBe("live");
+  });
+
+  it("tirar o motor do ar depois de encerrar avisa a sala e limpa a mídia pendente", async () => {
+    const media = fakeStream();
+    mocks.acquireCallMedia.mockResolvedValueOnce({ outcome: "granted", stream: media.stream });
+    const ringing = call({ state: "RINGING", isInitiator: true });
+    serve(ringing);
+    mocks.startDirect.mockResolvedValue(ringing);
+    await mount();
+    await act(async () => {
+      await actionRef.current?.startDirect("conv_1", "AUDIO");
+    });
+
+    const ended = { ...ringing, state: "ENDED" as const };
+    serve(ended);
+    await act(async () => {
+      mocks.onCallEvent?.(callEvent(ringing.id));
+    });
+    await flush();
+
+    expect(getCallSession().phase).toBe("ended");
+    expect(media.tracks[0].stop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("sinais, roster e encerramento", () => {
+  async function enterLive(active: CallView) {
+    serve(active);
+    await mount();
+    await act(async () => {
+      await actionRef.current?.open(active.id);
+    });
+    await flush();
+    return engineAt();
+  }
+
+  it("evento call-signal acorda a caixa de entrada só do motor daquela chamada", async () => {
+    const active = call({ state: "ACTIVE" });
+    const engine = await enterLive(active);
+
+    act(() => {
+      mocks.onCallSignalEvent?.({
+        callId: active.id,
+        signalId: "11",
+        fromUserId: "user_b",
+        kind: "OFFER",
+      } as never);
+    });
+    expect(engine.wakeSignals).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      mocks.onCallSignalEvent?.({
+        callId: "outra",
+        signalId: "12",
+        fromUserId: "user_b",
+        kind: "OFFER",
+      } as never);
+    });
+    expect(engine.wakeSignals).toHaveBeenCalledTimes(1);
+  });
+
+  it("evento call atualiza o roster e encerra o motor quando a chamada termina", async () => {
+    const active = call({ state: "ACTIVE" });
+    const engine = await enterLive(active);
+    await act(async () => {
+      mocks.onCallEvent?.(callEvent(active.id));
+    });
+    await flush();
+    expect(engine.refreshRoster).toHaveBeenCalled();
+
+    serve({ ...active, state: "ENDED" });
+    await act(async () => {
+      mocks.onCallEvent?.(callEvent(active.id));
+    });
+    await flush();
+
+    expect(getCallSession().phase).toBe("ended");
+    expect(engine.stop).toHaveBeenCalled();
+  });
+});
+
+describe("fila de chamadas", () => {
+  async function twoIncoming() {
+    const first = call({ id: "call_1", state: "RINGING", isInitiator: false });
+    const second = call({
+      id: "call_2",
+      state: "RINGING",
+      isInitiator: false,
+      displayName: "Bia",
+    });
+    serve(first);
+    serve(second);
+    await mount();
+    await act(async () => {
+      mocks.onCallEvent?.(callEvent(first.id));
+    });
+    await flush();
+    await act(async () => {
+      mocks.onCallEvent?.(callEvent(second.id));
+    });
+    await flush();
+    return { first, second };
+  }
 
   it("a segunda chamada não tira a primeira da tela", async () => {
-    await flush();
-    act(() => callSessionStore.ring(call({}), "incoming"));
-    await flush();
-    act(() => callSessionStore.ring(call({ id: "call_2", displayName: "Bia" }), "incoming"));
-    await flush();
-    expect(getCallSession().call?.id).toBe("call_1");
-    expect(getCallSession().waiting.map((held) => held.id)).toEqual(["call_2"]);
-  });
-
-  it("a chamada da fila assume a tela quando a de cima termina", async () => {
-    await flush();
-    act(() => callSessionStore.ring(call({}), "incoming"));
-    await flush();
-    act(() => callSessionStore.ring(call({ id: "call_2", displayName: "Bia" }), "incoming"));
-    await flush();
-
-    mocks.current = call({ id: "call_2", displayName: "Bia" });
-    act(() => callSessionStore.ended(call({ state: "ENDED" })));
-    await flush();
-
-    expect(getCallSession().call?.id).toBe("call_2");
-    expect(getCallSession().phase).toBe("incoming");
-    expect(getCallSession().waiting).toEqual([]);
+    const { first, second } = await twoIncoming();
+    expect(getCallSession().call?.id).toBe(first.id);
+    expect(getCallSession().waiting.map((held) => held.id)).toEqual([second.id]);
   });
 
   it("recusar a chamada da fila não fecha a que está na tela", async () => {
-    await flush();
-    act(() => callSessionStore.ring(call({}), "incoming"));
-    await flush();
-    act(() => callSessionStore.ring(call({ id: "call_2", displayName: "Bia" }), "incoming"));
-    await flush();
+    const { first, second } = await twoIncoming();
 
     await act(async () => {
-      await actions.current?.decline("call_2");
+      await actionRef.current?.decline(second.id);
     });
 
-    expect(mocks.decline).toHaveBeenCalledWith("call_2");
-    expect(getCallSession().call?.id).toBe("call_1");
+    expect(mocks.decline).toHaveBeenCalledWith(second.id);
+    expect(getCallSession().call?.id).toBe(first.id);
     expect(getCallSession().waiting).toEqual([]);
   });
 
-  it("atender a chamada da fila põe ela na tela e devolve a de cima para a fila", async () => {
-    await flush();
-    act(() => callSessionStore.ring(call({}), "incoming"));
-    await flush();
-    act(() => callSessionStore.ring(call({ id: "call_2", displayName: "Bia" }), "incoming"));
-    await flush();
-
-    const answered = call({ id: "call_2", displayName: "Bia", state: "CONNECTING" });
-    mocks.answer.mockResolvedValue(answered);
-    mocks.join.mockResolvedValue({
-      call: { ...answered, state: "ACTIVE" },
-      host: "https://meet.enois.ia.br",
-      roomId: "sala_2",
-      appId: "app",
-      jwt: "token",
-      tokenTtlSeconds: 3600,
-    });
+  it("atender uma da fila a põe na tela e devolve a de cima para a fila", async () => {
+    const { first, second } = await twoIncoming();
+    const active = { ...second, state: "ACTIVE" as const };
+    serve(active);
+    mocks.answer.mockResolvedValueOnce({ ...second, state: "CONNECTING" });
+    mocks.join.mockResolvedValueOnce(joinFor(active));
 
     await act(async () => {
-      await actions.current?.answer("call_2");
+      await actionRef.current?.answer(second.id);
     });
     await flush();
 
-    expect(mocks.answer).toHaveBeenCalledWith("call_2");
-    expect(getCallSession().call?.id).toBe("call_2");
-    // A que estava na tela continua tocando: ninguém a recusou.
-    expect(getCallSession().waiting.map((held) => held.id)).toEqual(["call_1"]);
-  });
-});
-
-describe("filas e toque", () => {
-  it("a 1:1 esperando atrás de uma chamada em grupo também toca", async () => {
-    clearSession();
-    const live = call({
-      modality: "GROUP",
-      conversationId: null,
-      groupId: "grupo_1",
-      state: "ACTIVE",
+    expect(mocks.answer).toHaveBeenCalledWith(second.id);
+    expect(getCallSession()).toMatchObject({
+      phase: "live",
+      call: { id: second.id },
     });
-    mocks.get.mockReset();
-    mocks.get.mockImplementation(() => Promise.resolve(live));
-    mocks.ringtone.mockClear();
-    const host = document.createElement("div");
-    document.body.append(host);
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const root = createRoot(host);
-    act(() => {
-      root.render(
-        <QueryClientProvider client={client}>
-          <CallsProvider>
-            <CaptureActions />
-          </CallsProvider>
-        </QueryClientProvider>,
-      );
+    expect(getCallSession().waiting.map((held) => held.id)).toEqual([first.id]);
+    expect(mocks.leave).not.toHaveBeenCalled();
+  });
+
+  it("atender a fila no meio de uma ligação avisa a saída antes de entrar na nova", async () => {
+    const live = call({ id: "call_1", state: "ACTIVE" });
+    const queued = call({
+      id: "call_2",
+      state: "RINGING",
+      isInitiator: false,
+      displayName: "Bia",
+    });
+    serve(live);
+    serve(queued);
+    await mount();
+    await act(async () => {
+      await actionRef.current?.open(live.id);
     });
     await flush();
-
-    // Chamada de grupo na tela (não toca) e uma 1:1 chegando atrás dela.
-    act(() => callSessionStore.ring(live, "calling"));
-    await flush();
-    expect(mocks.ringtone).not.toHaveBeenCalled();
-
-    act(() => callSessionStore.ring(call({ id: "call_2", displayName: "Bia" }), "incoming"));
-    await flush();
-    expect(mocks.ringtone).toHaveBeenCalledTimes(1);
-
-    act(() => root.unmount());
-    document.body.innerHTML = "";
-    clearSession();
-  });
-});
-
-describe("revisão da fila: sala, toque e eventos fora de ordem", () => {
-  let root: Root;
-  let client: QueryClient;
-  const byId = new Map<string, CallView>();
-
-  const joinFor = (target: CallView, host = "https://meet.enois.ia.br") => ({
-    callId: target.id,
-    kind: target.kind,
-    modality: target.modality,
-    call: { ...target, state: "ACTIVE" as const },
-    host,
-    room: `sala_${target.id}`,
-    jwt: `token_${target.id}`,
-    tokenTtlSeconds: 3600,
-  });
-
-  beforeEach(() => {
-    byId.clear();
-    mocks.ringtone.mockClear();
-    mocks.open.mockResolvedValue([]);
-    mocks.get.mockReset();
-    mocks.get.mockImplementation((id: string) =>
-      byId.has(id) ? Promise.resolve(byId.get(id)) : Promise.reject(new Error("sem chamada")),
-    );
-    mocks.join.mockReset();
-    mocks.answer.mockReset();
-    mocks.decline.mockReset();
-    mocks.end.mockClear();
-    mocks.cancel.mockClear();
-    mocks.leave.mockClear();
-    clearSession();
-    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const host = document.createElement("div");
-    document.body.append(host);
-    root = createRoot(host);
-    act(() => {
-      root.render(
-        <QueryClientProvider client={client}>
-          <CallsProvider>
-            <CaptureActions />
-          </CallsProvider>
-        </QueryClientProvider>,
-      );
-    });
-  });
-
-  afterEach(() => {
-    act(() => root.unmount());
-    document.body.innerHTML = "";
-    clearSession();
-    actions.current = null;
-  });
-
-  /** Põe a pessoa dentro da sala da call_1 com a call_2 (1:1) tocando na fila. */
-  async function liveWithQueued() {
-    const live = call({ state: "ACTIVE" });
-    const queued = call({ id: "call_2", displayName: "Bia" });
-    byId.set(live.id, live);
-    byId.set(queued.id, queued);
-    await flush();
-    act(() => callSessionStore.live(joinFor(live)));
     act(() => callSessionStore.ring(queued, "incoming"));
-    await flush();
-    return { live, queued };
-  }
 
-  it("quatro ciclos de minimizar e expandir fazem uma única entrada", async () => {
-    const target = call({ state: "ACTIVE" });
-    byId.set(target.id, target);
-    mocks.join.mockResolvedValue(joinFor(target));
-    await flush();
-    await act(async () => {
-      await actions.current!.open(target.id);
-    });
-    const credential = getCallSession().join;
-    for (let cycle = 0; cycle < 4; cycle++) {
-      act(() => callSessionStore.minimize());
-      await flush();
-      act(() => callSessionStore.expand());
-      await flush();
-    }
-    expect(mocks.join).toHaveBeenCalledExactlyOnceWith(target.id);
-    expect(getCallSession().join).toBe(credential);
-    expect(getCallSession()).toMatchObject({
-      phase: "live",
-      needsCredential: false,
-      needsRejoin: false,
-    });
-    expect(mocks.leave).not.toHaveBeenCalled();
-    expect(mocks.end).not.toHaveBeenCalled();
-  });
-
-  it("reconecta a mesma chamada sem expandir enquanto a credencial é renovada", async () => {
-    const target = call({ state: "ACTIVE" });
-    byId.set(target.id, target);
-    mocks.join.mockResolvedValue(joinFor(target));
-    await flush();
-    await act(async () => {
-      await actions.current!.open(target.id);
-    });
-    act(() => callSessionStore.minimize());
-    let finish: ((value: ReturnType<typeof joinFor>) => void) | undefined;
-    mocks.join.mockImplementationOnce(
-      () =>
-        new Promise<ReturnType<typeof joinFor>>((resolve) => {
-          finish = resolve;
-        }),
-    );
-    act(() => callSessionStore.lostCredential());
-    await flush();
-    expect(getCallSession()).toMatchObject({
-      phase: "joining",
-      minimized: true,
-      needsCredential: false,
-      needsRejoin: true,
-    });
-    expect(mocks.join).toHaveBeenCalledTimes(2);
-    await act(async () => {
-      finish!({ ...joinFor(target), jwt: "token_renovado" });
-    });
-    await flush();
-    expect(getCallSession()).toMatchObject({
-      phase: "live",
-      minimized: true,
-      needsCredential: false,
-      needsRejoin: false,
-    });
-    expect(mocks.join).toHaveBeenCalledTimes(2);
-    expect(mocks.leave).not.toHaveBeenCalled();
-  });
-
-  it("perder a credencial minimizada ainda permite uma única reconexão", async () => {
-    const target = call({ state: "ACTIVE" });
-    byId.set(target.id, target);
-    mocks.join.mockResolvedValue(joinFor(target));
-    await flush();
-    await act(async () => {
-      await actions.current!.open(target.id);
-    });
-    act(() => callSessionStore.minimize());
-    mocks.join.mockResolvedValue({ ...joinFor(target), jwt: "token_renovado" });
-    act(() => callSessionStore.lostCredential());
-    act(() => callSessionStore.expand());
-    await flush();
-    expect(mocks.join).toHaveBeenCalledTimes(2);
-    expect(getCallSession()).toMatchObject({
-      phase: "live",
-      minimized: false,
-      join: { jwt: "token_renovado" },
-      needsCredential: false,
-    });
-    expect(mocks.leave).not.toHaveBeenCalled();
-  });
-
-  it("falha de rede na conferência não encerra a sessão minimizada", async () => {
-    const target = call({ state: "ACTIVE" });
-    byId.set(target.id, target);
-    await flush();
-    act(() => callSessionStore.live(joinFor(target)));
-    await flush();
-    act(() => callSessionStore.minimize());
-    const credential = getCallSession().join;
-    mocks.get.mockRejectedValueOnce(new Error("rede fora"));
-    act(() => mocks.onCallEvent?.(target.id));
-    await flush();
-    expect(getCallSession()).toMatchObject({ phase: "live", minimized: true });
-    expect(getCallSession().join).toBe(credential);
-    expect(mocks.join).not.toHaveBeenCalled();
-    expect(mocks.leave).not.toHaveBeenCalled();
-  });
-
-  it("desligar pela sala minimizada remove presença uma única vez", async () => {
-    const { live } = await liveWithQueued();
-    act(() => callSessionStore.minimize());
-    await act(async () => {
-      await actions.current!.leaveFromRoom(live.id, "hangup");
-    });
-    expect(mocks.leave).toHaveBeenCalledExactlyOnceWith(live.id);
-    expect(mocks.join).not.toHaveBeenCalled();
-    expect(getCallSession().join).toBeNull();
-    expect(getCallSession().call?.id).toBe("call_2");
-  });
-
-  it("não toca enquanto a pessoa está na sala, mesmo com uma 1:1 na fila", async () => {
-    await liveWithQueued();
-    expect(getCallSession().phase).toBe("live");
-    expect(getCallSession().waiting.map((held) => held.id)).toEqual(["call_2"]);
-    expect(mocks.ringtone).not.toHaveBeenCalled();
-  });
-
-  it("não toca enquanto a entrada na sala está a caminho", async () => {
-    await flush();
-    act(() => callSessionStore.joining(call({ state: "ACTIVE" })));
-    act(() => callSessionStore.ring(call({ id: "call_2", displayName: "Bia" }), "incoming"));
-    await flush();
-    expect(mocks.ringtone).not.toHaveBeenCalled();
-  });
-
-  it("atender a da fila no meio da ligação avisa o servidor que a pessoa saiu da sala", async () => {
-    const { queued } = await liveWithQueued();
     const order: string[] = [];
     mocks.leave.mockImplementation(async (id: string) => {
       order.push(`leave:${id}`);
     });
     mocks.answer.mockImplementation(async (id: string) => {
       order.push(`answer:${id}`);
-      return { ...queued, state: "CONNECTING" };
+      return { ...queued, state: "CONNECTING" as const };
     });
-    mocks.join.mockResolvedValue(joinFor(queued));
+    const active2 = { ...queued, state: "ACTIVE" as const };
+    serve(active2);
+    mocks.join.mockResolvedValueOnce(joinFor(active2));
 
     await act(async () => {
-      await actions.current?.answer("call_2");
+      await actionRef.current?.answer(queued.id);
     });
     await flush();
 
     expect(order).toEqual(["leave:call_1", "answer:call_2"]);
     expect(getCallSession()).toMatchObject({ phase: "live", call: { id: "call_2" } });
-    // A sala largada não volta para a fila.
     expect(getCallSession().waiting).toEqual([]);
   });
 
-  it("evento da chamada anterior durante a troca não toma a tela", async () => {
+  it("quando a chamada da tela termina, a próxima da fila assume", async () => {
+    const { first, second } = await twoIncoming();
+    serve({ ...first, state: "ENDED" });
+
+    await act(async () => {
+      mocks.onCallEvent?.(callEvent(first.id));
+    });
     await flush();
-    const first = call({});
-    const second = call({ id: "call_2", displayName: "Bia" });
-    byId.set(first.id, first);
-    byId.set(second.id, second);
-    act(() => callSessionStore.ring(first, "incoming"));
-    act(() => callSessionStore.ring(second, "incoming"));
     await flush();
 
-    // O atendimento fica pendurado: é a janela entre a troca e a entrada na sala.
-    let release: (value: CallView) => void = () => {};
-    mocks.answer.mockImplementation(
-      () =>
-        new Promise<CallView>((resolve) => {
-          release = resolve;
-        }),
+    expect(getCallSession()).toMatchObject({
+      phase: "incoming",
+      call: { id: second.id },
+      waiting: [],
+    });
+  });
+});
+
+describe("mentoria nativa", () => {
+  it("entra na sala P2P devolvida pelo servidor sem pedir join de chamada de novo", async () => {
+    const media = fakeStream();
+    mocks.acquireCallMedia.mockResolvedValueOnce({ outcome: "granted", stream: media.stream });
+    const active = call({ id: "call_mentoria", kind: "VIDEO", state: "ACTIVE" });
+    serve(active);
+    const join = joinFor(active);
+    mocks.joinSession.mockResolvedValueOnce({
+      sessionId: "sessao_1",
+      roomMode: "ENOIS_SESSION",
+      roomUrl: null,
+      call: join,
+    });
+    await mount();
+
+    await act(async () => {
+      await actionRef.current?.openMentoringSession("mentor_1", "sessao_1");
+    });
+    await flush();
+
+    expect(mocks.acquireCallMedia).toHaveBeenCalledWith("VIDEO");
+    expect(mocks.joinSession).toHaveBeenCalledWith("mentor_1", "sessao_1");
+    expect(mocks.join).not.toHaveBeenCalled();
+    expect(getCallSession()).toMatchObject({ phase: "live", call: { id: "call_mentoria" } });
+    const engine = engineAt();
+    expect(engine.options.join).toBe(join);
+    expect(engine.options.initialMedia).toBe(media.stream);
+  });
+
+  it("sala externa (CUSTOM) abre o link do mentor e não sobe motor", async () => {
+    const media = fakeStream();
+    mocks.acquireCallMedia.mockResolvedValueOnce({ outcome: "granted", stream: media.stream });
+    mocks.joinSession.mockResolvedValueOnce({
+      sessionId: "sessao_custom",
+      roomMode: "CUSTOM",
+      roomUrl: "https://meet.example/sala",
+      call: null,
+    });
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    try {
+      await mount();
+      await act(async () => {
+        await actionRef.current?.openMentoringSession("mentor_1", "sessao_custom");
+      });
+
+      expect(open).toHaveBeenCalledWith(
+        "https://meet.example/sala",
+        "_blank",
+        "noopener,noreferrer",
+      );
+      expect(mocks.engineInstances).toHaveLength(0);
+      expect(getCallSession().phase).toBe("idle");
+      expect(media.tracks[0].stop).toHaveBeenCalledTimes(1);
+    } finally {
+      open.mockRestore();
+    }
+  });
+
+  it("se a autorização da sessão falha, mostra o motivo e solta a mídia", async () => {
+    const media = fakeStream();
+    mocks.acquireCallMedia.mockResolvedValueOnce({ outcome: "granted", stream: media.stream });
+    mocks.joinSession.mockRejectedValueOnce(
+      new ApiError(403, "FORBIDDEN", "Você não participa desta sessão."),
     );
-    mocks.join.mockResolvedValue(joinFor(second));
-    let answering: Promise<void> | undefined;
-    act(() => {
-      answering = actions.current?.answer("call_2");
-    });
-    await flush();
-    expect(getCallSession().call?.id).toBe("call_2");
-
-    // Chega um evento da call_1 (que voltou para a fila).
-    byId.set(first.id, { ...first, participantCount: 2 });
-    act(() => mocks.onCallEvent?.("call_1"));
-    await flush();
-
-    expect(getCallSession().call?.id).toBe("call_2");
-    expect(getCallSession().waiting).toEqual([{ ...first, participantCount: 2 }]);
-    expect(mocks.join).not.toHaveBeenCalledWith("call_1");
+    await mount();
 
     await act(async () => {
-      release({ ...second, state: "CONNECTING" });
-      await answering;
-    });
-    expect(getCallSession()).toMatchObject({ phase: "live", call: { id: "call_2" } });
-  });
-
-  it("largar a sala avisa a saída com leave, que também apaga a presença no grupo", async () => {
-    const live = call({
-      modality: "GROUP",
-      conversationId: null,
-      groupId: "grupo_1",
-      state: "ACTIVE",
-    });
-    const queued = call({ id: "call_2", displayName: "Bia", modality: "GROUP", isInitiator: true });
-    byId.set(live.id, live);
-    byId.set(queued.id, queued);
-    await flush();
-    act(() => callSessionStore.live(joinFor(live)));
-    act(() => callSessionStore.ring(queued, "calling"));
-    await flush();
-
-    mocks.answer.mockResolvedValue({ ...queued, state: "CONNECTING" });
-    mocks.join.mockRejectedValue(new Error("rede fora"));
-    await act(async () => {
-      await actions.current?.answer("call_2");
-    });
-    await flush();
-
-    expect(mocks.leave).toHaveBeenCalledWith("call_1");
-    expect(mocks.end).not.toHaveBeenCalled();
-  });
-
-  it("atender da fila com falha no servidor avisa a saída da chamada atendida", async () => {
-    const { queued } = await liveWithQueued();
-    // O servidor deu a chamada por atendida, mas a credencial da sala não veio.
-    mocks.answer.mockResolvedValue({ ...queued, state: "ACTIVE" });
-    mocks.join.mockRejectedValue(new Error("rede fora"));
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: { href: "https://enois.ia.br/" },
-    });
-
-    await act(async () => {
-      await actions.current?.answer("call_2");
-    });
-    await flush();
-
-    expect(mocks.leave).toHaveBeenCalledWith("call_1");
-    expect(mocks.leave).toHaveBeenCalledWith("call_2");
-    expect(getCallSession().phase).toBe("error");
-  });
-
-  it("host fora do servidor de reunião avisa a saída em vez de deixar a chamada presa", async () => {
-    const target = call({ state: "RINGING" });
-    byId.set(target.id, target);
-    await flush();
-    act(() => callSessionStore.ring(target, "incoming"));
-    mocks.answer.mockResolvedValue({ ...target, state: "CONNECTING" });
-    mocks.join.mockResolvedValue(joinFor(target, "https://sala-de-outra-pessoa.example"));
-
-    await act(async () => {
-      await actions.current?.answer();
-    });
-    await flush();
-
-    expect(mocks.leave).toHaveBeenCalledWith("call_1");
-    expect(getCallSession()).toMatchObject({
-      phase: "error",
-      error: expect.stringContaining("servidor de chamadas"),
-    });
-  });
-
-  it("chamada da fila que terminou no servidor sai da fila sem mexer na tela", async () => {
-    await flush();
-    const first = call({});
-    const second = call({ id: "call_2", displayName: "Bia" });
-    byId.set(first.id, first);
-    act(() => callSessionStore.ring(first, "incoming"));
-    act(() => callSessionStore.ring(second, "incoming"));
-    await flush();
-
-    byId.set(second.id, { ...second, state: "CANCELLED" });
-    act(() => mocks.onCallEvent?.("call_2"));
-    await flush();
-
-    expect(getCallSession()).toMatchObject({ phase: "incoming", call: { id: "call_1" } });
-    expect(getCallSession().waiting).toEqual([]);
-  });
-
-  it("credencial apontando para outro servidor de reunião não abre a sala", async () => {
-    const live = call({ state: "ACTIVE" });
-    byId.set(live.id, live);
-    mocks.join.mockResolvedValue(joinFor(live, "https://outro-servidor.example"));
-    await flush();
-
-    await act(async () => {
-      await actions.current?.open(live.id);
+      await actionRef.current?.openMentoringSession("mentor_1", "sessao_1");
     });
 
     expect(getCallSession()).toMatchObject({
       phase: "error",
-      join: null,
-      error: "Esta sala não está no nosso servidor de chamadas, então ela não foi aberta.",
+      error: "Você não participa desta sessão.",
     });
+    expect(mocks.engineInstances).toHaveLength(0);
+    expect(media.tracks[0].stop).toHaveBeenCalledTimes(1);
   });
 });
