@@ -16,5 +16,11 @@ const client = new QueryClient({
 });
 const host = document.getElementById("palavras-root");
 if (host) {
-  createRoot(host).render(createElement(QueryClientProvider, { client }, createElement(DailyWord)));
+  createRoot(host).render(
+    createElement(
+      QueryClientProvider,
+      { client },
+      createElement(Fragment, null, createElement(MinigamesBackLink), createElement(DailyWord)),
+    ),
+  );
 }
