@@ -17,6 +17,7 @@ export function ExperienciasNaMoscaPage() {
         bestScore={session.bestScore}
         soundEnabled={session.soundEnabled}
         reward={session.reward}
+        recordBonusLabel={session.recordBonusLabel}
         loginHref={session.loginHref}
         backHref="/experiencias"
         onToggleSound={session.toggleSound}

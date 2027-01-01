@@ -18,6 +18,7 @@ export function ExperienciasRitmoPage() {
         bestScore={session.bestScore}
         soundEnabled={session.soundEnabled}
         reward={session.reward}
+        recordBonusLabel={session.recordBonusLabel}
         loss={session.loss}
         loginHref={session.loginHref}
         backHref="/experiencias"

@@ -78,7 +78,7 @@ async function mockApi(
     mistakes?: number;
     runId?: string;
   }>,
-  options: { gatosGranted?: boolean } = {},
+  options: { gatosGranted?: boolean; gatosCompetitive?: boolean } = {},
 ) {
   let rodadaSeq = 0;
   await page.route("**/api/experiencias/rodada", async (route) => {
@@ -156,14 +156,20 @@ async function mockApi(
             ? "BELOW_GOAL"
             : "GRANTED",
         lostMf:
-          body.game === "empilha" ||
-          body.game === "ritmo" ||
-          body.game === "anzol" ||
-          body.game === "desvia" ||
-          body.game === "pares" ||
-          body.game === "gatos"
-            ? (body.mistakes ?? 0) * 1000
-            : (body.mistakes ?? 0) * 2000,
+          options.gatosCompetitive && body.game === "gatos" && (body.mistakes ?? 0) > 0
+            ? 0
+            : body.game === "empilha" ||
+                body.game === "ritmo" ||
+                body.game === "anzol" ||
+                body.game === "desvia" ||
+                body.game === "pares" ||
+                body.game === "gatos"
+              ? (body.mistakes ?? 0) * 1000
+              : (body.mistakes ?? 0) * 2000,
+        lossWaived: Boolean(
+          options.gatosCompetitive && body.game === "gatos" && (body.mistakes ?? 0) > 0,
+        ),
+        recordBonusMf: options.gatosCompetitive && body.game === "gatos" ? 10000 : 0,
         bestScore: body.score,
         rank: 1,
       }),
@@ -1398,6 +1404,48 @@ test.describe("Gatos — peças-gato em navegador real", () => {
     await page.locator('[data-testid="gatos-again"]').click();
     await expect(board).toHaveAttribute("data-status", "playing");
     await expect(score).toHaveText("0");
+  });
+});
+
+test.describe("Gatos — competitividade em navegador real", () => {
+  test("mostra perda perdoada e bônus de recorde quando o servidor devolve competitividade", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const submissions: Array<{
+      game: string;
+      score: number;
+      durationMs: number;
+      mistakes?: number;
+      runId?: string;
+    }> = [];
+    await mockApi(page, submissions, { gatosGranted: true, gatosCompetitive: true });
+    await page.goto("/e2e/fixture/experiencias-gatos-smoke.html");
+    await expect(page.getByRole("heading", { name: "Gatos", exact: true })).toBeVisible();
+    await page.locator('[data-testid="gatos-start"]').click();
+    const board = page.locator('[data-testid="gatos-board"]');
+    await expect(board).toHaveAttribute("data-status", "playing");
+    for (let guard = 0; guard < 140; guard += 1) {
+      if ((await board.getAttribute("data-status")) !== "playing") break;
+      await page.locator('[data-testid="gatos-hard-drop"]').click();
+    }
+    await expect(page.locator('[data-testid="gatos-finish"]')).toBeVisible();
+    await expect(board).toHaveAttribute("data-mistakes", "3");
+    const reward = page.locator('[data-testid="gatos-reward"]');
+    await expect(reward).toHaveAttribute("data-reward-status", "granted");
+    await expect(reward).toContainText("Você ganhou 5 faíscas!");
+    await expect(reward).toContainText("Bônus de recorde: 10 faíscas!");
+    const loss = page.locator('[data-testid="gatos-loss"]');
+    await expect(loss).toHaveAttribute("data-loss-status", "waived");
+    await expect(loss).toContainText(
+      "Perda perdoada: você bateu a meta ou o recorde antes de cair.",
+    );
+    const bonus = page.locator('[data-testid="gatos-record-bonus"]');
+    await expect(bonus).toBeVisible();
+    await expect(bonus).toContainText("Bônus de recorde: 10 faíscas!");
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
   });
 });
 
