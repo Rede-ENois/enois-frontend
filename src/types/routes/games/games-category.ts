@@ -1,7 +1,6 @@
 /**
- * As categorias de jogo dentro de "Jogos da comunidade".
- *
- * <p>Os jogos diários (palavras, labirinto e blocos) deixaram de ser uma página à parte e
- * passaram a ser uma categoria daqui — o mesmo lugar, com a mesma troca por URL.
+ * Categorias legadas da URL de /games. Hoje /games mostra só os jogos da comunidade; "diarios"
+ * redireciona para a tela própria de Palavras (/palavras) e "edraw" para a tela própria do Édraw
+ * (/edraw). Os valores ficam no tipo para reconhecer e redirecionar os endereços antigos.
  */
 export type GamesCategory = "comunidade" | "diarios" | "edraw";

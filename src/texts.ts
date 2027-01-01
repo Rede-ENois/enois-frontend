@@ -24,6 +24,14 @@ const common = {
 export const texts = {
   common,
 
+  palavras: {
+    seoTitle: "Palavras · Énóis",
+  },
+
+  edraw: {
+    seoTitle: "Édraw · Énóis",
+  },
+
   experiencias: {
     seoTitle: "Minigames · Énóis",
     highlights: {
@@ -2963,9 +2971,6 @@ export const texts = {
     title: "Jogos",
     searchPlaceholder: "Buscar jogo, criador ou tag",
     /** Categorias de jogo: a comunidade e os jogos diários (que eram uma página à parte). */
-    categoryCommunity: "Jogos da comunidade",
-    categoryEdraw: "Édraw",
-    categoryHint: "Os jogos da comunidade e o Édraw moram no mesmo lugar.",
     allGamesTitle: "Todos os jogos",
     allGamesHint: "O catálogo inteiro da comunidade, para ir direto no que você procura.",
     allGamesShow: "Ver o catálogo",

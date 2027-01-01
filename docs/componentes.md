@@ -257,9 +257,12 @@ gravada no aparelho; fora do feed, o efeito visível é o toast de confirmação
 
 `DailyWord`, `DailyMaze` e `DailyBlocks` (`src/components/daily-*.tsx`) compartilham pelo
 `useDailyShare` (`src/lib/daily-share.ts`): o texto vem do `buildDailyShareText` do design system.
-O `DailyBlocks` está **oculto no painel diário** desde 2027-01-01 (Palavras e Labirinto seguem no
-`DailyGamesPanel`, com 2 abas e progresso "x de 2"); o componente e as APIs continuam no código
-para a aposentadoria planejada. O texto compartilhado do Blocos segue no helper.
+O antigo painel diário (`DailyGamesPanel`) ficou **oculto no front** em 2027-01-01: **Palavras**
+ganhou a tela própria `/palavras` (só `DailyWord`, protegida por sessão) e **Édraw** a tela própria
+`/edraw` (só `EdrawGame`); `/games` mostra só os jogos da comunidade e redireciona
+`?categoria=diarios` para `/palavras` e `?categoria=edraw` para `/edraw`. `DailyBlocks` e
+`DailyMaze` também saíram da interface (o Labirinto será recriado como minigame); componentes,
+APIs e textos compartilhados seguem no código para a aposentadoria planejada.
 (sem a resposta nem o tabuleiro) e termina em `https://enois.ia.br/games?categoria=diarios`. Usa
 `navigator.share` quando existe (fechar o menu é "idle", não erro); senão copia. O `shareStatus` volta
 a "idle" depois de 3 s.

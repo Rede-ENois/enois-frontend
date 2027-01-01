@@ -6,7 +6,7 @@ import {
   buildDailyShareText,
 } from "@rede-enois/design-system/domain";
 
-export const DAILY_SHARE_URL = "https://enois.ia.br/games?categoria=diarios";
+export const DAILY_SHARE_URL = "https://enois.ia.br/palavras";
 
 /** Quanto tempo o "copiado"/"compartilhado" (ou o erro) fica na tela antes de voltar ao normal. */
 const RESET_MS = 3000;
