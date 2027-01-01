@@ -53,7 +53,7 @@ uma lista de formulários com cronômetro.
 - **Ritmo:** cada nota perdida ou aperto vazio custa **1 faísca** do saldo (até 3 erros, máximo 3 faíscas), devolvida ao cofre; o prêmio é 5 faíscas por partida ao bater 800 pontos.
 - **Anzol:** cada erro (fisgar vazio, pegar o lixo ou deixar o peixe escapar) custa **1 faísca** do saldo (até 3 erros, máximo 3 faíscas), devolvida ao cofre; o prêmio é 5 faíscas por partida ao bater 800 pontos. Lixo que passa direto não custa erro.
 - **Desvia:** a nave desvia dos meteoros com mouse/dedo/setas; estrelas valem 60, rasante 25 e distância 16 pts/s ao longo de uma rota de 45 s. Cada batida em meteoro custa **1 faísca** do saldo (até 3 batidas, máximo 3 faíscas), devolvida ao cofre; o prêmio é 5 faíscas por partida ao bater 800 pontos. Ao completar a rota o jogo encerra sem penalidade extra.
-- **Pares:** memória visual em tabuleiro 4×4 com 16 cartas (8 pares de ícones); cada par vale 100 pontos + 20 por combo em sequência e completar os 8 pares dá +200 (máximo 1560). Cada par errado custa 1 vida e **1 faísca** do saldo (até 3 erros, máximo 3 faíscas), devolvida ao cofre; o prêmio é 5 faíscas por partida ao bater 600 pontos.
+- **Pares:** memória visual em tabuleiro 4×4 com 16 cartas (8 pares de ícones). Ao iniciar, há **5 segundos de prévia** com todas as cartas abertas e contagem regressiva (cliques bloqueados até virar — ajuste após feedback do mantenedor em 2026-01-01, já que sem prévia era quase impossível zerar); cada par errado fica visível por 1 s. Cada par vale 100 pontos + 20 por combo em sequência e completar os 8 pares dá +200 (máximo 1560). Cada par errado custa 1 vida e **1 faísca** do saldo (até 3 erros, máximo 3 faíscas), devolvida ao cofre; o prêmio é 5 faíscas por partida ao bater 600 pontos.
 - **Na Mosca não tem perda de faíscas:** o piloto continua só ganhando 5 faíscas por partida vencedora.
 
 ## Arquitetura
@@ -99,7 +99,7 @@ uma lista de formulários com cronômetro.
 | **Ritmo**    | acertar notas na batida em 4 faixas                      | bater 800 pontos                                            | 1 faísca por nota perdida/aperto vazio (máx 3)                        | max 10000, mín 3 s, máx 60 s, erros ≤ 3   | no ar  |
 | **Anzol**    | fisgar peixes quando cruzam o anzol (e não pegar o lixo) | bater 800 pontos (comum, espada, dourado; combo e perfeito) | 1 faísca por fisgar vazio, pegar lixo ou deixar peixe escapar (máx 3) | max 10000, mín 2 s, máx 30 min, erros ≤ 3 | no ar  |
 | **Desvia**   | mover a nave para desviar de meteoros e pegar estrelas | bater 800 pontos (estrela 60, rasante 25, distância 16/s, rota 45 s) | 1 faísca por batida em meteoro (máx 3) | max 10000, mín 2 s, máx 2 min, erros ≤ 3 | no ar  |
-| **Pares**    | virar cartas e encontrar os 8 pares (memória visual 4×4) | bater 600 pontos (par 100 + 20×combo, +200 ao completar; máximo 1560) | 1 faísca por par errado (máx 3) | max 5000, mín 1 s, máx 10 min, erros ≤ 3 | no ar  |
+| **Pares**    | memorizar na prévia de 5 s e virar cartas para achar os 8 pares (4×4) | bater 600 pontos (par 100 + 20×combo, +200 ao completar; máximo 1560) | 1 faísca por par errado (máx 3; erro visível 1 s) | max 5000, mín 1 s, máx 10 min, erros ≤ 3 | no ar  |
 
 ## Checklist de aceite de cada jogo (portão de diversão)
 
@@ -164,11 +164,12 @@ uma lista de formulários com cronômetro.
 ## Evidências de teste (etapas C/D/E/F — Pares)
 
 - Design system: lint, typecheck, suíte completa, `test:eslint-rules`, build e `test:dist` verdes;
-  motores: 12 Na Mosca, 7 Eco, 9 Empilha, 7 Ritmo, 8 Anzol, 10 Desvia e **6 Pares**; views: 4 Na
+  motores: 12 Na Mosca, 7 Eco, 9 Empilha, 7 Ritmo, 8 Anzol, 10 Desvia e **7 Pares**; views: 4 Na
   Mosca, 3 Eco, 2 Empilha, 2 Ritmo, 2 Anzol, 2 Desvia, **3 Pares**, 2 ExperienciasPerfil, 1 hub e
-  2 ranking; pacote **0.55.9** publicado (PR #581 mergeado na `main`) — inclui os instrumentos
-  MIDI-like do Ritmo (0.55.7). O Pares usa 8 ícones lucide + nomes em português (sem emojis),
-  cartas coloridas, animação própria `pares-float`, som WebAudio sintetizado e relógio atualizado.
+  2 ranking; pacote **0.56.0** publicado (PR #582 mergeado na `main`, após o Pares 0.55.9 do PR #581)
+  — inclui os instrumentos MIDI-like do Ritmo (0.55.7). O Pares usa 8 ícones lucide + nomes em
+  português (sem emojis), cartas coloridas, animação própria `pares-float`, som WebAudio
+  sintetizado, relógio atualizado, **prévia de 5 s** e erro visível por 1 s.
 - Backend: `ExperienciasTests` com **17 testes verdes** (regras com Pares, rodada, validações/401/400,
   resultado feliz com rank/bestScore, retry idempotente e 409, ranking com troca de liderança,
   duração/placar implausíveis, prêmio por partida, perda do Eco/Anzol/Desvia/Pares com saldo/retry/piso
@@ -177,18 +178,26 @@ uma lista de formulários com cronômetro.
   teto 5000, duração 1 s–10 min, plausibilidade `300 + 400 pts/s`).
 - Frontend: lint, typecheck, suíte completa, build e `test:eslint-rules` verdes; **Playwright real no
   Chrome com 19 testes verdes** — 4 cooperativos, 2 do Na Mosca, 2 do Eco, 2 do Empilha, 2 do Ritmo,
-  2 do Anzol, 2 do Desvia, **2 do Pares** (desktop: 2 pares com combo + 3 erros + recompensa/perda +
-  compartilhar + reinício; mobile 390×844: completa os 8 pares, 1560 pontos, ganha 5 faíscas) e 1 do
+  2 do Anzol, 2 do Desvia, **2 do Pares** (desktop: prévia de 5 s + 2 pares com combo + 3 erros +
+  recompensa/perda + compartilhar + reinício; mobile 390×844: prévia + completa os 8 pares, 1560
+  pontos, ganha 5 faíscas) e 1 do
   hub (cartões com os sete jogos, recordes e navegação). Mocks cobrem `/regras`, `/rodada`,
   `/resultado`, `/ranking` e `/perfil`; painel `ExperienciasPerfil` coberto no Playwright e nos
   testes de API/estado (incluindo o Pares em `experiencias.store.test.ts` e `experiencias.api`).
 
 ## Próximo passo
 
-1. Adicionar o 8º jogo com verbo próprio (ex.: Circuito girar tubos para ligar a luz, Cesta
-   arremessar ou Pula saltar), mantendo o mesmo portão: backend + DS + frontend + Playwright
-   desktop/mobile + doc. Hoje são 7 de ~15.
-2. Playtest de balanceamento do Pares (meta 600, combo, tempo de memorização de 750 ms), do Desvia
+1. **Gatos (8º jogo, ideia do mantenedor):** peças tetrominó caindo em que cada peça é um gato com
+   cor, olhos, formato e personalidade próprios — 7 gatos (um por formato), **10 falas por gato**
+   em balão na hora que encaixa. O gato preto **Zeca** tem olhos amarelos e fala "Quero cigarro",
+   "Cadê meu Chevette?" e "Bora pro Paraguay" (lore de fumante/motorista de Chevette). Linhas e
+   combo dão pontos; 3 fugas do topo custam 1 faísca cada (e limpam a torre; a 3ª encerra); meta
+   600, prêmio 5 faíscas por partida, teto 10000, duração 3 s–5 min, plausibilidade
+   `500 + 250 pts/s`. O backend já foi iniciado localmente no worktree `enois-backend-gatos`
+   (enum `GATOS` + plausibilidade + teste local verde, ainda sem commit/PR); retomar por ele assim
+   que o ajuste do Pares estiver mergeado, depois DS e frontend + Playwright desktop/mobile. Hoje
+   são 7 de ~15 jogos no ar.
+2. Playtest do Pares com a prévia de 5 s (meta 600, combo, erro visível por 1 s), do Desvia
    (janela de rasante de 0,20, meta 800 em 45 s, rampa de velocidade/intervalo e punição de batida)
    e dos demais jogos com risco; ajustar só com evidência.
 3. Endurecer a validação do ranking com replay determinístico (a seed já vem da rodada) se o

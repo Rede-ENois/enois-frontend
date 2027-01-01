@@ -74,7 +74,7 @@ export const texts = {
         category: "Memória",
         tagline: "Encontre os oito pares de cartas",
         description:
-          "Vire duas cartas por vez e ache os oito pares; pares em sequência valem mais. Cada par errado custa 1 faísca do seu saldo, que volta para o cofre.",
+          "Você tem 5 segundos para memorizar as cartas antes de virarem. Ache os oito pares; pares em sequência valem mais e cada par errado custa 1 faísca do seu saldo, que volta para o cofre.",
       },
     },
   },
