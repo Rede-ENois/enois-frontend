@@ -1033,6 +1033,15 @@ test.describe("Pares — memória 4×4 em navegador real", () => {
     await expect(lives).toHaveAttribute("data-lives", "3");
     const score = page.locator('[data-testid="pares-score"]');
 
+    // Prévia de 5 s: todas as cartas abertas, clique bloqueado e contagem visível.
+    await expect(board).toHaveAttribute("data-preview", "true");
+    await expect(page.locator('[data-testid="pares-preview"]')).toContainText("Memorize as cartas");
+    await expect(cards.first()).toHaveAttribute("data-state", "flipped");
+    await expect(cards.first()).toBeDisabled();
+    await expect(board).toHaveAttribute("data-preview", "false", { timeout: 7_000 });
+    await expect(cards.first()).toHaveAttribute("data-state", "hidden");
+    await expect(page.locator('[data-testid="pares-preview"]')).toHaveCount(0);
+
     const symbols = await paresSymbols(page);
     const distinct = symbols.filter((symbol, index) => symbols.indexOf(symbol) === index);
     expect(distinct).toHaveLength(8);
@@ -1083,6 +1092,7 @@ test.describe("Pares — memória 4×4 em navegador real", () => {
 
     await page.locator('[data-testid="pares-again"]').click();
     await expect(board).toHaveAttribute("data-status", "playing");
+    await expect(board).toHaveAttribute("data-preview", "true");
     await expect(score).toHaveText("0");
     await expect(lives).toHaveAttribute("data-lives", "3");
     await expect(cards).toHaveCount(16);
@@ -1104,6 +1114,8 @@ test.describe("Pares — memória 4×4 em navegador real", () => {
     await page.locator('[data-testid="pares-start"]').click();
     const board = page.locator('[data-testid="pares-board"]');
     await expect(board).toHaveAttribute("data-status", "playing");
+    await expect(board).toHaveAttribute("data-preview", "true");
+    await expect(page.locator('[data-testid="pares-preview"]')).toContainText("Memorize as cartas");
     const box = await board.boundingBox();
     expect(box).not.toBeNull();
     expect(box!.x).toBeGreaterThanOrEqual(0);
@@ -1113,7 +1125,10 @@ test.describe("Pares — memória 4×4 em navegador real", () => {
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
     ).toBe(true);
 
-    await page.waitForTimeout(1_100);
+    await expect(board).toHaveAttribute("data-preview", "false", { timeout: 7_000 });
+    await expect(
+      page.locator('[data-testid="pares-cards"], [data-testid="pares-preview"]'),
+    ).toHaveCount(0);
     const symbols = await paresSymbols(page);
     const distinct = symbols.filter((symbol, index) => symbols.indexOf(symbol) === index);
     expect(distinct).toHaveLength(8);
