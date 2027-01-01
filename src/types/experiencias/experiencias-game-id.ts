@@ -13,4 +13,5 @@ export type ExperienciasGameId =
   | "cesta"
   | "pula"
   | "balanca"
-  | "traco";
+  | "traco"
+  | "quebra_cabeca";

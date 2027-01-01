@@ -17,6 +17,7 @@ import { ExperienciasLabirintoPage } from "@/components/experiencias/experiencia
 import { ExperienciasNaMoscaPage } from "@/components/experiencias/experiencias-na-mosca-page";
 import { ExperienciasParesPage } from "@/components/experiencias/experiencias-pares-page";
 import { ExperienciasPulaPage } from "@/components/experiencias/experiencias-pula-page";
+import { ExperienciasQuebraCabecaPage } from "@/components/experiencias/experiencias-quebra-cabeca-page";
 import { ExperienciasRitmoPage } from "@/components/experiencias/experiencias-ritmo-page";
 import { ExperienciasTracoPage } from "@/components/experiencias/experiencias-traco-page";
 
@@ -60,6 +61,8 @@ function ExperienciaJogoRoute() {
         <ExperienciasBalancaPage />
       ) : jogo === "traco" ? (
         <ExperienciasTracoPage />
+      ) : jogo === "quebra_cabeca" ? (
+        <ExperienciasQuebraCabecaPage />
       ) : (
         <ExperienciasNaMoscaPage />
       )}

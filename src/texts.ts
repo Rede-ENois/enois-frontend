@@ -157,6 +157,13 @@ export const texts = {
         description:
           "Arraste o dedo ou o mouse para desenhar uma rampa e solte a bola até a cesta. Cada sala concluída vale 200 pontos; se a bola parar fora da cesta, cada bola perdida custa 1 faísca do seu saldo, que volta para o cofre.",
       },
+      quebra_cabeca: {
+        title: "Quebra-cabeça",
+        category: "Raciocínio",
+        tagline: "Deslize as peças até os números ficarem em ordem",
+        description:
+          "Toque nas peças vizinhas do espaço vazio ou use as setas do teclado para deixar os números em ordem. Quadros 3×3 valem 200 pontos e 4×4 valem 400; se as jogadas acabarem sem resolver, cada erro custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
     },
   },
 
