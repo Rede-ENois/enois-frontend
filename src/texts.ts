@@ -143,6 +143,13 @@ export const texts = {
         description:
           "Toque na pista ou aperte Espaço para pular os obstáculos do chão, fique no chão ao passar pelas aves e colete moedas no pulo. Cada tropeço custa 1 faísca do seu saldo, que volta para o cofre.",
       },
+      balanca: {
+        title: "Balança",
+        category: "Precisão",
+        tagline: "Equilibre os pesos que caem na tábua",
+        description:
+          "Mova o apoio para acompanhar os pesos que caem e mantenha a tábua equilibrada: cada peso estabilizado vale 50 pontos. Se a tábua desandar, cada desequilíbrio custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
     },
   },
 

@@ -98,6 +98,14 @@ const RULES = {
       maxScore: 10000,
       lossPerMistakeMf: 1000,
     },
+    {
+      id: "balanca",
+      goal: 800,
+      rewardMf: 5000,
+      minDurationMs: 2000,
+      maxScore: 10000,
+      lossPerMistakeMf: 1000,
+    },
   ],
 };
 
@@ -161,6 +169,7 @@ async function mockApi(
           { id: "circuito", bestScore: 780, rank: 2 },
           { id: "cesta", bestScore: 760, rank: 2 },
           { id: "pula", bestScore: 780, rank: 2 },
+          { id: "balanca", bestScore: 760, rank: 2 },
         ],
       }),
     }),
@@ -203,7 +212,8 @@ async function mockApi(
                 body.game === "labirinto" ||
                 body.game === "circuito" ||
                 body.game === "cesta" ||
-                body.game === "pula"
+                body.game === "pula" ||
+                body.game === "balanca"
               ? (body.mistakes ?? 0) * 1000
               : (body.mistakes ?? 0) * 2000,
         lossWaived: Boolean(
@@ -404,6 +414,11 @@ test.describe("Hub de Experiências — navegador real", () => {
     await expect(pulaCard).toContainText("Pula");
     await expect(pulaCard).toContainText("Recorde: 650");
     await expect(pulaCard).toContainText("1 faísca");
+    const balancaCard = page.locator('[data-testid="experiencias-card-balanca"]');
+    await expect(balancaCard).toHaveAttribute("href", "/experiencias/balanca");
+    await expect(balancaCard).toContainText("Balança");
+    await expect(balancaCard).toContainText("Recorde: 610");
+    await expect(balancaCard).toContainText("1 faísca");
     await eco.click();
     await expect(page).toHaveURL(/\/experiencias\/eco$/);
     await expect(page.getByRole("heading", { name: "destino eco" })).toBeVisible();
@@ -2118,6 +2133,8 @@ test.describe("Circuito — girar tubos e ligar a luz em navegador real", () => 
     await expect(board).toHaveAttribute("data-boards", "1");
     await expect(board.locator('[data-testid="circuito-tile-0"]')).toBeVisible();
     await expect(lives).toHaveAttribute("data-lives", "2");
+    // Garante que a partida passe do mínimo de 2 s do contrato antes de encerrar.
+    await page.waitForTimeout(600);
 
     await page.locator('[data-testid="circuito-finish-button"]').click();
     await expect(page.locator('[data-testid="circuito-finish"]')).toBeVisible();
@@ -2481,7 +2498,7 @@ test.describe("Pula — saltar obstáculos em navegador real", () => {
     await page.mouse.click(box!.x + box!.width * 0.5, box!.y + box!.height * 0.5);
     await expect(arena).toHaveAttribute("data-grounded", "false");
     await expect(arena).toHaveAttribute("data-grounded", "true", { timeout: 3_000 });
-    await page.waitForTimeout(1_300);
+    await page.waitForTimeout(1_800);
     await page.locator('[data-testid="pula-finish-button"]').click();
     await expect(page.locator('[data-testid="pula-finish"]')).toBeVisible();
     const finalScore = Number(await page.locator('[data-testid="pula-final-score"]').textContent());
@@ -2494,6 +2511,218 @@ test.describe("Pula — saltar obstáculos em navegador real", () => {
       "granted",
     );
     await expect(page.locator('[data-testid="pula-loss"]')).toHaveAttribute(
+      "data-loss-status",
+      "idle",
+    );
+  });
+});
+
+async function steerBalanca(
+  page: Page,
+  mode: "balance" | "sabotage",
+  target: { type: "settled"; value: number } | { type: "finished" },
+): Promise<void> {
+  await page.evaluate(
+    ({ controlMode, goal }) =>
+      new Promise<void>((resolve, reject) => {
+        const arena = document.querySelector<HTMLElement>('[data-testid="balanca-arena"]');
+        if (!arena) {
+          reject(new Error("Tábua da Balança ausente."));
+          return;
+        }
+        const rect = arena.getBoundingClientRect();
+        const deadline = Date.now() + 22_000;
+        const tick = () => {
+          if (goal.type === "settled" && Number(arena.dataset.settledCount ?? "0") >= goal.value) {
+            resolve();
+            return;
+          }
+          if (goal.type === "finished" && arena.dataset.status !== "playing") {
+            resolve();
+            return;
+          }
+          if (Date.now() > deadline) {
+            reject(
+              new Error(
+                `Balança travou: status=${arena.dataset.status} settled=${arena.dataset.settledCount} mistakes=${arena.dataset.mistakes}`,
+              ),
+            );
+            return;
+          }
+          const weights = Array.from(
+            arena.querySelectorAll<HTMLElement>('[data-testid="balanca-weight"]'),
+          );
+          const total = weights.reduce(
+            (sum, element) => sum + Number(element.dataset.weight ?? "0"),
+            0,
+          );
+          const com =
+            total > 0
+              ? weights.reduce(
+                  (sum, element) =>
+                    sum + Number(element.dataset.weight ?? "0") * Number(element.dataset.x ?? "0"),
+                  0,
+                ) / total
+              : 0;
+          const fulcrum =
+            controlMode === "balance" ? Math.max(-0.7, Math.min(0.7, com)) : com >= 0 ? -0.7 : 0.7;
+          const clientX = rect.left + rect.width * ((fulcrum / 0.7 + 1) / 2);
+          arena.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX }));
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+    { controlMode: mode, goal: target },
+  );
+}
+
+test.describe("Balança — equilibrar pesos em navegador real", () => {
+  test("equilibra até somar 50, encerra, desequilibra 3 vezes e mostra recompensa, perda e reinício", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 1180, height: 920 });
+    const submissions: Array<{
+      game: string;
+      score: number;
+      durationMs: number;
+      mistakes?: number;
+      runId?: string;
+    }> = [];
+    await mockApi(page, submissions);
+
+    await page.goto("/e2e/fixture/experiencias-balanca-smoke.html");
+    await expect(page.getByRole("heading", { name: "Balança", exact: true })).toBeVisible();
+    await expect(page.getByText("5 faíscas por partida")).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
+    const perfil = page.locator('[data-testid="experiencias-perfil"]');
+    await expect(perfil).toContainText("4 dias seguidos");
+    await expect(perfil).toContainText("Hoje já conta");
+    await expect(perfil).toContainText("Balança: 760 pts · 2º no ranking");
+
+    const sound = page.locator('[data-testid="balanca-sound"]');
+    await expect(sound).toHaveAttribute("aria-pressed", "true");
+    await sound.click();
+    await expect(sound).toHaveAttribute("aria-pressed", "false");
+    await sound.click();
+    await expect(sound).toHaveAttribute("aria-pressed", "true");
+
+    await page.locator('[data-testid="balanca-start"]').click();
+    const arena = page.locator('[data-testid="balanca-arena"]');
+    await expect(arena).toHaveAttribute("data-status", "playing");
+    const score = page.locator('[data-testid="balanca-score"]');
+    const lives = page.locator('[data-testid="balanca-lives"]');
+    await expect(lives).toHaveAttribute("data-lives", "3");
+    await expect(arena.locator('[data-testid="balanca-weight"]')).not.toHaveCount(0);
+    await expect(page.getByText("Arraste na tábua", { exact: false })).toBeVisible();
+
+    // Mantém o apoio sob o centro de massa dos pesos: o primeiro peso estabiliza (+50).
+    await steerBalanca(page, "balance", { type: "settled", value: 1 });
+    await expect(arena).toHaveAttribute("data-settled-count", "1");
+    await expect(arena).toHaveAttribute("data-mistakes", "0");
+    const firstScore = Number(await score.textContent());
+    expect(firstScore).toBeGreaterThanOrEqual(50);
+
+    await page.locator('[data-testid="balanca-finish-button"]').click();
+    await expect(page.locator('[data-testid="balanca-finish"]')).toBeVisible();
+    await expect(arena).toHaveAttribute("data-status", "finished");
+    await expect(arena).toHaveAttribute("data-finish-reason", "manual");
+    const finalScore = Number(
+      await page.locator('[data-testid="balanca-final-score"]').textContent(),
+    );
+    expect(finalScore).toBeGreaterThanOrEqual(50);
+    expect(finalScore).toBeGreaterThanOrEqual(firstScore);
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]).toMatchObject({ game: "balanca", score: finalScore, mistakes: 0 });
+    expect(submissions[0]!.durationMs).toBeGreaterThanOrEqual(2_000);
+    expect(submissions[0]!.runId).toMatch(/^[0-9a-f-]{8,}$/);
+    await expect(page.locator('[data-testid="balanca-reward"]')).toHaveAttribute(
+      "data-reward-status",
+      "granted",
+    );
+    await expect(page.locator('[data-testid="balanca-reward"]')).toContainText(
+      "Você ganhou 5 faíscas!",
+    );
+    await expect(page.locator('[data-testid="balanca-loss"]')).toHaveAttribute(
+      "data-loss-status",
+      "idle",
+    );
+
+    // Joga de novo e sabota o apoio (sempre oposto ao centro de massa): 3 desequilíbrios encerram.
+    await page.locator('[data-testid="balanca-again"]').click();
+    await expect(arena).toHaveAttribute("data-status", "playing");
+    await expect(lives).toHaveAttribute("data-lives", "3");
+    await steerBalanca(page, "sabotage", { type: "finished" });
+    await expect(arena).toHaveAttribute("data-status", "finished");
+    await expect(arena).toHaveAttribute("data-finish-reason", "mistakes");
+    await expect(arena).toHaveAttribute("data-mistakes", "3");
+    await expect(lives).toHaveAttribute("data-lives", "0");
+    await expect(page.locator('[data-testid="balanca-finish"]')).toContainText(
+      "Desequilibrou demais!",
+    );
+    expect(submissions).toHaveLength(2);
+    expect(submissions[1]).toMatchObject({ game: "balanca", mistakes: 3 });
+    expect(submissions[1]!.durationMs).toBeGreaterThanOrEqual(2_000);
+    await expect(page.locator('[data-testid="balanca-reward"]')).toHaveAttribute(
+      "data-reward-status",
+      "granted",
+    );
+    await expect(page.locator('[data-testid="balanca-loss"]')).toHaveAttribute(
+      "data-loss-status",
+      "charged",
+    );
+    await expect(page.locator('[data-testid="balanca-loss"]')).toContainText("Perdeu 3 faíscas");
+    expect(errors).toEqual([]);
+  });
+
+  test("cabe na tela de celular, equilibra um peso e recebe a faísca", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const submissions: Array<{
+      game: string;
+      score: number;
+      durationMs: number;
+      mistakes?: number;
+      runId?: string;
+    }> = [];
+    await mockApi(page, submissions);
+    await page.goto("/e2e/fixture/experiencias-balanca-smoke.html");
+    await expect(page.getByRole("heading", { name: "Balança", exact: true })).toBeVisible();
+    await page.locator('[data-testid="balanca-start"]').click();
+    const arena = page.locator('[data-testid="balanca-arena"]');
+    await expect(arena).toHaveAttribute("data-status", "playing");
+    const box = await arena.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+    expect(box!.width).toBeGreaterThan(260);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(844);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+    await expect(page.locator('[data-testid="balanca-finish-button"]')).toBeVisible();
+
+    await steerBalanca(page, "balance", { type: "settled", value: 1 });
+    await expect(arena).toHaveAttribute("data-settled-count", "1");
+    await expect(arena).toHaveAttribute("data-mistakes", "0");
+    const scored = Number(await page.locator('[data-testid="balanca-score"]').textContent());
+    expect(scored).toBeGreaterThanOrEqual(50);
+    await page.locator('[data-testid="balanca-finish-button"]').click();
+    await expect(page.locator('[data-testid="balanca-finish"]')).toBeVisible();
+    const finalScore = Number(
+      await page.locator('[data-testid="balanca-final-score"]').textContent(),
+    );
+    expect(finalScore).toBeGreaterThanOrEqual(scored);
+    expect(finalScore).toBeGreaterThanOrEqual(50);
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]).toMatchObject({ game: "balanca", score: finalScore, mistakes: 0 });
+    expect(submissions[0]!.durationMs).toBeGreaterThanOrEqual(2_000);
+    await expect(page.locator('[data-testid="balanca-reward"]')).toHaveAttribute(
+      "data-reward-status",
+      "granted",
+    );
+    await expect(page.locator('[data-testid="balanca-loss"]')).toHaveAttribute(
       "data-loss-status",
       "idle",
     );
