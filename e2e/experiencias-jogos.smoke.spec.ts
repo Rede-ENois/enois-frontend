@@ -306,7 +306,16 @@ test.describe("Hub de Experiências — navegador real", () => {
       }),
     );
     await page.goto("/e2e/fixture/experiencias-hub-smoke.html");
-    await expect(page.getByRole("heading", { name: "Brincadeiras rápidas" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Minigames", exact: true })).toBeVisible();
+    await expect(page.getByText("Comece por aqui")).toBeVisible();
+    const palavras = page.locator('[data-testid="experiencias-highlight-palavras"]');
+    const edraw = page.locator('[data-testid="experiencias-highlight-edraw"]');
+    await expect(palavras).toHaveAttribute("href", "/games?categoria=diarios");
+    await expect(palavras).toContainText("Palavras");
+    await expect(palavras).toContainText("Jogar Palavras");
+    await expect(edraw).toHaveAttribute("href", "/games?categoria=edraw");
+    await expect(edraw).toContainText("Édraw");
+    await expect(edraw).toContainText("Abrir Édraw");
     const mosca = page.locator('[data-testid="experiencias-card-na_mosca"]');
     const eco = page.locator('[data-testid="experiencias-card-eco"]');
     const anzol = page.locator('[data-testid="experiencias-card-anzol"]');

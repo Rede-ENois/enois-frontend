@@ -25,7 +25,27 @@ export const texts = {
   common,
 
   experiencias: {
-    seoTitle: "Experiências · Énóis",
+    seoTitle: "Minigames · Énóis",
+    highlights: {
+      palavras: {
+        id: "palavras",
+        kicker: "Desafio diário",
+        title: "Palavras",
+        description:
+          "Descubra a palavra de cinco letras em até seis tentativas. Um desafio novo por dia, com ranking e prêmio em faíscas.",
+        cta: "Jogar Palavras",
+        tone: "words",
+      },
+      edraw: {
+        id: "edraw",
+        kicker: "Criação coletiva",
+        title: "Édraw",
+        description:
+          "Desenhe no mural coletivo do Énóis, gaste energia e veja sua arte aparecer para todo mundo.",
+        cta: "Abrir Édraw",
+        tone: "edraw",
+      },
+    },
     jogos: {
       na_mosca: {
         title: "Na Mosca",
@@ -363,13 +383,9 @@ export const texts = {
     },
     items: {
       games: { label: "Jogos da comunidade", description: "Jogos indie feitos pela comunidade" },
-      dailyGames: {
-        label: "Desafios diários",
-        description: "Palavras, Labirinto e Blocos todo dia",
-      },
-      experiencias: {
-        label: "Experiências",
-        description: "Brincadeiras rápidas: ganhe faíscas e encare o risco de perder",
+      minigames: {
+        label: "Minigames",
+        description: "Minigames rápidos: ganhe faíscas e encare o risco de perder",
       },
       projects: { label: "Projetos", description: "O que a comunidade está construindo" },
       marketplace: { label: "Loja", description: "Cosméticos e itens com faíscas" },
@@ -2005,7 +2021,7 @@ export const texts = {
           label: "Brincadeira e criação",
           items: [
             "Jogos da comunidade, jogáveis no navegador, com avaliações e comentários",
-            "Três jogos por dia: Palavras, Labirinto e Blocos, com prêmio em faíscas",
+            "Minigames com Palavras e Édraw em destaque, além de jogos rápidos com faíscas",
             "Loja de aparências, com molduras animadas de avatar",
             "Marketplace de temas e conteúdos, com o autor no catálogo",
             "Projetos de comunidade, com página própria e ciclo de revisão",
@@ -2948,16 +2964,15 @@ export const texts = {
     searchPlaceholder: "Buscar jogo, criador ou tag",
     /** Categorias de jogo: a comunidade e os jogos diários (que eram uma página à parte). */
     categoryCommunity: "Jogos da comunidade",
-    categoryDaily: "Jogos diários",
     categoryEdraw: "Édraw",
-    categoryHint: "Os jogos da comunidade, os desafios do dia e o Édraw moram no mesmo lugar.",
+    categoryHint: "Os jogos da comunidade e o Édraw moram no mesmo lugar.",
     allGamesTitle: "Todos os jogos",
     allGamesHint: "O catálogo inteiro da comunidade, para ir direto no que você procura.",
     allGamesShow: "Ver o catálogo",
     allGamesHide: "Esconder o catálogo",
-    dailyNeedsAccount: "Os desafios do dia são para quem tem conta",
+    dailyNeedsAccount: "Palavras e Labirinto são para quem tem conta",
     dailyNeedsAccountHint:
-      "Entre para jogar palavras, labirinto e blocos — e concuir os três rende faíscas.",
+      "Entre para jogar palavras e labirinto — e concluir os dois rende faíscas.",
     dailyEnter: "Entrar para jogar",
     mostPlayed: "Mais jogados",
     alphabetical: "A-Z",
