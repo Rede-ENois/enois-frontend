@@ -637,6 +637,24 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
   fala, pausa, 3 fugas, recompensa/perda/reinício; mobile 390×844; competitividade com perda
   perdoada e bônus de recorde) e testes de motor/view no DS.
 
+## Evidências — R4 Hub 2.0 (fatia 1): categorias e favoritos (2027-01-01)
+
+- **Design system 0.57.6 (PR #598):** `ExperienciasHub` ganha barra de filtros acessível
+  (`Todas`, `Favoritos` quando há callback/favoritos e uma pílula por categoria dos cartões),
+  filtro local com estado vazio no filtro de favoritos, botão de estrela por cartão
+  (`aria-pressed`, `aria-label` favoritar/remover, `data-testid`), favoritos primeiro na lista
+  completa e cartão continua navegável (botão fora do `AppLink`). Novas props opcionais
+  `favorites`/`onToggleFavorite` mantêm compatibilidade; novas mensagens PT-BR no
+  `ExperienciasHubMessages`; 3 testes novos de view (filtro por categoria, estrela/favoritos
+  primeiro/filtro, estado vazio) + 2 antigos; suíte completa do DS com 3279 testes, lint,
+  typecheck, build e `test:dist` verdes.
+- **Frontend:** store local `enois-experiencias-v2` ganha `favorites` persistido e
+  `toggleFavorite` (sem duplicar; estado antigo sem a chave continua hidratando com lista vazia);
+  `ExperienciasHubPage` passa favoritos e alterna via `isExperienciasGameId`; teste do store
+  cobre alternar/persistir; Playwright do hub valida filtro por `Raciocínio`, favoritar `Traço`
+  sem navegar, filtro `Favoritos` mostrando só o favorito, voltar para `Todas` e a navegação
+  para o jogo.
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
@@ -648,11 +666,13 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
    de dificuldade~~ **entregue em 2027-01-01** (backend #1513) e ~~Édraw com fila de pintura
    otimista, retry e ferramentas mobile~~ **entregue em 2027-01-01** (frontend desta onda).
    ~~Auditoria do Gatos/Tetris (envio assíncrono e estados pendente/erro/retry)~~
-   **registrada em 2027-01-01** com prova real em Playwright. Próximo (Minigames 2.0, fila em
-   `docs/minigames-2.0-plano.md`): fechar **R3** com acessibilidade/mobile/performance/flakiness
-   dos jogos e ampliar palpites do Palavras se houver fonte confiável,
-   depois **R4 — Hub 2.0 + créditos/licenças/favoritos/histórico/conquistas**, **R5 — fundações
-   de jogos persistentes + orçamento de emissão + loja cosmética**, e então **R6+ — Taverna
+   **registrada em 2027-01-01** com prova real em Playwright. **R4 — Hub 2.0** em andamento:
+   ~~filtros por categoria e favoritos no hub~~ **entregues em 2027-01-01** (DS 0.57.6, frontend
+   desta onda). Próximo (Minigames 2.0, fila em `docs/minigames-2.0-plano.md`): continuar
+   **R4** com histórico de partidas no hub, ficha do jogo (como jogar/ganhar, risco, recompensa,
+   créditos e licenças), indicadores de recompensa/risco/saldo e base de conquistas
+   compartilhada, **R5 — fundações de jogos persistentes + orçamento de emissão + loja
+   cosmética**, e então **R6+ — Taverna
    Idle, Mina Infinita, Crônicas de Énóis, Última Fortaleza e Pescaria de Bolso** (20 jogos).
    Após os 20, executar a aposentadoria do Blocos e do Labirinto antigos no
    backend/dados/prêmios. **Trilha futura independente (depois do plano 20 jogos, sem alterar

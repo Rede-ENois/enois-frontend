@@ -12,7 +12,7 @@ vi.hoisted(() => {
 });
 
 describe("store das experiências", () => {
-  beforeEach(() => useExperienciasStore.setState({ best: {}, soundEnabled: true }));
+  beforeEach(() => useExperienciasStore.setState({ best: {}, favorites: [], soundEnabled: true }));
 
   it("guarda o recorde só quando o novo é maior", () => {
     useExperienciasStore.getState().recordScore("na_mosca", 900);
@@ -37,5 +37,18 @@ describe("store das experiências", () => {
   it("guarda a preferência de som", () => {
     useExperienciasStore.getState().setSoundEnabled(false);
     expect(useExperienciasStore.getState().soundEnabled).toBe(false);
+  });
+
+  it("alterna favoritos sem duplicar e persiste no aparelho", () => {
+    expect(useExperienciasStore.getState().favorites).toEqual([]);
+    useExperienciasStore.getState().toggleFavorite("eco");
+    useExperienciasStore.getState().toggleFavorite("traco");
+    expect(useExperienciasStore.getState().favorites).toEqual(["eco", "traco"]);
+    useExperienciasStore.getState().toggleFavorite("eco");
+    expect(useExperienciasStore.getState().favorites).toEqual(["traco"]);
+    const persisted = localStorage.getItem("enois-experiencias-v2") ?? "";
+    expect(persisted).toContain('"favorites":["traco"]');
+    useExperienciasStore.getState().toggleFavorite("traco");
+    expect(useExperienciasStore.getState().favorites).toEqual([]);
   });
 });

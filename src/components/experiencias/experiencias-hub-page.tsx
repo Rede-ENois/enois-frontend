@@ -8,11 +8,13 @@ import type {
 } from "@rede-enois/design-system/domain";
 import { ExperienciasHub } from "@rede-enois/design-system/domain";
 
-import { EXPERIENCIAS_GAME_IDS } from "@/lib/experiencias/jogos";
+import { EXPERIENCIAS_GAME_IDS, isExperienciasGameId } from "@/lib/experiencias/jogos";
 
 /** Minigames (/experiencias): destaques de Palavras e Édraw no topo e cartões com recordes locais. */
 export function ExperienciasHubPage() {
   const best = useExperienciasStore((state) => state.best);
+  const favorites = useExperienciasStore((state) => state.favorites);
+  const toggleFavorite = useExperienciasStore((state) => state.toggleFavorite);
 
   useEffect(() => {
     hydrateExperiencias();
@@ -64,5 +66,14 @@ export function ExperienciasHubPage() {
     },
   ];
 
-  return <ExperienciasHub items={items} highlights={highlights} />;
+  return (
+    <ExperienciasHub
+      items={items}
+      highlights={highlights}
+      favorites={favorites}
+      onToggleFavorite={(id) => {
+        if (isExperienciasGameId(id)) toggleFavorite(id);
+      }}
+    />
+  );
 }
