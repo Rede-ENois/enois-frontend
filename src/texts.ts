@@ -115,6 +115,13 @@ export const texts = {
         description:
           "Cada peça é um gato com personalidade e dez falas próprias. Complete linhas para pontuar; se um gato fugir pelo topo, a torre cai e cada fuga custa 1 faísca do seu saldo, que volta para o cofre.",
       },
+      labirinto: {
+        title: "Labirinto",
+        category: "Habilidade",
+        tagline: "Incline o tabuleiro e role até a saída",
+        description:
+          "Incline o tabuleiro com o dedo, o mouse ou as setas para rolar a bolinha, pegar estrelas e alcançar a saída. Cada queda em buraco custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
     },
   },
 

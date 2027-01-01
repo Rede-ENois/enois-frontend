@@ -33,7 +33,7 @@ export function ExperienciasHubPage() {
               ? "rhythm"
               : id === "anzol"
                 ? "fishing"
-                : id === "desvia"
+                : id === "desvia" || id === "labirinto"
                   ? "dodge"
                   : id === "pares"
                     ? "pairs"
