@@ -136,6 +136,13 @@ export const texts = {
         description:
           "Arraste para trás e solte para arremessar na cesta que se move. Bola limpa vale mais; cada bola perdida custa 1 faísca do seu saldo, que volta para o cofre.",
       },
+      pula: {
+        title: "Pula",
+        category: "Corrida",
+        tagline: "Pule os obstáculos e colete moedas",
+        description:
+          "Toque na pista ou aperte Espaço para pular os obstáculos do chão, fique no chão ao passar pelas aves e colete moedas no pulo. Cada tropeço custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
     },
   },
 
