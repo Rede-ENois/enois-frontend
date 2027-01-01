@@ -88,7 +88,7 @@ uma lista de formulários com cronômetro.
 | **E — Progressão e social**     | Rodada emitida pelo servidor (`POST /rodada`), validação de duração contra o relógio do servidor, checagem de plausibilidade de placar/erros, limite de rodadas (80/24 h), ranking por jogo com ordenação estável (`best_score desc, achieved_at asc, user_id asc`) e painel de ranking; compartilhar resultado nos jogos; sequência diária (`GET /experiencias/perfil`, backend #1483) e painel `ExperienciasPerfil` consumido pelo frontend. | Testes de rodada feliz/inválida/idempotente/409, ranking com empate/ordem, validação de duração e placar, perfil/streak, UI de ranking/perfil e Playwright real.                       | entregue — backend #1480/#1483, DS #574/#578 e frontend do Anzol                                 |
 | **F — Biblioteca e polimento**  | Chegar a ~15 jogos de qualidade com verbos próprios, cada novo com ganho e perda de faíscas, placar/ranking e Playwright real (automação a cada 20 min adiciona jogos/etapas incrementalmente); extrair shell reutilizável (HUD, arena, fim, som) no DS; acessibilidade, temas e playtest.                                                                                                                                                     | Checklist de jogo abaixo cumprido para cada jogo; Playwright mobile+desktop; nenhum jogo de formulário; economia íntegra.                                                              | em andamento — 6 jogos no ar (Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia); faltam ~9; automação ativa |
 
-### Catálogo atual (2026-12-31)
+### Catálogo atual (2027-01-01)
 
 | Jogo         | Verbo central                                            | Como ganha 5 faíscas                                        | Como perde faíscas (até 3 erros)                                      | Limites do contrato                       | Status |
 | ------------ | -------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------- | ------ |
@@ -128,12 +128,14 @@ uma lista de formulários com cronômetro.
   - `runId` precisa ser uma rodada aberta da mesma pessoa/jogo; a duração é conferida contra o
     relógio do servidor (tolerância de 10 s; rodada expira em `maxDuration + 60 s`); placar passa
     por plausibilidade (Na Mosca: `500 + 1.200 pts/s` efetivos; Eco: só placares triangulares
-    válidos e tempo mínimo para reproduzir os níveis completados; Empilha, Ritmo, Anzol e Desvia: `500 + 600 pts/s`, taxa que cobre o teto realista do Anzol e do Desvia). A rodada vira `SUBMITTED` na
+    válidos e tempo mínimo para reproduzir os níveis completados; Empilha, Ritmo e Anzol: `500 + 600 pts/s`, taxa que cobre o teto realista do Anzol: peixe dourado perfeito com combo vale até ~400 pontos a cada ~0,9 s; Desvia: `500 + 180 pts/s`, acima do teto teórico do motor, que soma 16 pts/s de distância + 60 por estrela a cada ≥1,7 s + 25 por rasante a cada ≥0,42 s, tudo abaixo de ~140 pts/s). A rodada vira `SUBMITTED` na
     mesma operação; retry com o mesmo payload devolve o resultado gravado sem pagar/debitar de novo
     e payload divergente na mesma rodada dá 409 `EXPERIENCIA_RODADA_JA_USADA`.
   - No Anzol o motor limita `mistakes` a 3 (fisgar vazio, pegar lixo ou deixar o peixe escapar;
     lixo que passa direto não conta), e o backend devolve 1 faísca por erro ao cofre com a mesma
-    idempotência por `runId`.
+    idempotência por `runId`. No Desvia o motor limita `mistakes` a 3 (batida em meteoro; a
+    invulnerabilidade de 1,1 s após cada batida evita contar dois meteoros no mesmo choque) e o
+    backend devolve 1 faísca por batida ao cofre com idempotência por `runId`.
   - `GET /experiencias/ranking?game=...` (público) → `{ game, entries: [{ position, username, name, score }] }`
     com até 20 posições; empate desempata por `achieved_at` e `user_id`.
   - `status`: `GRANTED`, `ALREADY_CLAIMED`, `INELIGIBLE`, `BELOW_GOAL`; `lostMf`: faíscas devolvidas ao
@@ -153,32 +155,32 @@ uma lista de formulários com cronômetro.
   próximo passo; a sequência diária já é calculada em `GET /experiencias/perfil` e exibida no
   painel `ExperienciasPerfil`.
 
-## Evidências de teste (etapas C/D/E/F — Anzol)
+## Evidências de teste (etapas C/D/E/F — Desvia)
 
-- Design system: lint, typecheck, suíte completa (3144 testes verdes), `test:eslint-rules`, build e
-  `test:dist` verdes; motores: 12 testes Na Mosca, 7 Eco, 9 Empilha, 7 Ritmo, **8 Anzol**; views:
-  4 Na Mosca, 3 Eco, 2 Empilha, 2 Ritmo, **2 Anzol**, **2 ExperienciasPerfil**, 1 hub e 2 ranking;
-  pacote `0.55.6` publicado (PR #578 mergeado na `main`).
-- Backend: `ExperienciasTests` com 15 testes verdes (regras com Anzol, rodada, validações/401/400,
+- Design system: lint, typecheck, suíte completa, `test:eslint-rules`, build e `test:dist` verdes; motores:
+  12 Na Mosca, 7 Eco, 9 Empilha, 7 Ritmo, 8 Anzol e **10 Desvia**; views: 4 Na Mosca, 3 Eco, 2 Empilha,
+  2 Ritmo, 2 Anzol, **2 Desvia**, 2 ExperienciasPerfil, 1 hub e 2 ranking; pacote `0.55.8` publicado
+  (PR #580 mergeado na `main`) — inclui os instrumentos MIDI-like do Ritmo (0.55.7).
+- Backend: `ExperienciasTests` com **16 testes verdes** (regras com Desvia, rodada, validações/401/400,
   resultado feliz com rank/bestScore, retry idempotente e 409, ranking com troca de liderança,
-  duração/placar implausíveis, prêmio por partida, perda do Eco e do Anzol com saldo/retry/piso
-  zero, perfil/streak) e `FlywayMigrationConfigTests` (V426/V427) verdes; PR #1489 mergeado na
-  `qa` (Anzol no contrato: meta 800, prêmio 5, perda 1 por erro, teto 10000, duração 2 s–30 min,
+  duração/placar implausíveis, prêmio por partida, perda do Eco/Anzol/Desvia com saldo/retry/piso
+  zero, perfil/streak) e `FlywayMigrationConfigTests` (V426/V427) verdes; PR #1491 mergeado na `qa`
+  (Desvia no contrato: meta 800, prêmio 5, perda 1 por erro, teto 10000, duração 2 s–2 min,
   plausibilidade `500 + 600 pts/s`).
-- Frontend: lint, typecheck, suíte completa (3011 testes verdes), build e `test:eslint-rules` verdes; Playwright real no
-  Chrome com **15 testes** — 4 cooperativos, 2 do Na Mosca, 2 do Eco, 2 do Empilha, 2 do Ritmo,
-  **2 do Anzol** (fisgar peixe no anzol pontuando, 3 erros, recompensa + 3 faíscas devolvidas ao
-  cofre, reinício; mobile 390×844 sem overflow vertical/horizontal) e 1 do hub (cartões com Anzol,
-  recordes e navegação). O mock cobre `/regras`, `/rodada`, `/resultado`, `/ranking` e `/perfil`;
-  o painel `ExperienciasPerfil` é verificado no Playwright (streak, hoje conta e recorde/rank do
-  Anzol). `src/lib/api/experiencias.test.ts` cobre também `GET /experiencias/perfil`.
+- Frontend: lint, typecheck, suíte completa, build e `test:eslint-rules` verdes; **Playwright real no
+  Chrome com 17 testes verdes** — 4 cooperativos, 2 do Na Mosca, 2 do Eco, 2 do Empilha, 2 do Ritmo,
+  2 do Anzol, **2 do Desvia** (estrela + 3 batidas + recompensa/perda + reinício; mobile 390×844) e 1
+  do hub (cartões com os seis jogos, recordes e navegação). Mocks cobrem `/regras`, `/rodada`,
+  `/resultado`, `/ranking` e `/perfil`; painel `ExperienciasPerfil` coberto no Playwright e nos testes
+  de API.
 
 ## Próximo passo
 
-1. Adicionar o 7º jogo com verbo próprio (ex.: Circuito girar tubos, Cesta arremessar ou Balança
-   equilibrar), mantendo o mesmo portão: backend + DS + frontend + Playwright desktop/mobile + doc.
+1. Adicionar o 7º jogo com verbo próprio (ex.: Circuito girar tubos, Cesta arremessar ou Pula
+   saltar), mantendo o mesmo portão: backend + DS + frontend + Playwright desktop/mobile + doc.
    Hoje são 6 de ~15.
-2. Playtest de balanceamento do Anzol (janelas de acerto, frequência de lixo/dourado e meta 800)
-   e dos demais jogos com risco; ajustar só com evidência.
+2. Playtest de balanceamento do Desvia (janela de rasante de 0,20, meta 800 em 45 s, rampa de
+   velocidade/intervalo e punição de batida) e dos demais jogos com risco; ajustar só com
+   evidência.
 3. Endurecer a validação do ranking com replay determinístico (a seed já vem da rodada) se o
    ranking virar competitivo, e regras de abuso mais finas para além do teto de 80 rodadas/24 h.
