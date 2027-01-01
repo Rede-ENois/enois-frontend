@@ -46,12 +46,11 @@ import {
 } from "@/lib/calls/call-session";
 import { hangUpOnServer, leaveAnsweredRoom } from "@/lib/calls/use-hang-up";
 import { getCurrentUserId } from "@/lib/current-user";
-import { readEconomicMode } from "@/lib/lite-mode";
 import { subscribeToCallEvents, subscribeToCallSignalEvents } from "@/lib/message-stream";
 import { hasSession } from "@/lib/require-auth";
 import { useIsAuthenticated } from "@/lib/use-auth";
 
-import { startRingtone } from "./call-ringtone";
+import { startRingtone, unlockRingtoneAudio } from "./call-ringtone";
 
 const CallPanel = lazy(() =>
   import("./call-panel").then((module) => ({ default: module.CallPanel })),
@@ -228,8 +227,10 @@ function CallsRuntime({ active, children }: { active: boolean; children: React.R
   const queryClient = useQueryClient();
   const session = useCallSession();
   const call = session.call;
-  const silent = useRef(readEconomicMode());
   const phaseRef = useRef(session.phase);
+  // O navegador só libera áudio depois de um gesto. O contexto fica compartilhado: quando o
+  // primeiro clique/toque/tecla chega, o mesmo contexto que o toque usa é retomado.
+  useEffect(() => unlockRingtoneAudio(), []);
   phaseRef.current = session.phase;
   // Mídia pedida no clique de ligar/atender, guardada até o outro lado atender (1:1).
   const pendingMediaRef = useRef<{ callId: string; result: CallMediaResult } | null>(null);
@@ -499,9 +500,10 @@ function CallsRuntime({ active, children }: { active: boolean; children: React.R
     [stopActiveEngine, dropPendingMedia],
   );
 
-  // Toque da chamada recebida: só 1:1 (grupo nunca toca) e nunca em modo lite/BATATA. A fila
-  // conta: uma 1:1 esperando atrás de uma chamada em grupo também precisa tocar, senão ela chega
-  // em silêncio e a pessoa só descobre quando a de cima termina.
+  // Toque da chamada recebida: só 1:1 (grupo nunca toca). A fila conta: uma 1:1 esperando atrás
+  // de uma chamada em grupo também precisa tocar, senão ela chega em silêncio e a pessoa só
+  // descobre quando a de cima termina. A dependência é o ID: atualizar o mesmo objeto da chamada
+  // (SSE, conferência) não pode parar e recomeçar o toque no meio.
   // Dentro da sala (ou entrando nela) não toca: o toque cobriria a conversa. A da fila segue
   // visível na tela.
   const inRoom = session.phase === "live" || session.phase === "joining";
@@ -512,10 +514,11 @@ function CallsRuntime({ active, children }: { active: boolean; children: React.R
         ? session.waiting.find((held) => held.modality === "DIRECT")
         : undefined;
   const ringing = active && ringingCall !== undefined;
+  const ringingCallId = ringingCall?.id ?? null;
   useEffect(() => {
-    if (!ringing || ringingCall === undefined) return;
-    return startRingtone({ enabled: !silent.current, callId: ringingCall.id });
-  }, [ringing, ringingCall]);
+    if (!ringing || ringingCallId === null) return;
+    return startRingtone({ enabled: true, callId: ringingCallId });
+  }, [ringing, ringingCallId]);
 
   // Chamada encerrada some sozinha depois de mostrar o motivo. A próxima da fila assume antes
   // disso: a tela do "encerrada" é da chamada anterior e não pode atrasar quem está tocando.

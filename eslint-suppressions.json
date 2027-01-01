@@ -20,11 +20,6 @@
       "count": 1
     }
   },
-  "src/components/calls/call-ringtone.test.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/components/calls/conversation-call-bar.tsx": {
     "local/no-front-markup": {
       "count": 9

@@ -1,8 +1,9 @@
 import { useState } from "react";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
+import { useI18n } from "@/i18n/use-i18n";
 import { texts } from "@/texts";
 import type { Campaign } from "@/types/application/roleplay/campaign";
 import type { CampaignMember } from "@/types/application/roleplay/campaign-member";
@@ -257,6 +258,7 @@ function useTablesProps(
   enabled: boolean,
 ): RoleplayTablesPanelProps {
   const queryClient = useQueryClient();
+  const { t } = useI18n();
   const { toast } = useToast();
   const calls = useCalls();
   const [joiningVoiceId, setJoiningVoiceId] = useState<string | null>(null);
@@ -284,14 +286,39 @@ function useTablesProps(
     refetchInterval: 15_000,
   });
 
+  // O "ao vivo" é a chamada aberta do servidor, não a referência guardada na mesa: depois que a
+  // chamada termina, a mesa mantém o último id e só a consulta ao vivo sabe que não há mais voz.
+  const voiceQueries = useQueries({
+    queries: tables.map((table) => ({
+      queryKey: ["roleplay", "tableVoice", campaignId, table.id],
+      queryFn: () => roleplayApi.openVoiceCallOfTable(campaignId, table.id),
+      enabled,
+      refetchInterval: enabled ? 10_000 : false,
+      retry: false,
+    })),
+  });
+
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["roleplay", "tables", campaignId] });
     void queryClient.invalidateQueries({ queryKey: ["roleplay", "tableState"] });
+    void queryClient.invalidateQueries({ queryKey: ["roleplay", "tableVoice", campaignId] });
   };
+
+  const openVoiceByTable = new Map(
+    tables.flatMap((table, index) => {
+      const openCall = voiceQueries[index]?.data;
+      return openCall ? [[table.id, openCall] as const] : [];
+    }),
+  );
 
   return {
     tables: tables.map((table) =>
-      tableView(table, table.id === tables[0]?.id ? firstState : undefined, members),
+      tableView(
+        table,
+        table.id === tables[0]?.id ? firstState : undefined,
+        members,
+        openVoiceByTable.has(table.id),
+      ),
     ),
     loading: isLoading,
     canCreateTable: isMaster,
@@ -307,11 +334,27 @@ function useTablesProps(
     joiningVoiceId,
     onJoinVoice: (table) => {
       setJoiningVoiceId(table.id);
-      roleplayApi
-        .openTableVoice(campaignId, table.id)
-        .then((call) => calls.open(call.id))
-        .catch(() => toast(texts.roleplay.joinError, "error"))
-        .finally(() => setJoiningVoiceId(null));
+      const joinVoice = async () => {
+        try {
+          const openCall = await roleplayApi.openVoiceCallOfTable(campaignId, table.id);
+          if (openCall) {
+            await calls.open(openCall.id);
+            return;
+          }
+          if (!isMaster) {
+            toast(t("roleplay.voiceMasterOnly"), "error");
+            return;
+          }
+          const opened = await roleplayApi.openTableVoice(campaignId, table.id);
+          invalidate();
+          await calls.open(opened.id);
+        } catch {
+          toast(t("roleplay.voiceJoinError"), "error");
+        } finally {
+          setJoiningVoiceId(null);
+        }
+      };
+      void joinVoice();
     },
     canEditScene: isMaster,
     onSaveScene: (table, scene) => {
@@ -547,13 +590,14 @@ function tableView(
   table: GameTable,
   state: TableState | undefined,
   members: CampaignMember[],
+  voiceOpen: boolean,
 ): RoleplayTableView {
   const byName = new Map(members.map((m) => [m.userId, m.name]));
   const active = state?.activeTurnUserId ?? null;
   return {
     id: table.id,
     name: table.name,
-    voiceOpen: Boolean(table.hasVoice) && table.open,
+    voiceOpen,
     scene: state?.scene ?? null,
     turnOrder: (state?.turnOrder ?? []).map((id) => byName.get(id) ?? id.slice(0, 8)),
     activeTurn: active ? (byName.get(active) ?? active.slice(0, 8)) : null,

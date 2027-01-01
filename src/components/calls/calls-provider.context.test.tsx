@@ -38,7 +38,10 @@ vi.mock("@/lib/message-stream", () => ({
   subscribeToCallSignalEvents: () => () => {},
 }));
 vi.mock("@/lib/lite-mode", () => ({ readEconomicMode: () => false }));
-vi.mock("./call-ringtone", () => ({ startRingtone: () => () => {} }));
+vi.mock("./call-ringtone", () => ({
+  startRingtone: () => () => {},
+  unlockRingtoneAudio: () => () => {},
+}));
 vi.mock("./call-panel", () => ({ CallPanel: () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

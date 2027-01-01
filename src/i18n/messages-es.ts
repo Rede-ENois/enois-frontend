@@ -72,4 +72,7 @@ export const esMessages = {
   "postTranslation.language.ptBR": "portugués",
   "postTranslation.language.en": "inglés",
   "postTranslation.language.es": "español",
+
+  "roleplay.voiceMasterOnly": "Solo el máster de la campaña puede abrir la voz de la mesa.",
+  "roleplay.voiceJoinError": "No se pudo entrar en la voz de la mesa.",
 } as const satisfies Record<MessageKey, string>;

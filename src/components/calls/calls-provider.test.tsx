@@ -47,6 +47,7 @@ const mocks = vi.hoisted(() => {
     joinSession: vi.fn<(mentorId: string, sessionId: string) => Promise<SessionAccess>>(),
     acquireCallMedia: vi.fn(),
     ringtone: vi.fn(() => () => {}),
+    unlockRingtoneAudio: vi.fn(() => () => {}),
     onCallEvent: null as ((event: { callId: string }) => void) | null,
     onCallSignalEvent: null as ((event: { callId: string }) => void) | null,
     engineInstances: [] as unknown[],
@@ -165,7 +166,10 @@ vi.mock("@/lib/calls/call-engine", () => ({
     }
   },
 }));
-vi.mock("./call-ringtone", () => ({ startRingtone: mocks.ringtone }));
+vi.mock("./call-ringtone", () => ({
+  startRingtone: mocks.ringtone,
+  unlockRingtoneAudio: mocks.unlockRingtoneAudio,
+}));
 vi.mock("./call-panel", () => ({ CallPanel: () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -356,6 +360,7 @@ beforeEach(() => {
     stream: fakeStream().stream,
   }));
   mocks.ringtone.mockClear();
+  mocks.unlockRingtoneAudio.mockClear();
   actionRef.current = null;
 });
 
@@ -377,6 +382,11 @@ afterEach(() => {
 });
 
 describe("toque e aviso de chamada", () => {
+  it("libera o áudio no primeiro gesto do usuário ao montar", async () => {
+    await mount();
+    expect(mocks.unlockRingtoneAudio).toHaveBeenCalled();
+  });
+
   it("toca quando recebe uma chamada 1:1 pelo stream", async () => {
     const incoming = call({ isInitiator: false });
     serve(incoming);
@@ -390,6 +400,28 @@ describe("toque e aviso de chamada", () => {
     expect(mocks.get).toHaveBeenCalledWith(incoming.id);
     expect(getCallSession()).toMatchObject({ phase: "incoming", call: { id: incoming.id } });
     expect(mocks.ringtone).toHaveBeenCalledTimes(1);
+    expect(mocks.ringtone).toHaveBeenCalledWith({ enabled: true, callId: incoming.id });
+  });
+
+  it("não reinicia o toque quando a mesma chamada atualiza no servidor", async () => {
+    const incoming = call({ id: "call_stable", isInitiator: false });
+    serve(incoming);
+    await mount();
+
+    await act(async () => {
+      mocks.onCallEvent?.(callEvent(incoming.id));
+    });
+    await flush();
+    expect(mocks.ringtone).toHaveBeenCalledTimes(1);
+
+    serve({ ...incoming, participantCount: 2, displayName: "Ana (atualizada)" });
+    await act(async () => {
+      mocks.onCallEvent?.(callEvent(incoming.id));
+    });
+    await flush();
+
+    expect(mocks.ringtone).toHaveBeenCalledTimes(1);
+    expect(mocks.ringtone).toHaveBeenCalledWith({ enabled: true, callId: incoming.id });
   });
 
   it("não toca para chamada de grupo nem abre a sala do grupo sozinho", async () => {
