@@ -48,6 +48,13 @@ export const texts = {
         description:
           "Acerte o centro para manter a torre e ganhar bônus. Cada bloco que cai fora custa 1 faísca do seu saldo, que volta para o cofre.",
       },
+      ritmo: {
+        title: "Ritmo",
+        category: "Batida",
+        tagline: "Acerte as notas na linha",
+        description:
+          "Aperte D, F, J ou K quando as notas cruzarem a linha. Perfeito vale mais; cada erro custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
     },
   },
 

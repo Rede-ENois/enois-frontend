@@ -26,6 +26,14 @@ const RULES = {
       maxScore: 20000,
       lossPerMistakeMf: 1000,
     },
+    {
+      id: "ritmo",
+      goal: 800,
+      rewardMf: 5000,
+      minDurationMs: 3000,
+      maxScore: 10000,
+      lossPerMistakeMf: 1000,
+    },
   ],
 };
 
@@ -100,7 +108,7 @@ async function mockExperienciasApi(
         lostMf:
           body.game === "eco"
             ? (body.mistakes ?? 0) * 2000
-            : body.game === "empilha"
+            : body.game === "empilha" || body.game === "ritmo"
               ? (body.mistakes ?? 0) * 1000
               : 0,
         bestScore: body.score,
@@ -145,7 +153,7 @@ test.describe("Na Mosca infinito — navegador real", () => {
 
     await page.goto("/e2e/fixture/experiencias-smoke.html");
     await expect(page.getByRole("heading", { name: "Na Mosca", exact: true })).toBeVisible();
-    await expect(page.getByText("5 faíscas por dia")).toBeVisible();
+    await expect(page.getByText("5 faíscas por partida")).toBeVisible();
     await expect(page.getByText("Meta: 1000 pontos")).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
 

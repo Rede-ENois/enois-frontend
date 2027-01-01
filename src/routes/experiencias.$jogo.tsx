@@ -8,6 +8,7 @@ import { AppContainer } from "@/components/app-container";
 import { ExperienciasEcoPage } from "@/components/experiencias/experiencias-eco-page";
 import { ExperienciasEmpilhaPage } from "@/components/experiencias/experiencias-empilha-page";
 import { ExperienciasNaMoscaPage } from "@/components/experiencias/experiencias-na-mosca-page";
+import { ExperienciasRitmoPage } from "@/components/experiencias/experiencias-ritmo-page";
 
 export const Route = createFileRoute("/experiencias/$jogo")({
   beforeLoad: ({ params }) => {
@@ -27,6 +28,8 @@ function ExperienciaJogoRoute() {
         <ExperienciasEcoPage />
       ) : jogo === "empilha" ? (
         <ExperienciasEmpilhaPage />
+      ) : jogo === "ritmo" ? (
+        <ExperienciasRitmoPage />
       ) : (
         <ExperienciasNaMoscaPage />
       )}
