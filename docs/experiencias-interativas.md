@@ -141,7 +141,7 @@ uma lista de formulários com cronômetro.
 | **C — Piloto Na Mosca**         | Clicker **infinito de verdade**: sem cronômetro, sem vidas e sem fim automático — só termina quando a pessoa aperta **Encerrar** (que envia o resultado). Moscas bem mais rápidas (0,24 → ~0,79 da arena por segundo, com a dificuldade subindo em ~35 s), menores e com menos tempo; vespas a partir de 8 s (até ~26%), ouro 3×, combo, som, partículas, teclado/toque, recorde local e recompensa de 5 faíscas.                              | Motor puro + view em jsdom + Playwright real (desktop e 390 px): partida não acaba ao deixar escapar, encerrar manual, pontuação, recompensa, reload/recorde, compartilhar e reinício. | entregue — DS #572/#573/#574, ajustes pós-playtest                                                                                                                |
 | **D — Hub e segundo brinquedo** | Hub `/experiencias` com cartões e rotas `/experiencias/na_mosca` e `/experiencias/eco`; **Eco** (Simon de 4 pads com som, sequência aleatória, níveis crescentes, 3 vidas, teclado 1–4 e perda de 2 faíscas por erro devolvidas ao cofre).                                                                                                                                                                                                     | Dois jogos com verbos diferentes (mirar vs memorizar); Playwright real dos dois + hub; nenhum placeholder; perda exibida na tela final.                                                | entregue — DS #573 + este PR                                                                                                                                      |
 | **E — Progressão e social**     | Rodada emitida pelo servidor (`POST /rodada`), validação de duração contra o relógio do servidor, checagem de plausibilidade de placar/erros, limite de rodadas (80/24 h), ranking por jogo com ordenação estável (`best_score desc, achieved_at asc, user_id asc`) e painel de ranking; compartilhar resultado nos jogos; sequência diária (`GET /experiencias/perfil`, backend #1483) e painel `ExperienciasPerfil` consumido pelo frontend. | Testes de rodada feliz/inválida/idempotente/409, ranking com empate/ordem, validação de duração e placar, perfil/streak, UI de ranking/perfil e Playwright real.                       | entregue — backend #1480/#1483, DS #574/#578 e frontend do Anzol                                                                                                  |
-| **F — Biblioteca e polimento**  | Chegar a ~15 jogos de qualidade com verbos próprios, cada novo com ganho e perda de faíscas, placar/ranking e Playwright real (automação a cada 20 min adiciona jogos/etapas incrementalmente); extrair shell reutilizável (HUD, arena, fim, som) no DS; acessibilidade, temas e playtest.                                                                                                                                                     | Checklist de jogo abaixo cumprido para cada jogo; Playwright mobile+desktop; nenhum jogo de formulário; economia íntegra.                                                              | em andamento — 13 jogos no ar (Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos, Labirinto, Circuito, Cesta, Pula, Balança); faltam ~2; automação ativa |
+| **F — Biblioteca e polimento**  | Chegar a **20 jogos** de qualidade (Minigames 2.0: 15 minigames + 5 jogos de longa duração — Taverna Idle, Mina Infinita, Crônicas de Énóis, Última Fortaleza, Pescaria de Bolso), cada um com identidade, progressão, economia integrada, assets Kenney com créditos, Playwright real e hub 2.0 (categorias, favoritos, histórico, conquistas, lojas cosméticas).                                                                                                                                                     | Checklist de jogo abaixo cumprido para cada jogo; Playwright mobile+desktop; nenhum jogo de formulário; economia íntegra e orçamento de emissão; créditos de assets.                                                              | em andamento — 13 minigames no ar; plano 20 jogos em `docs/minigames-2.0-plano.md`; próximo: Traço (14º) e Quebra-cabeça (15º) |
 
 ### Catálogo atual (2027-01-01)
 
@@ -489,15 +489,31 @@ uma lista de formulários com cronômetro.
   cofre) e mobile 390×844 (tábua cabe sem scroll, equilibra um peso e recebe a faísca sem perda);
   hub valida o cartão da Balança.
 
+## Expansão Minigames 2.0 — plano para 20 jogos (2027-01-01)
+
+Pedido do mantenedor: preservar os jogos atuais, fechar os 15 minigames e expandir para **20
+jogos independentes** — 5 novos de longa duração (**Taverna Idle**, **Mina Infinita**, **Crônicas
+de Énóis** RPG, **Última Fortaleza** tower defense, **Pescaria de Bolso**), melhorar
+substancialmente os 13 existentes (Palavras com banco maior/dificuldade, Édraw, Gatos/Tetris sem
+travar em rede, cosméticos/colecionáveis), hub 2.0 (categorias, favoritos, histórico, conquistas,
+fichas com créditos/licenças, lojas próprias na carteira oficial) e integridade econômica
+(1 faísca = 1.000 fagulhas, emissão x gasto contabilizados separadamente, orçamento de emissão
+por jogo/período, antifraude, risco voluntário com confirmação, sem moeda/ledger paralelos).
+O plano completo — auditoria real do código, desenho de cada jogo, assets Kenney CC0 verificados
+e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](minigames-2.0-plano.md).
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
    0.56.8, frontend desta onda).
 2. ~~**Balança**~~ **entregue em 2027-01-01** (backend #1507, DS 0.57.3, frontend desta onda)
-   — **13 de ~15 jogos no ar**. Próximo: adicionar o 14º jogo com verbo próprio (Traço ou
-   Quebra-cabeça deslizante como ideias do roteiro) mantendo o mesmo portão: backend + DS +
-   frontend + Playwright desktop/mobile + doc. Depois dos ~15, executar a aposentadoria do
-   Blocos e do Labirinto antigos no backend/dados/prêmios.
+   — **13 jogos no ar**. Próximo (Minigames 2.0, fila em `docs/minigames-2.0-plano.md`):
+   **R1 — 14º minigame Traço** (desenhar rampa e guiar a bola), depois **R2 — 15º
+   Quebra-cabeça deslizante**, **R3 — auditoria/melhorias dos 13**, **R4 — Hub 2.0 +
+   créditos/licenças/favoritos/histórico/conquistas**, **R5 — fundações de jogos persistentes +
+   orçamento de emissão + loja cosmética**, e então **R6+ — Taverna Idle, Mina Infinita,
+   Crônicas de Énóis, Última Fortaleza e Pescaria de Bolso** (20 jogos). Após os 20, executar a
+   aposentadoria do Blocos e do Labirinto antigos no backend/dados/prêmios.
 3. Playtest do Gatos (peso das peças, linhas/combo, 3 fugas que limpam a torre, meta 600),
    do Pares com a prévia de 5 s, do Desvia e dos demais jogos com risco; ajustar só com evidência.
 4. Endurecer a validação do ranking com replay determinístico (a seed já vem da rodada) se o
