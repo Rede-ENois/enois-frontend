@@ -24,8 +24,10 @@ describe("experienciasApi", () => {
       runId: "eco-run-0001",
     });
     await experienciasApi.ranking("na_mosca");
+    await experienciasApi.profile();
     expect(mocks.get).toHaveBeenCalledWith("/experiencias/regras");
     expect(mocks.get).toHaveBeenCalledWith("/experiencias/ranking?game=na_mosca");
+    expect(mocks.get).toHaveBeenCalledWith("/experiencias/perfil");
     expect(mocks.post).toHaveBeenNthCalledWith(1, "/experiencias/rodada", { game: "eco" });
     expect(mocks.post).toHaveBeenNthCalledWith(2, "/experiencias/resultado", {
       game: "eco",
@@ -33,6 +35,55 @@ describe("experienciasApi", () => {
       durationMs: 30000,
       mistakes: 2,
       runId: "eco-run-0001",
+    });
+  });
+
+  it("abre rodada e consulta ranking do Desvia", async () => {
+    mocks.get.mockResolvedValue({ game: "desvia", entries: [] });
+    mocks.post.mockResolvedValue({ runId: "desvia-run-0001" });
+    await experienciasApi.ranking("desvia");
+    await experienciasApi.startRun("desvia");
+    expect(mocks.get).toHaveBeenCalledWith("/experiencias/ranking?game=desvia");
+    expect(mocks.post).toHaveBeenCalledWith("/experiencias/rodada", { game: "desvia" });
+  });
+
+  it("abre rodada e envia resultado do Pares com erros", async () => {
+    mocks.post.mockResolvedValue({ runId: "pares-run-0001" });
+    await experienciasApi.startRun("pares");
+    await experienciasApi.submitResult({
+      game: "pares",
+      score: 220,
+      durationMs: 12000,
+      mistakes: 3,
+      runId: "pares-run-0001",
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(1, "/experiencias/rodada", { game: "pares" });
+    expect(mocks.post).toHaveBeenNthCalledWith(2, "/experiencias/resultado", {
+      game: "pares",
+      score: 220,
+      durationMs: 12000,
+      mistakes: 3,
+      runId: "pares-run-0001",
+    });
+  });
+
+  it("abre rodada e envia resultado do Gatos com fugas", async () => {
+    mocks.post.mockResolvedValue({ runId: "gatos-run-0001" });
+    await experienciasApi.startRun("gatos");
+    await experienciasApi.submitResult({
+      game: "gatos",
+      score: 640,
+      durationMs: 42000,
+      mistakes: 2,
+      runId: "gatos-run-0001",
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(1, "/experiencias/rodada", { game: "gatos" });
+    expect(mocks.post).toHaveBeenNthCalledWith(2, "/experiencias/resultado", {
+      game: "gatos",
+      score: 640,
+      durationMs: 42000,
+      mistakes: 2,
+      runId: "gatos-run-0001",
     });
   });
 });

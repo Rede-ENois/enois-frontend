@@ -19,7 +19,22 @@ export function ExperienciasHubPage() {
     id,
     ...texts.experiencias.jogos[id],
     href: `/experiencias/${id}`,
-    tone: id === "na_mosca" ? "aim" : id === "eco" ? "memory" : "timing",
+    tone:
+      id === "na_mosca"
+        ? "aim"
+        : id === "eco"
+          ? "memory"
+          : id === "empilha"
+            ? "timing"
+            : id === "ritmo"
+              ? "rhythm"
+              : id === "anzol"
+                ? "fishing"
+                : id === "desvia"
+                  ? "dodge"
+                  : id === "pares"
+                    ? "pairs"
+                    : "cats",
     bestScore: best[id] ?? 0,
   }));
 

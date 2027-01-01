@@ -48,6 +48,41 @@ export const texts = {
         description:
           "Acerte o centro para manter a torre e ganhar bônus. Cada bloco que cai fora custa 1 faísca do seu saldo, que volta para o cofre.",
       },
+      ritmo: {
+        title: "Ritmo",
+        category: "Batida",
+        tagline: "Acerte as notas na linha",
+        description:
+          "Aperte D, F, J ou K quando as notas cruzarem a linha. Perfeito vale mais; cada erro custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
+      anzol: {
+        title: "Anzol",
+        category: "Pesca",
+        tagline: "Fisgue o peixe na hora certa",
+        description:
+          "Toque quando o peixe cruzar o anzol e deixe o lixo passar. Cada erro custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
+      desvia: {
+        title: "Desvia",
+        category: "Ação",
+        tagline: "Desvie dos meteoros e pegue estrelas",
+        description:
+          "Mova a nave com o dedo, o mouse ou as setas, raspe nos meteoros para bônus e complete a rota. Cada batida custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
+      pares: {
+        title: "Pares",
+        category: "Memória",
+        tagline: "Encontre os oito pares de cartas",
+        description:
+          "Você tem 5 segundos para memorizar as cartas antes de virarem. Ache os oito pares; pares em sequência valem mais e cada par errado custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
+      gatos: {
+        title: "Gatos",
+        category: "Quebra-cabeça",
+        tagline: "Empilhe os gatos e complete linhas",
+        description:
+          "Cada peça é um gato com personalidade e dez falas próprias. Complete linhas para pontuar; se um gato fugir pelo topo, a torre cai e cada fuga custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
     },
   },
 

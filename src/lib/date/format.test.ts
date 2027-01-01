@@ -81,8 +81,16 @@ describe("data do app", () => {
   });
 
   it("a data de evento sai sem ponto e sem o 'de'", () => {
-    expect(dataDeEvento("2026-10-23")).toBe("23 out");
-    expect(dataDeEvento("")).toBe("");
+    // O ano corrente é o do relógio; fixar o relógio evita que o teste quebre na virada do ano.
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-10-21T01:35:16Z"));
+      expect(dataDeEvento("2026-10-23")).toBe("23 out");
+      expect(dataDeEvento("2025-10-23")).toBe("23 out 2025");
+      expect(dataDeEvento("")).toBe("");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("lê ano, mês e dia no fuso do app", () => {

@@ -39,60 +39,82 @@ uma lista de formulários com cronômetro.
 
 ## Economia (revisada após o playtest do Na Mosca)
 
-- **Prêmio diário pequeno e fixo:** **5 faíscas por jogo ao dia** (5000 mf; R$ 0,05 pela cotação
-  inicial de 100 faíscas = R$ 1,00), pago uma vez por jogo/dia ao bater a meta, só para conta
-  verificada e estabelecida. O prêmio anterior de R$ 0,50 (50 faíscas na cotação inicial) foi
-  considerado alto demais para brincadeiras curtas e caiu 10×.
+- **Prêmio por partida:** **5 faíscas a cada partida** que bate a meta (5000 mf), uma vez por rodada
+  (ref `experiencias:<jogo>:partida:<conta>:<runId>`), só para conta verificada e estabelecida; o
+  teto antiabuso é o limite de 80 rodadas/24 h por pessoa/jogo. O prêmio anterior era por dia
+  (5 faíscas/dia); o mantenedor pediu por partida já que as perdas também são por partida, e o
+  valor antigo de 50 faíscas seguia alto demais.
 - **Perda volta para o cofre:** nos jogos com risco, cada erro devolve faíscas do saldo da pessoa
   para a tesouraria (`GAME_LOSS` + espelho no cofre), limitado ao saldo disponível (nunca fica
   negativo). No Eco são **2 faíscas por erro**, até 3 erros por partida (máximo 6 faíscas), com
   referência idempotente por rodada (`runId`) — retry da mesma rodada não cobra de novo. Quem não
   tem saldo não perde nada e continua podendo jogar.
-- **Empilha:** cada bloco que cai fora da torre custa **1 faísca** do saldo (até 3 quedas, máximo 3 faíscas), devolvida ao cofre; o prêmio diário é 5 faíscas ao bater 800 pontos.
-- **Na Mosca não tem perda de faíscas:** o piloto continua só ganhando o prêmio diário de 5 faíscas.
+- **Empilha:** cada bloco que cai fora da torre custa **1 faísca** do saldo (até 3 quedas, máximo 3 faíscas), devolvida ao cofre; o prêmio é 5 faíscas por partida ao bater 800 pontos.
+- **Ritmo:** cada nota perdida ou aperto vazio custa **1 faísca** do saldo (até 3 erros, máximo 3 faíscas), devolvida ao cofre; o prêmio é 5 faíscas por partida ao bater 800 pontos.
+- **Anzol:** cada erro (fisgar vazio, pegar o lixo ou deixar o peixe escapar) custa **1 faísca** do saldo (até 3 erros, máximo 3 faíscas), devolvida ao cofre; o prêmio é 5 faíscas por partida ao bater 800 pontos. Lixo que passa direto não custa erro.
+- **Desvia:** a nave desvia dos meteoros com mouse/dedo/setas; estrelas valem 60, rasante 25 e distância 16 pts/s ao longo de uma rota de 45 s. Cada batida em meteoro custa **1 faísca** do saldo (até 3 batidas, máximo 3 faíscas), devolvida ao cofre; o prêmio é 5 faíscas por partida ao bater 800 pontos. Ao completar a rota o jogo encerra sem penalidade extra.
+- **Pares:** memória visual em tabuleiro 4×4 com 16 cartas (8 pares de ícones). Ao iniciar, há **5 segundos de prévia** com todas as cartas abertas e contagem regressiva (cliques bloqueados até virar — ajuste após feedback do mantenedor em 2026-01-01, já que sem prévia era quase impossível zerar); cada par errado fica visível por 1 s. Cada par vale 100 pontos + 20 por combo em sequência e completar os 8 pares dá +200 (máximo 1560). Cada par errado custa 1 vida e **1 faísca** do saldo (até 3 erros, máximo 3 faíscas), devolvida ao cofre; o prêmio é 5 faíscas por partida ao bater 600 pontos.
+- **Gatos (ideia do mantenedor):** torre 10×15 de peças tetrominó em que cada peça é um gato com cor, olhos, forma, personalidade e **10 falas próprias** (70 falas no total) em balão na hora que encaixa. O gato preto **Zeca** tem olhos amarelos e fala "Quero cigarro", "Cadê meu Chevette?", "Bora pro Paraguay" etc. Peça encaixada vale 10, linhas valem 100/300/500/800 e combo consecutivo soma +50; quando um gato não cabe no topo (fuga), a torre é limpa, você perde 1 das 3 vidas e **1 faísca** do saldo volta para o cofre (até 3 fugas); na 3ª a partida encerra. O prêmio é 5 faíscas por partida ao bater 600 pontos.
+- **Na Mosca não tem perda de faíscas:** o piloto continua só ganhando 5 faíscas por partida vencedora.
 
 ## Arquitetura
 
 - **Design system (`@rede-enois/design-system/domain`):** motores puros (`lib/games/na-mosca.ts`,
-  `lib/games/eco.ts`, `lib/games/empilha.ts`), views `NaMosca`, `Eco`, `Empilha`,
-  `ExperienciasHub` e `ExperienciasRanking`, som
+  `lib/games/eco.ts`, `lib/games/empilha.ts`, `lib/games/ritmo.ts`, `lib/games/anzol.ts`,
+  `lib/games/desvia.ts`, `lib/games/pares.ts`, `lib/games/gatos.ts`), views
+  `NaMosca`, `Eco`, `Empilha`, `Ritmo`, `Anzol`, `Desvia`, `Pares`, `Gatos`,
+  `ExperienciasHub`, `ExperienciasRanking` e `ExperienciasPerfil`, som
   WebAudio sintetizado, compartilhar resultado (Web Share/clipboard), mensagens
-  (`messages.naMosca`, `messages.eco`, `messages.empilha`, `messages.experienciasHub`,
-  `messages.experienciasRanking`)
+  (`messages.naMosca`, `messages.eco`, `messages.empilha`, `messages.ritmo`, `messages.anzol`, `messages.desvia`, `messages.pares`, `messages.gatos`,
+  `messages.experienciasHub`, `messages.experienciasRanking`, `messages.experienciasPerfil`)
   e CSS com tokens / `prefers-reduced-motion`.
-- **Frontend:** hub `/experiencias` + rota filha `/experiencias/$jogo` (`na_mosca`, `eco` e `empilha`),
+- **Frontend:** hub `/experiencias` + rota filha `/experiencias/$jogo` (`na_mosca`, `eco`, `empilha`, `ritmo`, `anzol`, `desvia`, `pares` e `gatos`),
   container `useExperienciaSessao` (regras do servidor, recorde/som persistidos, abertura de rodada
-  antes de iniciar, envio idempotente, ranking público, estados de recompensa e perda),
-  `src/lib/api/experiencias.ts` e tipos em `src/types/experiencias/`.
-- **Backend:** catálogo fechado `Experiencia` (`na_mosca`, `eco`, `empilha`), `GET /experiencias/regras`,
-  `POST /experiencias/rodada`, `POST /experiencias/resultado`, `GET /experiencias/ranking`,
+  antes de iniciar, envio idempotente, ranking público, perfil/sequência diária, estados de
+  recompensa e perda), `src/lib/api/experiencias.ts` e tipos em `src/types/experiencias/`.
+- **Backend:** catálogo fechado `Experiencia` (`na_mosca`, `eco`, `empilha`, `ritmo`, `anzol`, `desvia`, `pares`, `gatos`),
+  `GET /experiencias/regras`, `POST /experiencias/rodada`, `POST /experiencias/resultado`,
+  `GET /experiencias/ranking`, `GET /experiencias/perfil`,
   recompensa via `CoinService.reward`, perda via `CoinService.loseToTreasury`; `V425` removeu a
   tabela antiga `experience_scores` e `V426` criou `experiencia_runs` e `experiencia_scores` para
   rodadas validadas e ranking.
 
 ## Etapas
 
-| Etapa | Entrega | Critério de aceite | Estado |
-| --- | --- | --- | --- |
-| **A — Corte** | Remover os 8 minigames antigos (frontend), `ExperienceScoreController`/tests antigos e `experience_scores` (`V425`); item do Explorar atualizado. | Nada do código antigo fica; rota e `routeTree` coerentes; migration idempotente. | entregue |
-| **B — Faíscas com contrato** | `Experiencia`, `GET /experiencias/regras`, `POST /experiencias/resultado`; prêmio diário pequeno e idempotente; perda por erro devolvida ao cofre com idempotência por rodada. | Testes de 401/400, faixa/duração/erros, pagamento único por jogo/dia, conta nova, perda com saldo e sem saldo, retry idempotente, lançamentos no ledger. | entregue — backend #1477 e #1478 |
-| **C — Piloto Na Mosca** | Clicker **infinito de verdade**: sem cronômetro, sem vidas e sem fim automático — só termina quando a pessoa aperta **Encerrar** (que envia o resultado). Moscas bem mais rápidas (0,24 → ~0,79 da arena por segundo, com a dificuldade subindo em ~35 s), menores e com menos tempo; vespas a partir de 8 s (até ~26%), ouro 3×, combo, som, partículas, teclado/toque, recorde local e recompensa de 5 faíscas. | Motor puro + view em jsdom + Playwright real (desktop e 390 px): partida não acaba ao deixar escapar, encerrar manual, pontuação, recompensa, reload/recorde, compartilhar e reinício. | entregue — DS #572/#573/#574, ajustes pós-playtest |
-| **D — Hub e segundo brinquedo** | Hub `/experiencias` com cartões e rotas `/experiencias/na_mosca` e `/experiencias/eco`; **Eco** (Simon de 4 pads com som, sequência aleatória, níveis crescentes, 3 vidas, teclado 1–4 e perda de 2 faíscas por erro devolvidas ao cofre). | Dois jogos com verbos diferentes (mirar vs memorizar); Playwright real dos dois + hub; nenhum placeholder; perda exibida na tela final. | entregue — DS #573 + este PR |
-| **E — Progressão e social** | Rodada emitida pelo servidor (`POST /rodada`), validação de duração contra o relógio do servidor, checagem de plausibilidade de placar/erros, limite de rodadas (80/24 h), ranking por jogo com ordenação estável (`best_score desc, achieved_at asc, user_id asc`) e painel de ranking; compartilhar resultado nos dois jogos. **Sequência diária (streak) ainda não entrou.** | Testes de rodada feliz/inválida/idempotente/409, ranking com empate/ordem, validação de duração e placar, UI de ranking e Playwright real. | entregue em parte — backend #1480, DS #574 e este PR; streak fica para a próxima |
-| **F — Biblioteca e polimento** | Chegar a ~15 jogos de qualidade com verbos próprios, cada novo com ganho e perda de faíscas, placar/ranking e Playwright real (automação a cada 6 h adiciona 1 jogo por rodada); extrair shell reutilizável (HUD, arena, fim, som) no DS; acessibilidade, temas e playtest. | Checklist de jogo abaixo cumprido para cada jogo; Playwright mobile+desktop; nenhum jogo de formulário; economia íntegra. | em andamento — 3 jogos no ar (Na Mosca, Eco, Empilha); automação ativa |
+| Etapa                           | Entrega                                                                                                                                                                                                                                                                                                                                                                                                                                        | Critério de aceite                                                                                                                                                                     | Estado                                                                                           |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| **A — Corte**                   | Remover os 8 minigames antigos (frontend), `ExperienceScoreController`/tests antigos e `experience_scores` (`V425`); item do Explorar atualizado.                                                                                                                                                                                                                                                                                              | Nada do código antigo fica; rota e `routeTree` coerentes; migration idempotente.                                                                                                       | entregue                                                                                         |
+| **B — Faíscas com contrato**    | `Experiencia`, `GET /experiencias/regras`, `POST /experiencias/resultado`; prêmio diário pequeno e idempotente; perda por erro devolvida ao cofre com idempotência por rodada.                                                                                                                                                                                                                                                                 | Testes de 401/400, faixa/duração/erros, pagamento único por jogo/dia, conta nova, perda com saldo e sem saldo, retry idempotente, lançamentos no ledger.                               | entregue — backend #1477 e #1478                                                                 |
+| **C — Piloto Na Mosca**         | Clicker **infinito de verdade**: sem cronômetro, sem vidas e sem fim automático — só termina quando a pessoa aperta **Encerrar** (que envia o resultado). Moscas bem mais rápidas (0,24 → ~0,79 da arena por segundo, com a dificuldade subindo em ~35 s), menores e com menos tempo; vespas a partir de 8 s (até ~26%), ouro 3×, combo, som, partículas, teclado/toque, recorde local e recompensa de 5 faíscas.                              | Motor puro + view em jsdom + Playwright real (desktop e 390 px): partida não acaba ao deixar escapar, encerrar manual, pontuação, recompensa, reload/recorde, compartilhar e reinício. | entregue — DS #572/#573/#574, ajustes pós-playtest                                               |
+| **D — Hub e segundo brinquedo** | Hub `/experiencias` com cartões e rotas `/experiencias/na_mosca` e `/experiencias/eco`; **Eco** (Simon de 4 pads com som, sequência aleatória, níveis crescentes, 3 vidas, teclado 1–4 e perda de 2 faíscas por erro devolvidas ao cofre).                                                                                                                                                                                                     | Dois jogos com verbos diferentes (mirar vs memorizar); Playwright real dos dois + hub; nenhum placeholder; perda exibida na tela final.                                                | entregue — DS #573 + este PR                                                                     |
+| **E — Progressão e social**     | Rodada emitida pelo servidor (`POST /rodada`), validação de duração contra o relógio do servidor, checagem de plausibilidade de placar/erros, limite de rodadas (80/24 h), ranking por jogo com ordenação estável (`best_score desc, achieved_at asc, user_id asc`) e painel de ranking; compartilhar resultado nos jogos; sequência diária (`GET /experiencias/perfil`, backend #1483) e painel `ExperienciasPerfil` consumido pelo frontend. | Testes de rodada feliz/inválida/idempotente/409, ranking com empate/ordem, validação de duração e placar, perfil/streak, UI de ranking/perfil e Playwright real.                       | entregue — backend #1480/#1483, DS #574/#578 e frontend do Anzol                                 |
+| **F — Biblioteca e polimento**  | Chegar a ~15 jogos de qualidade com verbos próprios, cada novo com ganho e perda de faíscas, placar/ranking e Playwright real (automação a cada 20 min adiciona jogos/etapas incrementalmente); extrair shell reutilizável (HUD, arena, fim, som) no DS; acessibilidade, temas e playtest.                                                                                                                                                     | Checklist de jogo abaixo cumprido para cada jogo; Playwright mobile+desktop; nenhum jogo de formulário; economia íntegra.                                                              | em andamento — 8 jogos no ar (Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares, Gatos); faltam ~7; automação ativa |
+
+### Catálogo atual (2027-01-01)
+
+| Jogo         | Verbo central                                            | Como ganha 5 faíscas                                        | Como perde faíscas (até 3 erros)                                      | Limites do contrato                       | Status |
+| ------------ | -------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------- | ------ |
+| **Na Mosca** | mirar/patar moscas em arena infinita                     | bater 1000 pontos e encerrar no botão                       | não perde faíscas                                                     | max 50000, mín 3 s, máx 24 h, erros 0     | no ar  |
+| **Eco**      | memorizar e repetir sequência de 4 pads                  | bater 600 pontos (placar triangular válido)                 | 2 faíscas por erro (máx 6)                                            | max 10000, mín 2 s, máx 10 min, erros ≤ 3 | no ar  |
+| **Empilha**  | soltar bloco deslizante na hora certa                    | bater 800 pontos                                            | 1 faísca por bloco perdido (máx 3)                                    | max 20000, mín 1 s, máx 30 min, erros ≤ 3 | no ar  |
+| **Ritmo**    | acertar notas na batida em 4 faixas                      | bater 800 pontos                                            | 1 faísca por nota perdida/aperto vazio (máx 3)                        | max 10000, mín 3 s, máx 60 s, erros ≤ 3   | no ar  |
+| **Anzol**    | fisgar peixes quando cruzam o anzol (e não pegar o lixo) | bater 800 pontos (comum, espada, dourado; combo e perfeito) | 1 faísca por fisgar vazio, pegar lixo ou deixar peixe escapar (máx 3) | max 10000, mín 2 s, máx 30 min, erros ≤ 3 | no ar  |
+| **Desvia**   | mover a nave para desviar de meteoros e pegar estrelas | bater 800 pontos (estrela 60, rasante 25, distância 16/s, rota 45 s) | 1 faísca por batida em meteoro (máx 3) | max 10000, mín 2 s, máx 2 min, erros ≤ 3 | no ar  |
+| **Pares**    | memorizar na prévia de 5 s e virar cartas para achar os 8 pares (4×4) | bater 600 pontos (par 100 + 20×combo, +200 ao completar; máximo 1560) | 1 faísca por par errado (máx 3; erro visível 1 s) | max 5000, mín 1 s, máx 10 min, erros ≤ 3 | no ar  |
+| **Gatos**    | encaixar peças-gato que caem e completar linhas (7 gatos, 10 falas cada) | bater 600 pontos (peça 10 + linha 100/300/500/800 + combo 50) | 1 faísca por fuga do topo (máx 3; a fuga limpa a torre) | max 10000, mín 3 s, máx 5 min, erros ≤ 3 | no ar  |
 
 ## Checklist de aceite de cada jogo (portão de diversão)
 
-- [x] Explico o jogo em **uma frase** e a pessoa joga sem tutorial longo. *(Na Mosca, Eco e Empilha)*
-- [x] A interação principal responde em **<100 ms** com som + animação + estado. *(Na Mosca, Eco e Empilha)*
-- [x] Tem **variação real** (RNG/seed) e uma razão para jogar de novo. *(Na Mosca, Eco e Empilha)*
-- [x] Roda a **390 px** e no desktop, mouse/toque/teclado, sem scroll durante a partida. *(Na Mosca, Eco e Empilha)*
-- [x] Som pode ser mutado; movimento reduzido respeitado (`prefers-reduced-motion`). *(Na Mosca, Eco e Empilha)*
+- [x] Explico o jogo em **uma frase** e a pessoa joga sem tutorial longo. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares e Gatos)_
+- [x] A interação principal responde em **<100 ms** com som + animação + estado. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares e Gatos)_
+- [x] Tem **variação real** (RNG/seed) e uma razão para jogar de novo. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares e Gatos)_
+- [x] Roda a **390 px** e no desktop, mouse/toque/teclado, sem scroll durante a partida. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares e Gatos)_
+- [x] Som pode ser mutado; movimento reduzido respeitado (`prefers-reduced-motion`). _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares e Gatos)_
 - [x] Fim de partida mostra pontuação, recorde, estatísticas e **resultado da faísca** (ganhou,
       já resgatou hoje, abaixo da meta, conta inelegível, login ou erro com tentar de novo); no Eco
-      mostra também quanto foi devolvido ao cofre. *(Na Mosca, Eco e Empilha)*
-- [x] Motor puro com testes de unidade dos casos-limite; Playwright real no Chrome. *(Na Mosca, Eco e Empilha)*
-- [x] Nenhum `catch` silencioso, nenhum texto “em breve”, nenhum jogo que seja formulário. *(Na Mosca, Eco e Empilha)*
+      mostra também quanto foi devolvido ao cofre. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares e Gatos)_
+- [x] Motor puro com testes de unidade dos casos-limite; Playwright real no Chrome. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares e Gatos)_
+- [x] Nenhum `catch` silencioso, nenhum texto “em breve”, nenhum jogo que seja formulário. _(Na Mosca, Eco, Empilha, Ritmo, Anzol, Desvia, Pares e Gatos)_
 
 ## Contrato de faíscas (etapas B/D/E)
 
@@ -100,6 +122,11 @@ uma lista de formulários com cronômetro.
   - `na_mosca`: `goal 1000`, `rewardMf 5000`, `minDurationMs 3000`, `maxScore 50000`, `lossPerMistakeMf 0`.
   - `eco`: `goal 600`, `rewardMf 5000`, `minDurationMs 2000`, `maxScore 10000`, `lossPerMistakeMf 2000`.
   - `empilha`: `goal 800`, `rewardMf 5000`, `minDurationMs 1000`, `maxScore 20000`, `lossPerMistakeMf 1000`.
+  - `ritmo`: `goal 800`, `rewardMf 5000`, `minDurationMs 3000`, `maxScore 10000`, `lossPerMistakeMf 1000`.
+  - `anzol`: `goal 800`, `rewardMf 5000`, `minDurationMs 2000`, `maxScore 10000`, `lossPerMistakeMf 1000`.
+  - `desvia`: `goal 800`, `rewardMf 5000`, `minDurationMs 2000`, `maxScore 10000`, `lossPerMistakeMf 1000`.
+  - `pares`: `goal 600`, `rewardMf 5000`, `minDurationMs 1000`, `maxScore 5000`, `lossPerMistakeMf 1000`.
+  - `gatos`: `goal 600`, `rewardMf 5000`, `minDurationMs 3000`, `maxScore 10000`, `lossPerMistakeMf 1000`.
 - `POST /experiencias/rodada` (sessão obrigatória) com `{ game }` → `{ runId, game, seed, startedAt }`;
   limite de 80 rodadas/24 h por pessoa/jogo (429 `EXPERIENCIA_LIMITE_RODADAS`).
 - `POST /experiencias/resultado` (sessão obrigatória) com
@@ -107,9 +134,19 @@ uma lista de formulários com cronômetro.
   - `runId` precisa ser uma rodada aberta da mesma pessoa/jogo; a duração é conferida contra o
     relógio do servidor (tolerância de 10 s; rodada expira em `maxDuration + 60 s`); placar passa
     por plausibilidade (Na Mosca: `500 + 1.200 pts/s` efetivos; Eco: só placares triangulares
-    válidos e tempo mínimo para reproduzir os níveis completados; Empilha: `500 + 600 pts/s`). A rodada vira `SUBMITTED` na
+    válidos e tempo mínimo para reproduzir os níveis completados; Empilha, Ritmo e Anzol: `500 + 600 pts/s`, taxa que cobre o teto realista do Anzol: peixe dourado perfeito com combo vale até ~400 pontos a cada ~0,9 s; Desvia: `500 + 180 pts/s`, acima do teto teórico do motor, que soma 16 pts/s de distância + 60 por estrela a cada ≥1,7 s + 25 por rasante a cada ≥0,42 s, tudo abaixo de ~140 pts/s; Pares: `300 + 400 pts/s` efetivos, folga suficiente para o máximo de 1560 em uma partida completa e impede salto instantâneo no ranking; Gatos: `500 + 250 pts/s` efetivos, acima do teto teórico de ~450 pts/s com hard drops encadeados, teto 10000). A rodada vira `SUBMITTED` na
     mesma operação; retry com o mesmo payload devolve o resultado gravado sem pagar/debitar de novo
     e payload divergente na mesma rodada dá 409 `EXPERIENCIA_RODADA_JA_USADA`.
+  - No Anzol o motor limita `mistakes` a 3 (fisgar vazio, pegar lixo ou deixar o peixe escapar;
+    lixo que passa direto não conta), e o backend devolve 1 faísca por erro ao cofre com a mesma
+    idempotência por `runId`. No Desvia o motor limita `mistakes` a 3 (batida em meteoro; a
+    invulnerabilidade de 1,1 s após cada batida evita contar dois meteoros no mesmo choque) e o
+    backend devolve 1 faísca por batida ao cofre com idempotência por `runId`. No Pares o motor
+    limita `mistakes` a 3 (par errado; o erro fica visível por 1 s e o relógio do HUD avança a cada
+    250 ms; há prévia de 5 s no início) e o backend devolve 1 faísca por par errado ao cofre com
+    idempotência por `runId`. No Gatos o motor limita `mistakes` a 3 (fuga do topo: a torre é
+    limpa e o jogo segue; na 3ª fuga encerra com o placar acumulado) e o backend devolve 1 faísca
+    por fuga ao cofre com idempotência por `runId`.
   - `GET /experiencias/ranking?game=...` (público) → `{ game, entries: [{ position, username, name, score }] }`
     com até 20 posições; empate desempata por `achieved_at` e `user_id`.
   - `status`: `GRANTED`, `ALREADY_CLAIMED`, `INELIGIBLE`, `BELOW_GOAL`; `lostMf`: faíscas devolvidas ao
@@ -117,37 +154,51 @@ uma lista de formulários com cronômetro.
   - Erros: `EXPERIENCIA_DESCONHECIDA`, `EXPERIENCIA_PONTUACAO_INVALIDA`,
     `EXPERIENCIA_DURACAO_INVALIDA`, `EXPERIENCIA_ERROS_INVALIDOS`, `EXPERIENCIA_RODADA_INVALIDA`
     (HTTP 400); sem sessão, 401.
-- Recompensa diária: `CoinService.reward` com referência `experiencias:<jogo>:<dia>:<conta>`
-  (fuso America/Sao_Paulo), valor `CoinService.FAIS(5)`; sem emissão fora do ledger idempotente.
+- Recompensa por partida: `CoinService.reward` com referência
+  `experiencias:<jogo>:partida:<conta>:<runId>`, valor `CoinService.FAIS(5)`, idempotente por
+  rodada; o teto de 80 rodadas/24 h por pessoa/jogo limita abuso; sem emissão fora do ledger.
 - Perda: `CoinService.loseToTreasury` com referência `experiencias:<jogo>:perda:<conta>:<runId>`
   (débito `GAME_LOSS`, crédito espelho na tesouraria), limitado ao saldo; retry da mesma rodada
   devolve o mesmo `lostMf` sem debitar de novo.
 - **Limitação conhecida:** a validação é de plausibilidade (rodada + tempo + ritmo/forma do
   placar + erros limitados), não replay completo de cliques/pads; para um ranking competitivo de
-  verdade ainda vale endurecer com replay determinístico. Sequência diária (streak) e regras de
-  abuso mais finas ficam para o próximo passo.
+  verdade ainda vale endurecer com replay determinístico. Regras de abuso mais finas ficam para o
+  próximo passo; a sequência diária já é calculada em `GET /experiencias/perfil` e exibida no
+  painel `ExperienciasPerfil`.
 
-## Evidências de teste (etapas C/D/E)
+## Evidências de teste (etapas C/D/E/F — Gatos)
 
-- Design system: lint, typecheck, `test:eslint-rules`, build, `test:dist` verdes; 12 testes do motor
-  Na Mosca, 7 do Eco, 9 do Empilha, 4 da view Na Mosca, 3 da Eco, 2 da view Empilha, 1 do hub e
-  2 do ranking; pacote `0.55.4` publicado (RC `0.55.4-rc.1` consumida no frontend).
-- Backend: `ExperienciasTests` com 11 testes verdes (regras, rodada, validações/401/400, resultado
-  feliz com rank/bestScore, retry idempotente e 409, ranking com troca de liderança, duração/placar
-  implausíveis, prêmio único por jogo/dia, perda do Eco com saldo/retry/piso zero) e
-  `FlywayMigrationConfigTests` (V426) verde; PR #1480 mergeado e #1481 sobe a duração máxima do
-  Na Mosca para 24 h.
-- Frontend: lint, typecheck, suíte completa e build; `npm run test:smoke:browser` no Chrome real com
-  11 testes — 4 cooperativos, 2 do Na Mosca (não encerra sozinho, encerrar manual, faísca, recorde
-  persistido, compartilhar e reiniciar; mobile 390×844), 2 do Eco (completar nível, 3 erros,
-  recompensa + perda ao cofre, reinício; mobile), 2 do Empilha (colocar bloco, 3 quedas,
-  recompensa + 3 faíscas devolvidas ao cofre, reinício; mobile 390×844) e 1 do hub (cartões,
-  recordes e navegação); o painel de ranking é coberto no mock dos jogos.
+- Design system: lint, typecheck, suíte completa, `test:eslint-rules`, build e `test:dist` verdes;
+  motores: 12 Na Mosca, 7 Eco, 9 Empilha, 7 Ritmo, 8 Anzol, 10 Desvia, 7 Pares e **7 Gatos**;
+  views: 4 Na Mosca, 3 Eco, 2 Empilha, 2 Ritmo, 2 Anzol, 2 Desvia, 3 Pares, **3 Gatos**, 2
+  ExperienciasPerfil, 1 hub e 2 ranking; pacote **0.56.1** publicado (PR #584 mergeado na `main`)
+  — o Pares ganhou prévia de 5 s e erro de 1 s no 0.56.0 (PR #582); o lock do frontend já está
+  em `0.56.2` (inclui também o 0.56.2 de calls-p2p, PR #583, sem relação com Experiências). O Gatos usa 7 gatos em SVG/CSS
+  (Zeca preto de olhos amarelos, Tofu, Nala, Mingau, Tux, Sakura e Bidu), 70 falas sem emojis,
+  balão animado, `pares-float` equivalente `gatos-float`, som WebAudio sintetizado, pausa por
+  botão/P/Esc e `prefers-reduced-motion`.
+- Backend: `ExperienciasTests` com **18 testes verdes** (regras com Gatos, rodada, validações/401/400,
+  resultado feliz com rank/bestScore, retry idempotente e 409, ranking com troca de liderança,
+  duração/placar implausíveis, prêmio por partida, perda do Eco/Anzol/Desvia/Pares/Gatos com
+  saldo/retry/piso zero, perfil/streak, plausibilidade específica do Gatos) e
+  `FlywayMigrationConfigTests` (V426/V427) verdes; PR #1494 mergeado na `qa` (Gatos no contrato:
+  meta 600, prêmio 5, perda 1 por fuga, teto 10000, duração 3 s–5 min, plausibilidade
+  `500 + 250 pts/s`).
+- Frontend: lint, typecheck, suíte completa, build e `test:eslint-rules` verdes; **Playwright real no
+  Chrome com 21 testes verdes** — 4 cooperativos, 2 do Na Mosca, 2 do Eco, 2 do Empilha, 2 do Ritmo,
+  2 do Anzol, 2 do Desvia, 2 do Pares (com prévia de 5 s), **2 do Gatos** (desktop: movimento,
+  rotação, pausa, hard drop + balão de fala + 10 pontos, 3 fugas do topo, recompensa abaixo da
+  meta, perda de 3 faíscas, compartilhar e reinício; mobile 390×844: cabe na tela sem scroll
+  horizontal e com botões dentro de 844 px, botões/toque movem, giram e derrubam, pausa/fim e
+  recompensa concedida) e 1 do hub (cartões com os oito jogos, recordes e navegação). Mocks
+  cobrem `/regras`, `/rodada`, `/resultado`, `/ranking` e `/perfil`.
 
 ## Próximo passo
 
-1. Sequência diária (streak por pessoa/dia) e regras de abuso mais finas.
-2. Endurecer a validação do ranking com replay determinístico (seed do servidor já emitido na
-   rodada) se o ranking virar competitivo.
-3. Terceiro jogo só depois de playtest do Eco e do Na Mosca infinito, mantendo o portão de
-   diversão e o Playwright real.
+1. Adicionar o 9º jogo com verbo próprio (ex.: Circuito girar tubos para ligar a luz, Cesta
+   arremessar ou Pula saltar), mantendo o mesmo portão: backend + DS + frontend + Playwright
+   desktop/mobile + doc. Hoje são 8 de ~15 jogos no ar.
+2. Playtest do Gatos (peso das peças, linhas/combo, 3 fugas que limpam a torre, meta 600),
+   do Pares com a prévia de 5 s, do Desvia e dos demais jogos com risco; ajustar só com evidência.
+3. Endurecer a validação do ranking com replay determinístico (a seed já vem da rodada) se o
+   ranking virar competitivo, e regras de abuso mais finas para além do teto de 80 rodadas/24 h.

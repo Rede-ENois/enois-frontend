@@ -26,6 +26,46 @@ const RULES = {
       maxScore: 20000,
       lossPerMistakeMf: 1000,
     },
+    {
+      id: "ritmo",
+      goal: 800,
+      rewardMf: 5000,
+      minDurationMs: 3000,
+      maxScore: 10000,
+      lossPerMistakeMf: 1000,
+    },
+    {
+      id: "anzol",
+      goal: 800,
+      rewardMf: 5000,
+      minDurationMs: 2000,
+      maxScore: 10000,
+      lossPerMistakeMf: 1000,
+    },
+    {
+      id: "desvia",
+      goal: 800,
+      rewardMf: 5000,
+      minDurationMs: 2000,
+      maxScore: 10000,
+      lossPerMistakeMf: 1000,
+    },
+    {
+      id: "pares",
+      goal: 600,
+      rewardMf: 5000,
+      minDurationMs: 1000,
+      maxScore: 5000,
+      lossPerMistakeMf: 1000,
+    },
+    {
+      id: "gatos",
+      goal: 600,
+      rewardMf: 5000,
+      minDurationMs: 3000,
+      maxScore: 10000,
+      lossPerMistakeMf: 1000,
+    },
   ],
 };
 
@@ -76,6 +116,27 @@ async function mockExperienciasApi(
       }),
     }),
   );
+  await page.route("**/api/experiencias/perfil", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        streakDays: 4,
+        longestStreak: 9,
+        playedToday: true,
+        games: [
+          { id: "na_mosca", bestScore: 1200, rank: 2 },
+          { id: "eco", bestScore: 600, rank: 1 },
+          { id: "empilha", bestScore: 800, rank: 1 },
+          { id: "ritmo", bestScore: 800, rank: 1 },
+          { id: "anzol", bestScore: 900, rank: 2 },
+          { id: "desvia", bestScore: 700, rank: 3 },
+          { id: "pares", bestScore: 620, rank: 2 },
+          { id: "gatos", bestScore: 640, rank: 2 },
+        ],
+      }),
+    }),
+  );
   await page.route("**/api/experiencias/regras", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(RULES) }),
   );
@@ -100,7 +161,12 @@ async function mockExperienciasApi(
         lostMf:
           body.game === "eco"
             ? (body.mistakes ?? 0) * 2000
-            : body.game === "empilha"
+            : body.game === "empilha" ||
+                body.game === "ritmo" ||
+                body.game === "anzol" ||
+                body.game === "desvia" ||
+                body.game === "pares" ||
+                body.game === "gatos"
               ? (body.mistakes ?? 0) * 1000
               : 0,
         bestScore: body.score,
@@ -145,7 +211,7 @@ test.describe("Na Mosca infinito — navegador real", () => {
 
     await page.goto("/e2e/fixture/experiencias-smoke.html");
     await expect(page.getByRole("heading", { name: "Na Mosca", exact: true })).toBeVisible();
-    await expect(page.getByText("5 faíscas por dia")).toBeVisible();
+    await expect(page.getByText("5 faíscas por partida")).toBeVisible();
     await expect(page.getByText("Meta: 1000 pontos")).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
 
