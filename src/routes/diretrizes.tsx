@@ -110,6 +110,16 @@ function Diretrizes() {
         </p>
       </LegalSection>
 
+      <LegalSection title={texts.guidelines.addendaTitle}>
+        <RichText content={texts.guidelines.addendaIntro} />
+      </LegalSection>
+
+      {texts.guidelines.addenda.map((addendum) => (
+        <LegalSection key={addendum.title} title={addendum.title}>
+          <RichText content={addendum.content} />
+        </LegalSection>
+      ))}
+
       <footer className="border-t border-border pt-6 text-sm">
         <p>
           <Link to="/" className="text-primary underline underline-offset-2">

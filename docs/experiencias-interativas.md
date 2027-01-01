@@ -44,21 +44,30 @@ uma lista de formulários com cronômetro.
   jogos passam a dizer "Minigames"; no Explorar, o quadro "Experiências" vira **Minigames** com
   ícone `Gamepad2` (algo de jogo) e o `ProfileExplorePanel` troca o link de Jogos diários por
   Minigames.
-- **Destaques no topo de Minigames:** cartões grandes para **Palavras**
-  (`/games?categoria=diarios`, CTA "Jogar Palavras") e **Édraw** (`/games?categoria=edraw`, CTA
-  "Abrir Édraw") antes dos cartões dos 8 jogos. O componente `ExperienciasHub` recebe
-  `highlights` (`ExperienciasHubHighlight`), com tom próprio para `words` e `edraw`; textos em
-  `texts.experiencias.highlights`. Evidência Playwright no hub real cobre os dois links e a ordem.
-- **Blocos oculto no front (sem tocar no backend):** o painel de Jogos Diários mostra só
-  **Palavras e Labirinto** (progresso "x de 2", abas em 2 colunas); o frontend não consulta mais
-  `/daily-games/blocks/today` e não renderiza `DailyBlocks`. Backend, APIs, tabelas, prêmios e o
-  componente `DailyBlocks` seguem intactos para a aposentadoria planejada.
-- **Aba "Jogos diários" escondida do front e do hub `/games`:** a lista visível de categorias de
-  `/games` fica só com "Jogos da comunidade" e "Édraw"; o item "Desafios diários" sai do Explorar
-  (`exploreItems`) e dos sinais de navegação (`EXPLORE_MODULES` perde `DAILY_GAMES`). Os games da
-  comunidade ficam separados de Minigames. A categoria `diarios` continua aceita na URL
-  (`/games?categoria=diarios`, destino do destaque de Palavras e do redirecionamento
-  `/jogos-diarios`) para não quebrar o jogo de Palavras/Labirinto enquanto a migração não termina.
+- **Destaques no topo de Minigames:** cartões grandes para **Palavras** (`/palavras`, CTA "Jogar
+  Palavras") e **Édraw** (`/edraw`, CTA "Abrir Édraw") antes dos cartões dos 8 jogos. O componente
+  `ExperienciasHub` recebe `highlights` (`ExperienciasHubHighlight`), com tom próprio para
+  `words` e `edraw`; textos em `texts.experiencias.highlights`. Evidência Playwright no hub real
+  cobre os dois links e a ordem.
+- **Palavras tem tela própria (`/palavras`):** rota dedicada protegida por sessão que renderiza só
+  `DailyWord` dentro do `AppContainer` — sem abas, sem Édraw e sem Labirinto/Blocos na mesma
+  página; inclui o desafio do dia, estatísticas, compartilhar, ranking e o Dobrar aposta. O
+  compartilhamento aponta para `https://enois.ia.br/palavras`. No topo há o mesmo caminho de volta
+  dos outros minigames (`MinigamesBackLink`: "← Todas as brincadeiras" → `/experiencias`).
+- **Édraw tem tela própria (`/edraw`):** a rota deixou de redirecionar para `/games` e renderiza
+  só `EdrawGame` dentro do `AppContainer`, com o mesmo `MinigamesBackLink` no topo; o
+  `/games?categoria=edraw` antigo redireciona para `/edraw`.
+- **Blocos e Labirinto ocultos no front (sem tocar no backend):** o antigo painel de Jogos Diários
+  não é mais renderizado em `/games`; o frontend não consulta mais `/daily-games/blocks/today` nem
+  o estado do Labirinto, e `DailyGamesPanel`, `DailyBlocks`, `DailyMaze` e as APIs continuam no
+  código (com seus testes) para a recriação do Labirinto e a aposentadoria planejada. O Labirinto
+  antigo era simples demais: a versão nova será um minigame próprio em `/experiencias`.
+- **Aba "Jogos diários" escondida do front e do hub `/games`:** `/games` mostra só os **jogos da
+  comunidade** (sem barra de categorias); `?categoria=diarios` redireciona para `/palavras`,
+  `?categoria=edraw` redireciona para `/edraw` e `/jogos-diarios` redireciona para `/palavras`. O
+  item "Desafios diários" sai do Explorar (`exploreItems`) e dos sinais de navegação
+  (`EXPLORE_MODULES` perde `DAILY_GAMES`). Os games da comunidade ficam separados de Minigames.
+  O `DailyGamesPanel` da frente ficou sem uso visível; seus componentes/API foram preservados.
 - **Backlog do mantenedor (para fazer por ondas):**
   1. **Aposentar o Blocos de vez** (backend, endpoints, dados e prêmios dos jogos diários) depois
      de completar ~15 minigames. Por ora, só oculto no front.
@@ -240,23 +249,30 @@ uma lista de formulários com cronômetro.
 
 ## Evidências — navegação Minigames / Blocos oculto (2027-01-01)
 
-- Design system **0.56.4** (PR #586 mergeado na `main`): `DailyGamesPanel` só com
+- Design system **0.56.5** (PRs #586 e #587 mergeados na `main`; o #587 reduz o tabuleiro/
+  controles mobile do Gatos para 250 px e corrige a altura em 390×844): `DailyGamesPanel` só com
   Palavras e Labirinto (2 abas, progresso de 2, sem Blocos; 2 testes novos), `ExperienciasHub`
   com `highlights` e ícone `Gamepad2` (teste de ordem/hrefs), `ProfileExplorePanel` com link
   Minigames, mensagens/kickers renomeados; lint, typecheck, testes, build, `test:dist` e
   `test:eslint-rules` verdes.
-- Frontend: `DailyGamesPanel` sem query/render de Blocos, `/games` sem a aba diária visível,
-  Explorar sem a sala de desafios diários (teste `explore-items.test.ts`), sinais de navegação
-  sem `DAILY_GAMES`, hub de Minigames com destaques de Palavras/Édraw; lint, typecheck,
-  `explore-items`/`navigation-signals`/`explorar` verdes; Playwright real do hub cobre título
-  "Minigames", destaques e os 8 cartões.
+- Frontend: `DailyGamesPanel` sem query/render de Blocos, `/games` sem a aba diária visível (e
+  depois só com jogos da comunidade), Explorar sem a sala de desafios diários (teste
+  `explore-items.test.ts`), sinais de navegação sem `DAILY_GAMES`, hub de Minigames com destaques
+  de Palavras (`/palavras`) e Édraw (`/edraw`), rotas próprias `/palavras` (só `DailyWord`) e
+  `/edraw` (só `EdrawGame`), testes `palavras-page.test.tsx` e `edraw-page.test.tsx`, redirecionamento
+  de `/games?categoria=diarios` e `/jogos-diarios` para `/palavras` e de `/games?categoria=edraw`
+  para `/edraw`; lint, typecheck, build, `test:eslint-rules` verdes; Playwright real do hub cobre
+  título "Minigames", destaques `/palavras` e `/edraw` e os 8 cartões; novo Playwright real de
+  Palavras em 390×844 valida a tela própria (só Palavras, começa o desafio, sem Édraw/Labirinto/
+  Blocos).
 
 ## Próximo passo
 
 1. Adicionar o 9º jogo com verbo próprio — incluindo a ideia do mantenedor de **recriar o
-   Labirinto como minigame** (ou Circuito/Cesta/Pula) — mantendo o mesmo portão: backend + DS +
-   frontend + Playwright desktop/mobile + doc. Hoje são 8 de ~15 jogos no ar. Depois dos ~15,
-   executar o backlog do mantenedor (aposentadoria do Blocos; Palavras com teclado nativo e modo
+   Labirinto como minigame** (versão nova, já que a antiga simples saiu do front) ou
+   Circuito/Cesta/Pula — mantendo o mesmo portão: backend + DS + frontend + Playwright
+   desktop/mobile + doc. Hoje são 8 de ~15 jogos no ar. Depois dos ~15, executar o backlog do
+   mantenedor (aposentadoria do Blocos e do Labirinto antigos; Palavras com teclado nativo e modo
    Ache Fácil com dicionário próprio de ~1200 palavras).
 2. Playtest do Gatos (peso das peças, linhas/combo, 3 fugas que limpam a torre, meta 600),
    do Pares com a prévia de 5 s, do Desvia e dos demais jogos com risco; ajustar só com evidência.

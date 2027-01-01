@@ -50,6 +50,7 @@ import { Route as MinhasInscricoesRouteImport } from './routes/minhas-inscricoes
 import { Route as ModeracaoRouteImport } from './routes/moderacao'
 import { Route as ModeradorRouteImport } from './routes/moderador'
 import { Route as MuraisRouteImport } from './routes/murais'
+import { Route as PalavrasRouteImport } from './routes/palavras'
 import { Route as PapoRetoRouteImport } from './routes/papo-reto'
 import { Route as ParDeEstudoRouteImport } from './routes/par-de-estudo'
 import { Route as PenalidadesRouteImport } from './routes/penalidades'
@@ -330,6 +331,11 @@ const ModeradorRoute = ModeradorRouteImport.update({
 const MuraisRoute = MuraisRouteImport.update({
   id: '/murais',
   path: '/murais',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PalavrasRoute = PalavrasRouteImport.update({
+  id: '/palavras',
+  path: '/palavras',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PapoRetoRoute = PapoRetoRouteImport.update({
@@ -763,6 +769,7 @@ export interface FileRoutesByFullPath {
   '/moderacao': typeof ModeracaoRouteWithChildren
   '/moderador': typeof ModeradorRoute
   '/murais': typeof MuraisRouteWithChildren
+  '/palavras': typeof PalavrasRoute
   '/papo-reto': typeof PapoRetoRoute
   '/par-de-estudo': typeof ParDeEstudoRoute
   '/penalidades': typeof PenalidadesRoute
@@ -882,6 +889,7 @@ export interface FileRoutesByTo {
   '/moderacao': typeof ModeracaoRouteWithChildren
   '/moderador': typeof ModeradorRoute
   '/murais': typeof MuraisRouteWithChildren
+  '/palavras': typeof PalavrasRoute
   '/papo-reto': typeof PapoRetoRoute
   '/par-de-estudo': typeof ParDeEstudoRoute
   '/penalidades': typeof PenalidadesRoute
@@ -1002,6 +1010,7 @@ export interface FileRoutesById {
   '/moderacao': typeof ModeracaoRouteWithChildren
   '/moderador': typeof ModeradorRoute
   '/murais': typeof MuraisRouteWithChildren
+  '/palavras': typeof PalavrasRoute
   '/papo-reto': typeof PapoRetoRoute
   '/par-de-estudo': typeof ParDeEstudoRoute
   '/penalidades': typeof PenalidadesRoute
@@ -1123,6 +1132,7 @@ export interface FileRouteTypes {
     | '/moderacao'
     | '/moderador'
     | '/murais'
+    | '/palavras'
     | '/papo-reto'
     | '/par-de-estudo'
     | '/penalidades'
@@ -1242,6 +1252,7 @@ export interface FileRouteTypes {
     | '/moderacao'
     | '/moderador'
     | '/murais'
+    | '/palavras'
     | '/papo-reto'
     | '/par-de-estudo'
     | '/penalidades'
@@ -1361,6 +1372,7 @@ export interface FileRouteTypes {
     | '/moderacao'
     | '/moderador'
     | '/murais'
+    | '/palavras'
     | '/papo-reto'
     | '/par-de-estudo'
     | '/penalidades'
@@ -1481,6 +1493,7 @@ export interface RootRouteChildren {
   ModeracaoRoute: typeof ModeracaoRouteWithChildren
   ModeradorRoute: typeof ModeradorRoute
   MuraisRoute: typeof MuraisRouteWithChildren
+  PalavrasRoute: typeof PalavrasRoute
   PapoRetoRoute: typeof PapoRetoRoute
   ParDeEstudoRoute: typeof ParDeEstudoRoute
   PenalidadesRoute: typeof PenalidadesRoute
@@ -1822,6 +1835,13 @@ declare module '@tanstack/react-router' {
       path: '/murais'
       fullPath: '/murais'
       preLoaderRoute: typeof MuraisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/palavras': {
+      id: '/palavras'
+      path: '/palavras'
+      fullPath: '/palavras'
+      preLoaderRoute: typeof PalavrasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/papo-reto': {
@@ -2594,6 +2614,7 @@ const rootRouteChildren: RootRouteChildren = {
   ModeracaoRoute: ModeracaoRouteWithChildren,
   ModeradorRoute: ModeradorRoute,
   MuraisRoute: MuraisRouteWithChildren,
+  PalavrasRoute: PalavrasRoute,
   PapoRetoRoute: PapoRetoRoute,
   ParDeEstudoRoute: ParDeEstudoRoute,
   PenalidadesRoute: PenalidadesRoute,

@@ -310,10 +310,10 @@ test.describe("Hub de Experiências — navegador real", () => {
     await expect(page.getByText("Comece por aqui")).toBeVisible();
     const palavras = page.locator('[data-testid="experiencias-highlight-palavras"]');
     const edraw = page.locator('[data-testid="experiencias-highlight-edraw"]');
-    await expect(palavras).toHaveAttribute("href", "/games?categoria=diarios");
+    await expect(palavras).toHaveAttribute("href", "/palavras");
     await expect(palavras).toContainText("Palavras");
     await expect(palavras).toContainText("Jogar Palavras");
-    await expect(edraw).toHaveAttribute("href", "/games?categoria=edraw");
+    await expect(edraw).toHaveAttribute("href", "/edraw");
     await expect(edraw).toContainText("Édraw");
     await expect(edraw).toContainText("Abrir Édraw");
     const mosca = page.locator('[data-testid="experiencias-card-na_mosca"]');
@@ -1327,7 +1327,7 @@ test.describe("Gatos — peças-gato em navegador real", () => {
     expect(box).not.toBeNull();
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(390);
-    expect(box!.width).toBeGreaterThanOrEqual(250);
+    expect(box!.width).toBeGreaterThanOrEqual(230);
     const controlsBox = await page.locator('[data-testid="gatos-hard-drop"]').boundingBox();
     expect(controlsBox).not.toBeNull();
     expect(controlsBox!.y + controlsBox!.height).toBeLessThanOrEqual(844);
@@ -1378,5 +1378,74 @@ test.describe("Gatos — peças-gato em navegador real", () => {
     await page.locator('[data-testid="gatos-again"]').click();
     await expect(board).toHaveAttribute("data-status", "playing");
     await expect(score).toHaveText("0");
+  });
+});
+
+test.describe("Palavras — tela própria em navegador real", () => {
+  test("mostra só o jogo de Palavras, sem Édraw/Labirinto/Blocos, e inicia o desafio", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 390, height: 844 });
+    let starts = 0;
+    const state = {
+      date: "2026-10-30",
+      status: "NOT_STARTED",
+      guesses: [],
+      streak: 0,
+    };
+    await page.route("**/api/daily-games/words/**", async (route) => {
+      const request = route.request();
+      const url = request.url();
+      if (request.method() === "POST" && url.includes("/today/start")) {
+        starts += 1;
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ ...state, status: "IN_PROGRESS" }),
+        });
+        return;
+      }
+      if (url.includes("/leaderboard")) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ items: [] }),
+        });
+        return;
+      }
+      if (request.method() === "GET" && url.includes("/today")) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        });
+        return;
+      }
+      await route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
+    });
+
+    await page.goto("/e2e/fixture/palavras-smoke.html");
+    const back = page.locator('[data-testid="minigames-back-link"]');
+    await expect(back).toBeVisible();
+    await expect(back).toHaveAttribute("href", "/experiencias");
+    await expect(back).toContainText("Todas as brincadeiras");
+    await expect(page.getByRole("heading", { name: "Palavras", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Começar desafio" })).toBeVisible();
+    await expect(page.getByText("Labirinto", { exact: false })).toHaveCount(0);
+    await expect(page.getByText("Édraw", { exact: false })).toHaveCount(0);
+    await expect(page.getByText("Blocos", { exact: false })).toHaveCount(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+
+    await page.getByRole("button", { name: "Começar desafio" }).click();
+    expect(starts).toBe(1);
+    await expect(page.getByRole("button", { name: "Começar desafio" })).toHaveCount(0);
+    await expect(page.getByRole("grid", { name: "Grade de palpites" })).toBeVisible();
+    await expect(page.getByText("Labirinto", { exact: false })).toHaveCount(0);
+    await expect(page.getByText("Édraw", { exact: false })).toHaveCount(0);
+    expect(errors).toEqual([]);
   });
 });

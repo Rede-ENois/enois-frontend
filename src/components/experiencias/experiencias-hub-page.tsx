@@ -44,11 +44,11 @@ export function ExperienciasHubPage() {
   const highlights: ExperienciasHubHighlight[] = [
     {
       ...texts.experiencias.highlights.palavras,
-      href: "/games?categoria=diarios",
+      href: "/palavras",
     },
     {
       ...texts.experiencias.highlights.edraw,
-      href: "/games?categoria=edraw",
+      href: "/edraw",
     },
   ];
 

@@ -21,6 +21,8 @@ const PROTECTED_ROUTES = [
   // "/jogos-diarios" saiu de proposito: a rota virou um redirecionamento para a categoria
   // diaria dentro de /games, e o proprio painel e que pede a conta.
   "/feed",
+  // Palavras tem tela própria e exige sessão (a API do desafio responde 401 sem conta).
+  "/palavras",
   // O editor de post só existe para quem tem blog: `/blog/$username` continua pública.
   "/blog/post",
   // Link de chamada: a sala só abre para quem entra identificado.

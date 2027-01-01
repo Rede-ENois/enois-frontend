@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, Outlet, createFileRoute, useMatchRoute } from "@tanstack/react-router";
+import { Link, Outlet, createFileRoute, redirect, useMatchRoute } from "@tanstack/react-router";
 
 import { GAME_GENRES, GAME_STAGES } from "@/constants/game-options";
 import { texts } from "@/texts";
@@ -17,20 +17,26 @@ import { useIsAuthenticated } from "@/lib/use-auth";
 import { cn } from "@/lib/utils";
 
 import { AppContainer } from "@/components/app-container";
-import { DailyGamesPanel } from "@/components/daily-games-panel";
-import { EdrawGame } from "@/components/design-system/edraw-game-view";
 import { GameEditorDialog } from "@/components/games/game-editor-dialog";
 
 export const Route = createFileRoute("/games")({
   head: () => ({ meta: [{ title: "Jogos · Énóis" }] }),
-  // A categoria vive na URL. "diarios" saiu das abas visíveis (Palavras aparece no destaque de
-  // /experiencias), mas segue aceita para o link de Palavras e o redirecionamento antigo.
+  // A categoria vive na URL. "diarios" saiu das abas visíveis e agora redireciona para a tela
+  // própria de Palavras; o Labirinto e o Blocos antigos ficaram ocultos no front.
   validateSearch: (search: Record<string, unknown>): { categoria?: GamesCategory } => {
     const categoria = search.categoria;
     if (categoria === "diarios" || categoria === "comunidade" || categoria === "edraw") {
       return { categoria };
     }
     return {};
+  },
+  beforeLoad: ({ search }) => {
+    if (search.categoria === "diarios") {
+      throw redirect({ to: "/palavras" });
+    }
+    if (search.categoria === "edraw") {
+      throw redirect({ to: "/edraw" });
+    }
   },
   component: Games,
 });
@@ -53,9 +59,6 @@ function Games() {
  */
 function GamesHub() {
   const authenticated = useIsAuthenticated();
-  const navigate = Route.useNavigate();
-  const { categoria } = Route.useSearch();
-  const category: GamesCategory = categoria ?? "comunidade";
   const [query, setQuery] = useState("");
   const [genre, setGenre] = useState("");
   const [stage, setStage] = useState("");
@@ -137,204 +140,151 @@ function GamesHub() {
           />
         </div>
 
-        {/* Categorias: a comunidade e os desafios do dia (que eram uma pagina a parte). */}
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          {(["comunidade", "edraw"] as const).map((item) => (
-            <button
-              key={item}
-              type="button"
-              onClick={() => void navigate({ search: { categoria: item }, replace: true })}
-              aria-pressed={category === item}
-              className={cn(
-                "rounded-full border px-3 py-1.5 text-sm font-medium transition",
-                category === item
-                  ? "border-primary bg-primary-soft text-primary-text"
-                  : "border-border-soft text-text-subtle hover:bg-surface-2",
-              )}
-            >
-              {item === "edraw" ? texts.games.categoryEdraw : texts.games.categoryCommunity}
-            </button>
-          ))}
+        {mine.data && mine.data.length > 0 && (
+          <MyGames games={mine.data} onEdit={(game) => setEditing(game)} />
+        )}
 
-          <span className="text-xs text-text-subtle">{texts.games.categoryHint}</span>
-        </div>
+        <ColecoesSection />
 
-        {category === "edraw" ? (
-          <EdrawGame />
-        ) : category === "diarios" ? (
-          authenticated ? (
-            <>
-              <DailyGamesPanel />
-              <AllGamesCorner />
-            </>
-          ) : (
-            <section className="surface-card p-6 text-center">
-              <Gamepad2 className="mx-auto h-8 w-8 text-primary" />
+        {/* Busca e filtros: o catálogo é para DESCOBRIR — sem isto só rola quem já sabe o que quer. */}
+        <div className="mb-4 space-y-2">
+          <Input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={texts.games.searchPlaceholder}
+            aria-label={texts.games.searchPlaceholder}
+          />
 
-              <p className="mt-2 text-sm font-medium text-text-strong">
-                {texts.games.dailyNeedsAccount}
-              </p>
-
-              <p className="mt-1 text-sm text-text-subtle">{texts.games.dailyNeedsAccountHint}</p>
-
-              <Link
-                to="/entrar"
-                search={{ tab: "login" }}
-                className="mt-3 inline-flex h-9 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
-              >
-                {texts.games.dailyEnter}
-              </Link>
-            </section>
-          )
-        ) : (
-          <>
-            {mine.data && mine.data.length > 0 && (
-              <MyGames games={mine.data} onEdit={(game) => setEditing(game)} />
-            )}
-
-            <ColecoesSection />
-
-            {/* Busca e filtros: o catálogo é para DESCOBRIR — sem isto só rola quem já sabe o que quer. */}
-            <div className="mb-4 space-y-2">
-              <Input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={texts.games.searchPlaceholder}
-                aria-label={texts.games.searchPlaceholder}
-              />
-
-              {/* Faixas únicas que rolam para o lado (o mesmo gesto dos filtros do feed, de
+          {/* Faixas únicas que rolam para o lado (o mesmo gesto dos filtros do feed, de
                  /vagas e de /mensagens): em `flex-wrap` a fileira de estágio quebrava em TRÊS
                  linhas e a de gêneros em QUATRO — 152px de filtro antes do primeiro jogo, com
                  chips de 20px de altura, difíceis de acertar com o dedo. No PillRow cada fileira
                  ocupa uma linha e o chip passa a 32px de altura. */}
-              <PillRow label={texts.games.stageFilterLabel} className="pb-0.5">
-                {GAME_STAGES.map((item) => (
-                  <Pill
-                    key={item.id}
-                    size="sm"
-                    active={stage === item.id}
-                    onClick={() => setStage(stage === item.id ? "" : item.id)}
-                  >
-                    <>{item.label}</>
-                  </Pill>
-                ))}
+          <PillRow label={texts.games.stageFilterLabel} className="pb-0.5">
+            {GAME_STAGES.map((item) => (
+              <Pill
+                key={item.id}
+                size="sm"
+                active={stage === item.id}
+                onClick={() => setStage(stage === item.id ? "" : item.id)}
+              >
+                <>{item.label}</>
+              </Pill>
+            ))}
 
-                {/* A ordenação vem na mesma faixa, depois dos estágios: são dois grupos, e o
+            {/* A ordenação vem na mesma faixa, depois dos estágios: são dois grupos, e o
                     divisor visual que existia antes exigiria markup cru na rota — o rótulo da
                     faixa ("Filtrar por estágio") já diz o que é o quê. */}
+            <Pill
+              size="sm"
+              active={order === "plays"}
+              onClick={() => setOrder(order === "plays" ? "recent" : "plays")}
+            >
+              <>{texts.games.mostPlayed}</>
+            </Pill>
+
+            <Pill
+              size="sm"
+              active={order === "title"}
+              onClick={() => setOrder(order === "title" ? "recent" : "title")}
+            >
+              <>{texts.games.alphabetical}</>
+            </Pill>
+          </PillRow>
+
+          {GAME_GENRES.length > 0 && (
+            <PillRow label={texts.games.genreFilterLabel} className="pb-0.5">
+              {GAME_GENRES.map((item) => (
                 <Pill
+                  key={item}
                   size="sm"
-                  active={order === "plays"}
-                  onClick={() => setOrder(order === "plays" ? "recent" : "plays")}
+                  active={genre === item}
+                  onClick={() => setGenre(genre === item ? "" : item)}
                 >
-                  <>{texts.games.mostPlayed}</>
+                  <>{item}</>
                 </Pill>
+              ))}
+            </PillRow>
+          )}
+        </div>
 
-                <Pill
-                  size="sm"
-                  active={order === "title"}
-                  onClick={() => setOrder(order === "title" ? "recent" : "title")}
+        {catalog.isLoading ? (
+          <p className="py-10 text-center text-sm text-text-subtle">Carregando…</p>
+        ) : catalog.isError ? (
+          <p className="py-10 text-center text-sm text-text-subtle">
+            Não foi possível carregar o catálogo agora.
+          </p>
+        ) : pages.length === 0 ? (
+          <div className="surface-card rounded-2xl p-8 text-center">
+            <Gamepad2 className="mx-auto h-10 w-10 text-primary" />
+
+            <p className="mt-3 text-sm font-medium">Nenhum jogo publicado ainda.</p>
+
+            <p className="mt-1 text-sm text-text-subtle">
+              Você fez um jogo? Envie o link e ele aparece aqui depois da moderação.
+            </p>
+          </div>
+        ) : (
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {pages.map((g) => (
+              <li key={g.id} className="surface-card flex min-w-0 items-center gap-2 p-2">
+                <Link
+                  to="/games/$username/$gameSlug"
+                  params={{ username: g.username ?? "", gameSlug: g.slug }}
+                  className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-2 transition hover:bg-muted/50"
                 >
-                  <>{texts.games.alphabetical}</>
-                </Pill>
-              </PillRow>
+                  <GameCover cover={g.cover} icon={g.icon} url={g.url} />
 
-              {GAME_GENRES.length > 0 && (
-                <PillRow label={texts.games.genreFilterLabel} className="pb-0.5">
-                  {GAME_GENRES.map((item) => (
-                    <Pill
-                      key={item}
-                      size="sm"
-                      active={genre === item}
-                      onClick={() => setGenre(genre === item ? "" : item)}
-                    >
-                      <>{item}</>
-                    </Pill>
-                  ))}
-                </PillRow>
-              )}
-            </div>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{g.title}</span>
 
-            {catalog.isLoading ? (
-              <p className="py-10 text-center text-sm text-text-subtle">Carregando…</p>
-            ) : catalog.isError ? (
-              <p className="py-10 text-center text-sm text-text-subtle">
-                Não foi possível carregar o catálogo agora.
-              </p>
-            ) : pages.length === 0 ? (
-              <div className="surface-card rounded-2xl p-8 text-center">
-                <Gamepad2 className="mx-auto h-10 w-10 text-primary" />
+                    <span className="block truncate text-sm text-text-subtle">
+                      {g.description || " "}
+                    </span>
 
-                <p className="mt-3 text-sm font-medium">Nenhum jogo publicado ainda.</p>
+                    {ratings.data?.[g.id] && ratings.data[g.id].reviews > 0 && (
+                      <span className="mt-0.5 inline-flex items-center gap-1 text-xs text-text-subtle">
+                        <Star className="h-3 w-3 fill-opportunity text-opportunity" />
 
-                <p className="mt-1 text-sm text-text-subtle">
-                  Você fez um jogo? Envie o link e ele aparece aqui depois da moderação.
-                </p>
-              </div>
-            ) : (
-              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {pages.map((g) => (
-                  <li key={g.id} className="surface-card flex min-w-0 items-center gap-2 p-2">
-                    <Link
-                      to="/games/$username/$gameSlug"
-                      params={{ username: g.username ?? "", gameSlug: g.slug }}
-                      className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-2 transition hover:bg-muted/50"
-                    >
-                      <GameCover cover={g.cover} icon={g.icon} url={g.url} />
+                        <>{ratings.data[g.id].average.toFixed(1)}</>
 
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold">{g.title}</span>
-
-                        <span className="block truncate text-sm text-text-subtle">
-                          {g.description || " "}
-                        </span>
-
-                        {ratings.data?.[g.id] && ratings.data[g.id].reviews > 0 && (
-                          <span className="mt-0.5 inline-flex items-center gap-1 text-xs text-text-subtle">
-                            <Star className="h-3 w-3 fill-opportunity text-opportunity" />
-
-                            <>{ratings.data[g.id].average.toFixed(1)}</>
-
-                            <span>({ratings.data[g.id].reviews})</span>
-                          </span>
-                        )}
+                        <span>({ratings.data[g.id].reviews})</span>
                       </span>
-
-                      <ExternalLink className="h-4 w-4 shrink-0 text-text-subtle" />
-                    </Link>
-
-                    {/* Meu jogo na loja: editar aqui mesmo (o backend marca `owned` no catálogo). */}
-                    {g.owned && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="shrink-0 rounded-full gap-1.5"
-                        onClick={() => setEditing(g)}
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-
-                        <>{texts.games.panel.edit}</>
-                      </Button>
                     )}
-                  </li>
-                ))}
-              </ul>
-            )}
+                  </span>
 
-            {catalog.data?.nextCursor && (
-              <div className="mt-4 flex justify-center">
-                <Button
-                  variant="outline"
-                  className="rounded-full"
-                  disabled={catalog.isFetching}
-                  onClick={() => setCursor(catalog.data?.nextCursor ?? null)}
-                >
-                  {catalog.isFetching ? texts.common.loading : texts.games.loadMore}
-                </Button>
-              </div>
-            )}
-          </>
+                  <ExternalLink className="h-4 w-4 shrink-0 text-text-subtle" />
+                </Link>
+
+                {/* Meu jogo na loja: editar aqui mesmo (o backend marca `owned` no catálogo). */}
+                {g.owned && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="shrink-0 rounded-full gap-1.5"
+                    onClick={() => setEditing(g)}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+
+                    <>{texts.games.panel.edit}</>
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {catalog.data?.nextCursor && (
+          <div className="mt-4 flex justify-center">
+            <Button
+              variant="outline"
+              className="rounded-full"
+              disabled={catalog.isFetching}
+              onClick={() => setCursor(catalog.data?.nextCursor ?? null)}
+            >
+              {catalog.isFetching ? texts.common.loading : texts.games.loadMore}
+            </Button>
+          </div>
         )}
       </div>
 

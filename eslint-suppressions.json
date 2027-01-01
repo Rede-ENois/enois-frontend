@@ -515,7 +515,7 @@
   },
   "src/routes/games.tsx": {
     "local/no-front-markup": {
-      "count": 149
+      "count": 135
     }
   },
   "src/routes/grupos.$slug.tsx": {
