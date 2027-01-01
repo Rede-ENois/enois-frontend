@@ -41,6 +41,13 @@ export const texts = {
         description:
           "Memorize a sequência crescente nos quatro pads. Cada erro custa 2 faíscas do seu saldo, que voltam para o cofre.",
       },
+      empilha: {
+        title: "Empilha",
+        category: "Timing",
+        tagline: "Solte o bloco na hora certa",
+        description:
+          "Acerte o centro para manter a torre e ganhar bônus. Cada bloco que cai fora custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
     },
   },
 

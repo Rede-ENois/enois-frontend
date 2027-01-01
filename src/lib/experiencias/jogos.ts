@@ -1,7 +1,7 @@
 import type { ExperienciasGameId } from "@/types/experiencias/experiencias-game-id";
 
-export const EXPERIENCIAS_GAME_IDS: readonly ExperienciasGameId[] = ["na_mosca", "eco"];
+export const EXPERIENCIAS_GAME_IDS: readonly ExperienciasGameId[] = ["na_mosca", "eco", "empilha"];
 
 export function isExperienciasGameId(value: string): value is ExperienciasGameId {
-  return value === "na_mosca" || value === "eco";
+  return value === "na_mosca" || value === "eco" || value === "empilha";
 }

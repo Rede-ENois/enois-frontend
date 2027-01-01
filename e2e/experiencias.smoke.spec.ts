@@ -18,6 +18,14 @@ const RULES = {
       maxScore: 10000,
       lossPerMistakeMf: 2000,
     },
+    {
+      id: "empilha",
+      goal: 800,
+      rewardMf: 5000,
+      minDurationMs: 1000,
+      maxScore: 20000,
+      lossPerMistakeMf: 1000,
+    },
   ],
 };
 
@@ -89,7 +97,12 @@ async function mockExperienciasApi(
         goal: body.game === "eco" ? 600 : 1000,
         rewardMf: 5000,
         status,
-        lostMf: body.game === "eco" ? (body.mistakes ?? 0) * 2000 : 0,
+        lostMf:
+          body.game === "eco"
+            ? (body.mistakes ?? 0) * 2000
+            : body.game === "empilha"
+              ? (body.mistakes ?? 0) * 1000
+              : 0,
         bestScore: body.score,
         rank: 1,
       }),
