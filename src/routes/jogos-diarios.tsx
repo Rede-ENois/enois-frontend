@@ -1,14 +1,12 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
 /**
- * Os jogos diários viraram uma CATEGORIA dentro de "Jogos da comunidade" (/games?categoria=diarios).
- *
- * <p>Esta rota continua existindo só para o endereço antigo não quebrar: quem tinha o link (ou o
- * favorito) cai na categoria certa, e o item separado do menu sai — o menu tem um só lugar de
- * jogos agora.
+ * O endereço antigo dos jogos diários agora leva para a tela própria de Palavras. O Labirinto
+ * antigo e o Blocos ficaram ocultos no front (componentes/APIs preservados para a recriação e
+ * a aposentadoria planejadas).
  */
 export const Route = createFileRoute("/jogos-diarios")({
   beforeLoad: () => {
-    throw redirect({ to: "/games", search: { categoria: "diarios" } });
+    throw redirect({ to: "/palavras" });
   },
 });
