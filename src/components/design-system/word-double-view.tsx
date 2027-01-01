@@ -1,7 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import type { WordDoubleState } from "@/types/application/daily-games/word-double-state";
 import type { WordMark } from "@/types/application/daily-games/word-mark";
+import { useMessages } from "@rede-enois/design-system";
 
 const KEYS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
 const MAX_ATTEMPTS = 6;
@@ -92,12 +93,21 @@ export function WordDoubleView({
   guessPending: boolean;
   localError: string | null;
 }) {
+  const messages = useMessages().dailyWord;
+  const nativeInputRef = useRef<HTMLInputElement>(null);
   const playing = state?.status === "IN_PROGRESS";
 
   useEffect(() => {
     if (!playing) return;
     function onKeyDown(event: KeyboardEvent) {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
+      ) {
+        return;
+      }
       const key =
         event.key === "Enter" ? "ENTER" : event.key === "Backspace" ? "⌫" : event.key.toUpperCase();
       if (!/^[A-Z]$/.test(key) && key !== "ENTER" && key !== "⌫") return;
@@ -179,7 +189,10 @@ export function WordDoubleView({
             {localError}
           </p>
         )}
-        <div className="flex flex-col gap-5 sm:flex-row sm:gap-6">
+        <div
+          className="flex flex-col gap-5 sm:flex-row sm:gap-6"
+          onClick={() => nativeInputRef.current?.focus()}
+        >
           <DoubleBoard
             title="Palavra 1"
             guesses={state.guesses}
@@ -196,6 +209,46 @@ export function WordDoubleView({
           />
         </div>
 
+        <div className="w-full sm:hidden">
+          <label
+            htmlFor="word-double-native-input"
+            className="mb-1 block text-[11px] font-semibold text-muted-foreground"
+          >
+            {messages.nativeInputLabel}
+          </label>
+
+          <input
+            id="word-double-native-input"
+            ref={nativeInputRef}
+            type="text"
+            inputMode="text"
+            autoCapitalize="characters"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="send"
+            defaultValue=""
+            aria-label={messages.nativeInputLabel}
+            placeholder={messages.nativeInputPlaceholder}
+            data-testid="word-double-native-input"
+            className="h-11 w-full rounded-xl border border-border bg-card px-3 text-base font-semibold uppercase tracking-widest text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            onChange={(event) => {
+              const letters = event.currentTarget.value.toUpperCase().replace(/[^A-Z]/g, "");
+              event.currentTarget.value = "";
+              for (const letter of letters) onKey(letter);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Backspace") {
+                event.preventDefault();
+                onKey("⌫");
+              } else if (event.key === "Enter") {
+                event.preventDefault();
+                onKey("ENTER");
+              }
+            }}
+          />
+        </div>
+
         <div className="mx-auto max-w-md space-y-1.5" aria-label="Teclado do Dobrar aposta">
           {KEYS.map((row, i) => (
             <div key={row} className="flex justify-center gap-1">
@@ -204,7 +257,7 @@ export function WordDoubleView({
                   type="button"
                   onClick={() => onKey("ENTER")}
                   disabled={guessPending || draft.length < 5}
-                  className="rounded-md border border-border-soft bg-card px-2.5 py-2 text-[11px] font-semibold disabled:opacity-40"
+                  className="min-h-11 rounded-md border border-border-soft bg-card px-2.5 py-2 text-[11px] font-semibold disabled:opacity-40"
                 >
                   ENTER
                 </button>
@@ -214,7 +267,7 @@ export function WordDoubleView({
                   key={letter}
                   type="button"
                   onClick={() => onKey(letter)}
-                  className="h-9 w-7 rounded-md border border-border-soft bg-card text-xs font-semibold sm:h-10 sm:w-8 sm:text-sm"
+                  className="min-h-11 min-w-0 flex-1 rounded-md border border-border-soft bg-card text-xs font-semibold sm:text-sm"
                 >
                   {letter}
                 </button>
@@ -224,7 +277,7 @@ export function WordDoubleView({
                   type="button"
                   onClick={() => onKey("⌫")}
                   aria-label="Apagar"
-                  className="rounded-md border border-border-soft bg-card px-2 py-2 text-xs font-semibold"
+                  className="min-h-11 rounded-md border border-border-soft bg-card px-2 py-2 text-xs font-semibold"
                 >
                   ⌫
                 </button>
