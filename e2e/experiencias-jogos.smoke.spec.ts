@@ -1512,6 +1512,88 @@ test.describe("Gatos — peças-gato em navegador real", () => {
   });
 });
 
+test.describe("Gatos — envio assíncrono do resultado", () => {
+  test("não trava a tela final enquanto envia, mostra erro em falha e recupera no retry com o mesmo runId", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 1180, height: 920 });
+    const submissions: Array<{
+      game: string;
+      score: number;
+      durationMs: number;
+      mistakes?: number;
+      runId?: string;
+    }> = [];
+    await mockApi(page, submissions, { gatosGranted: true });
+
+    let releaseFirst: (() => void) | null = null;
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    let resultCalls = 0;
+    let firstRunId = "";
+    await page.route("**/api/experiencias/resultado", async (route) => {
+      resultCalls += 1;
+      if (resultCalls === 1) {
+        const body = route.request().postDataJSON() as { runId?: string };
+        firstRunId = body.runId ?? "";
+        await firstGate;
+        await route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({ code: "INDISPONIVEL", message: "Resultado indisponível agora." }),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    await page.goto("/e2e/fixture/experiencias-gatos-smoke.html");
+    await expect(page.getByRole("heading", { name: "Gatos", exact: true })).toBeVisible();
+    await page.locator('[data-testid="gatos-start"]').click();
+    const board = page.locator('[data-testid="gatos-board"]');
+    await expect(board).toHaveAttribute("data-status", "playing");
+    await page.waitForTimeout(3_100);
+    await page.locator('[data-testid="gatos-finish-button"]').click();
+
+    const finish = page.locator('[data-testid="gatos-finish"]');
+    await expect(finish).toBeVisible();
+    await expect(board).toHaveAttribute("data-status", "finished");
+    const reward = page.locator('[data-testid="gatos-reward"]');
+    const loss = page.locator('[data-testid="gatos-loss"]');
+    // O envio fica pendente na rede, mas a tela final aparece e os controles seguem livres.
+    await expect(reward).toHaveAttribute("data-reward-status", "pending");
+    await expect(reward).toContainText("Registrando sua partida…");
+    await expect(loss).toHaveAttribute("data-loss-status", "idle");
+    await expect(page.locator('[data-testid="gatos-again"]')).toBeEnabled();
+    await expect(page.locator('[data-testid="gatos-share"]')).toBeEnabled();
+    await expect.poll(() => resultCalls).toBe(1);
+    expect(resultCalls).toBe(1);
+    expect(firstRunId).toMatch(/^[0-9a-f-]{8,}$/);
+    expect(submissions).toHaveLength(0);
+
+    // Libera a resposta 503: o estado vira erro explícito com botão de tentar de novo.
+    releaseFirst?.();
+    await expect(reward).toHaveAttribute("data-reward-status", "error");
+    await expect(reward).toContainText("Não foi possível registrar o resultado agora.");
+    await expect(loss).toHaveAttribute("data-loss-status", "error");
+    await expect(page.locator('[data-testid="gatos-reward-retry"]')).toBeVisible();
+
+    // Retry reenvia o mesmo runId idempotente e recupera a recompensa.
+    await page.locator('[data-testid="gatos-reward-retry"]').click();
+    await expect(reward).toHaveAttribute("data-reward-status", "granted");
+    await expect(reward).toContainText("Você ganhou 5 faíscas!");
+    await expect(loss).toHaveAttribute("data-loss-status", "idle");
+    await expect.poll(() => submissions.length).toBe(1);
+    expect(resultCalls).toBe(2);
+    expect(submissions[0]).toMatchObject({ game: "gatos", runId: firstRunId, mistakes: 0 });
+    expect(submissions[0]!.durationMs).toBeGreaterThanOrEqual(3_000);
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe("Gatos — competitividade em navegador real", () => {
   test("mostra perda perdoada e bônus de recorde quando o servidor devolve competitividade", async ({
     page,

@@ -619,6 +619,24 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
   descarte após destruir). `src/lib/edraw/` + `edraw-page.test.tsx`: **18 testes verdes**;
   lint, typecheck e build verdes.
 
+## Evidências — R3 auditoria do Gatos (envio assíncrono e estados explícitos) (2027-01-01)
+
+- **Auditoria:** o motor `lib/games/gatos.ts` é puro (nenhuma chamada de rede); a view
+  `Gatos` só chama `onRunFinished` uma vez ao terminar a partida e não aguarda a resposta para
+  liberar a tela final, pausa, compartilhar ou jogar de novo. O envio fica no
+  `useExperienciaSessao`: `handleRunFinished` registra recorde local na hora, marca
+  `reward: pending` e dispara `rodada` + `resultado` em background com `runId` idempotente;
+  falha vira `reward: error` com botão **Tentar de novo** que reenvia o mesmo payload/`runId`;
+  começar outra partida limpa o estado e ignora respostas antigas por `epoch`/`runId`.
+- **Prova real em Playwright (`Gatos — envio assíncrono do resultado`):** o teste segura o
+  `POST /experiencias/resultado` e confirma que a tela final aparece na hora com
+  "Registrando sua partida…" e controles habilitados (Jogar de novo/Compartilhar); libera então
+  um 503, verifica o estado de erro na recompensa e na perda e clica em **Tentar de novo**; o
+  retry envia o mesmo `runId` e recupera a faísca ("Você ganhou 5 faíscas!") sem erros de página.
+- **Cobertura existente do Gatos mantida:** 3 testes Playwright do jogo (desktop com pontuação,
+  fala, pausa, 3 fugas, recompensa/perda/reinício; mobile 390×844; competitividade com perda
+  perdoada e bônus de recorde) e testes de motor/view no DS.
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
@@ -629,9 +647,10 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
    auditoria/melhorias dos 15** em andamento: ~~Palavras com banco de 1.000 respostas e rotação
    de dificuldade~~ **entregue em 2027-01-01** (backend #1513) e ~~Édraw com fila de pintura
    otimista, retry e ferramentas mobile~~ **entregue em 2027-01-01** (frontend desta onda).
-   Próximo (Minigames 2.0, fila em `docs/minigames-2.0-plano.md`): continuar **R3** (auditar
-   Gatos/Tetris sem travar em rede com estados de envio explícitos, ampliar palpites do
-   Palavras se houver fonte confiável, acessibilidade/mobile/performance/flakiness dos jogos),
+   ~~Auditoria do Gatos/Tetris (envio assíncrono e estados pendente/erro/retry)~~
+   **registrada em 2027-01-01** com prova real em Playwright. Próximo (Minigames 2.0, fila em
+   `docs/minigames-2.0-plano.md`): fechar **R3** com acessibilidade/mobile/performance/flakiness
+   dos jogos e ampliar palpites do Palavras se houver fonte confiável,
    depois **R4 — Hub 2.0 + créditos/licenças/favoritos/histórico/conquistas**, **R5 — fundações
    de jogos persistentes + orçamento de emissão + loja cosmética**, e então **R6+ — Taverna
    Idle, Mina Infinita, Crônicas de Énóis, Última Fortaleza e Pescaria de Bolso** (20 jogos).
