@@ -132,4 +132,27 @@ describe("documentos oficiais", () => {
     expect(texto).toContain("O uso é de inteira responsabilidade de quem usa");
     expect(texto).toContain("GPL-3.0");
   });
+
+  it("Termos e Diretrizes publicam os adendos de administração e moderação", async () => {
+    await render(Termos);
+
+    const termos = host.textContent ?? "";
+    expect(termos).toContain("19. Adendo — Administradores da plataforma");
+    expect(termos).toContain("20. Adendo — Moderadores");
+    expect(termos).toContain("O código de conduta do administrador integra este adendo");
+    expect(termos).toContain("O código de conduta do moderador integra este adendo");
+    expect(termos).toContain("O contrato de administração da plataforma tem por objeto");
+    expect(termos).toContain("O contrato de moderação tem por objeto");
+    expect(termos).toContain("responde pessoalmente pelos atos praticados");
+
+    await render(Diretrizes);
+
+    const diretrizes = host.textContent ?? "";
+    expect(diretrizes).toContain("Adendos para quem administra e modera");
+    expect(diretrizes).toContain("Adendo I — Administradores da plataforma");
+    expect(diretrizes).toContain("Adendo II — Moderadores");
+    expect(diretrizes).toContain("Código de conduta");
+    expect(diretrizes).toContain("Contrato de administração da plataforma");
+    expect(diretrizes).toContain("Contrato de moderação");
+  });
 });

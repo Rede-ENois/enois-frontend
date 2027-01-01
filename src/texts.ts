@@ -5596,6 +5596,88 @@ export const texts = {
     appealsTitle: "Recurso",
     appeals:
       "Se você acredita que uma medida foi aplicada por engano, fale com o suporte. Toda decisão pode ser revista por uma segunda pessoa do time. Quem recebeu uma penalidade pode recorrer pela página Minhas penalidades, no menu da conta.",
+    addendaTitle: "Adendos para quem administra e modera",
+    addendaIntro:
+      "Estes adendos valem para as pessoas que exercem papéis de administração e moderação no Énóis. Eles deixam públicos os poderes, os limites e a conduta esperada de quem cuida da plataforma — e o que acontece quando esses limites são ultrapassados.",
+    addenda: [
+      {
+        title: "Adendo I — Administradores da plataforma",
+        content: `### Quem é administrador
+
+Administrador é a pessoa com o papel de administração da plataforma — a conta marcada como administradora no Énóis. O papel é pessoal, não é transferível e não dá remuneração, sociedade ou vínculo de emprego. Um administrador promove ou revoga outro administrador pela plataforma, com registro. Administrar não é ser dono da comunidade: é cuidar da plataforma para que estas diretrizes e os Termos valham para todo mundo, inclusive para quem administra.
+
+### Código de conduta
+
+- Agir com integridade, imparcialidade e boa-fé, no interesse da comunidade, e não em benefício próprio ou de terceiros.
+- Decidir com base em fatos, provas e nas regras publicadas — nunca em simpatia, inimizade, posição política ou retaliação.
+- Declarar impedimento e passar o caso a outra pessoa quando o assunto envolver a si próprio, pessoa próxima ou interesse pessoal ou financeiro.
+- Tratar todas as pessoas com o mesmo respeito, inclusive quem critica a plataforma ou a administração. Crítica não é infração.
+- Guardar sigilo sobre denúncias, evidências, dados pessoais e informações de áreas restritas; usar esses dados só para a função.
+- Não usar o cargo para constranger, perseguir, humilhar, obter vantagem, privilégio ou audiência.
+- Não compartilhar a própria conta, credenciais ou sessão de administrador com ninguém.
+- Não alterar documentos legais para favorecer a si próprio ou a terceiros, nem para validar ato praticado fora das regras.
+
+### Contrato de administração da plataforma
+
+- **O que autoriza:** o exercício dos poderes administrativos da plataforma, como decidir casos e recursos de contas e conteúdo, aplicar medidas administrativas diretas, aprovar e revogar moderadores, acompanhar filas de suporte e publicar versões dos documentos legais.
+- **O que limita:** os Termos de Uso, estas Diretrizes, a lei e a finalidade de cada ferramenta. Nenhuma permissão do painel autoriza criar regra oculta, punir quem critica a administração ou usar dados privados fora do caso.
+- **Como se comprova:** toda decisão que afeta conta, conteúdo ou recurso é registrada com motivo e fica em auditoria. O administrador não edita, apaga nem contorna registro de auditoria.
+- **Como termina:** por pedido de saída, por revogação do papel por outro administrador, pelo encerramento da conta ou da plataforma. A saída não apaga os atos praticados nem as decisões válidas.
+- **O que continua:** a pessoa responde pelos atos que praticou enquanto esteve no cargo, inclusive pelo uso indevido de dados ou de autoridade.
+
+### Como agir
+
+- Ouvir antes de decidir quando o caso permitir; na dúvida, buscar contexto ou passar o caso a outra pessoa do time.
+- Aplicar a medida proporcional ao que foi comprovado, com motivo claro e em linguagem simples.
+- Explicar a decisão à pessoa afetada sem ironia, deboche ou exposição pública.
+- Não decidir no impulso nem em público para constranger; preferir o canal adequado e a conversa reservada.
+- Não levar ataques pessoais para o lado pessoal e não responder a uma ofensa com punição.
+- Dar o exemplo: quem administra também cumpre as Diretrizes e os Termos.
+- Reconhecer o erro: decisão revisada ou revertida não é fraqueza — é parte do cuidado.
+
+### Abuso do papel
+
+Uso abusivo da administração sujeita a pessoa à remoção imediata da função e às sanções cabíveis na conta, sem prejuízo das medidas legais. Qualquer pessoa, inclusive outro membro da equipe, pode relatar abuso pelos canais de suporte; o relato será apreciado por quem não seja a pessoa denunciada sempre que houver outra pessoa no papel.`,
+      },
+      {
+        title: "Adendo II — Moderadores",
+        content: `### Quem é moderador
+
+Moderador é a pessoa aprovada em candidatura ou designada por um administrador para ajudar a cuidar da comunidade. O papel é pessoal, voluntário, não é transferível e não dá remuneração, sociedade ou vínculo de emprego. A pessoa entra por candidatura aprovada ou designação de administrador e sai a pedido, por decisão de administrador ou pelo fim do papel, sempre com registro. Ser moderador não é ser superior a ninguém: é um trabalho de escuta, análise e cuidado.
+
+### Código de conduta
+
+- Analisar cada caso com imparcialidade, boa-fé e base nas provas e nas regras publicadas — não em simpatia, inimizade, posição política ou opinião sobre o estilo da pessoa.
+- Abster-se de votar ou decidir quando o caso envolver a si próprio, pessoa próxima ou interesse pessoal, e comunicar o impedimento.
+- Não combinar votos, trocar favores, pressionar outros moderadores nem usar o painel para retaliação.
+- Guardar sigilo sobre denúncias, evidências, imagens de chamadas, dados pessoais e informações das filas restritas; usar isso só para analisar o caso.
+- Não revelar quem denunciou, nem contatar a pessoa denunciada ou denunciante para constranger, negociar ou pressionar.
+- Manter respeito com todas as pessoas, inclusive em público, sem usar o cargo para intimidar, ironizar ou constranger.
+- Não usar o cargo para obter vantagem, privilégio, audiência ou benefício na plataforma.
+- Relatar aos administradores ou pelos canais competentes qualquer abuso, falha ou violação de que tiver conhecimento, inclusive de outro membro da equipe.
+
+### Contrato de moderação
+
+- **O que autoriza:** analisar denúncias, revisar conteúdo em quarentena, acompanhar filas de suporte e de recursos e votar nas punições para as quais tiver permissão, conforme o papel configurado na plataforma.
+- **O que limita:** os Termos de Uso, estas Diretrizes, a lei e o escopo de cada ferramenta. Moderador não representa a plataforma em juízo nem promete resultado em nome do Énóis.
+- **Como se comprova:** o voto e o motivo ficam registrados quando o caso exige; as decisões podem ser revistas por administrador ou por outra pessoa do time.
+- **Como termina:** por pedido de saída, por revogação por administrador, pela perda da conta ou pelo encerramento da plataforma. A saída não invalida, por si só, as decisões tomadas de boa-fé enquanto o papel estava ativo.
+- **O que continua:** a pessoa responde pelos atos praticados em desacordo com estas regras, inclusive pelo uso indevido de dados ou pela quebra de sigilo.
+
+### Como agir
+
+- Ouvir o relato, conferir o contexto e só então decidir. Na dúvida entre punir e arquivar, buscar mais contexto ou levar o caso a outra pessoa do time.
+- Explicar a decisão em termos simples, sem ironia e sem expor a pessoa afetada.
+- Não decidir no impulso nem revidar ataque pessoal com punição; divergência de opinião não é violação.
+- Manter a calma e a discrição: o painel é área de trabalho, não espaço para brincadeira, print ou comentário com a equipe.
+- Pedir revisão não é fraqueza: é parte do trabalho. Ninguém modera sozinho.
+- Dar o exemplo: quem modera também cumpre as Diretrizes e os Termos.
+
+### Abuso do papel
+
+Uso abusivo da moderação sujeita a pessoa à remoção do papel e às sanções cabíveis na conta, sem prejuízo das medidas legais. Qualquer pessoa, inclusive outro membro da equipe, pode relatar abuso pelos canais de suporte; o relato será apreciado por quem não seja a pessoa denunciada sempre que houver outra pessoa no papel.`,
+      },
+    ],
   },
 
   post: {
@@ -5721,7 +5803,7 @@ export const texts = {
       backPrefix: "Voltar para a ",
       home: "página inicial",
     },
-    updatedAt: "9 de novembro de 2026",
+    updatedAt: "1 de janeiro de 2027",
     terms: {
       seoTitle: "Termos de Uso · Énóis",
       seoDescription:
@@ -5799,6 +5881,14 @@ export const texts = {
         {
           title: "18. Isenção de responsabilidade — código e software entregues como estão",
           text: 'O Énóis — código-fonte, binários, imagens de contêiner, documentação e todo o material publicado por seus mantenedores (Rede-ENois) — é entregue "como está" (as-is), sem garantia de qualquer natureza, expressa ou implícita.\n\nNa medida máxima permitida pela lei aplicável, não há garantia de que o software funcione sem erros, de forma ininterrupta, segura ou adequada a qualquer uso específico. As garantias implícitas de comerciabilidade, adequação a um propósito determinado e não violação de direitos de terceiros são expressamente afastadas.\n\nOs mantenedores não se responsabilizam, em nenhuma hipótese, por danos diretos, indiretos, incidentais, especiais, exemplares ou consequentes — incluindo lucros cessantes, perda de dados, interrupção de atividade, vazamento de informação ou qualquer prejuízo — decorrentes do uso, da incapacidade de uso ou do mau uso do software. O uso é de inteira responsabilidade de quem usa: quem instala, executa, modifica, integra, redistribui ou explora o software, ou qualquer serviço construído sobre ele, responde por seus próprios atos e deve avaliar, por conta própria, riscos legais, regulatórios, de segurança e de funcionamento — inclusive quanto a requisitos de proteção de dados, segurança da informação e direitos de terceiros.\n\nNada nestes Termos cria obrigação de suporte, manutenção, atualização, correção de defeitos ou disponibilidade. Contribuições são bem-vindas, mas não geram vínculo, garantia ou responsabilidade dos mantenedores perante quem as usa. O software é fornecido a título gratuito: nenhum pagamento, contrato ou promessa comercial é feito pelos mantenedores, e nenhum uso do software por terceiros representa aval ou endosso dos mantenedores aos atos, produtos ou serviços desse terceiro.\n\nEsta isenção complementa — e não substitui — os termos da licença GPL-3.0 (arquivo LICENSE do repositório), que já afasta as garantias nos artigos 15 a 17. Em caso de conflito sobre o uso permitido do código, prevalece a licença; em qualquer hipótese, a ausência de garantia e a irresponsabilidade dos mantenedores pelos danos permanecem vigentes.',
+        },
+        {
+          title: "19. Adendo — Administradores da plataforma",
+          text: "Este adendo integra os Termos de Uso e se aplica às pessoas designadas como administradoras da plataforma, assim identificadas pela conta com o papel de administrador no Énóis. O papel é pessoal, não é transferível e não cria vínculo empregatício, sociedade, representação, direito a remuneração ou expectativa de retorno financeiro. A designação e a revogação do papel competem a outro administrador, pela própria plataforma, e podem ocorrer a qualquer momento, com registro da decisão.\n\nO administrador atua na operação e na defesa da comunidade. Entre as atribuições que a plataforma pode lhe dar estão decidir casos e recursos sobre contas e conteúdo, aplicar medidas administrativas diretas, aprovar e revogar moderadores, acompanhar as filas de suporte e de recursos, publicar versões dos documentos legais e operar os recursos administrativos e econômicos do Énóis. O administrador só pode usar cada atribuição para a finalidade prevista nestes Termos, nas Diretrizes da Comunidade e na lei, e nunca para criar regra oculta contrária ao que está publicado.\n\nO código de conduta do administrador integra este adendo. Ao assumir e ao permanecer no papel, o administrador declara ter lido e aceitado este adendo e se compromete a: (a) agir com integridade, imparcialidade e boa-fé, no interesse da comunidade, e não em benefício próprio ou de terceiros; (b) usar os poderes e os dados a que tiver acesso apenas para o exercício da função, pelo tempo e na medida necessários, mantendo sigilo sobre informações privadas, denúncias, evidências e dados pessoais; (c) decidir com base em fatos, provas e nas regras publicadas, aplicando medidas proporcionais e fundamentadas; (d) declarar impedimento e passar a decisão a outra pessoa quando o caso envolver a si próprio, pessoa próxima, interesse pessoal ou financeiro, ou qualquer vínculo que comprometa a neutralidade; (e) não usar a autoridade para retaliar, constranger, perseguir, humilhar, censurar crítica legítima ou obter vantagem; (f) não acessar, copiar, divulgar ou usar em proveito próprio conteúdos privados, credenciais ou dados de terceiros fora do necessário para a função; (g) não compartilhar credenciais de acesso nem permitir que outra pessoa use a própria conta; (h) registrar o motivo de toda decisão que afete uma conta, um conteúdo ou um recurso, ciente de que a ação fica registrada em auditoria; (i) respeitar o direito de defesa e de recurso, garantindo que a revisão seja apreciada por pessoa diferente da que tomou a decisão original sempre que houver outra pessoa disponível; (j) preservar as evidências e não editar, apagar ou contornar registros de auditoria; (k) não alterar documentos legais para favorecer a si próprio, a terceiros ou para validar atos praticados em desacordo com o texto vigente.\n\nO contrato de administração da plataforma tem por objeto a autorização de uso dos poderes administrativos descritos nestes Termos, nas Diretrizes e nos fluxos da plataforma. Ele vigora enquanto durar o papel e se extingue: (a) por pedido de saída do administrador; (b) pela revogação do papel por outro administrador; (c) pelo encerramento da conta ou da plataforma. A saída ou a revogação não apaga os atos praticados, as decisões válidas nem a responsabilidade do administrador pelas ações praticadas enquanto exerceu o cargo.\n\nO administrador responde pessoalmente pelos atos praticados em desacordo com estes Termos, com as Diretrizes, com este adendo e com a lei. O uso abusivo do papel sujeita a pessoa à remoção imediata da função e às sanções cabíveis na conta, sem prejuízo das medidas legais. Qualquer pessoa, inclusive outro membro da equipe, pode relatar abuso de administrador pelos canais de suporte; o relato será apreciado por pessoa que não seja a denunciada sempre que houver outra pessoa no papel.\n\nNa condução do dia a dia, o administrador deve agir com serenidade, clareza e discrição: ouvir antes de decidir quando o caso permitir, explicar a decisão em linguagem simples, não agir por impulso ou em público para constranger, tratar todas as pessoas com o mesmo respeito independentemente de cargo, popularidade ou opinião e não levar críticas à plataforma para o lado pessoal. A discrição não afasta a transparência devida à pessoa afetada nem o registro da decisão.",
+        },
+        {
+          title: "20. Adendo — Moderadores",
+          text: "Este adendo integra os Termos de Uso e se aplica às pessoas aprovadas ou designadas como moderadoras da plataforma. O papel é pessoal, voluntário, não é transferível e não cria vínculo empregatício, sociedade, direito a remuneração ou expectativa de retorno financeiro. A entrada acontece por candidatura aprovada ou designação de administrador; a saída pode ocorrer a pedido da pessoa, por decisão de administrador ou pelo fim do papel, com registro.\n\nO moderador atua na análise de denúncias, na revisão de conteúdo em quarentena, nas filas de suporte e de recursos e nas votações de punição para as quais tiver permissão, conforme o papel configurado na plataforma. As decisões podem ser tomadas por votação, quando aplicável, ou por ação direta permitida pelo sistema, sempre com fundamento nestes Termos, nas Diretrizes e nas provas do caso. O moderador não representa a plataforma em juízo nem pode prometer resultado em nome do Énóis.\n\nO código de conduta do moderador integra este adendo. Ao permanecer no papel, o moderador se compromete a: (a) analisar cada caso com imparcialidade, boa-fé e base nas evidências e nas regras publicadas, sem preconceito, preferência pessoal, posição política ou animosidade; (b) abster-se de votar ou decidir em casos que envolvam a si próprio, pessoa próxima, interesse pessoal ou conflito de interesses, comunicando o impedimento; (c) não combinar votos, trocar favores, pressionar outros moderadores ou usar o painel para retaliação; (d) preservar o sigilo de denúncias, evidências, imagens de chamadas, dados pessoais e informações das filas restritas, usando-os apenas para a análise do caso; (e) não contatar a pessoa denunciada ou denunciante para constrangimento, negociação ou pressão, e não revelar a identidade de quem denunciou; (f) manter respeito com todas as pessoas, inclusive em público, sem usar o cargo para intimidar, ironizar ou constranger; (g) registrar o voto e o motivo quando o caso exigir, cumprir prazos e comunicar quando não puder acompanhar a fila; (h) não usar o cargo para obter vantagens, privilégios, audiência ou benefícios na plataforma; (i) relatar aos administradores ou pelos canais competentes qualquer abuso, falha ou violação de que tiver conhecimento, inclusive cometida por outro membro da equipe.\n\nO contrato de moderação tem por objeto a autorização de uso dos poderes de moderação e vigora enquanto durar o papel. Extingue-se pelo pedido de saída, pela revogação por administrador, pela perda da conta ou pelo encerramento da plataforma. A saída ou a revogação não invalida, por si só, as decisões tomadas de boa-fé enquanto o papel estava ativo; qualquer decisão pode ser revista por administrador ou por outra pessoa do time. O moderador responde pelos atos praticados em desacordo com estas regras, inclusive pelo uso indevido de dados ou pela quebra de sigilo, sujeitando-se à remoção do papel e às sanções cabíveis.\n\nNo dia a dia, o moderador deve agir com calma, clareza e discrição: ouvir o relato, conferir o contexto antes de punir, explicar a decisão em termos simples quando falar com a pessoa afetada, não transformar divergência de opinião em punição e não revidar ataques pessoais. Na dúvida entre punir e arquivar, deve buscar mais contexto ou levar o caso a outra pessoa do time em vez de decidir no impulso. Pedir revisão não é fraqueza: é parte do trabalho.",
         },
       ],
     },
