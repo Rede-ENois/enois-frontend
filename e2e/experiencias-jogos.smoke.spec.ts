@@ -2133,6 +2133,8 @@ test.describe("Circuito — girar tubos e ligar a luz em navegador real", () => 
     await expect(board).toHaveAttribute("data-boards", "1");
     await expect(board.locator('[data-testid="circuito-tile-0"]')).toBeVisible();
     await expect(lives).toHaveAttribute("data-lives", "2");
+    // Garante que a partida passe do mínimo de 2 s do contrato antes de encerrar.
+    await page.waitForTimeout(600);
 
     await page.locator('[data-testid="circuito-finish-button"]').click();
     await expect(page.locator('[data-testid="circuito-finish"]')).toBeVisible();
@@ -2496,7 +2498,7 @@ test.describe("Pula — saltar obstáculos em navegador real", () => {
     await page.mouse.click(box!.x + box!.width * 0.5, box!.y + box!.height * 0.5);
     await expect(arena).toHaveAttribute("data-grounded", "false");
     await expect(arena).toHaveAttribute("data-grounded", "true", { timeout: 3_000 });
-    await page.waitForTimeout(1_300);
+    await page.waitForTimeout(1_800);
     await page.locator('[data-testid="pula-finish-button"]').click();
     await expect(page.locator('[data-testid="pula-finish"]')).toBeVisible();
     const finalScore = Number(await page.locator('[data-testid="pula-final-score"]').textContent());
