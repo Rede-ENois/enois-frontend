@@ -2737,7 +2737,9 @@ test.describe("Pula — saltar obstáculos em navegador real", () => {
     await expect(arena).toHaveAttribute("data-status", "finished");
     await expect(arena).toHaveAttribute("data-finish-reason", "mistakes");
     const finalScore = Number(await page.locator('[data-testid="pula-final-score"]').textContent());
-    expect(finalScore).toBeGreaterThanOrEqual(60);
+    // Distância rende 10 pts/s e o 3º tropeço pode chegar perto dos 5,5 s conforme o RNG dos
+    // obstáculos; o piso folgado prova que a pontuação acumulou sem depender do sorteio.
+    expect(finalScore).toBeGreaterThanOrEqual(40);
     expect(submissions).toHaveLength(1);
     expect(submissions[0]).toMatchObject({ game: "pula", score: finalScore, mistakes: 3 });
     expect(submissions[0]!.durationMs).toBeGreaterThanOrEqual(2_000);

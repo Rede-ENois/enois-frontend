@@ -118,6 +118,11 @@ const button = (label: string): HTMLButtonElement | undefined =>
     (element) => element.textContent?.trim() === label,
   );
 
+const enabledButton = (label: string): HTMLButtonElement | undefined => {
+  const found = button(label);
+  return found && !found.disabled ? found : undefined;
+};
+
 const input = (id: string): HTMLInputElement => document.querySelector<HTMLInputElement>(`#${id}`)!;
 
 const switches = (): HTMLButtonElement[] => [
@@ -200,7 +205,7 @@ describe("tela Rede cooperativa", () => {
       capabilities: { ...CAPABILITIES, webWorker: true },
     });
     await render(runtime);
-    await waitFor(() => Boolean(button(copy.activate)));
+    await waitFor(() => Boolean(enabledButton(copy.activate)));
 
     expect(host.textContent).toContain(copy.executionState.paused);
     expect(host.textContent).toContain(copy.workerAvailable);
@@ -209,7 +214,7 @@ describe("tela Rede cooperativa", () => {
     await click(switches()[1]);
     await click(button(copy.activate));
 
-    await waitFor(() => Boolean(button(copy.saveLimits)));
+    await waitFor(() => Boolean(enabledButton(copy.saveLimits)));
     await waitFor(() => Boolean(host.textContent?.includes(copy.executionState.idle)));
     expect(host.textContent).toContain(copy.workerAvailable);
     expect(host.textContent).toContain(copy.queuedLabel);
@@ -221,7 +226,7 @@ describe("tela Rede cooperativa", () => {
   it("ativa neste navegador com nome, limites e consentimentos escolhidos", async () => {
     const { runtime, fake } = makeRuntime();
     await render(runtime);
-    await waitFor(() => Boolean(button(copy.activate)));
+    await waitFor(() => Boolean(enabledButton(copy.activate)));
 
     await setInputValue(input("cooperative-display-name"), "Notebook da sala");
     await setInputValue(input("cooperative-storage-mb"), "512");
@@ -231,7 +236,7 @@ describe("tela Rede cooperativa", () => {
     await click(switches()[1]);
     await click(button(copy.activate));
 
-    await waitFor(() => Boolean(button(copy.saveLimits)));
+    await waitFor(() => Boolean(enabledButton(copy.saveLimits)));
     const node = [...fake.state.nodes.values()][0];
     expect(node.displayName).toBe("Notebook da sala");
     expect(node.limits).toEqual({
@@ -260,9 +265,9 @@ describe("tela Rede cooperativa", () => {
   it("salva novos limites do dispositivo ativo via PATCH e volta a atualizar a lista", async () => {
     const { runtime, fake } = makeRuntime();
     await render(runtime);
-    await waitFor(() => Boolean(button(copy.activate)));
+    await waitFor(() => Boolean(enabledButton(copy.activate)));
     await click(button(copy.activate));
-    await waitFor(() => Boolean(button(copy.saveLimits)));
+    await waitFor(() => Boolean(enabledButton(copy.saveLimits)));
 
     await setInputValue(input("cooperative-storage-mb"), "64");
     await click(switches()[1]);
@@ -283,13 +288,13 @@ describe("tela Rede cooperativa", () => {
   it("desativa sem revogar: some o heartbeat, consentimentos caem e o dispositivo continua na lista", async () => {
     const { runtime, fake } = makeRuntime();
     await render(runtime);
-    await waitFor(() => Boolean(button(copy.activate)));
+    await waitFor(() => Boolean(enabledButton(copy.activate)));
     await click(button(copy.activate));
-    await waitFor(() => Boolean(button(copy.deactivate)));
+    await waitFor(() => Boolean(enabledButton(copy.deactivate)));
 
     await click(button(copy.deactivate));
 
-    await waitFor(() => Boolean(button(copy.activate)));
+    await waitFor(() => Boolean(enabledButton(copy.activate)));
     const node = [...fake.state.nodes.values()][0];
     expect(node.status).toBe("ACTIVE");
     expect(node.limits).toMatchObject({ processingEnabled: false, storageEnabled: false });
@@ -302,10 +307,10 @@ describe("tela Rede cooperativa", () => {
   it("pede confirmação e revoga o dispositivo, apagando a chave local", async () => {
     const { runtime, fake } = makeRuntime();
     await render(runtime);
-    await waitFor(() => Boolean(button(copy.activate)));
+    await waitFor(() => Boolean(enabledButton(copy.activate)));
     await setInputValue(input("cooperative-display-name"), "Notebook");
     await click(button(copy.activate));
-    await waitFor(() => Boolean(button(copy.revoke)));
+    await waitFor(() => Boolean(enabledButton(copy.revoke)));
 
     await click(button(copy.revoke));
 
@@ -329,9 +334,9 @@ describe("tela Rede cooperativa", () => {
   it("mostra revogação descoberta no servidor e exige limpar dados locais antes de registrar de novo", async () => {
     const { runtime, fake } = makeRuntime();
     await render(runtime);
-    await waitFor(() => Boolean(button(copy.activate)));
+    await waitFor(() => Boolean(enabledButton(copy.activate)));
     await click(button(copy.activate));
-    await waitFor(() => Boolean(button(copy.saveLimits)));
+    await waitFor(() => Boolean(enabledButton(copy.saveLimits)));
     const node = [...fake.state.nodes.values()][0];
     node.status = "REVOKED";
 
@@ -347,7 +352,7 @@ describe("tela Rede cooperativa", () => {
 
     await click(button(copy.discardLocal));
 
-    await waitFor(() => Boolean(button(copy.activate)));
+    await waitFor(() => Boolean(enabledButton(copy.activate)));
     expect(runtime.getSnapshot().phase).toBe("inactive");
     expect(runtime.getSnapshot().nodeId).toBeNull();
     expect(await runtime.getIdentityForTests()).toBeNull();
@@ -370,7 +375,7 @@ describe("tela Rede cooperativa", () => {
   it("recusa limites inválidos com erro visível sem gerar chave ou registrar", async () => {
     const { runtime, fake } = makeRuntime();
     await render(runtime);
-    await waitFor(() => Boolean(button(copy.activate)));
+    await waitFor(() => Boolean(enabledButton(copy.activate)));
 
     await setInputValue(input("cooperative-storage-mb"), "-1");
     await click(button(copy.activate));
