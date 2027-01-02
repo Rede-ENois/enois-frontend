@@ -710,6 +710,37 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
   ao voltar ao hub. Playwright do hub mocka `/api/carteira` e valida saldo "12 faíscas 345
   fagulhas", link `/carteira` e texto acessível.
 
+## Evidências — R4 Hub 2.0 (fatia 5): base de conquistas compartilhada (2027-01-02)
+
+- **Backend #1514 (mergeado):** migração aditiva/idempotente `V432__experiencia_achievements.sql`
+  (`experiencia_achievements (user_id, code, game, achieved_at)`, PK por pessoa/código/jogo,
+  pronta para conquistas globais e futuras por jogo) e `ExperienciasAchievementsService` com
+  catálogo de 5 conquistas compartilhadas: `PRIMEIRA_PARTIDA` (1ª rodada validada),
+  `PRIMEIRA_META` (bateu a meta), `EXPLORADOR` (5 jogos diferentes), `META_EM_TRES` (meta em 3
+  jogos) e `DEZ_PARTIDAS` (10 rodadas validadas). A avaliação roda no envio do resultado, é
+  idempotente (retry não duplica linhas) e o endpoint autenticado `GET /experiencias/conquistas`
+  devolve `{ unlocked, total, items: [{ code, unlocked, achievedAt }] }` sem expor outras contas.
+  Controller com 589 linhas (lógica extraída para o serviço). `ExperienciasTests` com **27
+  testes verdes** (401 sem sessão, catálogo inicial, liberação progressiva, retry idempotente e
+  isolamento entre contas).
+- **Design system 0.58.0 (PR #602):** `ExperienciasHub` ganha a seção **Conquistas** (prop
+  opcional `achievements` com `ExperienciasHubAchievement` exportado no `domain`), entre as
+  últimas partidas e os filtros, com progresso "X de Y", troféu/cadeado, estado
+  "Conquistada"/"Bloqueada" e data opcional; mensagens PT-BR novas; **3 testes novos de view**;
+  suíte completa do DS com **3290 testes**, lint, typecheck, build e `test:dist` verdes.
+- **Frontend:** `experienciasApi.achievements()` + tipos da resposta; textos dos 5 códigos em
+  `texts.ts`; hub consulta `GET /experiencias/conquistas` quando há sessão, mostra progresso e
+  itens com data via `dataHora`, e `useExperienciaSessao` invalida `["experiencias","conquistas"]`
+  ao registrar resultado. Teste da API atualizado e Playwright do hub mocka a rota e valida
+  "1 de 2", `PRIMEIRA_PARTIDA` conquistada com "Conquistada" e `PRIMEIRA_META` bloqueada.
+  **R4 — Hub 2.0 concluído** (categorias/favoritos, últimas partidas/indicadores, ficha com
+  créditos, saldo e conquistas).
+- **Flakiness de Playwright corrigida:** o helper `steerLabirinto` passou a bloquear a saída no
+  BFS quando o alvo é estrela/buraco (antes a bola podia atravessar a saída e completar a sala
+  em vez de cair no buraco) e, quando o alvo só é alcançável atrás da saída naquela sala,
+  atravessa a saída para tentar na sala seguinte. 4 execuções seguidas verdes do Labirinto +
+  suíte completa 39/39.
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
@@ -721,16 +752,15 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
    de dificuldade~~ **entregue em 2027-01-01** (backend #1513) e ~~Édraw com fila de pintura
    otimista, retry e ferramentas mobile~~ **entregue em 2027-01-01** (frontend desta onda).
    ~~Auditoria do Gatos/Tetris (envio assíncrono e estados pendente/erro/retry)~~
-   **registrada em 2027-01-01** com prova real em Playwright. **R4 — Hub 2.0** em andamento:
-   ~~filtros por categoria e favoritos no hub~~ **entregues em 2027-01-01** (DS 0.57.6,
-   frontend #1664), ~~últimas partidas + indicadores de recompensa/risco~~ **entregues em
-   2027-01-01** (DS 0.57.7, frontend #1665) e ~~ficha do jogo com créditos e licenças~~
-   **entregue em 2027-01-01** (DS 0.57.8, frontend #1667) e ~~saldo de Faíscas no hub~~
-   **entregue em 2027-01-02** (DS 0.57.9, frontend desta onda). Próximo (Minigames 2.0, fila em
-   `docs/minigames-2.0-plano.md`): continuar
-   **R4** com a base de conquistas compartilhada, **R5 — fundações de jogos persistentes +
-   orçamento de emissão + loja cosmética**, e então **R6+ — Taverna
-   Idle, Mina Infinita, Crônicas de Énóis, Última Fortaleza e Pescaria de Bolso** (20 jogos).
+   **registrada em 2027-01-01** com prova real em Playwright. ~~**R4 — Hub 2.0**~~ **concluído
+   em 2027-01-02**: filtros/favoritos (DS 0.57.6, frontend #1664), últimas partidas +
+   indicadores de recompensa/risco (DS 0.57.7, frontend #1665), ficha do jogo com créditos e
+   licenças (DS 0.57.8, frontend #1667), saldo de Faíscas (DS 0.57.9, frontend #1668) e base de
+   conquistas compartilhada (backend #1514, DS 0.58.0, frontend desta onda). Próximo
+   (Minigames 2.0, fila em `docs/minigames-2.0-plano.md`): **R5 — fundações de jogos
+   persistentes + orçamento de emissão por jogo/período + loja cosmética com a carteira
+   oficial** (contratos, migrações e testes), e então **R6+ — Taverna Idle, Mina Infinita,
+   Crônicas de Énóis, Última Fortaleza e Pescaria de Bolso** (20 jogos).
    Após os 20, executar a aposentadoria do Blocos e do Labirinto antigos no
    backend/dados/prêmios. **Trilha futura independente (depois do plano 20 jogos, sem alterar
    esta fila):** Universo Épranta + SparkleWar — briefing e rodadas em

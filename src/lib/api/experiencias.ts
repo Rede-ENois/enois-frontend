@@ -1,3 +1,4 @@
+import type { ExperienciasAchievementsResponse } from "@/types/experiencias/experiencias-achievements-response";
 import type { ExperienciasGameId } from "@/types/experiencias/experiencias-game-id";
 import type { ExperienciasProfileResponse } from "@/types/experiencias/experiencias-profile-response";
 import type { ExperienciasRankingResponse } from "@/types/experiencias/experiencias-ranking-response";
@@ -22,4 +23,6 @@ export const experienciasApi = {
     api.get<ExperienciasRankingResponse>(`/experiencias/ranking?game=${encodeURIComponent(game)}`),
   /** Sequência diária e recorde/posição pessoal por jogo (sessão obrigatória). */
   profile: () => api.get<ExperienciasProfileResponse>("/experiencias/perfil"),
+  /** Conquistas compartilhadas e estado de cada uma para a pessoa (sessão obrigatória). */
+  achievements: () => api.get<ExperienciasAchievementsResponse>("/experiencias/conquistas"),
 };

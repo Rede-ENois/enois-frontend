@@ -387,6 +387,20 @@ test.describe("Hub de Experiências — navegador real", () => {
         body: "<!doctype html><html><body><h1>destino eco</h1></body></html>",
       }),
     );
+    await page.route("**/api/experiencias/conquistas", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          unlocked: 1,
+          total: 2,
+          items: [
+            { code: "PRIMEIRA_PARTIDA", unlocked: true, achievedAt: 1767300000000 },
+            { code: "PRIMEIRA_META", unlocked: false, achievedAt: null },
+          ],
+        }),
+      }),
+    );
     await page.route("**/api/carteira", (route) =>
       route.fulfill({
         status: 200,
@@ -436,6 +450,19 @@ test.describe("Hub de Experiências — navegador real", () => {
     await expect(saldo).toContainText("Saldo");
     await expect(saldo).toContainText("12 faíscas 345 fagulhas");
     await expect(saldo).toContainText("Abrir carteira");
+    await expect(page.getByRole("heading", { name: "Conquistas" })).toBeVisible();
+    await expect(page.locator('[data-testid="experiencias-achievements-progress"]')).toHaveText(
+      "1 de 2",
+    );
+    const conquistaPrimeira = page.locator(
+      '[data-testid="experiencias-achievement-PRIMEIRA_PARTIDA"]',
+    );
+    await expect(conquistaPrimeira).toHaveAttribute("data-unlocked", "true");
+    await expect(conquistaPrimeira).toContainText("Primeira partida");
+    await expect(conquistaPrimeira).toContainText("Conquistada");
+    const conquistaMeta = page.locator('[data-testid="experiencias-achievement-PRIMEIRA_META"]');
+    await expect(conquistaMeta).toHaveAttribute("data-unlocked", "false");
+    await expect(conquistaMeta).toContainText("Bloqueada");
     const historicoEco = page.locator('[data-testid="experiencias-history-eco:1767300000000"]');
     await expect(historicoEco).toHaveAttribute("href", "/experiencias/eco");
     await expect(historicoEco).toContainText("Eco");
@@ -2041,7 +2068,11 @@ async function steerLabirinto(
         };
         const tick = () => {
           if (Date.now() > deadline) {
-            reject(new Error("O Labirinto não concluiu o objetivo a tempo."));
+            reject(
+              new Error(
+                `O Labirinto não concluiu ${kind} (${goal}) a tempo: stars=${board.dataset.stars} rooms=${board.dataset.rooms} mistakes=${board.dataset.mistakes} status=${board.dataset.status}`,
+              ),
+            );
             return;
           }
           if (kind === "hole" && Number(board.dataset.mistakes ?? "0") >= goal) {
@@ -2107,16 +2138,26 @@ async function steerLabirinto(
           }
           const from = { col: Math.floor(bx), row: Math.floor(by) };
           const { open, holes, exits, stars } = readOpen();
-          const holesBlocked = new Set(holes.map((hole) => `${hole.col},${hole.row}`));
+          const blocked = new Set(holes.map((hole) => `${hole.col},${hole.row}`));
+          // Para estrela ou buraco, não atravessar a saída: a bola completaria a sala antes do alvo.
+          if (kind !== "exit") {
+            for (const exitCell of exits) {
+              blocked.add(`${exitCell.col},${exitCell.row}`);
+            }
+          }
           const candidates = kind === "hole" ? holes : kind === "star" ? stars : exits;
           let target = candidates[0];
           let bestLength = Number.POSITIVE_INFINITY;
           for (const candidate of candidates) {
-            const candidatePath = bfs(open, holesBlocked, from, candidate);
+            const candidatePath = bfs(open, blocked, from, candidate);
             if (candidatePath && candidatePath.length < bestLength) {
               bestLength = candidatePath.length;
               target = candidate;
             }
+          }
+          if (bestLength === Number.POSITIVE_INFINITY && kind !== "exit" && exits[0]) {
+            // Nesta sala o alvo só fica atrás da saída: cruza a saída e tenta na próxima sala.
+            target = exits[0];
           }
           if (!target) {
             requestAnimationFrame(tick);
@@ -2125,7 +2166,7 @@ async function steerLabirinto(
           const key = `${target.col},${target.row}|${from.col},${from.row}`;
           if (key !== lastKey || waypoints.length === 0) {
             lastKey = key;
-            const path = bfs(open, holesBlocked, from, target);
+            const path = bfs(open, blocked, from, target);
             waypoints = path ? [...path] : [];
           }
           while (waypoints.length > 1) {
