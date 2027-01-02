@@ -238,6 +238,10 @@ export function perfilComFixado<T extends { id: string }>(
   return { posts: fixado ? [fixado as T, ...lista] : lista, pinnedId };
 }
 
+function profileMediaUpdate(url: string, purpose: ProfileCropPurpose) {
+  return purpose === "BANNER" ? { banner: url, bannerHtml: "" } : { avatar: url };
+}
+
 /** "chegou hoje" / "há 3 dias" a partir da data de entrada (nulo quando não há data). */
 function joinedLabel(joinedAt: string | null): string | null {
   if (!joinedAt) return null;
@@ -366,7 +370,8 @@ function Profile() {
   const muteExpiresAt = connectionData?.muteExpiresAt ?? null;
 
   const updateProfile = useMutation({
-    mutationFn: (data: Pick<UpdateProfileRequest, "avatar" | "banner">) => profileApi.update(data),
+    mutationFn: (data: Pick<UpdateProfileRequest, "avatar" | "banner" | "bannerHtml">) =>
+      profileApi.update(data),
     onSuccess: (_, data) => {
       // A new cover photo takes the shop banner off on the server: refresh the shop too.
       if (data.banner !== undefined) queryClient.invalidateQueries({ queryKey: ["loja"] });
@@ -523,8 +528,7 @@ function Profile() {
     try {
       const upload = purpose === "AVATAR" ? avatarUpload : bannerUpload;
       const result = await upload.upload(file, purpose, randomUUID());
-      const field = purpose === "AVATAR" ? "avatar" : "banner";
-      await updateProfile.mutateAsync({ [field]: result.cdnUrl });
+      await updateProfile.mutateAsync(profileMediaUpdate(result.cdnUrl, purpose));
     } catch {
       toast(texts.profile.imageUploadError, "error");
     }
@@ -557,8 +561,7 @@ function Profile() {
     async (blob: Blob) => {
       const upload = cropPurpose === "AVATAR" ? avatarUpload : bannerUpload;
       const result = await upload.upload(croppedFile(blob), cropPurpose!, randomUUID());
-      const field = cropPurpose === "AVATAR" ? "avatar" : "banner";
-      await updateProfile.mutateAsync({ [field]: result.cdnUrl });
+      await updateProfile.mutateAsync(profileMediaUpdate(result.cdnUrl, cropPurpose!));
       if (cropImageSrc) URL.revokeObjectURL(cropImageSrc);
       setCropImageSrc(null);
       setCropPurpose(null);
