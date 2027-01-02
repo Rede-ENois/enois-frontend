@@ -6,6 +6,13 @@ import type { ExperienciasResultRequest } from "@/types/experiencias/experiencia
 import type { ExperienciasResultResponse } from "@/types/experiencias/experiencias-result-response";
 import type { ExperienciasRulesResponse } from "@/types/experiencias/experiencias-rules-response";
 import type { ExperienciasRunStartResponse } from "@/types/experiencias/experiencias-run-start-response";
+import type { ExperienciasTavernaResgate } from "@/types/experiencias/experiencias-taverna-resgate";
+import type {
+  TavernaFuncionarioId,
+  TavernaMelhoriaId,
+  TavernaObjetivoId,
+  TavernaState,
+} from "@rede-enois/design-system/domain";
 
 import { api } from "../api-client";
 
@@ -25,4 +32,20 @@ export const experienciasApi = {
   profile: () => api.get<ExperienciasProfileResponse>("/experiencias/perfil"),
   /** Conquistas compartilhadas e estado de cada uma para a pessoa (sessão obrigatória). */
   achievements: () => api.get<ExperienciasAchievementsResponse>("/experiencias/conquistas"),
+  /** Taverna Idle (jogo persistente): estado autoritativo, ações e resgate de objetivos. */
+  taverna: {
+    state: () => api.get<TavernaState>("/experiencias/taverna"),
+    improve: (expectedVersion: number, melhoriaId: TavernaMelhoriaId) =>
+      api.post<TavernaState>("/experiencias/taverna/melhorar", { expectedVersion, melhoriaId }),
+    hire: (expectedVersion: number, funcionarioId: TavernaFuncionarioId) =>
+      api.post<TavernaState>("/experiencias/taverna/contratar", {
+        expectedVersion,
+        funcionarioId,
+      }),
+    claim: (expectedVersion: number, objetivoId: TavernaObjetivoId) =>
+      api.post<ExperienciasTavernaResgate>("/experiencias/taverna/resgatar", {
+        expectedVersion,
+        objetivoId,
+      }),
+  },
 };
