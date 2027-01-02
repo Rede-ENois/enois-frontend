@@ -97,6 +97,7 @@ export function useExperienciaSessao(game: ExperienciasGameId) {
       setRecordBonusLabel(bonusMf > 0 ? formatFaisca(bonusMf) : null);
       void queryClient.invalidateQueries({ queryKey: ["experiencias", "ranking", game] });
       void queryClient.invalidateQueries({ queryKey: ["experiencias", "perfil"] });
+      void queryClient.invalidateQueries({ queryKey: ["carteira"] });
     },
     onError: (_error, payload) => {
       if (payload.runId !== lastPayloadRef.current?.runId) return;

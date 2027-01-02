@@ -12,12 +12,15 @@ import type {
 import { ExperienciasHub } from "@rede-enois/design-system/domain";
 
 import { experienciasApi } from "@/lib/api/experiencias";
+import { walletApi } from "@/lib/api/wallet";
 import { dataHora } from "@/lib/date/format";
 import { EXPERIENCIAS_GAME_IDS, isExperienciasGameId } from "@/lib/experiencias/jogos";
 import { formatFaisca } from "@/lib/faisca";
+import { useIsAuthenticated } from "@/lib/use-auth";
 
 /** Minigames (/experiencias): destaques, histórico recente, filtros, favoritos e cartões. */
 export function ExperienciasHubPage() {
+  const authenticated = useIsAuthenticated();
   const best = useExperienciasStore((state) => state.best);
   const favorites = useExperienciasStore((state) => state.favorites);
   const history = useExperienciasStore((state) => state.history);
@@ -33,6 +36,13 @@ export function ExperienciasHubPage() {
     staleTime: 5 * 60_000,
   });
   const ruleById = new Map((rules.data?.games ?? []).map((rule) => [rule.id, rule]));
+  const wallet = useQuery({
+    queryKey: ["carteira"],
+    queryFn: () => walletApi.wallet(),
+    enabled: authenticated,
+    staleTime: 30_000,
+  });
+  const balanceLabel = wallet.data ? formatFaisca(wallet.data.balance) : null;
 
   const items: ExperienciasHubItem[] = EXPERIENCIAS_GAME_IDS.map((id) => {
     const rule = ruleById.get(id);
@@ -111,6 +121,7 @@ export function ExperienciasHubPage() {
       highlights={highlights}
       history={historyEntries}
       favorites={favorites}
+      {...(balanceLabel ? { balanceLabel, balanceHref: "/carteira" } : {})}
       onToggleFavorite={(id) => {
         if (isExperienciasGameId(id)) toggleFavorite(id);
       }}

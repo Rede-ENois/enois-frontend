@@ -697,6 +697,19 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
   antigas de taxa de risco ficaram escopadas (`.first()`) porque o texto agora aparece também
   na ficha.
 
+## Evidências — R4 Hub 2.0 (fatia 4): saldo de Faíscas no hub (2027-01-02)
+
+- **Design system 0.57.9 (PR #601):** `ExperienciasHub` aceita `balanceLabel`/`balanceHref`
+  opcionais e mostra o saldo no cabeçalho em pílula âmbar com ícone de carteira; com href vira
+  `AppLink` para a carteira (com texto acessível "Abrir carteira" em `sr-only`) e sem href é um
+  `span`. Novas mensagens `balanceTitle`/`balanceOpen`; 2 testes novos de view (link e sem link/
+  omitido); suíte completa do DS com **3287 testes**, lint, typecheck, build e `test:dist` verdes.
+- **Frontend:** hub consulta `GET /carteira` quando a pessoa tem sessão (`queryKey ["carteira"]`,
+  cache de 30 s) e exibe `formatFaisca(wallet.balance)` com link para `/carteira`;
+  `useExperienciaSessao` invalida `["carteira"]` ao registrar resultado para o saldo atualizar
+  ao voltar ao hub. Playwright do hub mocka `/api/carteira` e valida saldo "12 faíscas 345
+  fagulhas", link `/carteira` e texto acessível.
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
@@ -712,11 +725,11 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
    ~~filtros por categoria e favoritos no hub~~ **entregues em 2027-01-01** (DS 0.57.6,
    frontend #1664), ~~últimas partidas + indicadores de recompensa/risco~~ **entregues em
    2027-01-01** (DS 0.57.7, frontend #1665) e ~~ficha do jogo com créditos e licenças~~
-   **entregue em 2027-01-01** (DS 0.57.8, frontend desta onda). Próximo (Minigames 2.0, fila em
+   **entregue em 2027-01-01** (DS 0.57.8, frontend #1667) e ~~saldo de Faíscas no hub~~
+   **entregue em 2027-01-02** (DS 0.57.9, frontend desta onda). Próximo (Minigames 2.0, fila em
    `docs/minigames-2.0-plano.md`): continuar
-   **R4** com saldo/indicadores de conquistas e a base de conquistas compartilhada, **R5 —
-   fundações de jogos persistentes + orçamento de emissão + loja cosmética**, e então
-   **R6+ — Taverna
+   **R4** com a base de conquistas compartilhada, **R5 — fundações de jogos persistentes +
+   orçamento de emissão + loja cosmética**, e então **R6+ — Taverna
    Idle, Mina Infinita, Crônicas de Énóis, Última Fortaleza e Pescaria de Bolso** (20 jogos).
    Após os 20, executar a aposentadoria do Blocos e do Labirinto antigos no
    backend/dados/prêmios. **Trilha futura independente (depois do plano 20 jogos, sem alterar
