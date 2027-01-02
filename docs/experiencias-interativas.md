@@ -675,6 +675,28 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
   valida "Últimas partidas" com `Eco · 300 pontos`, link, chips de prêmio/risco/sem risco,
   filtros, favoritos e navegação (com `/api/experiencias/regras` mockado).
 
+## Evidências — R4 Hub 2.0 (fatia 3): ficha do jogo com créditos e licenças (2027-01-01)
+
+- **Design system 0.57.8 (PR #600):** nova view `ExperienciasFicha` com "Sobre o jogo"
+  (título + categoria), "Como jogar e ganhar", blocos opcionais de **Recompensa** e **Risco**
+  (âmbar/rosa/esmeralda com selo de jogo sem risco) e **Créditos e licenças** com lista de
+  créditos (`name`, `author`, `license`, `url` opcional, `resources`) para registrar pacote,
+  autor, URL oficial, licença e recursos usados. Tipos `ExperienciasFichaCredit`/
+  `ExperienciasFichaProps` exportados no `domain`; mensagens `ExperienciasFichaMessages` em
+  PT-BR; 3 testes de view + copy. Ajuste de acessibilidade: o título da ficha é um parágrafo
+  estilizado (não heading) para não duplicar o `h1` do jogo na árvore de acessibilidade;
+  suíte completa do DS com **3285 testes**, lint, typecheck, build e `test:dist` verdes.
+- **Frontend:** wrapper `ExperienciasGameFicha` liga textos do jogo + `cards.reward`/`risk`/
+  `noRisk` + regras da sessão (`lossFree` novo no `useExperienciaSessao`) à ficha, presente
+  nas **15 páginas de jogo**. Créditos atuais (verdadeiros): "Minigames do Énóis — Autoria
+  própria — Ilustrações vetoriais em SVG/CSS e sons sintetizados em WebAudio, sem assets
+  externos." (Os 15 minigames não usam sprites da Kenney; o crédito obrigatório da Kenney fica
+  reservado aos jogos/áreas que realmente usarem assets CC0 dela — nada de atribuir assets
+  próprios a terceiros.) Teste do wrapper cobre jogo com risco e Na Mosca sem risco/regras
+  ainda carregando; Playwright do Eco valida a ficha com prêmio/risco/créditos, e asserções
+  antigas de taxa de risco ficaram escopadas (`.first()`) porque o texto agora aparece também
+  na ficha.
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
@@ -688,12 +710,13 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
    ~~Auditoria do Gatos/Tetris (envio assíncrono e estados pendente/erro/retry)~~
    **registrada em 2027-01-01** com prova real em Playwright. **R4 — Hub 2.0** em andamento:
    ~~filtros por categoria e favoritos no hub~~ **entregues em 2027-01-01** (DS 0.57.6,
-   frontend #1664) e ~~últimas partidas + indicadores de recompensa/risco~~ **entregues em
-   2027-01-01** (DS 0.57.7, frontend desta onda). Próximo (Minigames 2.0, fila em
+   frontend #1664), ~~últimas partidas + indicadores de recompensa/risco~~ **entregues em
+   2027-01-01** (DS 0.57.7, frontend #1665) e ~~ficha do jogo com créditos e licenças~~
+   **entregue em 2027-01-01** (DS 0.57.8, frontend desta onda). Próximo (Minigames 2.0, fila em
    `docs/minigames-2.0-plano.md`): continuar
-   **R4** com a ficha do jogo (como jogar/ganhar, risco, recompensa, créditos e licenças),
-   saldo/indicadores de conquistas e a base de conquistas compartilhada, **R5 — fundações de
-   jogos persistentes + orçamento de emissão + loja cosmética**, e então **R6+ — Taverna
+   **R4** com saldo/indicadores de conquistas e a base de conquistas compartilhada, **R5 —
+   fundações de jogos persistentes + orçamento de emissão + loja cosmética**, e então
+   **R6+ — Taverna
    Idle, Mina Infinita, Crônicas de Énóis, Última Fortaleza e Pescaria de Bolso** (20 jogos).
    Após os 20, executar a aposentadoria do Blocos e do Labirinto antigos no
    backend/dados/prêmios. **Trilha futura independente (depois do plano 20 jogos, sem alterar

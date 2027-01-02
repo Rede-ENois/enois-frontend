@@ -63,6 +63,17 @@ export const texts = {
       risk: (loss: string) => `Risco: ${loss} por erro`,
       noRisk: "Sem risco de faíscas",
     },
+    ficha: {
+      credits: [
+        {
+          name: "Minigames do Énóis",
+          author: "Énóis",
+          license: "Autoria própria",
+          resources:
+            "Ilustrações vetoriais em SVG/CSS e sons sintetizados em WebAudio, sem assets externos.",
+        },
+      ],
+    },
     jogos: {
       na_mosca: {
         title: "Na Mosca",

@@ -1,6 +1,7 @@
 import { texts } from "@/texts";
 import { ExperienciasPerfil, ExperienciasRanking, NaMosca } from "@rede-enois/design-system/domain";
 
+import { ExperienciasGameFicha } from "./experiencias-game-ficha";
 import { useExperienciaSessao } from "./use-experiencia-sessao";
 
 /** Página do jogo Na Mosca: o DS desenha e joga; o container cuida do contrato e do ranking. */
@@ -44,6 +45,13 @@ export function ExperienciasNaMoscaPage() {
         playedToday={session.perfil.playedToday}
         bestScore={session.perfil.bestScore}
         rank={session.perfil.rank}
+      />
+      <ExperienciasGameFicha
+        game="na_mosca"
+        goal={session.goal}
+        rewardLabel={session.rewardLabel}
+        lossPerMistakeLabel={session.lossPerMistakeLabel}
+        lossFree={session.lossFree}
       />
     </>
   );

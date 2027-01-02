@@ -1,6 +1,7 @@
 import { texts } from "@/texts";
 import { Eco, ExperienciasPerfil, ExperienciasRanking } from "@rede-enois/design-system/domain";
 
+import { ExperienciasGameFicha } from "./experiencias-game-ficha";
 import { useExperienciaSessao } from "./use-experiencia-sessao";
 
 /** Página do jogo Eco: o erro devolve faíscas ao cofre; o container mapeia resposta e ranking. */
@@ -46,6 +47,13 @@ export function ExperienciasEcoPage() {
         playedToday={session.perfil.playedToday}
         bestScore={session.perfil.bestScore}
         rank={session.perfil.rank}
+      />
+      <ExperienciasGameFicha
+        game="eco"
+        goal={session.goal}
+        rewardLabel={session.rewardLabel}
+        lossPerMistakeLabel={session.lossPerMistakeLabel}
+        lossFree={session.lossFree}
       />
     </>
   );
