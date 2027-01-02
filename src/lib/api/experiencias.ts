@@ -1,5 +1,8 @@
 import type { ExperienciasAchievementsResponse } from "@/types/experiencias/experiencias-achievements-response";
 import type { ExperienciasGameId } from "@/types/experiencias/experiencias-game-id";
+import type { ExperienciasLojaCatalogo } from "@/types/experiencias/experiencias-loja-catalogo";
+import type { ExperienciasLojaCompra } from "@/types/experiencias/experiencias-loja-compra";
+import type { ExperienciasLojaMinhas } from "@/types/experiencias/experiencias-loja-minhas";
 import type { ExperienciasProfileResponse } from "@/types/experiencias/experiencias-profile-response";
 import type { ExperienciasRankingResponse } from "@/types/experiencias/experiencias-ranking-response";
 import type { ExperienciasResultRequest } from "@/types/experiencias/experiencias-result-request";
@@ -32,6 +35,15 @@ export const experienciasApi = {
   profile: () => api.get<ExperienciasProfileResponse>("/experiencias/perfil"),
   /** Conquistas compartilhadas e estado de cada uma para a pessoa (sessão obrigatória). */
   achievements: () => api.get<ExperienciasAchievementsResponse>("/experiencias/conquistas"),
+  /** Loja cosmética dos jogos persistentes: catálogo, posse e compra na carteira oficial. */
+  loja: {
+    catalog: () => api.get<ExperienciasLojaCatalogo>("/experiencias/loja/cosmeticos"),
+    owned: () => api.get<ExperienciasLojaMinhas>("/experiencias/loja/cosmeticos/minhas"),
+    buy: (itemId: string) =>
+      api.post<ExperienciasLojaCompra>(
+        `/experiencias/loja/cosmeticos/${encodeURIComponent(itemId)}/comprar`,
+      ),
+  },
   /** Taverna Idle (jogo persistente): estado autoritativo, ações e resgate de objetivos. */
   taverna: {
     state: () => api.get<TavernaState>("/experiencias/taverna"),

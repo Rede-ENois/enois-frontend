@@ -91,6 +91,19 @@ describe("experienciasApi", () => {
     });
   });
 
+  it("consulta catálogo, posse e compra da loja cosmética", async () => {
+    mocks.get.mockResolvedValue({ items: [], owned: [] });
+    mocks.post.mockResolvedValue({ item: { id: "taverna_balcao_carvalho" }, alreadyOwned: false });
+    await experienciasApi.loja.catalog();
+    await experienciasApi.loja.owned();
+    await experienciasApi.loja.buy("taverna_balcao_carvalho");
+    expect(mocks.get).toHaveBeenCalledWith("/experiencias/loja/cosmeticos");
+    expect(mocks.get).toHaveBeenCalledWith("/experiencias/loja/cosmeticos/minhas");
+    expect(mocks.post).toHaveBeenCalledWith(
+      "/experiencias/loja/cosmeticos/taverna_balcao_carvalho/comprar",
+    );
+  });
+
   it("abre rodada e envia resultado do Gatos com fugas", async () => {
     mocks.post.mockResolvedValue({ runId: "gatos-run-0001" });
     await experienciasApi.startRun("gatos");

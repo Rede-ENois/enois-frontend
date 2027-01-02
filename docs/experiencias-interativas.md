@@ -831,6 +831,27 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
 - **Pendências R6–R7:** UI da loja cosmética própria da Taverna (o backend do R5 já tem catálogo
   e compra na carteira oficial) e polimento de gameplay; depois **Mina Infinita** (R8–R9).
 
+## Evidências — R6–R7 Loja cosmética da Taverna (2027-01-02)
+
+- **Design system 0.58.2 (PR #604; RC `v0.69.0-rc.1`; lock `b6ea684e` na `qa`):** nova view
+  reutilizável `ExperienciasLoja` (título/subtítulo, link e saldo da carteira, banners de
+  erro/sucesso, estados loading/erro+retry/vazio, cartões com nome/descrição/preço, selo
+  `Seu`/`Adquirido`, botão de compra desabilitado quando já possui ou há compra pendente
+  (`Comprando…`) e aviso de que é só cosmético) com mensagens pt-BR `experienciasLojaMessages`,
+  tipos `ExperienciasLojaItem`/`ExperienciasLojaProps`, story `Loja` e 3 testes de view; suíte
+  completa do DS com **3303 testes** verdes e todos os gates de CI.
+- **Frontend:** `experienciasApi.loja` (`catalog`, `owned`, `buy`), tipos do catálogo/posse/compra,
+  tradução de erros (`lojaErrorMessage`: `INSUFFICIENT_SPARKS`, cosmético desconhecido, 401/403,
+  fallback) e seção da loja na página `/experiencias/taverna` mostrando só itens do jogo já
+  lançado (Taverna), com compra na carteira oficial, atualização otimista da posse, invalidação
+  de `["carteira"]` e mensagens de sucesso (`Você adquiriu Balcão de Carvalho!`). Testes de API,
+  erro e página (item visível, itens de jogos futuros filtrados, compra, saldo insuficiente);
+  Playwright real desktop compra o cosmético e vê o saldo cair de 52 para 37 faíscas, e mobile
+  390×844 recebe o erro de saldo insuficiente sem overflow. Suíte completa **3057+** testes e
+  Playwright verdes.
+- **R6–R7 concluído:** Taverna Idle com backend validado no servidor, DS 0.58.2, página, hub,
+  loja cosmética na carteira oficial e Playwright desktop/mobile.
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
@@ -850,11 +871,11 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
    ~~**R5 — fundações de jogos persistentes + orçamento de emissão por jogo/período + loja
    cosmética com a carteira oficial**~~ **concluído em 2027-01-02** (backend #1516, docs
    `docs/EXPERIENCIAS.md`). **R6 — Taverna Idle** em andamento: backend entregue em 2027-01-02
-   (#1517), design system 0.58.1 (#603: motor puro, view, mensagens, tipos e testes) e
-   frontend desta onda (tipos/API, página própria `/experiencias/taverna`, cartão no hub e
-   Playwright desktop/mobile); falta a UI da loja cosmética da Taverna (backend R5 pronto) e
-   polimento (R6–R7). Depois: **Mina Infinita, Crônicas de Énóis, Última Fortaleza e Pescaria
-   de Bolso** (20 jogos).
+   (#1517), design system 0.58.1 (#603: motor puro, view, mensagens, tipos e testes), frontend
+   (#1674: tipos/API, página própria `/experiencias/taverna`, cartão no hub e Playwright) e
+   loja cosmética (DS 0.58.2 #604 + UI na página com compra na carteira oficial) —
+   **R6–R7 concluído em 2027-01-02**. Próximo: **Mina Infinita** (R8–R9), depois **Crônicas de
+   Énóis, Última Fortaleza e Pescaria de Bolso** (20 jogos).
    Após os 20, executar a aposentadoria do Blocos e do Labirinto antigos no
    backend/dados/prêmios. **Trilha futura independente (depois do plano 20 jogos, sem alterar
    esta fila):** Universo Épranta + SparkleWar — briefing e rodadas em

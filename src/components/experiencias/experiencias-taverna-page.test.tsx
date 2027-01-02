@@ -16,11 +16,26 @@ const mocks = vi.hoisted(() => ({
   hire: vi.fn(),
   claim: vi.fn(),
   wallet: vi.fn(),
+  lojaCatalog: vi.fn(),
+  lojaOwned: vi.fn(),
+  lojaBuy: vi.fn(),
 }));
 
 vi.mock("@/lib/use-auth", () => ({ useIsAuthenticated: () => true }));
 vi.mock("@/lib/api/experiencias", () => ({
-  experienciasApi: { taverna: mocks },
+  experienciasApi: {
+    taverna: {
+      state: mocks.state,
+      improve: mocks.improve,
+      hire: mocks.hire,
+      claim: mocks.claim,
+    },
+    loja: {
+      catalog: mocks.lojaCatalog,
+      owned: mocks.lojaOwned,
+      buy: mocks.lojaBuy,
+    },
+  },
 }));
 vi.mock("@/lib/api/wallet", () => ({ walletApi: { wallet: mocks.wallet } }));
 
@@ -142,8 +157,28 @@ beforeEach(() => {
   mocks.hire.mockReset();
   mocks.claim.mockReset();
   mocks.wallet.mockReset();
+  mocks.lojaCatalog.mockReset();
+  mocks.lojaOwned.mockReset();
+  mocks.lojaBuy.mockReset();
   mocks.state.mockResolvedValue(STATE);
   mocks.wallet.mockResolvedValue({ balance: 12345 });
+  mocks.lojaCatalog.mockResolvedValue({
+    items: [
+      {
+        id: "taverna_balcao_carvalho",
+        game: "taverna",
+        priceMf: 15000,
+        name: "Balcao de Carvalho",
+      },
+      {
+        id: "mina_picareta_dourada",
+        game: "mina",
+        priceMf: 20000,
+        name: "Picareta Dourada",
+      },
+    ],
+  });
+  mocks.lojaOwned.mockResolvedValue({ owned: [] });
   client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -205,6 +240,74 @@ describe("página da Taverna Idle", () => {
     await waitFor(() => host.textContent?.includes("14 faíscas 345 fagulhas") === true);
     expect(mocks.claim).toHaveBeenCalledWith(1, "moedas");
     expect(button("taverna-resgatar-moedas").textContent).toContain("Resgatado");
+  });
+
+  it("mostra a loja da Taverna, compra cosmético e esconde itens de jogos futuros", async () => {
+    await waitFor(() =>
+      Boolean(
+        document.querySelector('[data-testid="experiencias-loja-comprar-taverna_balcao_carvalho"]'),
+      ),
+    );
+    const item = document.querySelector(
+      '[data-testid="experiencias-loja-item-taverna_balcao_carvalho"]',
+    );
+    expect(item?.textContent).toContain("Balcão de Carvalho");
+    expect(item?.textContent).toContain("15 faíscas");
+    expect(
+      document.querySelector('[data-testid="experiencias-loja-item-mina_picareta_dourada"]'),
+    ).toBeNull();
+    mocks.lojaBuy.mockResolvedValue({
+      item: {
+        id: "taverna_balcao_carvalho",
+        game: "taverna",
+        priceMf: 15000,
+        name: "Balcao de Carvalho",
+      },
+      alreadyOwned: false,
+      balanceMf: 0,
+    });
+
+    await act(async () =>
+      document
+        .querySelector<HTMLButtonElement>(
+          '[data-testid="experiencias-loja-comprar-taverna_balcao_carvalho"]',
+        )
+        ?.click(),
+    );
+    await waitFor(
+      () =>
+        document.querySelector('[data-testid="experiencias-loja-success"]')?.textContent ===
+        texts.experiencias.loja.success("Balcão de Carvalho"),
+    );
+    expect(mocks.lojaBuy).toHaveBeenCalledWith("taverna_balcao_carvalho");
+    expect(
+      document.querySelector<HTMLButtonElement>(
+        '[data-testid="experiencias-loja-comprar-taverna_balcao_carvalho"]',
+      )?.textContent,
+    ).toContain("Adquirido");
+  });
+
+  it("traduz saldo insuficiente na compra da loja", async () => {
+    await waitFor(() =>
+      Boolean(
+        document.querySelector('[data-testid="experiencias-loja-comprar-taverna_balcao_carvalho"]'),
+      ),
+    );
+    mocks.lojaBuy.mockRejectedValueOnce(
+      new ApiError(400, "INSUFFICIENT_SPARKS", "Faiscas insuficientes."),
+    );
+    await act(async () =>
+      document
+        .querySelector<HTMLButtonElement>(
+          '[data-testid="experiencias-loja-comprar-taverna_balcao_carvalho"]',
+        )
+        ?.click(),
+    );
+    await waitFor(
+      () =>
+        document.querySelector('[data-testid="experiencias-loja-error"]')?.textContent ===
+        texts.experiencias.loja.errors.insufficient,
+    );
   });
 
   it("traduz o orçamento esgotado e recarrega o estado", async () => {
