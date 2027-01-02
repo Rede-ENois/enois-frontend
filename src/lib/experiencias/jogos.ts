@@ -16,6 +16,10 @@ export const EXPERIENCIAS_GAME_IDS: readonly ExperienciasGameId[] = [
   "balanca",
   "traco",
   "quebra_cabeca",
+  "taverna",
+  "mina",
+  "cronicas",
+  "fortaleza",
 ];
 
 export function isExperienciasGameId(value: string): value is ExperienciasGameId {
@@ -34,6 +38,10 @@ export function isExperienciasGameId(value: string): value is ExperienciasGameId
     value === "pula" ||
     value === "balanca" ||
     value === "traco" ||
-    value === "quebra_cabeca"
+    value === "quebra_cabeca" ||
+    value === "taverna" ||
+    value === "mina" ||
+    value === "cronicas" ||
+    value === "fortaleza"
   );
 }

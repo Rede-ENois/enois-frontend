@@ -17,6 +17,24 @@ vi.mock("@/lib/api-client", async (importarOriginal) => {
 
 const { dailyWordsApi } = await import("./daily-games");
 
+describe("dailyWordsApi — ranking do Palavras", () => {
+  afterEach(() => {
+    get.mockReset();
+  });
+
+  it("consulta o ranking de hoje sem data", async () => {
+    await dailyWordsApi.leaderboard();
+
+    expect(get).toHaveBeenCalledWith("/daily-games/words/leaderboard");
+  });
+
+  it("consulta o ranking do dia exibido, inclusive o de ontem", async () => {
+    await dailyWordsApi.leaderboard("2026-12-29");
+
+    expect(get).toHaveBeenCalledWith("/daily-games/words/leaderboard?date=2026-12-29");
+  });
+});
+
 describe("dailyWordsApi — Dobrar aposta (Duetto)", () => {
   afterEach(() => {
     get.mockReset();

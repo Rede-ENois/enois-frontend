@@ -17,6 +17,7 @@ export const useExperienciasStore = create<ExperienciasState>()(
     (set) => ({
       best: {},
       favorites: [],
+      history: [],
       soundEnabled: true,
       recordScore: (game, score) =>
         set((state) => ({
@@ -24,6 +25,13 @@ export const useExperienciasStore = create<ExperienciasState>()(
             ...state.best,
             [game]: Math.max(state.best[game] ?? 0, score),
           },
+        })),
+      recordPlay: (game, score, playedAt = Date.now()) =>
+        set((state) => ({
+          history: [{ id: `${game}:${playedAt}`, game, score, playedAt }, ...state.history].slice(
+            0,
+            20,
+          ),
         })),
       toggleFavorite: (game) =>
         set((state) => ({
@@ -39,6 +47,7 @@ export const useExperienciasStore = create<ExperienciasState>()(
       partialize: (state) => ({
         best: state.best,
         favorites: state.favorites,
+        history: state.history,
         soundEnabled: state.soundEnabled,
       }),
       // O primeiro render (SSR e hidratação) nasce igual nos dois lados; o navegador é lido depois

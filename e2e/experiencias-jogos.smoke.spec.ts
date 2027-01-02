@@ -1,4 +1,12 @@
 import { type Page, expect, test } from "@playwright/test";
+import type {
+  CronicasState,
+  FortalezaRankingEntry,
+  FortalezaState,
+  FortalezaTorre,
+  MinaState,
+  TavernaState,
+} from "@rede-enois/design-system/domain";
 
 const RULES = {
   games: [
@@ -291,8 +299,14 @@ test.describe("Eco — memória com perda de faíscas em navegador real", () => 
 
     await page.goto("/e2e/fixture/experiencias-eco-smoke.html");
     await expect(page.getByRole("heading", { name: "Eco", exact: true })).toBeVisible();
+    const ficha = page.locator('[data-testid="experiencias-ficha"]');
+    await expect(ficha).toContainText("Sobre o jogo");
+    await expect(ficha).toContainText("Créditos e licenças");
+    await expect(ficha).toContainText("Autoria própria");
+    await expect(ficha).toContainText("Prêmio: 5 faíscas · meta 600");
+    await expect(ficha).toContainText("Risco: 2 faíscas por erro");
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("2 faíscas")).toBeVisible();
+    await expect(page.getByText("2 faíscas").first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     await expect(page.locator('[data-testid="eco-lives"]')).toHaveAttribute("data-lives", "3");
 
@@ -381,9 +395,86 @@ test.describe("Hub de Experiências — navegador real", () => {
         body: "<!doctype html><html><body><h1>destino eco</h1></body></html>",
       }),
     );
+    await page.route("**/api/experiencias/conquistas", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          unlocked: 1,
+          total: 2,
+          items: [
+            { code: "PRIMEIRA_PARTIDA", unlocked: true, achievedAt: 1767300000000 },
+            { code: "PRIMEIRA_META", unlocked: false, achievedAt: null },
+          ],
+        }),
+      }),
+    );
+    await page.route("**/api/carteira", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          balance: 12345,
+          escala: 1000,
+          cotacaoBrlCents: 10,
+          cotacaoBrlMicros: 100,
+          chave: "smoke",
+          entries: [],
+        }),
+      }),
+    );
+    await page.route("**/api/experiencias/regras", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          games: [
+            {
+              id: "eco",
+              goal: 600,
+              rewardMf: 5000,
+              minDurationMs: 2000,
+              maxScore: 10000,
+              lossPerMistakeMf: 2000,
+            },
+            {
+              id: "na_mosca",
+              goal: 1000,
+              rewardMf: 5000,
+              minDurationMs: 3000,
+              maxScore: 50000,
+              lossPerMistakeMf: 0,
+            },
+          ],
+        }),
+      }),
+    );
     await page.goto("/e2e/fixture/experiencias-hub-smoke.html");
     await expect(page.getByRole("heading", { name: "Minigames", exact: true })).toBeVisible();
     await expect(page.getByText("Comece por aqui")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Últimas partidas" })).toBeVisible();
+    const saldo = page.locator('[data-testid="experiencias-balance"]');
+    await expect(saldo).toHaveAttribute("href", "/carteira");
+    await expect(saldo).toContainText("Saldo");
+    await expect(saldo).toContainText("12 faíscas 345 fagulhas");
+    await expect(saldo).toContainText("Abrir carteira");
+    await expect(page.getByRole("heading", { name: "Conquistas" })).toBeVisible();
+    await expect(page.locator('[data-testid="experiencias-achievements-progress"]')).toHaveText(
+      "1 de 2",
+    );
+    const conquistaPrimeira = page.locator(
+      '[data-testid="experiencias-achievement-PRIMEIRA_PARTIDA"]',
+    );
+    await expect(conquistaPrimeira).toHaveAttribute("data-unlocked", "true");
+    await expect(conquistaPrimeira).toContainText("Primeira partida");
+    await expect(conquistaPrimeira).toContainText("Conquistada");
+    const conquistaMeta = page.locator('[data-testid="experiencias-achievement-PRIMEIRA_META"]');
+    await expect(conquistaMeta).toHaveAttribute("data-unlocked", "false");
+    await expect(conquistaMeta).toContainText("Bloqueada");
+    const historicoEco = page.locator('[data-testid="experiencias-history-eco:1767300000000"]');
+    await expect(historicoEco).toHaveAttribute("href", "/experiencias/eco");
+    await expect(historicoEco).toContainText("Eco");
+    await expect(historicoEco).toContainText("300 pontos");
     const palavras = page.locator('[data-testid="experiencias-highlight-palavras"]');
     const edraw = page.locator('[data-testid="experiencias-highlight-edraw"]');
     await expect(palavras).toHaveAttribute("href", "/palavras");
@@ -403,7 +494,11 @@ test.describe("Hub de Experiências — navegador real", () => {
     await expect(anzol).toHaveAttribute("href", "/experiencias/anzol");
     await expect(desvia).toHaveAttribute("href", "/experiencias/desvia");
     await expect(mosca).toContainText("Recorde: 1250");
+    await expect(mosca).toContainText("Prêmio: 5 faíscas · meta 1000");
+    await expect(mosca).toContainText("Sem risco de faíscas");
     await expect(eco).toContainText("Recorde: 300");
+    await expect(eco).toContainText("Prêmio: 5 faíscas · meta 600");
+    await expect(eco).toContainText("Risco: 2 faíscas por erro");
     await expect(eco).toContainText("2 faíscas");
     await expect(anzol).toContainText("1 faísca");
     await expect(desvia).toContainText("Recorde: 500");
@@ -449,6 +544,30 @@ test.describe("Hub de Experiências — navegador real", () => {
     await expect(quebraCard).toContainText("Quebra-cabeça");
     await expect(quebraCard).toContainText("Recorde: 680");
     await expect(quebraCard).toContainText("1 faísca");
+    const tavernaCard = page.locator('[data-testid="experiencias-card-taverna"]');
+    await expect(tavernaCard).toHaveAttribute("href", "/experiencias/taverna");
+    await expect(tavernaCard).toContainText("Taverna Idle");
+    await expect(tavernaCard).toContainText("Gerenciamento");
+    await expect(tavernaCard).toContainText("Objetivos diários · até 5 faíscas/dia");
+    await expect(tavernaCard).toContainText("Sem risco de faíscas");
+    const minaCard = page.locator('[data-testid="experiencias-card-mina"]');
+    await expect(minaCard).toHaveAttribute("href", "/experiencias/mina");
+    await expect(minaCard).toContainText("Mina Infinita");
+    await expect(minaCard).toContainText("Clicker");
+    await expect(minaCard).toContainText("Marcos de profundidade · até 10 faíscas");
+    await expect(minaCard).toContainText("Sem risco de faíscas");
+    const cronicasCard = page.locator('[data-testid="experiencias-card-cronicas"]');
+    await expect(cronicasCard).toHaveAttribute("href", "/experiencias/cronicas");
+    await expect(cronicasCard).toContainText("Crônicas de Énóis");
+    await expect(cronicasCard).toContainText("RPG");
+    await expect(cronicasCard).toContainText("Conquistas e caçada diária · até 10 faíscas/dia");
+    await expect(cronicasCard).toContainText("Sem risco de faíscas");
+    const fortalezaCard = page.locator('[data-testid="experiencias-card-fortaleza"]');
+    await expect(fortalezaCard).toHaveAttribute("href", "/experiencias/fortaleza");
+    await expect(fortalezaCard).toContainText("Última Fortaleza");
+    await expect(fortalezaCard).toContainText("Estratégia");
+    await expect(fortalezaCard).toContainText("Conquistas e desafio diário · até 9 faíscas/dia");
+    await expect(fortalezaCard).toContainText("Risco opcional: 1 faísca no desafio diário");
     await expect(page.locator('[data-testid="experiencias-filters"]')).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-filter-all"]')).toHaveAttribute(
       "aria-pressed",
@@ -632,7 +751,12 @@ async function hookAnzolInWindow(page: Page): Promise<void> {
           const entity = document.querySelector<HTMLElement>('[data-testid="anzol-entity"]');
           if (board && entity) {
             const x = Number.parseFloat(entity.style.getPropertyValue("--anzol-x"));
-            if (x >= 42 && x <= 58) {
+            const rect = board.getBoundingClientRect();
+            if (
+              Number.isFinite(x) &&
+              rect.width > 0 &&
+              Math.abs(x / 100 - 0.5) * rect.width <= 30
+            ) {
               board.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
               resolve();
               return;
@@ -678,7 +802,7 @@ test.describe("Anzol — fisgar no tempo certo em navegador real", () => {
     await page.goto("/e2e/fixture/experiencias-anzol-smoke.html");
     await expect(page.getByRole("heading", { name: "Anzol", exact: true })).toBeVisible();
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false }).first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     const perfil = page.locator('[data-testid="experiencias-perfil"]');
     await expect(perfil).toContainText("4 dias seguidos");
@@ -1015,7 +1139,7 @@ test.describe("Desvia — desviar de meteoros em navegador real", () => {
     await page.goto("/e2e/fixture/experiencias-desvia-smoke.html");
     await expect(page.getByRole("heading", { name: "Desvia", exact: true })).toBeVisible();
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false }).first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     const perfil = page.locator('[data-testid="experiencias-perfil"]');
     await expect(perfil).toContainText("4 dias seguidos");
@@ -1173,7 +1297,7 @@ test.describe("Pares — memória 4×4 em navegador real", () => {
     await page.goto("/e2e/fixture/experiencias-pares-smoke.html");
     await expect(page.getByRole("heading", { name: "Pares", exact: true })).toBeVisible();
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false }).first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     const perfil = page.locator('[data-testid="experiencias-perfil"]');
     await expect(perfil).toContainText("4 dias seguidos");
@@ -1345,7 +1469,7 @@ test.describe("Gatos — peças-gato em navegador real", () => {
     await page.goto("/e2e/fixture/experiencias-gatos-smoke.html");
     await expect(page.getByRole("heading", { name: "Gatos", exact: true })).toBeVisible();
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false }).first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     const perfil = page.locator('[data-testid="experiencias-perfil"]');
     await expect(perfil).toContainText("4 dias seguidos");
@@ -1981,7 +2105,11 @@ async function steerLabirinto(
         };
         const tick = () => {
           if (Date.now() > deadline) {
-            reject(new Error("O Labirinto não concluiu o objetivo a tempo."));
+            reject(
+              new Error(
+                `O Labirinto não concluiu ${kind} (${goal}) a tempo: stars=${board.dataset.stars} rooms=${board.dataset.rooms} mistakes=${board.dataset.mistakes} status=${board.dataset.status}`,
+              ),
+            );
             return;
           }
           if (kind === "hole" && Number(board.dataset.mistakes ?? "0") >= goal) {
@@ -2047,16 +2175,26 @@ async function steerLabirinto(
           }
           const from = { col: Math.floor(bx), row: Math.floor(by) };
           const { open, holes, exits, stars } = readOpen();
-          const holesBlocked = new Set(holes.map((hole) => `${hole.col},${hole.row}`));
+          const blocked = new Set(holes.map((hole) => `${hole.col},${hole.row}`));
+          // Para estrela ou buraco, não atravessar a saída: a bola completaria a sala antes do alvo.
+          if (kind !== "exit") {
+            for (const exitCell of exits) {
+              blocked.add(`${exitCell.col},${exitCell.row}`);
+            }
+          }
           const candidates = kind === "hole" ? holes : kind === "star" ? stars : exits;
           let target = candidates[0];
           let bestLength = Number.POSITIVE_INFINITY;
           for (const candidate of candidates) {
-            const candidatePath = bfs(open, holesBlocked, from, candidate);
+            const candidatePath = bfs(open, blocked, from, candidate);
             if (candidatePath && candidatePath.length < bestLength) {
               bestLength = candidatePath.length;
               target = candidate;
             }
+          }
+          if (bestLength === Number.POSITIVE_INFINITY && kind !== "exit" && exits[0]) {
+            // Nesta sala o alvo só fica atrás da saída: cruza a saída e tenta na próxima sala.
+            target = exits[0];
           }
           if (!target) {
             requestAnimationFrame(tick);
@@ -2065,7 +2203,7 @@ async function steerLabirinto(
           const key = `${target.col},${target.row}|${from.col},${from.row}`;
           if (key !== lastKey || waypoints.length === 0) {
             lastKey = key;
-            const path = bfs(open, holesBlocked, from, target);
+            const path = bfs(open, blocked, from, target);
             waypoints = path ? [...path] : [];
           }
           while (waypoints.length > 1) {
@@ -2124,7 +2262,7 @@ test.describe("Labirinto — inclinar o tabuleiro em navegador real", () => {
     await page.goto("/e2e/fixture/experiencias-labirinto-smoke.html");
     await expect(page.getByRole("heading", { name: "Labirinto", exact: true })).toBeVisible();
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false }).first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     const perfil = page.locator('[data-testid="experiencias-perfil"]');
     await expect(perfil).toContainText("4 dias seguidos");
@@ -2272,7 +2410,7 @@ test.describe("Circuito — girar tubos e ligar a luz em navegador real", () => 
     await page.goto("/e2e/fixture/experiencias-circuito-smoke.html");
     await expect(page.getByRole("heading", { name: "Circuito", exact: true })).toBeVisible();
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false }).first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     const perfil = page.locator('[data-testid="experiencias-perfil"]');
     await expect(perfil).toContainText("4 dias seguidos");
@@ -2446,7 +2584,7 @@ test.describe("Cesta — arremessar na cesta em navegador real", () => {
     await page.goto("/e2e/fixture/experiencias-cesta-smoke.html");
     await expect(page.getByRole("heading", { name: "Cesta", exact: true })).toBeVisible();
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false }).first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     const perfil = page.locator('[data-testid="experiencias-perfil"]');
     await expect(perfil).toContainText("4 dias seguidos");
@@ -2591,7 +2729,7 @@ test.describe("Pula — saltar obstáculos em navegador real", () => {
     await page.goto("/e2e/fixture/experiencias-pula-smoke.html");
     await expect(page.getByRole("heading", { name: "Pula", exact: true })).toBeVisible();
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false }).first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     const perfil = page.locator('[data-testid="experiencias-perfil"]');
     await expect(perfil).toContainText("4 dias seguidos");
@@ -2636,7 +2774,9 @@ test.describe("Pula — saltar obstáculos em navegador real", () => {
     await expect(arena).toHaveAttribute("data-status", "finished");
     await expect(arena).toHaveAttribute("data-finish-reason", "mistakes");
     const finalScore = Number(await page.locator('[data-testid="pula-final-score"]').textContent());
-    expect(finalScore).toBeGreaterThanOrEqual(60);
+    // Distância rende 10 pts/s e o 3º tropeço pode chegar perto dos 5,5 s conforme o RNG dos
+    // obstáculos; o piso folgado prova que a pontuação acumulou sem depender do sorteio.
+    expect(finalScore).toBeGreaterThanOrEqual(40);
     expect(submissions).toHaveLength(1);
     expect(submissions[0]).toMatchObject({ game: "pula", score: finalScore, mistakes: 3 });
     expect(submissions[0]!.durationMs).toBeGreaterThanOrEqual(2_000);
@@ -2774,7 +2914,7 @@ test.describe("Balança — equilibrar pesos em navegador real", () => {
     await page.goto("/e2e/fixture/experiencias-balanca-smoke.html");
     await expect(page.getByRole("heading", { name: "Balança", exact: true })).toBeVisible();
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false }).first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     const perfil = page.locator('[data-testid="experiencias-perfil"]');
     await expect(perfil).toContainText("4 dias seguidos");
@@ -2977,7 +3117,7 @@ test.describe("Traço — desenhar rampa e guiar a bola em navegador real", () =
     await page.goto("/e2e/fixture/experiencias-traco-smoke.html");
     await expect(page.getByRole("heading", { name: "Traço", exact: true })).toBeVisible();
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false }).first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     const perfil = page.locator('[data-testid="experiencias-perfil"]');
     await expect(perfil).toContainText("4 dias seguidos");
@@ -3191,7 +3331,7 @@ test.describe("Quebra-cabeça — deslizar peças em navegador real", () => {
     await page.goto("/e2e/fixture/experiencias-quebra-smoke.html");
     await expect(page.getByRole("heading", { name: "Quebra-cabeça", exact: true })).toBeVisible();
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false }).first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     const perfil = page.locator('[data-testid="experiencias-perfil"]');
     await expect(perfil).toContainText("4 dias seguidos");
@@ -3359,5 +3499,2533 @@ test.describe("Quebra-cabeça — deslizar peças em navegador real", () => {
       "data-loss-status",
       "idle",
     );
+  });
+});
+
+test.describe("Taverna Idle — gerenciamento persistente em navegador real", () => {
+  const BASE_STATE: TavernaState = {
+    game: "taverna",
+    version: 1,
+    servidorEm: 1_700_000_000_000,
+    ultimaSincronizacao: 1_700_000_000_000,
+    moedas: 500,
+    moedasPorHora: 236,
+    reputacao: 12,
+    reputacaoPorHora: 12,
+    producaoLimitadaOffline: false,
+    melhorias: [
+      { id: "mesas", nivel: 2, nivelMax: 25, proximoCusto: 24, producaoPorHora: 120 },
+      { id: "cozinha", nivel: 2, nivelMax: 20, proximoCusto: 116, producaoPorHora: 90 },
+      { id: "adega", nivel: 20, nivelMax: 20, proximoCusto: null, producaoPorHora: 600 },
+    ],
+    funcionarios: [
+      {
+        id: "criado",
+        contratado: false,
+        custo: 120,
+        requisitoMelhoria: null,
+        requisitoNivel: null,
+        bonusProducaoPercentual: 15,
+        bonusReputacaoPorHora: 0,
+      },
+      {
+        id: "cozinheira",
+        contratado: false,
+        custo: 260,
+        requisitoMelhoria: "cozinha",
+        requisitoNivel: 2,
+        bonusProducaoPercentual: 25,
+        bonusReputacaoPorHora: 0,
+      },
+      {
+        id: "bardo",
+        contratado: false,
+        custo: 600,
+        requisitoMelhoria: "mesas",
+        requisitoNivel: 3,
+        bonusProducaoPercentual: 10,
+        bonusReputacaoPorHora: 2,
+      },
+    ],
+    receitas: [
+      { id: "sopa_raizes", desbloqueada: true, requisitoCozinha: 1, bonusProducaoPercentual: 5 },
+      {
+        id: "ensopado_viajante",
+        desbloqueada: false,
+        requisitoCozinha: 3,
+        bonusProducaoPercentual: 5,
+      },
+      { id: "assado_casa", desbloqueada: false, requisitoCozinha: 5, bonusProducaoPercentual: 5 },
+    ],
+    dia: "2027-01-02",
+    objetivos: [
+      {
+        id: "melhorias",
+        progresso: 1,
+        alvo: 2,
+        recompensaMf: 2000,
+        concluido: false,
+        resgatado: false,
+      },
+      {
+        id: "moedas",
+        progresso: 300,
+        alvo: 300,
+        recompensaMf: 2000,
+        concluido: true,
+        resgatado: false,
+      },
+      {
+        id: "reputacao",
+        progresso: 4,
+        alvo: 4,
+        recompensaMf: 1000,
+        concluido: true,
+        resgatado: true,
+      },
+    ],
+  };
+
+  test("melhora, contrata, resgata objetivo e atualiza a carteira", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 1180, height: 920 });
+    const posted: Array<{ path: string; body: unknown }> = [];
+    const shopPurchases: string[] = [];
+    let shopOwned: string[] = [];
+    let walletBalance = 50000;
+    let state: TavernaState = BASE_STATE;
+
+    await page.route("**/api/experiencias/loja/cosmeticos", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          items: [
+            {
+              id: "taverna_balcao_carvalho",
+              game: "taverna",
+              priceMf: 15000,
+              name: "Balcao de Carvalho",
+            },
+            {
+              id: "mina_picareta_dourada",
+              game: "mina",
+              priceMf: 20000,
+              name: "Picareta Dourada",
+            },
+          ],
+        }),
+      }),
+    );
+    await page.route("**/api/experiencias/loja/cosmeticos/minhas", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ owned: shopOwned }),
+      }),
+    );
+    await page.route("**/api/experiencias/loja/cosmeticos/*/comprar", async (route) => {
+      const parts = new URL(route.request().url()).pathname.split("/");
+      const itemId = decodeURIComponent(parts[parts.length - 2] ?? "");
+      shopPurchases.push(itemId);
+      walletBalance -= 15000;
+      shopOwned = [...shopOwned, itemId];
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          item: {
+            id: itemId,
+            game: "taverna",
+            priceMf: 15000,
+            name: "Balcao de Carvalho",
+          },
+          alreadyOwned: false,
+          balanceMf: walletBalance,
+        }),
+      });
+    });
+
+    await page.route("**/api/carteira", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          balance: walletBalance,
+          escala: 1000,
+          cotacaoBrlCents: 10,
+          cotacaoBrlMicros: 100,
+          chave: "smoke",
+          entries: [],
+        }),
+      }),
+    );
+    await page.route("**/api/experiencias/taverna", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(state),
+      }),
+    );
+    await page.route("**/api/experiencias/taverna/melhorar", async (route) => {
+      const body = route.request().postDataJSON() as {
+        expectedVersion: number;
+        melhoriaId: string;
+      };
+      posted.push({ path: "melhorar", body });
+      state = {
+        ...state,
+        version: 2,
+        moedas: 476,
+        moedasPorHora: 291,
+        melhorias: state.melhorias.map((item) =>
+          item.id === "mesas"
+            ? { ...item, nivel: 3, proximoCusto: 38, producaoPorHora: 180 }
+            : item,
+        ),
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(state),
+      });
+    });
+    await page.route("**/api/experiencias/taverna/contratar", async (route) => {
+      const body = route.request().postDataJSON() as {
+        expectedVersion: number;
+        funcionarioId: string;
+      };
+      posted.push({ path: "contratar", body });
+      state = {
+        ...state,
+        version: 3,
+        moedas: 216,
+        funcionarios: state.funcionarios.map((item) =>
+          item.id === "cozinheira" ? { ...item, contratado: true } : item,
+        ),
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(state),
+      });
+    });
+    await page.route("**/api/experiencias/taverna/resgatar", async (route) => {
+      const body = route.request().postDataJSON() as {
+        expectedVersion: number;
+        objetivoId: string;
+      };
+      posted.push({ path: "resgatar", body });
+      walletBalance += 2000;
+      state = {
+        ...state,
+        version: 4,
+        objetivos: state.objetivos.map((item) =>
+          item.id === "moedas" ? { ...item, resgatado: true } : item,
+        ),
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ amountMf: 2000, alreadyGranted: false, taverna: state }),
+      });
+    });
+
+    await page.goto("/e2e/fixture/experiencias-taverna-smoke.html");
+    await expect(page.getByRole("heading", { name: "Taverna Idle", exact: true })).toBeVisible();
+    await expect(page.locator('a[href="/experiencias"]').first()).toBeVisible();
+    const wallet = page.locator('[data-testid="taverna-wallet"]');
+    await expect(wallet).toHaveAttribute("href", "/carteira");
+    await expect(wallet).toContainText("50 faíscas");
+    await expect(page.locator('[data-testid="taverna-moedas"]')).toContainText("500");
+    await expect(page.locator('[data-testid="taverna-moedas"]')).toContainText("+236/h");
+
+    const soundOff = page.locator('button[aria-label="Desligar som"]');
+    await soundOff.click();
+    await expect(page.locator('button[aria-label="Ligar som"]')).toBeVisible();
+    await page.locator('button[aria-label="Ligar som"]').click();
+
+    await page.locator('[data-testid="taverna-melhorar-mesas"]').click();
+    await expect(page.locator('[data-testid="taverna-melhoria-mesas"]')).toContainText(
+      "Nível 3/25",
+    );
+    await expect(page.locator('[data-testid="taverna-moedas"]')).toContainText("476");
+
+    await page.locator('[data-testid="taverna-contratar-cozinheira"]').click();
+    await expect(page.locator('[data-testid="taverna-contratar-cozinheira"]')).toContainText(
+      "Contratado",
+    );
+    await expect(page.locator('[data-testid="taverna-contratar-cozinheira"]')).toBeDisabled();
+    await expect(page.locator('[data-testid="taverna-moedas"]')).toContainText("216");
+
+    await page.locator('[data-testid="taverna-resgatar-moedas"]').click();
+    await expect(page.locator('[data-testid="taverna-resgatar-moedas"]')).toContainText(
+      "Resgatado",
+    );
+    await expect(page.locator('[data-testid="taverna-resgatar-moedas"]')).toBeDisabled();
+    await expect(wallet).toContainText("52 faíscas");
+
+    await expect(page.locator('[data-testid="experiencias-loja"]')).toBeVisible();
+    await expect(
+      page.locator('[data-testid="experiencias-loja-item-taverna_balcao_carvalho"]'),
+    ).toContainText("Balcão de Carvalho");
+    await expect(
+      page.locator('[data-testid="experiencias-loja-item-taverna_balcao_carvalho"]'),
+    ).toContainText("15 faíscas");
+    await expect(
+      page.locator('[data-testid="experiencias-loja-item-mina_picareta_dourada"]'),
+    ).toHaveCount(0);
+    await page.locator('[data-testid="experiencias-loja-comprar-taverna_balcao_carvalho"]').click();
+    await expect(page.locator('[data-testid="experiencias-loja-success"]')).toContainText(
+      "Você adquiriu Balcão de Carvalho!",
+    );
+    await expect(
+      page.locator('[data-testid="experiencias-loja-comprar-taverna_balcao_carvalho"]'),
+    ).toContainText("Adquirido");
+    await expect(
+      page.locator('[data-testid="experiencias-loja-comprar-taverna_balcao_carvalho"]'),
+    ).toBeDisabled();
+    await expect(wallet).toContainText("37 faíscas");
+    expect(shopPurchases).toEqual(["taverna_balcao_carvalho"]);
+
+    expect(posted).toEqual([
+      { path: "melhorar", body: { expectedVersion: 1, melhoriaId: "mesas" } },
+      { path: "contratar", body: { expectedVersion: 2, funcionarioId: "cozinheira" } },
+      { path: "resgatar", body: { expectedVersion: 3, objetivoId: "moedas" } },
+    ]);
+    expect(errors).toEqual([]);
+  });
+
+  test("cabe no celular, respeita bloqueios e mostra conflito ao recarregar", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 390, height: 844 });
+    const state: TavernaState = {
+      ...BASE_STATE,
+      version: 1,
+      moedas: 10,
+      producaoLimitadaOffline: true,
+      melhorias: [
+        { id: "mesas", nivel: 2, nivelMax: 25, proximoCusto: 24, producaoPorHora: 120 },
+        { id: "cozinha", nivel: 0, nivelMax: 20, proximoCusto: 40, producaoPorHora: 0 },
+        { id: "adega", nivel: 20, nivelMax: 20, proximoCusto: null, producaoPorHora: 600 },
+      ],
+    };
+    let stateCalls = 0;
+    await page.route("**/api/carteira", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          balance: 0,
+          escala: 1000,
+          cotacaoBrlCents: 10,
+          cotacaoBrlMicros: 100,
+          chave: "smoke",
+          entries: [],
+        }),
+      }),
+    );
+    await page.route("**/api/experiencias/taverna", (route) => {
+      stateCalls += 1;
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(state),
+      });
+    });
+    await page.route("**/api/experiencias/taverna/resgatar", (route) =>
+      route.fulfill({
+        status: 409,
+        contentType: "application/json",
+        body: JSON.stringify({
+          code: "EXPERIENCIA_ESTADO_CONFLITO",
+          message: "O estado mudou desde a ultima leitura; recarregue antes de salvar.",
+        }),
+      }),
+    );
+    await page.route("**/api/experiencias/loja/cosmeticos", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          items: [
+            {
+              id: "taverna_balcao_carvalho",
+              game: "taverna",
+              priceMf: 15000,
+              name: "Balcao de Carvalho",
+            },
+          ],
+        }),
+      }),
+    );
+    await page.route("**/api/experiencias/loja/cosmeticos/minhas", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ owned: [] }),
+      }),
+    );
+    await page.route("**/api/experiencias/loja/cosmeticos/*/comprar", (route) =>
+      route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({
+          code: "INSUFFICIENT_SPARKS",
+          message: "Faiscas insuficientes.",
+        }),
+      }),
+    );
+
+    await page.goto("/e2e/fixture/experiencias-taverna-smoke.html");
+    await expect(page.getByRole("heading", { name: "Taverna Idle", exact: true })).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+    await expect(page.locator('[data-testid="taverna-offline-notice"]')).toContainText(
+      "a taverna guardou o limite de 8 h",
+    );
+    await expect(page.locator('[data-testid="taverna-melhorar-mesas"]')).toBeDisabled();
+    await expect(page.locator('[data-testid="taverna-melhorar-adega"]')).toContainText(
+      "Nível máximo",
+    );
+    await expect(page.locator('[data-testid="taverna-contratar-cozinheira"]')).toBeDisabled();
+    await expect(page.locator('[data-testid="taverna-contratar-cozinheira"]')).toContainText(
+      "Bloqueado",
+    );
+
+    await page.locator('[data-testid="taverna-resgatar-moedas"]').click();
+    await expect(page.locator('[data-testid="taverna-action-error"]')).toContainText(
+      "Sua taverna mudou em outra aba",
+    );
+    await expect.poll(() => stateCalls).toBeGreaterThanOrEqual(2);
+
+    await page.locator('[data-testid="experiencias-loja-comprar-taverna_balcao_carvalho"]').click();
+    await expect(page.locator('[data-testid="experiencias-loja-error"]')).toContainText(
+      "Saldo de faíscas insuficiente para esse cosmético.",
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("Mina Infinita — clicker persistente em navegador real", () => {
+  const BASE_STATE: MinaState = {
+    game: "mina",
+    version: 1,
+    servidorEm: 1_700_000_000_000,
+    ultimaSincronizacao: 1_700_000_000_000,
+    minerio: 100,
+    minerioPorHora: 180,
+    cristais: 0,
+    profundidade: 4,
+    profundidadeMax: 50,
+    poderPorClique: 2,
+    bonusPercentual: 100,
+    producaoLimitadaOffline: false,
+    chefeHp: 0,
+    chefeMaxHp: 0,
+    melhorias: [
+      {
+        id: "picareta",
+        nivel: 2,
+        nivelMax: 20,
+        proximoCusto: 23,
+        usaCristais: false,
+        desbloqueada: true,
+        requisitoProfundidade: 0,
+        producaoPorHora: 0,
+      },
+      {
+        id: "aprendiz",
+        nivel: 0,
+        nivelMax: 25,
+        proximoCusto: 30,
+        usaCristais: false,
+        desbloqueada: true,
+        requisitoProfundidade: 0,
+        producaoPorHora: 0,
+      },
+      {
+        id: "duende",
+        nivel: 0,
+        nivelMax: 15,
+        proximoCusto: 300,
+        usaCristais: false,
+        desbloqueada: false,
+        requisitoProfundidade: 5,
+        producaoPorHora: 0,
+      },
+      {
+        id: "forja",
+        nivel: 0,
+        nivelMax: 10,
+        proximoCusto: 1,
+        usaCristais: true,
+        desbloqueada: true,
+        requisitoProfundidade: 0,
+        producaoPorHora: 0,
+      },
+    ],
+    reliquias: [],
+    marcos: [
+      {
+        id: "profundidade_5",
+        profundidade: 5,
+        recompensaMf: 2000,
+        alcancado: false,
+        resgatado: false,
+      },
+      {
+        id: "profundidade_10",
+        profundidade: 10,
+        recompensaMf: 3000,
+        alcancado: false,
+        resgatado: false,
+      },
+      {
+        id: "profundidade_20",
+        profundidade: 20,
+        recompensaMf: 5000,
+        alcancado: false,
+        resgatado: false,
+      },
+    ],
+  };
+
+  test("minera em lote, melhora, quebra o chefe, resgata marco e compra cosmético", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 1180, height: 920 });
+    const posted: Array<{ path: string; body: Record<string, unknown> }> = [];
+    let walletBalance = 50000;
+    let shopOwned: string[] = [];
+    let state: MinaState = BASE_STATE;
+
+    await page.route("**/api/carteira", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          balance: walletBalance,
+          escala: 1000,
+          cotacaoBrlCents: 10,
+          cotacaoBrlMicros: 100,
+          chave: "smoke",
+          entries: [],
+        }),
+      }),
+    );
+    await page.route("**/api/experiencias/loja/cosmeticos", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          items: [
+            {
+              id: "mina_picareta_dourada",
+              game: "mina",
+              priceMf: 20000,
+              name: "Picareta Dourada",
+            },
+            {
+              id: "taverna_balcao_carvalho",
+              game: "taverna",
+              priceMf: 15000,
+              name: "Balcao de Carvalho",
+            },
+          ],
+        }),
+      }),
+    );
+    await page.route("**/api/experiencias/loja/cosmeticos/minhas", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ owned: shopOwned }),
+      }),
+    );
+    await page.route("**/api/experiencias/loja/cosmeticos/*/comprar", async (route) => {
+      const parts = new URL(route.request().url()).pathname.split("/");
+      const itemId = decodeURIComponent(parts[parts.length - 2] ?? "");
+      shopOwned = [...shopOwned, itemId];
+      walletBalance -= 20000;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          item: {
+            id: itemId,
+            game: "mina",
+            priceMf: 20000,
+            name: "Picareta Dourada",
+          },
+          alreadyOwned: false,
+          balanceMf: walletBalance,
+        }),
+      });
+    });
+    await page.route("**/api/experiencias/mina", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(state) }),
+    );
+    await page.route("**/api/experiencias/mina/minerar", async (route) => {
+      const body = route.request().postDataJSON() as { expectedVersion: number; cliques: number };
+      posted.push({ path: "minerar", body });
+      state = {
+        ...state,
+        version: state.version + 1,
+        minerio: state.minerio + body.cliques * state.poderPorClique,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(state),
+      });
+    });
+    await page.route("**/api/experiencias/mina/melhorar", async (route) => {
+      const body = route.request().postDataJSON() as {
+        expectedVersion: number;
+        melhoriaId: string;
+      };
+      posted.push({ path: "melhorar", body });
+      state = {
+        ...state,
+        version: state.version + 1,
+        minerio: state.minerio - 23,
+        poderPorClique: 3,
+        melhorias: state.melhorias.map((item) =>
+          item.id === "picareta"
+            ? { ...item, nivel: 3, proximoCusto: 36, producaoPorHora: 0 }
+            : item,
+        ),
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(state),
+      });
+    });
+    await page.route("**/api/experiencias/mina/escavar", async (route) => {
+      const body = route.request().postDataJSON() as { expectedVersion: number };
+      posted.push({ path: "escavar", body });
+      state = {
+        ...state,
+        version: state.version + 1,
+        minerio: state.minerio - 61,
+        chefeHp: 4,
+        chefeMaxHp: 4,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(state),
+      });
+    });
+    await page.route("**/api/experiencias/mina/golpear", async (route) => {
+      const body = route.request().postDataJSON() as { expectedVersion: number; cliques: number };
+      posted.push({ path: "golpear", body });
+      const hp = Math.max(0, state.chefeHp - body.cliques * state.poderPorClique);
+      state =
+        hp === 0
+          ? {
+              ...state,
+              version: state.version + 1,
+              chefeHp: 0,
+              chefeMaxHp: 0,
+              profundidade: 5,
+              cristais: 1,
+              bonusPercentual: 105,
+              reliquias: ["reliquia_5"],
+              marcos: state.marcos.map((marco) =>
+                marco.id === "profundidade_5" ? { ...marco, alcancado: true } : marco,
+              ),
+            }
+          : { ...state, version: state.version + 1, chefeHp: hp };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(state),
+      });
+    });
+    await page.route("**/api/experiencias/mina/resgatar", async (route) => {
+      const body = route.request().postDataJSON() as { expectedVersion: number; marcoId: string };
+      posted.push({ path: "resgatar", body });
+      walletBalance += 2000;
+      state = {
+        ...state,
+        version: state.version + 1,
+        marcos: state.marcos.map((marco) =>
+          marco.id === "profundidade_5" ? { ...marco, resgatado: true } : marco,
+        ),
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ amountMf: 2000, alreadyGranted: false, mina: state }),
+      });
+    });
+
+    await page.goto("/e2e/fixture/experiencias-mina-smoke.html");
+    await expect(page.getByRole("heading", { name: "Mina Infinita", exact: true })).toBeVisible();
+    const wallet = page.locator('[data-testid="mina-wallet"]');
+    await expect(wallet).toHaveAttribute("href", "/carteira");
+    await expect(wallet).toContainText("50 faíscas");
+    const ore = page.locator('[data-testid="mina-minerio"]');
+    await expect(ore).toContainText("100");
+
+    const mineButton = page.locator('[data-testid="mina-minerar"]');
+    await mineButton.click();
+    await mineButton.click();
+    await mineButton.click();
+    await expect(ore).toContainText("106");
+    const minePosts = posted.filter((item) => item.path === "minerar");
+    expect(minePosts.reduce((total, item) => total + Number(item.body.cliques), 0)).toBe(3);
+
+    await page.locator('[data-testid="mina-melhorar-picareta"]').click();
+    await expect(page.locator('[data-testid="mina-melhoria-picareta"]')).toContainText(
+      "Nível 3/20",
+    );
+    await expect(ore).toContainText("83");
+    await expect(page.getByText("+3 por clique")).toBeVisible();
+
+    await page.locator('[data-testid="mina-escavar"]').click();
+    const boss = page.locator('[data-testid="mina-chefe"]');
+    await expect(boss).toContainText("Chefe do andar 5");
+    await expect(boss).toContainText("4 / 4 de dureza");
+    await expect(page.locator('[data-testid="mina-escavar"]')).toBeDisabled();
+    await expect(page.locator('[data-testid="mina-escavar"]')).toContainText(
+      "Quebre o chefe primeiro",
+    );
+
+    const hitButton = page.locator('[data-testid="mina-golpear"]');
+    await hitButton.click();
+    await hitButton.click();
+    await expect(page.locator('[data-testid="mina-reliquias"]')).toContainText(
+      "Relíquia do andar 5",
+    );
+    await expect(page.locator('[data-testid="mina-chefe"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="mina-cristais"]')).toContainText("1");
+    await expect(page.locator('[data-testid="mina-profundidade"]')).toContainText(
+      "Profundidade 5/50",
+    );
+
+    const claim = page.locator('[data-testid="mina-resgatar-profundidade_5"]');
+    await expect(claim).toBeEnabled();
+    await claim.click();
+    await expect(claim).toContainText("Resgatado");
+    await expect(claim).toBeDisabled();
+    await expect(wallet).toContainText("52 faíscas");
+
+    const shopItem = page.locator('[data-testid="experiencias-loja-item-mina_picareta_dourada"]');
+    await expect(shopItem).toContainText("Picareta Dourada");
+    await expect(shopItem).toContainText("20 faíscas");
+    await expect(
+      page.locator('[data-testid="experiencias-loja-item-taverna_balcao_carvalho"]'),
+    ).toHaveCount(0);
+    await page.locator('[data-testid="experiencias-loja-comprar-mina_picareta_dourada"]').click();
+    await expect(page.locator('[data-testid="experiencias-loja-success"]')).toContainText(
+      "Você adquiriu Picareta Dourada!",
+    );
+    await expect(
+      page.locator('[data-testid="experiencias-loja-comprar-mina_picareta_dourada"]'),
+    ).toContainText("Adquirido");
+    await expect(wallet).toContainText("32 faíscas");
+
+    expect(posted.map((item) => item.body.expectedVersion)).toEqual(
+      posted.map((_, index) => index + 1),
+    );
+    expect(posted.map((item) => item.path)).toContain("melhorar");
+    expect(posted.map((item) => item.path)).toContain("escavar");
+    expect(posted.map((item) => item.path)).toContain("golpear");
+    expect(posted.map((item) => item.path)).toContain("resgatar");
+    expect(errors).toEqual([]);
+  });
+
+  test("cabe no celular, minera, mostra bloqueio do duende e erro de minério", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 390, height: 844 });
+    let state: MinaState = {
+      ...BASE_STATE,
+      version: 1,
+      minerio: 100,
+      minerioPorHora: 0,
+      poderPorClique: 1,
+      profundidade: 0,
+      melhorias: BASE_STATE.melhorias.map((item) =>
+        item.id === "picareta"
+          ? { ...item, nivel: 1, proximoCusto: 15 }
+          : item.id === "aprendiz"
+            ? { ...item, proximoCusto: 30 }
+            : item,
+      ),
+    };
+    await page.route("**/api/carteira", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          balance: 0,
+          escala: 1000,
+          cotacaoBrlCents: 10,
+          cotacaoBrlMicros: 100,
+          chave: "smoke",
+          entries: [],
+        }),
+      }),
+    );
+    await page.route("**/api/experiencias/loja/cosmeticos", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          items: [
+            {
+              id: "mina_picareta_dourada",
+              game: "mina",
+              priceMf: 20000,
+              name: "Picareta Dourada",
+            },
+          ],
+        }),
+      }),
+    );
+    await page.route("**/api/experiencias/loja/cosmeticos/minhas", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ owned: ["mina_picareta_dourada"] }),
+      }),
+    );
+    await page.route("**/api/experiencias/mina", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(state) }),
+    );
+    await page.route("**/api/experiencias/mina/minerar", async (route) => {
+      const body = route.request().postDataJSON() as { expectedVersion: number; cliques: number };
+      state = {
+        ...state,
+        version: state.version + 1,
+        minerio: state.minerio + body.cliques * state.poderPorClique,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(state),
+      });
+    });
+    await page.route("**/api/experiencias/mina/melhorar", (route) =>
+      route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({
+          code: "MINA_MINERIO_INSUFICIENTE",
+          message: "Minerio insuficiente.",
+        }),
+      }),
+    );
+
+    await page.goto("/e2e/fixture/experiencias-mina-smoke.html");
+    await expect(page.getByRole("heading", { name: "Mina Infinita", exact: true })).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+    const ore = page.locator('[data-testid="mina-minerio"]');
+    await expect(ore).toContainText("100");
+    await page.locator('[data-testid="mina-minerar"]').click();
+    await expect(ore).toContainText("101");
+
+    await page.locator('[data-testid="mina-melhorar-picareta"]').click();
+    await expect(page.locator('[data-testid="mina-action-error"]')).toContainText(
+      "Minério insuficiente para essa ação.",
+    );
+    await expect(page.locator('[data-testid="mina-melhoria-duende"]')).toContainText(
+      "Exige profundidade 5",
+    );
+    await expect(page.locator('[data-testid="mina-melhorar-duende"]')).toBeDisabled();
+
+    const shopBuy = page.locator('[data-testid="experiencias-loja-comprar-mina_picareta_dourada"]');
+    await expect(shopBuy).toContainText("Adquirido");
+    await expect(shopBuy).toBeDisabled();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("Crônicas de Énóis — RPG persistente em navegador real", () => {
+  const zonasBase: CronicasState["zonas"] = [
+    {
+      id: "clareira",
+      desbloqueada: true,
+      chefeDerrotado: false,
+      requisitoChefeId: null,
+      chefeId: "guardiao_clareira",
+    },
+    {
+      id: "bosque",
+      desbloqueada: false,
+      chefeDerrotado: false,
+      requisitoChefeId: "guardiao_clareira",
+      chefeId: "loba_alfa",
+    },
+    {
+      id: "ruinas",
+      desbloqueada: false,
+      chefeDerrotado: false,
+      requisitoChefeId: "loba_alfa",
+      chefeId: "golem_escoria",
+    },
+    {
+      id: "forja",
+      desbloqueada: false,
+      chefeDerrotado: false,
+      requisitoChefeId: "golem_escoria",
+      chefeId: "senhor_forja",
+    },
+  ];
+
+  const estadoInicial = (): CronicasState => ({
+    game: "cronicas",
+    version: 1,
+    servidorEm: 1_700_000_000_000,
+    classe: null,
+    iniciado: false,
+    nivel: 1,
+    nivelMax: 20,
+    xp: 0,
+    xpProximo: 40,
+    pontosAtributo: 0,
+    atributos: { forca: 0, agilidade: 0, intelecto: 0, vitalidade: 0 },
+    hp: 0,
+    hpMax: 0,
+    mp: 0,
+    mpMax: 0,
+    ataque: 0,
+    defesa: 0,
+    criticoPercent: 0,
+    esquivaPercent: 0,
+    ouro: 0,
+    equipamento: { arma: null, armadura: null, acessorio: null },
+    inventario: [],
+    habilidades: [],
+    zonas: zonasBase,
+    expedicao: null,
+    veneno: null,
+    missoes: [
+      {
+        id: "principal_guardiao",
+        tipo: "principal",
+        progresso: 1,
+        alvo: 1,
+        concluida: true,
+        resgatada: false,
+        recompensaOuro: 30,
+        recompensaItemId: "pocao_pequena",
+        recompensaItemQtd: 1,
+      },
+    ],
+    conquistas: [
+      { id: "conquista_guardiao", recompensaMf: 2000, alcancada: true, resgatada: false },
+    ],
+    receitas: [],
+    loja: [{ id: "pocao_pequena", precoOuro: 8 }],
+    diaria: {
+      dia: "2027-01-10",
+      abates: 3,
+      alvo: 3,
+      concluida: true,
+      resgatada: false,
+      recompensaMf: 1000,
+    },
+    log: [],
+  });
+
+  const iniciarGuerreiro = (base: CronicasState): CronicasState => ({
+    ...base,
+    version: base.version + 1,
+    classe: "guerreiro",
+    iniciado: true,
+    nivel: 1,
+    xp: 0,
+    xpProximo: 40,
+    pontosAtributo: 0,
+    atributos: { forca: 6, agilidade: 3, intelecto: 2, vitalidade: 6 },
+    hp: 38,
+    hpMax: 38,
+    mp: 9,
+    mpMax: 9,
+    ataque: 10,
+    defesa: 3,
+    criticoPercent: 11,
+    esquivaPercent: 3,
+    ouro: 20,
+    equipamento: { arma: "arma_graveto", armadura: null, acessorio: null },
+    inventario: [{ id: "pocao_pequena", qtd: 2 }],
+    habilidades: [{ id: "golpe_firme", custoMp: 3 }],
+    log: [
+      {
+        tipo: "inicio",
+        alvo: "jogador",
+        valor: 0,
+        valorSecundario: 0,
+        critico: false,
+        esquiva: false,
+        ref: "guerreiro",
+      },
+    ],
+  });
+
+  function criarServidorCronicas(inicial: CronicasState) {
+    let state = inicial;
+    let walletBalance = 50000;
+    let owned: string[] = [];
+    const posted: Array<{ path: string; body: Record<string, unknown> }> = [];
+    async function instalar(page: import("@playwright/test").Page) {
+      await page.route("**/api/carteira", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            balance: walletBalance,
+            escala: 1000,
+            cotacaoBrlCents: 10,
+            cotacaoBrlMicros: 100,
+            chave: "smoke",
+            entries: [],
+          }),
+        }),
+      );
+      await page.route("**/api/experiencias/loja/cosmeticos", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            items: [
+              {
+                id: "cronicas_estandarte_enoys",
+                game: "cronicas",
+                priceMf: 15000,
+                name: "Estandarte das Cronicas",
+              },
+              {
+                id: "taverna_balcao_carvalho",
+                game: "taverna",
+                priceMf: 15000,
+                name: "Balcao de Carvalho",
+              },
+            ],
+          }),
+        }),
+      );
+      await page.route("**/api/experiencias/loja/cosmeticos/minhas", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ owned }),
+        }),
+      );
+      await page.route("**/api/experiencias/loja/cosmeticos/*/comprar", async (route) => {
+        const parts = new URL(route.request().url()).pathname.split("/");
+        const itemId = decodeURIComponent(parts[parts.length - 2] ?? "");
+        owned = [...owned, itemId];
+        walletBalance -= 15000;
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            item: {
+              id: "cronicas_estandarte_enoys",
+              game: "cronicas",
+              priceMf: 15000,
+              name: "Estandarte das Cronicas",
+            },
+            alreadyOwned: false,
+            balanceMf: walletBalance,
+          }),
+        });
+      });
+      await page.route("**/api/experiencias/cronicas", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        }),
+      );
+      await page.route("**/api/experiencias/cronicas/iniciar", async (route) => {
+        const body = route.request().postDataJSON() as { expectedVersion: number; classe: string };
+        posted.push({ path: "iniciar", body });
+        if (body.expectedVersion !== state.version) {
+          await route.fulfill({
+            status: 409,
+            contentType: "application/json",
+            body: JSON.stringify({ code: "EXPERIENCIA_ESTADO_CONFLITO", message: "conflito" }),
+          });
+          return;
+        }
+        state = iniciarGuerreiro(state);
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        });
+      });
+      await page.route("**/api/experiencias/cronicas/descansar", async (route) => {
+        const body = route.request().postDataJSON() as { expectedVersion: number };
+        posted.push({ path: "descansar", body });
+        state = {
+          ...state,
+          version: state.version + 1,
+          hp: state.hpMax,
+          mp: state.mpMax,
+          log: [
+            {
+              tipo: "descanso",
+              alvo: "jogador",
+              valor: 0,
+              valorSecundario: 0,
+              critico: false,
+              esquiva: false,
+              ref: null,
+            },
+          ],
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        });
+      });
+      await page.route("**/api/experiencias/cronicas/missao/resgatar", async (route) => {
+        const body = route.request().postDataJSON() as {
+          expectedVersion: number;
+          missaoId: string;
+        };
+        posted.push({ path: "missao", body });
+        state = {
+          ...state,
+          version: state.version + 1,
+          ouro: state.ouro + 30,
+          inventario: state.inventario.map((item) =>
+            item.id === "pocao_pequena" ? { ...item, qtd: item.qtd + 1 } : item,
+          ),
+          missoes: state.missoes.map((missao) => ({ ...missao, resgatada: true })),
+          log: [],
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            alreadyGranted: false,
+            ouroGanho: 30,
+            itemId: "pocao_pequena",
+            itemQtd: 1,
+            cronicas: state,
+          }),
+        });
+      });
+      await page.route("**/api/experiencias/cronicas/conquista/resgatar", async (route) => {
+        const body = route.request().postDataJSON() as {
+          expectedVersion: number;
+          conquistaId: string;
+        };
+        posted.push({ path: "conquista", body });
+        walletBalance += 2000;
+        state = {
+          ...state,
+          version: state.version + 1,
+          conquistas: state.conquistas.map((conquista) => ({ ...conquista, resgatada: true })),
+          log: [],
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ amountMf: 2000, alreadyGranted: false, cronicas: state }),
+        });
+      });
+      await page.route("**/api/experiencias/cronicas/diaria/resgatar", async (route) => {
+        const body = route.request().postDataJSON() as { expectedVersion: number };
+        posted.push({ path: "diaria", body });
+        walletBalance += 1000;
+        state = {
+          ...state,
+          version: state.version + 1,
+          diaria: { ...state.diaria, resgatada: true },
+          log: [],
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ amountMf: 1000, alreadyGranted: false, cronicas: state }),
+        });
+      });
+      await page.route("**/api/experiencias/cronicas/expedicao/iniciar", async (route) => {
+        const body = route.request().postDataJSON() as {
+          expectedVersion: number;
+          zona: string;
+          apostaOuro: number;
+          confirmarRisco: boolean;
+        };
+        posted.push({ path: "expedicao", body });
+        const aposta = Number(body.apostaOuro ?? 0);
+        if (aposta > 0 && body.confirmarRisco !== true) {
+          await route.fulfill({
+            status: 400,
+            contentType: "application/json",
+            body: JSON.stringify({ code: "CRONICAS_RISCO_NAO_CONFIRMADO", message: "risco" }),
+          });
+          return;
+        }
+        state = {
+          ...state,
+          version: state.version + 1,
+          ouro: state.ouro - aposta,
+          expedicao: {
+            zona: "clareira",
+            passo: 1,
+            totalPassos: 4,
+            chefe: false,
+            apostaOuro: aposta,
+            inimigo: {
+              id: "slime_verde",
+              hp: 16,
+              hpMax: 16,
+              ataque: 5,
+              defesa: 0,
+              comportamento: "basico",
+              intencao: "ataque",
+              turno: 0,
+              enfurecido: false,
+              esquivo: false,
+            },
+          },
+          log: [
+            {
+              tipo: "expedicao",
+              alvo: "jogador",
+              valor: aposta,
+              valorSecundario: 0,
+              critico: false,
+              esquiva: false,
+              ref: "clareira",
+            },
+            {
+              tipo: "encontro",
+              alvo: "inimigo",
+              valor: 0,
+              valorSecundario: 0,
+              critico: false,
+              esquiva: false,
+              ref: "slime_verde",
+            },
+          ],
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        });
+      });
+      await page.route("**/api/experiencias/cronicas/acao", async (route) => {
+        const body = route.request().postDataJSON() as { expectedVersion: number; acao: string };
+        posted.push({ path: `acao:${body.acao}`, body });
+        const exp = state.expedicao;
+        if (!exp) {
+          await route.fulfill({
+            status: 409,
+            contentType: "application/json",
+            body: JSON.stringify({ code: "CRONICAS_SEM_EXPEDICAO", message: "sem expedicao" }),
+          });
+          return;
+        }
+        if (body.acao === "fugir") {
+          state = {
+            ...state,
+            version: state.version + 1,
+            expedicao: null,
+            log: [
+              {
+                tipo: "fuga",
+                alvo: "jogador",
+                valor: 0,
+                valorSecundario: 0,
+                critico: false,
+                esquiva: false,
+                ref: "clareira",
+              },
+            ],
+          };
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify(state),
+          });
+          return;
+        }
+        const danoJogador = Math.max(1, Math.round(5 - state.defesa));
+        const danoDefendido = Math.max(1, Math.round(danoJogador * 0.4));
+        const log: CronicasState["log"] = [];
+        if (body.acao === "defender") {
+          const dano = danoDefendido;
+          log.push(
+            {
+              tipo: "defesa",
+              alvo: "jogador",
+              valor: 0,
+              valorSecundario: 0,
+              critico: false,
+              esquiva: false,
+              ref: null,
+            },
+            {
+              tipo: "dano",
+              alvo: "jogador",
+              valor: dano,
+              valorSecundario: 0,
+              critico: false,
+              esquiva: false,
+              ref: "inimigo",
+            },
+          );
+          state = {
+            ...state,
+            version: state.version + 1,
+            hp: Math.max(0, state.hp - dano),
+            expedicao: { ...exp, inimigo: { ...exp.inimigo, turno: exp.inimigo.turno + 1 } },
+            log,
+          };
+        } else {
+          const dano = Math.max(1, state.ataque - exp.inimigo.defesa);
+          const hpInimigo = Math.max(0, exp.inimigo.hp - dano);
+          log.push({
+            tipo: "dano",
+            alvo: "inimigo",
+            valor: dano,
+            valorSecundario: 0,
+            critico: false,
+            esquiva: false,
+            ref: "ataque",
+          });
+          if (hpInimigo === 0) {
+            log.push({
+              tipo: "vitoria",
+              alvo: "inimigo",
+              valor: 12,
+              valorSecundario: 3,
+              critico: false,
+              esquiva: false,
+              ref: exp.inimigo.id,
+            });
+            const proximoPasso = exp.passo + 1;
+            const proximoInimigo = {
+              ...exp.inimigo,
+              id: "javali_bravo" as const,
+              hp: 22,
+              hpMax: 22,
+              ataque: 7,
+              defesa: 1,
+              comportamento: "investida" as const,
+              intencao: "ataque" as const,
+              turno: 0,
+            };
+            log.push({
+              tipo: "encontro",
+              alvo: "inimigo",
+              valor: 0,
+              valorSecundario: 0,
+              critico: false,
+              esquiva: false,
+              ref: "javali_bravo",
+            });
+            state = {
+              ...state,
+              version: state.version + 1,
+              ouro: state.ouro + 3,
+              xp: state.xp + 12,
+              expedicao: { ...exp, passo: proximoPasso, inimigo: proximoInimigo },
+              log,
+            };
+          } else {
+            log.push({
+              tipo: "dano",
+              alvo: "jogador",
+              valor: danoJogador,
+              valorSecundario: 0,
+              critico: false,
+              esquiva: false,
+              ref: "inimigo",
+            });
+            state = {
+              ...state,
+              version: state.version + 1,
+              hp: Math.max(0, state.hp - danoJogador),
+              expedicao: { ...exp, inimigo: { ...exp.inimigo, hp: hpInimigo, turno: 1 } },
+              log,
+            };
+          }
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        });
+      });
+    }
+    return { instalar, posted };
+  }
+
+  test("joga no desktop: escolhe classe, resgata recompensas, aposta, luta em turnos, foge e compra cosmético", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 1180, height: 920 });
+    const servidor = criarServidorCronicas(estadoInicial());
+    await servidor.instalar(page);
+
+    await page.goto("/e2e/fixture/experiencias-cronicas-smoke.html");
+    await expect(
+      page.getByRole("heading", { name: "Crônicas de Énóis", exact: true }),
+    ).toBeVisible();
+    await expect(page.locator('[data-testid="cronicas-wallet"]')).toHaveAttribute(
+      "href",
+      "/carteira",
+    );
+    await expect(page.locator('[data-testid="cronicas-wallet-label"]')).toHaveText("50 faíscas");
+
+    await page.locator('[data-testid="cronicas-iniciar-guerreiro"]').click();
+    await expect(page.locator('[data-testid="cronicas-hero"]')).toBeVisible();
+    await expect(page.locator('[data-testid="cronicas-nivel"]')).toContainText("Nível 1/20");
+    await expect(page.locator('[data-testid="cronicas-ataque"]')).toContainText("10");
+
+    await page.locator('[data-testid="cronicas-descansar"]').click();
+    await expect(page.locator('[data-testid="cronicas-ultimo-evento"]')).toContainText(
+      "Você descansou no acampamento",
+    );
+
+    await page.locator('[data-testid="cronicas-resgatar-missao-principal_guardiao"]').click();
+    await expect(page.locator('[data-testid="cronicas-ouro"]')).toContainText("50 de ouro");
+    await expect(
+      page.locator('[data-testid="cronicas-resgatar-missao-principal_guardiao"]'),
+    ).toContainText("Missão resgatada");
+
+    await page.locator('[data-testid="cronicas-resgatar-conquista-conquista_guardiao"]').click();
+    await expect(page.locator('[data-testid="cronicas-wallet-label"]')).toHaveText("52 faíscas");
+    await page.locator('[data-testid="cronicas-diaria-resgatar"]').click();
+    await expect(page.locator('[data-testid="cronicas-wallet-label"]')).toHaveText("53 faíscas");
+
+    await page.locator('[data-testid="cronicas-aposta-clareira"]').fill("10");
+    const iniciar = page.locator('[data-testid="cronicas-iniciar-expedicao-clareira"]');
+    await expect(iniciar).toBeDisabled();
+    await expect(page.locator('[data-testid="cronicas-aposta-erro-clareira"]')).toContainText(
+      "Marque a confirmação de risco",
+    );
+    await page.locator('[data-testid="cronicas-confirmar-risco-clareira"]').check();
+    await expect(iniciar).toBeEnabled();
+    await iniciar.click();
+
+    await expect(page.locator('[data-testid="cronicas-combate"]')).toBeVisible();
+    await expect(page.locator('[data-testid="cronicas-inimigo-nome"]')).toHaveText("Slime Verde");
+    await expect(page.locator('[data-testid="cronicas-combate"]')).toContainText(
+      "Aposta em jogo: 10 de ouro",
+    );
+    await expect(page.locator('[data-testid="cronicas-ouro"]')).toContainText("40 de ouro");
+
+    await page.locator('[data-testid="cronicas-acao-atacar"]').click();
+    await expect(page.locator('[data-testid="cronicas-inimigo-hp"]')).toHaveText("6 / 16");
+    await expect(page.locator('[data-testid="cronicas-log"]')).toContainText(
+      "Você ataca Slime Verde e causa 10 de dano.",
+    );
+    await page.locator('[data-testid="cronicas-acao-defender"]').click();
+    await expect(page.locator('[data-testid="cronicas-log"]')).toContainText("Você se defende");
+    await expect(page.locator('[data-testid="cronicas-hp"]')).toContainText("35 / 38");
+
+    await page.locator('[data-testid="cronicas-acao-atacar"]').click();
+    await expect(page.locator('[data-testid="cronicas-inimigo-nome"]')).toHaveText("Javali Bravo");
+    await expect(page.locator('[data-testid="cronicas-combate-passo"]')).toHaveText(
+      "Encontro 2 de 4",
+    );
+    await expect(page.locator('[data-testid="cronicas-ouro"]')).toContainText("43 de ouro");
+    await expect(page.locator('[data-testid="cronicas-log"]')).toContainText(
+      "Você venceu Slime Verde!",
+    );
+
+    await page.locator('[data-testid="cronicas-acao-fugir"]').click();
+    await expect(page.locator('[data-testid="cronicas-combate"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="cronicas-ultimo-evento"]')).toContainText(
+      "Você fugiu da expedição.",
+    );
+
+    const estandarte = page.locator(
+      '[data-testid="experiencias-loja-item-cronicas_estandarte_enoys"]',
+    );
+    await expect(estandarte).toContainText("Estandarte das Crônicas");
+    await expect(estandarte).toContainText("15 faíscas");
+    await expect(
+      page.locator('[data-testid="experiencias-loja-item-taverna_balcao_carvalho"]'),
+    ).toHaveCount(0);
+    await page
+      .locator('[data-testid="experiencias-loja-comprar-cronicas_estandarte_enoys"]')
+      .click();
+    await expect(page.locator('[data-testid="experiencias-loja-success"]')).toContainText(
+      "Você adquiriu Estandarte das Crônicas!",
+    );
+    await expect(page.locator('[data-testid="cronicas-wallet-label"]')).toHaveText("38 faíscas");
+
+    const versoes = servidor.posted.map((item) => Number(item.body.expectedVersion));
+    expect(versoes).toEqual(versoes.map((_, index) => index + 1));
+    expect(servidor.posted.map((item) => item.path)).toEqual([
+      "iniciar",
+      "descansar",
+      "missao",
+      "conquista",
+      "diaria",
+      "expedicao",
+      "acao:atacar",
+      "acao:defender",
+      "acao:atacar",
+      "acao:fugir",
+    ]);
+    const expedicao = servidor.posted.find((item) => item.path === "expedicao");
+    expect(expedicao?.body.apostaOuro).toBe(10);
+    expect(expedicao?.body.confirmarRisco).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test("cabe no celular, luta com erro de conflito e foge sem overflow", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 390, height: 844 });
+    const servidor = criarServidorCronicas(iniciarGuerreiro(estadoInicial()));
+    let conflitos = 0;
+    await servidor.instalar(page);
+    await page.route("**/api/experiencias/cronicas/acao", async (route) => {
+      const body = route.request().postDataJSON() as { acao: string };
+      if (body.acao === "atacar" && conflitos === 0) {
+        conflitos += 1;
+        await route.fulfill({
+          status: 409,
+          contentType: "application/json",
+          body: JSON.stringify({
+            code: "EXPERIENCIA_ESTADO_CONFLITO",
+            message: "estado velho",
+          }),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    await page.goto("/e2e/fixture/experiencias-cronicas-smoke.html");
+    await expect(
+      page.getByRole("heading", { name: "Crônicas de Énóis", exact: true }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+
+    await page.locator('[data-testid="cronicas-iniciar-expedicao-clareira"]').click();
+    await expect(page.locator('[data-testid="cronicas-combate"]')).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+
+    await page.locator('[data-testid="cronicas-acao-atacar"]').click();
+    await expect(page.locator('[data-testid="cronicas-action-error"]')).toContainText(
+      "Suas Crônicas mudaram em outra aba",
+    );
+    await expect(page.locator('[data-testid="cronicas-combate"]')).toBeVisible();
+
+    await page.locator('[data-testid="cronicas-acao-atacar"]').click();
+    await expect(page.locator('[data-testid="cronicas-inimigo-hp"]')).toHaveText("6 / 16");
+    await expect(page.locator('[data-testid="cronicas-acao-fugir"]')).toBeEnabled();
+    await page.locator('[data-testid="cronicas-acao-fugir"]').click();
+    await expect(page.locator('[data-testid="cronicas-combate"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="cronicas-hero"]')).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("Última Fortaleza — tower defense persistente em navegador real", () => {
+  const caminhoVau = [
+    [0, 1],
+    [1, 1],
+    [2, 1],
+    [3, 1],
+    [3, 2],
+    [3, 3],
+    [3, 4],
+    [3, 5],
+    [2, 5],
+    [1, 5],
+    [1, 6],
+    [1, 7],
+    [2, 7],
+    [3, 7],
+    [4, 7],
+    [5, 7],
+    [5, 6],
+    [5, 5],
+    [5, 4],
+    [5, 3],
+    [5, 2],
+    [5, 1],
+    [6, 1],
+    [7, 1],
+    [8, 1],
+  ].map(([x, y]) => ({ x: x ?? 0, y: y ?? 0 }));
+
+  const estadoInicial = (): FortalezaState => ({
+    game: "fortaleza",
+    version: 1,
+    servidorEm: 1_700_000_000_000,
+    situacao: "ocioso",
+    partida: null,
+    ultimoResultado: null,
+    mapas: [
+      {
+        id: "vau_do_rio",
+        ondas: 12,
+        vidaBase: 20,
+        ouroBase: 120,
+        colunas: 9,
+        linhas: 9,
+        caminho: caminhoVau,
+      },
+      {
+        id: "serpentina",
+        ondas: 14,
+        vidaBase: 18,
+        ouroBase: 130,
+        colunas: 9,
+        linhas: 9,
+        caminho: caminhoVau,
+      },
+      {
+        id: "ultima_muralha",
+        ondas: 15,
+        vidaBase: 16,
+        ouroBase: 140,
+        colunas: 9,
+        linhas: 9,
+        caminho: caminhoVau,
+      },
+    ],
+    desafio: {
+      dia: "2027-01-10",
+      mapa: "serpentina",
+      dificuldade: "normal",
+      ondas: 8,
+      entradaMf: 1000,
+      premioMf: 2000,
+      entradaPaga: false,
+      venceu: false,
+      resgatado: false,
+    },
+    conquistas: [
+      { id: "conquista_onda_10", recompensaMf: 1000, alcancada: false, resgatada: false },
+      { id: "conquista_vitoria_vau", recompensaMf: 2000, alcancada: false, resgatada: false },
+      {
+        id: "conquista_vitoria_serpentina",
+        recompensaMf: 2000,
+        alcancada: false,
+        resgatada: false,
+      },
+      {
+        id: "conquista_vitoria_muralha",
+        recompensaMf: 2000,
+        alcancada: false,
+        resgatada: false,
+      },
+      { id: "conquista_lenda", recompensaMf: 1000, alcancada: false, resgatada: false },
+    ],
+    melhorOnda: 0,
+  });
+
+  function torreMontada(
+    id: number,
+    tipo: FortalezaTorre["tipo"],
+    x: number,
+    y: number,
+    nivel: number,
+  ): FortalezaTorre {
+    if (tipo === "estandarte") {
+      return {
+        id,
+        tipo,
+        x,
+        y,
+        nivel,
+        nivelMax: 3,
+        especializacao: null,
+        custoMelhoria: 55,
+        custoEspecializacao: null,
+        especializacoesDisponiveis: [],
+        dano: 0,
+        tipoDano: "suporte",
+        cadenciaTicks: 0,
+        alcance: 25,
+        areaRaio: 0,
+        slowPercent: 0,
+        bonusDanoPercent: 20,
+        bonusCadenciaPercent: 0,
+        vendaValor: 42,
+      };
+    }
+    const dano = tipo === "arqueira" ? ([14, 19, 25][nivel - 1] ?? 14) : 26;
+    const cadencia = tipo === "arqueira" ? ([8, 8, 7][nivel - 1] ?? 8) : 20;
+    const custoBase = tipo === "arqueira" ? 50 : tipo === "morteiro" ? 80 : 60;
+    const investido = custoBase + (nivel > 1 ? 45 : 0);
+    return {
+      id,
+      tipo,
+      x,
+      y,
+      nivel,
+      nivelMax: 3,
+      especializacao: null,
+      custoMelhoria: nivel < 3 ? ([45, 70][nivel - 1] ?? 70) : null,
+      custoEspecializacao: nivel >= 3 ? 85 : null,
+      especializacoesDisponiveis: [],
+      dano,
+      tipoDano: tipo === "gelo" ? "magico" : "fisico",
+      cadenciaTicks: cadencia,
+      alcance: tipo === "arqueira" ? 26 + (nivel - 1) : 34,
+      areaRaio: tipo === "morteiro" ? 12 : tipo === "gelo" ? 14 : 0,
+      slowPercent: tipo === "gelo" ? 35 : 0,
+      bonusDanoPercent: 0,
+      bonusCadenciaPercent: 0,
+      vendaValor: Math.round(investido * 0.6),
+    };
+  }
+
+  function criarServidorFortaleza(
+    opcoes: {
+      ondasCampanha?: number;
+      primeiraTorreErro?: boolean;
+      primeiraOndaDerrota?: boolean;
+    } = {},
+  ) {
+    let state = estadoInicial();
+    let walletBalance = 50000;
+    let owned: string[] = [];
+    const ranking: FortalezaRankingEntry[] = [];
+    const posted: Array<{ path: string; body: Record<string, unknown> }> = [];
+    let torreErroPendente = opcoes.primeiraTorreErro === true;
+    let ondaDerrotaPendente = opcoes.primeiraOndaDerrota === true;
+    const ondasCampanha = opcoes.ondasCampanha ?? 2;
+
+    async function instalar(page: import("@playwright/test").Page) {
+      await page.route("**/api/carteira", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            balance: walletBalance,
+            escala: 1000,
+            cotacaoBrlCents: 10,
+            cotacaoBrlMicros: 100,
+            chave: "smoke",
+            entries: [],
+          }),
+        }),
+      );
+      await page.route("**/api/experiencias/loja/cosmeticos", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            items: [
+              {
+                id: "fortaleza_muralha_rubi",
+                game: "fortaleza",
+                priceMf: 15000,
+                name: "Muralha Rubi",
+              },
+              {
+                id: "taverna_balcao_carvalho",
+                game: "taverna",
+                priceMf: 15000,
+                name: "Balcao de Carvalho",
+              },
+            ],
+          }),
+        }),
+      );
+      await page.route("**/api/experiencias/loja/cosmeticos/minhas", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ owned }),
+        }),
+      );
+      await page.route("**/api/experiencias/loja/cosmeticos/*/comprar", async (route) => {
+        const parts = new URL(route.request().url()).pathname.split("/");
+        const itemId = decodeURIComponent(parts[parts.length - 2] ?? "");
+        owned = [...owned, itemId];
+        walletBalance -= 15000;
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            item: {
+              id: "fortaleza_muralha_rubi",
+              game: "fortaleza",
+              priceMf: 15000,
+              name: "Muralha Rubi",
+            },
+            alreadyOwned: false,
+            balanceMf: walletBalance,
+          }),
+        });
+      });
+      await page.route("**/api/experiencias/fortaleza/ranking?*", async (route) => {
+        const url = new URL(route.request().url());
+        const mapa = url.searchParams.get("mapa") ?? "vau_do_rio";
+        const dificuldade = url.searchParams.get("dificuldade") ?? "normal";
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            mapa,
+            dificuldade,
+            entries: ranking.filter(
+              (entry) => mapa === "vau_do_rio" && dificuldade === "normal" && entry.pontuacao > 0,
+            ),
+          }),
+        });
+      });
+      await page.route("**/api/experiencias/fortaleza", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        }),
+      );
+      await page.route("**/api/experiencias/fortaleza/partida", async (route) => {
+        const body = route.request().postDataJSON() as {
+          expectedVersion: number;
+          mapa: "vau_do_rio" | "serpentina" | "ultima_muralha";
+          dificuldade: "facil" | "normal" | "dificil";
+        };
+        posted.push({ path: "partida", body });
+        const mapa = state.mapas.find((item) => item.id === body.mapa) ?? state.mapas[0]!;
+        state = {
+          ...state,
+          version: state.version + 1,
+          situacao: "ativa",
+          ultimoResultado: null,
+          partida: {
+            mapa: mapa.id,
+            dificuldade: body.dificuldade,
+            modo: "campanha",
+            vida: 20,
+            vidaMax: 20,
+            ouro: 120,
+            onda: 0,
+            ondasTotais: ondasCampanha,
+            proximaOnda: 1,
+            pontuacao: 0,
+            torres: [],
+            entradaPaga: false,
+          },
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        });
+      });
+      await page.route("**/api/experiencias/fortaleza/desafio/iniciar", async (route) => {
+        const body = route.request().postDataJSON() as {
+          expectedVersion: number;
+          entradaFaiscas: number;
+          confirmarEntrada: boolean;
+        };
+        posted.push({ path: "desafio", body });
+        if (body.entradaFaiscas === 1 && !body.confirmarEntrada) {
+          await route.fulfill({
+            status: 400,
+            contentType: "application/json",
+            body: JSON.stringify({ code: "FORTALEZA_ENTRADA_NAO_CONFIRMADA", message: "confirme" }),
+          });
+          return;
+        }
+        if (body.entradaFaiscas === 1 && !state.desafio.entradaPaga) {
+          if (walletBalance < 1000) {
+            await route.fulfill({
+              status: 400,
+              contentType: "application/json",
+              body: JSON.stringify({
+                code: "FORTALEZA_FAISCAS_INSUFICIENTES",
+                message: "saldo curto",
+              }),
+            });
+            return;
+          }
+          walletBalance -= 1000;
+          state = { ...state, desafio: { ...state.desafio, entradaPaga: true } };
+        }
+        const pago = state.desafio.entradaPaga;
+        state = {
+          ...state,
+          version: state.version + 1,
+          situacao: "ativa",
+          ultimoResultado: null,
+          partida: {
+            mapa: "serpentina",
+            dificuldade: "normal",
+            modo: "desafio",
+            vida: 18,
+            vidaMax: 20,
+            ouro: 240,
+            onda: 7,
+            ondasTotais: 8,
+            proximaOnda: 8,
+            pontuacao: 600,
+            torres: [torreMontada(1, "arqueira", 1, 2, 3)],
+            entradaPaga: pago,
+          },
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        });
+      });
+      await page.route("**/api/experiencias/fortaleza/torre", async (route) => {
+        const body = route.request().postDataJSON() as {
+          expectedVersion: number;
+          tipo: "arqueira" | "morteiro" | "gelo" | "estandarte";
+          x: number;
+          y: number;
+        };
+        posted.push({ path: "torre", body });
+        if (torreErroPendente) {
+          torreErroPendente = false;
+          await route.fulfill({
+            status: 400,
+            contentType: "application/json",
+            body: JSON.stringify({
+              code: "FORTALEZA_OURO_INSUFICIENTE",
+              message: "ouro insuficiente",
+            }),
+          });
+          return;
+        }
+        const p = state.partida;
+        if (!p) {
+          await route.fulfill({
+            status: 409,
+            contentType: "application/json",
+            body: JSON.stringify({ code: "FORTALEZA_SEM_PARTIDA", message: "sem partida" }),
+          });
+          return;
+        }
+        if (body.tipo !== "arqueira" || p.ouro < 50) {
+          await route.fulfill({
+            status: 400,
+            contentType: "application/json",
+            body: JSON.stringify({
+              code: "FORTALEZA_OURO_INSUFICIENTE",
+              message: "ouro insuficiente",
+            }),
+          });
+          return;
+        }
+        const torre = torreMontada(p.torres.length + 1, body.tipo, body.x, body.y, 1);
+        state = {
+          ...state,
+          version: state.version + 1,
+          partida: { ...p, ouro: p.ouro - 50, torres: [...p.torres, torre] },
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        });
+      });
+      await page.route("**/api/experiencias/fortaleza/torre/melhorar", async (route) => {
+        const body = route.request().postDataJSON() as { expectedVersion: number; torreId: number };
+        posted.push({ path: "melhorar", body });
+        const p = state.partida;
+        if (!p) return;
+        state = {
+          ...state,
+          version: state.version + 1,
+          partida: {
+            ...p,
+            ouro: p.ouro - 45,
+            torres: p.torres.map((torre) =>
+              torre.id === body.torreId
+                ? torreMontada(torre.id, torre.tipo, torre.x, torre.y, torre.nivel + 1)
+                : torre,
+            ),
+          },
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        });
+      });
+      await page.route("**/api/experiencias/fortaleza/torre/especializar", async (route) => {
+        const body = route.request().postDataJSON() as {
+          expectedVersion: number;
+          torreId: number;
+          especializacao: string;
+        };
+        posted.push({ path: "especializar", body });
+        const p = state.partida;
+        if (!p) return;
+        state = {
+          ...state,
+          version: state.version + 1,
+          partida: {
+            ...p,
+            torres: p.torres.map((torre) =>
+              torre.id === body.torreId
+                ? {
+                    ...torre,
+                    especializacao: body.especializacao as FortalezaTorre["especializacao"],
+                    custoEspecializacao: null,
+                    especializacoesDisponiveis: [],
+                  }
+                : torre,
+            ),
+          },
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        });
+      });
+      await page.route("**/api/experiencias/fortaleza/torre/vender", async (route) => {
+        const body = route.request().postDataJSON() as { expectedVersion: number; torreId: number };
+        posted.push({ path: "vender", body });
+        const p = state.partida;
+        if (!p) return;
+        const vendida = p.torres.find((torre) => torre.id === body.torreId);
+        state = {
+          ...state,
+          version: state.version + 1,
+          partida: {
+            ...p,
+            ouro: p.ouro + (vendida?.vendaValor ?? 0),
+            torres: p.torres.filter((torre) => torre.id !== body.torreId),
+          },
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        });
+      });
+      await page.route("**/api/experiencias/fortaleza/abandonar", async (route) => {
+        const body = route.request().postDataJSON() as { expectedVersion: number };
+        posted.push({ path: "abandonar", body });
+        state = {
+          ...state,
+          version: state.version + 1,
+          situacao: "ocioso",
+          partida: null,
+          ultimoResultado: null,
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        });
+      });
+      await page.route("**/api/experiencias/fortaleza/onda/iniciar", async (route) => {
+        const body = route.request().postDataJSON() as { expectedVersion: number };
+        posted.push({ path: "onda", body });
+        const p = state.partida;
+        if (!p) return;
+        const onda = p.onda + 1;
+        if (p.modo === "desafio") {
+          state = {
+            ...state,
+            version: state.version + 1,
+            situacao: "vitoria",
+            partida: null,
+            desafio: { ...state.desafio, venceu: true },
+            ultimoResultado: {
+              mapa: p.mapa,
+              dificuldade: p.dificuldade,
+              modo: "desafio",
+              pontuacao: 820,
+              ondas: p.ondasTotais,
+              ondasTotais: p.ondasTotais,
+              vida: 17,
+              vitoria: true,
+              recorde: false,
+            },
+            melhorOnda: Math.max(state.melhorOnda, p.ondasTotais),
+          };
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+              relatorio: {
+                onda,
+                abates: 9,
+                vazamentos: 1,
+                ouroGanho: 120,
+                pontuacaoGanha: 220,
+                danoTotal: 900,
+                curas: 0,
+                invocacoes: 1,
+                vidaRestante: 17,
+                ondaConcluida: true,
+                vitoria: true,
+                derrota: false,
+                eventos: [{ tick: 10, tipo: "abate", ref: "chefe_colosso", valor: 200 }],
+              },
+              fortaleza: state,
+            }),
+          });
+          return;
+        }
+        if (ondaDerrotaPendente) {
+          ondaDerrotaPendente = false;
+          state = {
+            ...state,
+            version: state.version + 1,
+            situacao: "derrota",
+            partida: null,
+            ultimoResultado: {
+              mapa: p.mapa,
+              dificuldade: p.dificuldade,
+              modo: "campanha",
+              pontuacao: 30,
+              ondas: 0,
+              ondasTotais: p.ondasTotais,
+              vida: 0,
+              vitoria: false,
+              recorde: true,
+            },
+          };
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+              relatorio: {
+                onda,
+                abates: 2,
+                vazamentos: 20,
+                ouroGanho: 10,
+                pontuacaoGanha: 30,
+                danoTotal: 120,
+                curas: 0,
+                invocacoes: 0,
+                vidaRestante: 0,
+                ondaConcluida: false,
+                vitoria: false,
+                derrota: true,
+                eventos: [
+                  { tick: 18, tipo: "abate", ref: "batedor", valor: 10 },
+                  { tick: 40, tipo: "vazamento", ref: "soldado", valor: 1 },
+                ],
+              },
+              fortaleza: state,
+            }),
+          });
+          return;
+        }
+        if (onda >= p.ondasTotais) {
+          state = {
+            ...state,
+            version: state.version + 1,
+            situacao: "vitoria",
+            partida: null,
+            ultimoResultado: {
+              mapa: p.mapa,
+              dificuldade: p.dificuldade,
+              modo: "campanha",
+              pontuacao: 320,
+              ondas: p.ondasTotais,
+              ondasTotais: p.ondasTotais,
+              vida: 19,
+              vitoria: true,
+              recorde: true,
+            },
+            melhorOnda: Math.max(state.melhorOnda, p.ondasTotais),
+            conquistas: state.conquistas.map((conquista) =>
+              conquista.id === "conquista_vitoria_vau" && p.mapa === "vau_do_rio"
+                ? { ...conquista, alcancada: true }
+                : conquista,
+            ),
+          };
+          ranking.splice(0, ranking.length, {
+            rank: 1,
+            username: "smoke",
+            name: "Você",
+            pontuacao: 320,
+            ondas: p.ondasTotais,
+            vitoria: true,
+          });
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+              relatorio: {
+                onda,
+                abates: 6,
+                vazamentos: 1,
+                ouroGanho: 40,
+                pontuacaoGanha: 220,
+                danoTotal: 450,
+                curas: 0,
+                invocacoes: 1,
+                vidaRestante: 19,
+                ondaConcluida: true,
+                vitoria: true,
+                derrota: false,
+                eventos: [
+                  { tick: 20, tipo: "abate", ref: "batedor", valor: 10 },
+                  { tick: 36, tipo: "invocacao", ref: "batedor", valor: 2 },
+                  { tick: 88, tipo: "abate", ref: "chefe_capitao", valor: 150 },
+                ],
+              },
+              fortaleza: state,
+            }),
+          });
+          return;
+        }
+        state = {
+          ...state,
+          version: state.version + 1,
+          partida: {
+            ...p,
+            onda,
+            proximaOnda: onda + 1,
+            ouro: p.ouro + 25,
+            pontuacao: p.pontuacao + 80,
+            vida: 19,
+          },
+          melhorOnda: Math.max(state.melhorOnda, onda),
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            relatorio: {
+              onda,
+              abates: 4,
+              vazamentos: 1,
+              ouroGanho: 25,
+              pontuacaoGanha: 80,
+              danoTotal: 200,
+              curas: 0,
+              invocacoes: 0,
+              vidaRestante: 19,
+              ondaConcluida: true,
+              vitoria: false,
+              derrota: false,
+              eventos: [{ tick: 12, tipo: "abate", ref: "batedor", valor: 10 }],
+            },
+            fortaleza: state,
+          }),
+        });
+      });
+      await page.route("**/api/experiencias/fortaleza/conquista/resgatar", async (route) => {
+        const body = route.request().postDataJSON() as {
+          expectedVersion: number;
+          conquistaId: string;
+        };
+        posted.push({ path: "conquista", body });
+        const conquista = state.conquistas.find((item) => item.id === body.conquistaId);
+        if (!conquista) {
+          await route.fulfill({
+            status: 400,
+            contentType: "application/json",
+            body: JSON.stringify({
+              code: "FORTALEZA_CONQUISTA_DESCONHECIDA",
+              message: "desconhecida",
+            }),
+          });
+          return;
+        }
+        if (conquista.resgatada) {
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+              amountMf: conquista.recompensaMf,
+              alreadyGranted: true,
+              fortaleza: state,
+            }),
+          });
+          return;
+        }
+        if (!conquista.alcancada) {
+          await route.fulfill({
+            status: 409,
+            contentType: "application/json",
+            body: JSON.stringify({
+              code: "FORTALEZA_CONQUISTA_NAO_ALCANCADA",
+              message: "nao alcancada",
+            }),
+          });
+          return;
+        }
+        walletBalance += conquista.recompensaMf;
+        state = {
+          ...state,
+          version: state.version + 1,
+          conquistas: state.conquistas.map((item) =>
+            item.id === conquista.id ? { ...item, resgatada: true } : item,
+          ),
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            amountMf: conquista.recompensaMf,
+            alreadyGranted: false,
+            fortaleza: state,
+          }),
+        });
+      });
+      await page.route("**/api/experiencias/fortaleza/desafio/resgatar", async (route) => {
+        const body = route.request().postDataJSON() as { expectedVersion: number };
+        posted.push({ path: "desafio-resgatar", body });
+        if (!state.desafio.entradaPaga) {
+          await route.fulfill({
+            status: 409,
+            contentType: "application/json",
+            body: JSON.stringify({ code: "FORTALEZA_DESAFIO_SEM_ENTRADA", message: "sem entrada" }),
+          });
+          return;
+        }
+        if (!state.desafio.venceu) {
+          await route.fulfill({
+            status: 409,
+            contentType: "application/json",
+            body: JSON.stringify({ code: "FORTALEZA_DESAFIO_NAO_VENCIDO", message: "nao vencido" }),
+          });
+          return;
+        }
+        const jaResgatado = state.desafio.resgatado;
+        if (!jaResgatado) {
+          walletBalance += state.desafio.premioMf;
+          state = {
+            ...state,
+            version: state.version + 1,
+            desafio: { ...state.desafio, resgatado: true },
+          };
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            amountMf: state.desafio.premioMf,
+            alreadyGranted: jaResgatado,
+            fortaleza: state,
+          }),
+        });
+      });
+    }
+    return { instalar, posted };
+  }
+
+  test("joga no desktop: campanha até vitória, conquista, desafio pago, ranking e cosmético", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 1180, height: 920 });
+    const servidor = criarServidorFortaleza();
+    await servidor.instalar(page);
+
+    await page.goto("/e2e/fixture/experiencias-fortaleza-smoke.html");
+    await expect(
+      page.getByRole("heading", { name: "Última Fortaleza", exact: true }),
+    ).toBeVisible();
+    await expect(page.locator('[data-testid="fortaleza-wallet-label"]')).toHaveText("50 faíscas");
+    await expect(page.locator('[data-testid="fortaleza-mapa-vau_do_rio"]')).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(page.locator('[data-testid="fortaleza-ranking-vazio"]')).toBeVisible();
+
+    await page.locator('[data-testid="fortaleza-iniciar-partida"]').click();
+    await expect(page.locator('[data-testid="fortaleza-partida"]')).toBeVisible();
+    await expect(page.locator('[data-testid="fortaleza-vida"]')).toContainText("20 / 20");
+    await expect(page.locator('[data-testid="fortaleza-ouro"]')).toContainText("120");
+    await expect(page.locator('[data-testid="fortaleza-onda"]')).toContainText("Onda 1 de 2");
+
+    await page.locator('[data-testid="fortaleza-torre-opcao-arqueira"]').click();
+    await page.locator('[data-testid="fortaleza-celula-1-2"]').click();
+    await expect(page.locator('[data-testid="fortaleza-ouro"]')).toContainText("70");
+    await page.locator('[data-testid="fortaleza-celula-1-2"]').click();
+    await expect(page.locator('[data-testid="fortaleza-torre-detalhe"]')).toContainText(
+      "Torre de Arqueiras",
+    );
+    await expect(page.locator('[data-testid="fortaleza-torre-detalhe"]')).toContainText(
+      "Nível 1/3",
+    );
+    await page.locator('[data-testid="fortaleza-melhorar-1"]').click();
+    await expect(page.locator('[data-testid="fortaleza-torre-detalhe"]')).toContainText(
+      "Nível 2/3",
+    );
+    await expect(page.locator('[data-testid="fortaleza-ouro"]')).toContainText("25");
+
+    await page.locator('[data-testid="fortaleza-iniciar-onda"]').click();
+    await expect(page.locator('[data-testid="fortaleza-relatorio"]')).toContainText(
+      "Relatório da onda 1",
+    );
+    await expect(page.locator('[data-testid="fortaleza-relatorio-abates"]')).toContainText(
+      "4 abates",
+    );
+    await expect(page.locator('[data-testid="fortaleza-relatorio-eventos"]')).toContainText(
+      "Batedor abatido",
+    );
+    await expect(page.locator('[data-testid="fortaleza-ouro"]')).toContainText("50");
+    await expect(page.locator('[data-testid="fortaleza-onda"]')).toContainText("Onda 2 de 2");
+
+    await page.locator('[data-testid="fortaleza-iniciar-onda"]').click();
+    await expect(page.locator('[data-testid="fortaleza-relatorio-vitoria"]')).toContainText(
+      "Vitória! Você segurou a fortaleza.",
+    );
+    await expect(page.locator('[data-testid="fortaleza-ultimo-resultado"]')).toContainText(
+      "Vitória!",
+    );
+    await expect(page.locator('[data-testid="fortaleza-ultimo-resultado"]')).toContainText(
+      "Novo recorde pessoal!",
+    );
+    await expect(page.locator('[data-testid="fortaleza-ranking-vazio"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="fortaleza-ranking-lista"]')).toContainText("Você");
+    await expect(page.locator('[data-testid="fortaleza-ranking-lista"]')).toContainText("320 pts");
+    await expect(page.locator('[data-testid="fortaleza-ranking"]')).not.toContainText("pts pts");
+
+    const recompensa = page.locator('[data-testid="fortaleza-resgatar-conquista_vitoria_vau"]');
+    await expect(recompensa).toBeEnabled();
+    await recompensa.click();
+    await expect(page.locator('[data-testid="fortaleza-wallet-label"]')).toHaveText("52 faíscas");
+    await expect(recompensa).toContainText("Resgatado");
+
+    await page.locator('[data-testid="fortaleza-desafio-modo-pago"]').click();
+    await expect(page.locator('[data-testid="fortaleza-desafio-iniciar"]')).toBeDisabled();
+    await page.locator('[data-testid="fortaleza-desafio-confirmar"]').check();
+    await expect(page.locator('[data-testid="fortaleza-desafio-iniciar"]')).toBeEnabled();
+    await page.locator('[data-testid="fortaleza-desafio-iniciar"]').click();
+    await expect(page.locator('[data-testid="fortaleza-partida"]')).toBeVisible();
+    await expect(page.locator('[data-testid="fortaleza-entrada-paga"]')).toBeVisible();
+    await expect(page.locator('[data-testid="fortaleza-wallet-label"]')).toHaveText("51 faíscas");
+    await expect(page.locator('[data-testid="fortaleza-onda"]')).toContainText("Onda 8 de 8");
+    await page.locator('[data-testid="fortaleza-iniciar-onda"]').click();
+    await expect(page.locator('[data-testid="fortaleza-relatorio-vitoria"]')).toBeVisible();
+    await expect(page.locator('[data-testid="fortaleza-ultimo-resultado"]')).toContainText(
+      "8/8 ondas",
+    );
+
+    await page.locator('[data-testid="fortaleza-desafio-resgatar"]').click();
+    await expect(page.locator('[data-testid="fortaleza-wallet-label"]')).toHaveText("53 faíscas");
+    await expect(page.locator('[data-testid="fortaleza-desafio-resgatado"]')).toBeVisible();
+
+    const cosmetico = page.locator('[data-testid="experiencias-loja-item-fortaleza_muralha_rubi"]');
+    await expect(cosmetico).toContainText("Muralha Rubi");
+    await expect(cosmetico).toContainText("15 faíscas");
+    await expect(
+      page.locator('[data-testid="experiencias-loja-item-taverna_balcao_carvalho"]'),
+    ).toHaveCount(0);
+    await page.locator('[data-testid="experiencias-loja-comprar-fortaleza_muralha_rubi"]').click();
+    await expect(page.locator('[data-testid="experiencias-loja-success"]')).toContainText(
+      "Você adquiriu Muralha Rubi!",
+    );
+    await expect(page.locator('[data-testid="fortaleza-wallet-label"]')).toHaveText("38 faíscas");
+
+    const versoes = servidor.posted.map((item) => Number(item.body.expectedVersion));
+    expect(versoes).toEqual(versoes.map((_, index) => index + 1));
+    expect(servidor.posted.map((item) => item.path)).toEqual([
+      "partida",
+      "torre",
+      "melhorar",
+      "onda",
+      "onda",
+      "conquista",
+      "desafio",
+      "onda",
+      "desafio-resgatar",
+    ]);
+    const inicioDesafio = servidor.posted.find((item) => item.path === "desafio");
+    expect(inicioDesafio?.body.entradaFaiscas).toBe(1);
+    expect(inicioDesafio?.body.confirmarEntrada).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test("cabe no celular: erro de ouro, derrota, reinício e abandono sem overflow", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 390, height: 844 });
+    const servidor = criarServidorFortaleza({
+      primeiraTorreErro: true,
+      primeiraOndaDerrota: true,
+      ondasCampanha: 2,
+    });
+    await servidor.instalar(page);
+
+    await page.goto("/e2e/fixture/experiencias-fortaleza-smoke.html");
+    await expect(
+      page.getByRole("heading", { name: "Última Fortaleza", exact: true }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+
+    await page.locator('[data-testid="fortaleza-iniciar-partida"]').click();
+    await expect(page.locator('[data-testid="fortaleza-partida"]')).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+
+    await page.locator('[data-testid="fortaleza-torre-opcao-arqueira"]').click();
+    await page.locator('[data-testid="fortaleza-celula-1-2"]').click();
+    await expect(page.locator('[data-testid="fortaleza-action-error"]')).toContainText(
+      "Ouro insuficiente para essa ação.",
+    );
+    await expect(page.locator('[data-testid="fortaleza-partida"]')).toBeVisible();
+    await expect(page.locator('[data-testid="fortaleza-ouro"]')).toContainText("120");
+
+    await page.locator('[data-testid="fortaleza-celula-1-2"]').click();
+    await expect(page.locator('[data-testid="fortaleza-ouro"]')).toContainText("70");
+
+    await page.locator('[data-testid="fortaleza-iniciar-onda"]').click();
+    await expect(page.locator('[data-testid="fortaleza-relatorio-derrota"]')).toContainText(
+      "A fortaleza caiu…",
+    );
+    await expect(page.locator('[data-testid="fortaleza-ultimo-resultado"]')).toContainText(
+      "A fortaleza caiu",
+    );
+    await expect(
+      page.locator('[data-testid="fortaleza-resgatar-conquista_vitoria_vau"]'),
+    ).toBeDisabled();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+
+    await page.locator('[data-testid="fortaleza-iniciar-partida"]').click();
+    await expect(page.locator('[data-testid="fortaleza-partida"]')).toBeVisible();
+    await page.locator('[data-testid="fortaleza-abandonar"]').click();
+    await page.locator('[data-testid="fortaleza-confirmar-abandono"]').click();
+    await expect(page.locator('[data-testid="fortaleza-mapas"]')).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+    expect(errors).toEqual([]);
   });
 });

@@ -123,9 +123,12 @@ export function DailyWord() {
     queryFn: () => dailyWordsApi.today(previousDate),
     enabled: Boolean(previousDate),
   });
+  // O ranking acompanha o desafio exibido: hoje ou o de ontem (retomada), nunca o outro dia.
+  const rankingDate = showPrevious ? previousDate : today.data?.date;
   const ranking = useQuery({
-    queryKey: ["daily-games", "words", "leaderboard"],
-    queryFn: dailyWordsApi.leaderboard,
+    queryKey: ["daily-games", "words", "leaderboard", rankingDate ?? "pending"],
+    queryFn: () => dailyWordsApi.leaderboard(rankingDate),
+    enabled: Boolean(rankingDate),
   });
 
   const state = showPrevious ? previous.data : today.data;

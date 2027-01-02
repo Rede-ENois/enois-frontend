@@ -99,6 +99,10 @@ import { Route as ContaAparenciaRouteImport } from './routes/conta_.aparencia'
 import { Route as ContaJogosRouteImport } from './routes/conta_.jogos'
 import { Route as EmpresaSlugRouteImport } from './routes/empresa.$slug'
 import { Route as ExperienciasJogoRouteImport } from './routes/experiencias.$jogo'
+import { Route as ExperienciasCronicasRouteImport } from './routes/experiencias.cronicas'
+import { Route as ExperienciasFortalezaRouteImport } from './routes/experiencias.fortaleza'
+import { Route as ExperienciasMinaRouteImport } from './routes/experiencias.mina'
+import { Route as ExperienciasTavernaRouteImport } from './routes/experiencias.taverna'
 import { Route as GamesUsernameRouteImport } from './routes/games.$username'
 import { Route as GamesPainelRouteImport } from './routes/games.painel'
 import { Route as GruposSlugRouteImport } from './routes/grupos.$slug'
@@ -582,6 +586,26 @@ const ExperienciasJogoRoute = ExperienciasJogoRouteImport.update({
   path: '/$jogo',
   getParentRoute: () => ExperienciasRoute,
 } as any)
+const ExperienciasCronicasRoute = ExperienciasCronicasRouteImport.update({
+  id: '/cronicas',
+  path: '/cronicas',
+  getParentRoute: () => ExperienciasRoute,
+} as any)
+const ExperienciasFortalezaRoute = ExperienciasFortalezaRouteImport.update({
+  id: '/fortaleza',
+  path: '/fortaleza',
+  getParentRoute: () => ExperienciasRoute,
+} as any)
+const ExperienciasMinaRoute = ExperienciasMinaRouteImport.update({
+  id: '/mina',
+  path: '/mina',
+  getParentRoute: () => ExperienciasRoute,
+} as any)
+const ExperienciasTavernaRoute = ExperienciasTavernaRouteImport.update({
+  id: '/taverna',
+  path: '/taverna',
+  getParentRoute: () => ExperienciasRoute,
+} as any)
 const GamesUsernameRoute = GamesUsernameRouteImport.update({
   id: '/$username',
   path: '/$username',
@@ -817,6 +841,10 @@ export interface FileRoutesByFullPath {
   '/conta/jogos': typeof ContaJogosRoute
   '/empresa/$slug': typeof EmpresaSlugRoute
   '/experiencias/$jogo': typeof ExperienciasJogoRoute
+  '/experiencias/cronicas': typeof ExperienciasCronicasRoute
+  '/experiencias/fortaleza': typeof ExperienciasFortalezaRoute
+  '/experiencias/mina': typeof ExperienciasMinaRoute
+  '/experiencias/taverna': typeof ExperienciasTavernaRoute
   '/games/$username': typeof GamesUsernameRouteWithChildren
   '/games/painel': typeof GamesPainelRoute
   '/grupos/$slug': typeof GruposSlugRoute
@@ -937,6 +965,10 @@ export interface FileRoutesByTo {
   '/conta/jogos': typeof ContaJogosRoute
   '/empresa/$slug': typeof EmpresaSlugRoute
   '/experiencias/$jogo': typeof ExperienciasJogoRoute
+  '/experiencias/cronicas': typeof ExperienciasCronicasRoute
+  '/experiencias/fortaleza': typeof ExperienciasFortalezaRoute
+  '/experiencias/mina': typeof ExperienciasMinaRoute
+  '/experiencias/taverna': typeof ExperienciasTavernaRoute
   '/games/$username': typeof GamesUsernameRouteWithChildren
   '/games/painel': typeof GamesPainelRoute
   '/grupos/$slug': typeof GruposSlugRoute
@@ -1058,6 +1090,10 @@ export interface FileRoutesById {
   '/conta_/jogos': typeof ContaJogosRoute
   '/empresa/$slug': typeof EmpresaSlugRoute
   '/experiencias/$jogo': typeof ExperienciasJogoRoute
+  '/experiencias/cronicas': typeof ExperienciasCronicasRoute
+  '/experiencias/fortaleza': typeof ExperienciasFortalezaRoute
+  '/experiencias/mina': typeof ExperienciasMinaRoute
+  '/experiencias/taverna': typeof ExperienciasTavernaRoute
   '/games/$username': typeof GamesUsernameRouteWithChildren
   '/games/painel': typeof GamesPainelRoute
   '/grupos/$slug': typeof GruposSlugRoute
@@ -1180,6 +1216,10 @@ export interface FileRouteTypes {
     | '/conta/jogos'
     | '/empresa/$slug'
     | '/experiencias/$jogo'
+    | '/experiencias/cronicas'
+    | '/experiencias/fortaleza'
+    | '/experiencias/mina'
+    | '/experiencias/taverna'
     | '/games/$username'
     | '/games/painel'
     | '/grupos/$slug'
@@ -1300,6 +1340,10 @@ export interface FileRouteTypes {
     | '/conta/jogos'
     | '/empresa/$slug'
     | '/experiencias/$jogo'
+    | '/experiencias/cronicas'
+    | '/experiencias/fortaleza'
+    | '/experiencias/mina'
+    | '/experiencias/taverna'
     | '/games/$username'
     | '/games/painel'
     | '/grupos/$slug'
@@ -1420,6 +1464,10 @@ export interface FileRouteTypes {
     | '/conta_/jogos'
     | '/empresa/$slug'
     | '/experiencias/$jogo'
+    | '/experiencias/cronicas'
+    | '/experiencias/fortaleza'
+    | '/experiencias/mina'
+    | '/experiencias/taverna'
     | '/games/$username'
     | '/games/painel'
     | '/grupos/$slug'
@@ -2180,6 +2228,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExperienciasJogoRouteImport
       parentRoute: typeof ExperienciasRoute
     }
+    '/experiencias/cronicas': {
+      id: '/experiencias/cronicas'
+      path: '/cronicas'
+      fullPath: '/experiencias/cronicas'
+      preLoaderRoute: typeof ExperienciasCronicasRouteImport
+      parentRoute: typeof ExperienciasRoute
+    }
+    '/experiencias/fortaleza': {
+      id: '/experiencias/fortaleza'
+      path: '/fortaleza'
+      fullPath: '/experiencias/fortaleza'
+      preLoaderRoute: typeof ExperienciasFortalezaRouteImport
+      parentRoute: typeof ExperienciasRoute
+    }
+    '/experiencias/mina': {
+      id: '/experiencias/mina'
+      path: '/mina'
+      fullPath: '/experiencias/mina'
+      preLoaderRoute: typeof ExperienciasMinaRouteImport
+      parentRoute: typeof ExperienciasRoute
+    }
+    '/experiencias/taverna': {
+      id: '/experiencias/taverna'
+      path: '/taverna'
+      fullPath: '/experiencias/taverna'
+      preLoaderRoute: typeof ExperienciasTavernaRouteImport
+      parentRoute: typeof ExperienciasRoute
+    }
     '/games/$username': {
       id: '/games/$username'
       path: '/$username'
@@ -2457,10 +2533,18 @@ const ConfiguracoesRouteWithChildren = ConfiguracoesRoute._addFileChildren(
 
 interface ExperienciasRouteChildren {
   ExperienciasJogoRoute: typeof ExperienciasJogoRoute
+  ExperienciasCronicasRoute: typeof ExperienciasCronicasRoute
+  ExperienciasFortalezaRoute: typeof ExperienciasFortalezaRoute
+  ExperienciasMinaRoute: typeof ExperienciasMinaRoute
+  ExperienciasTavernaRoute: typeof ExperienciasTavernaRoute
 }
 
 const ExperienciasRouteChildren: ExperienciasRouteChildren = {
   ExperienciasJogoRoute: ExperienciasJogoRoute,
+  ExperienciasCronicasRoute: ExperienciasCronicasRoute,
+  ExperienciasFortalezaRoute: ExperienciasFortalezaRoute,
+  ExperienciasMinaRoute: ExperienciasMinaRoute,
+  ExperienciasTavernaRoute: ExperienciasTavernaRoute,
 }
 
 const ExperienciasRouteWithChildren = ExperienciasRoute._addFileChildren(

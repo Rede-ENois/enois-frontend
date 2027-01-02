@@ -58,6 +58,49 @@ export const texts = {
         tone: "edraw",
       },
     },
+    cards: {
+      reward: (reward: string, goal: number) => `Prêmio: ${reward} · meta ${goal}`,
+      risk: (loss: string) => `Risco: ${loss} por erro`,
+      noRisk: "Sem risco de faíscas",
+      tavernaReward: "Objetivos diários · até 5 faíscas/dia",
+      minaReward: "Marcos de profundidade · até 10 faíscas",
+      cronicasReward: "Conquistas e caçada diária · até 10 faíscas/dia",
+      fortalezaReward: "Conquistas e desafio diário · até 9 faíscas/dia",
+      fortalezaRisk: "Risco opcional: 1 faísca no desafio diário",
+    },
+    ficha: {
+      credits: [
+        {
+          name: "Minigames do Énóis",
+          author: "Énóis",
+          license: "Autoria própria",
+          resources:
+            "Ilustrações vetoriais em SVG/CSS e sons sintetizados em WebAudio, sem assets externos.",
+        },
+      ],
+    },
+    achievements: {
+      PRIMEIRA_PARTIDA: {
+        title: "Primeira partida",
+        description: "Jogue uma partida validada em qualquer minigame.",
+      },
+      PRIMEIRA_META: {
+        title: "Primeira meta",
+        description: "Bata a meta de pontos de um minigame.",
+      },
+      EXPLORADOR: {
+        title: "Explorador",
+        description: "Jogue 5 minigames diferentes.",
+      },
+      META_EM_TRES: {
+        title: "Trio de metas",
+        description: "Bata a meta em 3 minigames diferentes.",
+      },
+      DEZ_PARTIDAS: {
+        title: "Dez partidas",
+        description: "Jogue 10 partidas validadas.",
+      },
+    },
     jogos: {
       na_mosca: {
         title: "Na Mosca",
@@ -163,6 +206,165 @@ export const texts = {
         tagline: "Deslize as peças até os números ficarem em ordem",
         description:
           "Toque nas peças vizinhas do espaço vazio ou use as setas do teclado para deixar os números em ordem. Quadros 3×3 valem 200 pontos e 4×4 valem 400; se as jogadas acabarem sem resolver, cada erro custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
+      taverna: {
+        title: "Taverna Idle",
+        category: "Gerenciamento",
+        tagline: "Sua taverna cresce mesmo sem você",
+        description:
+          "Melhore mesas, cozinha e adega, contrate funcionários e cumpra objetivos diários para ganhar faíscas. A produção continua offline por até 8 horas, valendo o relógio do servidor.",
+      },
+      mina: {
+        title: "Mina Infinita",
+        category: "Clicker",
+        tagline: "Minere, cave fundo e quebre chefes",
+        description:
+          "Clique na rocha para tirar minério, compre picaretas e mineradores automáticos e desça até 50 andares enfrentando um chefe a cada 5. A produção continua offline por até 8 horas.",
+      },
+      cronicas: {
+        title: "Crônicas de Énóis",
+        category: "RPG",
+        tagline: "Explore, evolua e vença chefes em turnos",
+        description:
+          "Monte sua personagem entre três classes, explore quatro zonas com chefes de padrões próprios, forje equipamentos e resgate faíscas nas conquistas e na caçada diária. O risco opcional é em ouro interno do jogo, nunca em faíscas.",
+      },
+      fortaleza: {
+        title: "Última Fortaleza",
+        category: "Estratégia",
+        tagline: "Construa torres e segure as ondas",
+        description:
+          "Monte torres com papéis distintos, melhore e especialize, segure chefes em 3 mapas e 3 dificuldades e dispute o ranking. O desafio diário tem entrada opcional de 1 faísca e prêmio de 2 faíscas, confirmada antes de começar.",
+      },
+    },
+    loja: {
+      itens: {
+        taverna_balcao_carvalho: {
+          name: "Balcão de Carvalho",
+          description:
+            "Dá um acabamento em madeira nobre ao balcão da taverna. É só cosmético: não altera produção, força nem ranking.",
+        },
+        mina_picareta_dourada: {
+          name: "Picareta Dourada",
+          description:
+            "Deixa a picareta com um brilho dourado especial. É só cosmético: não altera poder, minério nem ranking.",
+        },
+        cronicas_estandarte_enoys: {
+          name: "Estandarte das Crônicas",
+          description:
+            "Dá um estandarte bordado ao acampamento das Crônicas. É só cosmético: não altera atributos, combate nem ranking.",
+        },
+        fortaleza_muralha_rubi: {
+          name: "Muralha Rubi",
+          description:
+            "Dá um acabamento rubi às muralhas da fortaleza. É só cosmético: não altera dano, ouro nem ranking.",
+        },
+      },
+      success: (nome: string) => `Você adquiriu ${nome}!`,
+      alreadyOwned: (nome: string) => `${nome} já está na sua coleção.`,
+      errors: {
+        insufficient: "Saldo de faíscas insuficiente para esse cosmético.",
+        unknown: "Esse cosmético não está disponível na loja.",
+        unauthorized: "Entre na sua conta para comprar cosméticos.",
+        generic: "Não foi possível concluir a compra agora. Tente de novo.",
+      },
+    },
+    fortaleza: {
+      seoTitle: "Última Fortaleza · Minigames · Énóis",
+      claimSuccess: (faiscas: string) => `Você ganhou ${faiscas}!`,
+      errors: {
+        conflict:
+          "Sua fortaleza mudou em outra aba. Atualizamos o estado atual; tente a ação de novo.",
+        activeMatch: "Termine ou abandone a partida atual antes de começar outra.",
+        noMatch: "Não há partida em andamento.",
+        unknownMap: "Esse mapa não existe.",
+        unknownDifficulty: "Essa dificuldade não existe.",
+        invalidPosition: "Não dá para construir nessa casa.",
+        towerLimit: "Você atingiu o limite de torres da partida.",
+        insufficientGold: "Ouro insuficiente para essa ação.",
+        unknownTower: "Essa torre não existe.",
+        towerNotFound: "Essa torre não está mais no tabuleiro.",
+        towerMaxLevel: "Essa torre já está no nível máximo.",
+        towerNeedsMaxLevel: "Melhore a torre até o nível máximo antes de especializar.",
+        towerAlreadySpecialized: "Essa torre já tem uma especialização.",
+        unknownSpec: "Essa especialização não existe para a torre.",
+        invalidEntry: "Opção de entrada do desafio inválida.",
+        entryNotConfirmed: "Confirme o risco da entrada antes de iniciar o desafio.",
+        insufficientSparks: "Saldo de faíscas insuficiente para a entrada do desafio.",
+        challengeNoEntry: "O desafio de hoje ainda não teve entrada paga.",
+        challengeNotWon: "Vença o desafio de hoje para resgatar o prêmio.",
+        achievementLocked: "Essa conquista ainda não foi alcançada.",
+        budget: "O orçamento de faíscas da Última Fortaleza acabou por hoje. Volte amanhã.",
+        unauthorized: "Entre na sua conta para defender a fortaleza.",
+        generic: "Não foi possível concluir a ação agora. Tente de novo.",
+      },
+    },
+    cronicas: {
+      seoTitle: "Crônicas de Énóis · Minigames · Énóis",
+      claimSuccess: (faiscas: string) => `Você ganhou ${faiscas}!`,
+      claimMissionSuccess: (ouro: number) => `Missão resgatada: +${ouro} de ouro!`,
+      errors: {
+        conflict:
+          "Suas Crônicas mudaram em outra aba. Atualizamos o estado atual; tente a ação de novo.",
+        notStarted: "Escolha uma classe para começar a aventura.",
+        alreadyStarted: "Sua personagem já tem uma classe.",
+        noAttributePoint: "Você não tem pontos de atributo para gastar.",
+        attributeMax: "Esse atributo já está no máximo.",
+        zoneLocked: "Derrote o chefe anterior para abrir essa zona.",
+        inExpedition: "Termine a expedição atual antes de fazer isso.",
+        noExpedition: "Não há expedição em andamento.",
+        riskUnconfirmed: "Confirme o risco da aposta antes de entrar.",
+        invalidWager: "A aposta precisa ficar entre 10 e 100 de ouro.",
+        insufficientGold: "Ouro insuficiente para essa ação.",
+        insufficientMp: "Mana insuficiente para usar a habilidade.",
+        invalidAction: "Essa ação de combate não está disponível.",
+        fleeBlocked: "Não dá para fugir de um chefe.",
+        itemMissing: "Esse item não está na mochila.",
+        itemNotEquipable: "Esse item não pode ser equipado.",
+        itemNotUsable: "Esse item não pode ser usado em combate.",
+        itemNotSold: "Esse item não está à venda.",
+        inventoryFull: "Sua mochila está cheia.",
+        missingMaterials: "Faltam materiais para essa receita.",
+        unknownRecipe: "Essa receita não existe.",
+        missionIncomplete: "Essa missão ainda não foi concluída.",
+        achievementLocked: "Derrote o chefe da conquista primeiro.",
+        dailyIncomplete: "Cace 3 criaturas hoje para completar a caçada diária.",
+        budget: "O orçamento de faíscas das Crônicas acabou por hoje. Volte amanhã.",
+        unauthorized: "Entre na sua conta para jogar as Crônicas.",
+        generic: "Não foi possível concluir a ação agora. Tente de novo.",
+      },
+    },
+    mina: {
+      seoTitle: "Mina Infinita · Minigames · Énóis",
+      claimSuccess: (faiscas: string) => `Você ganhou ${faiscas}!`,
+      errors: {
+        conflict: "Sua mina mudou em outra aba. Atualizamos o estado atual; tente a ação de novo.",
+        insufficientOre: "Minério insuficiente para essa ação.",
+        insufficientCrystals: "Cristais insuficientes para melhorar a forja.",
+        maxLevel: "Essa melhoria já está no nível máximo.",
+        locked: "Essa melhoria ainda não está disponível.",
+        bossActive: "Quebre a rocha-chefe antes de escavar mais fundo.",
+        noBoss: "Não há rocha-chefe ativa para golpear.",
+        maxDepth: "A mina já chegou à profundidade máxima.",
+        milestoneLocked: "Esse marco ainda não foi alcançado.",
+        budget: "O orçamento de faíscas dos marcos acabou por hoje. Volte amanhã.",
+        unauthorized: "Entre na sua conta para explorar a mina.",
+        generic: "Não foi possível concluir a ação agora. Tente de novo.",
+      },
+    },
+    taverna: {
+      seoTitle: "Taverna Idle · Minigames · Énóis",
+      claimSuccess: (faiscas: string) => `Você ganhou ${faiscas}!`,
+      errors: {
+        conflict:
+          "Sua taverna mudou em outra aba. Atualizamos o estado atual; tente a ação de novo.",
+        insufficientCoins: "Moedas da taverna insuficientes para essa ação.",
+        locked: "Esse funcionário ainda não está disponível.",
+        alreadyHired: "Esse funcionário já foi contratado.",
+        maxLevel: "Essa melhoria já está no nível máximo.",
+        objectiveIncomplete: "Esse objetivo ainda não foi concluído.",
+        budget: "O orçamento de faíscas dos objetivos de hoje acabou. Volte amanhã.",
+        unauthorized: "Entre na sua conta para cuidar da sua taverna.",
+        generic: "Não foi possível concluir a ação agora. Tente de novo.",
       },
     },
   },

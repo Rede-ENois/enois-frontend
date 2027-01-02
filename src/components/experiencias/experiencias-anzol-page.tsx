@@ -1,6 +1,7 @@
 import { texts } from "@/texts";
 import { Anzol, ExperienciasPerfil, ExperienciasRanking } from "@rede-enois/design-system/domain";
 
+import { ExperienciasGameFicha } from "./experiencias-game-ficha";
 import { useExperienciaSessao } from "./use-experiencia-sessao";
 
 /** Página do jogo Anzol: pesca de timing com ganho e perda de faíscas e ranking. */
@@ -46,6 +47,13 @@ export function ExperienciasAnzolPage() {
         playedToday={session.perfil.playedToday}
         bestScore={session.perfil.bestScore}
         rank={session.perfil.rank}
+      />
+      <ExperienciasGameFicha
+        game="anzol"
+        goal={session.goal}
+        rewardLabel={session.rewardLabel}
+        lossPerMistakeLabel={session.lossPerMistakeLabel}
+        lossFree={session.lossFree}
       />
     </>
   );

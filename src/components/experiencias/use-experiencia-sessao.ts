@@ -33,6 +33,7 @@ export function useExperienciaSessao(game: ExperienciasGameId) {
   const bestScore = useExperienciasStore((state) => state.best[game] ?? 0);
   const soundEnabled = useExperienciasStore((state) => state.soundEnabled);
   const recordScore = useExperienciasStore((state) => state.recordScore);
+  const recordPlay = useExperienciasStore((state) => state.recordPlay);
   const setSoundEnabled = useExperienciasStore((state) => state.setSoundEnabled);
   const [reward, setReward] = useState<ExperienciasRewardStatus>("idle");
   const [loss, setLoss] = useState<EcoLossState>({ status: "idle" });
@@ -96,6 +97,8 @@ export function useExperienciaSessao(game: ExperienciasGameId) {
       setRecordBonusLabel(bonusMf > 0 ? formatFaisca(bonusMf) : null);
       void queryClient.invalidateQueries({ queryKey: ["experiencias", "ranking", game] });
       void queryClient.invalidateQueries({ queryKey: ["experiencias", "perfil"] });
+      void queryClient.invalidateQueries({ queryKey: ["carteira"] });
+      void queryClient.invalidateQueries({ queryKey: ["experiencias", "conquistas"] });
     },
     onError: (_error, payload) => {
       if (payload.runId !== lastPayloadRef.current?.runId) return;
@@ -130,6 +133,7 @@ export function useExperienciaSessao(game: ExperienciasGameId) {
   }
 
   function handleRunFinished(result: { score: number; durationMs: number; mistakes?: number }) {
+    const alreadyRecorded = lastRawRef.current === result;
     const raw = {
       score: result.score,
       durationMs: result.durationMs,
@@ -137,6 +141,7 @@ export function useExperienciaSessao(game: ExperienciasGameId) {
     };
     lastRawRef.current = raw;
     recordScore(game, raw.score);
+    if (!alreadyRecorded) recordPlay(game, raw.score);
     if (!authenticated) {
       setReward("login");
       setLoss({ status: "idle" });
@@ -194,6 +199,7 @@ export function useExperienciaSessao(game: ExperienciasGameId) {
     goal: rule?.goal ?? 0,
     rewardLabel: rule ? formatFaisca(rule.rewardMf) : "",
     lossPerMistakeLabel: rule ? formatFaisca(rule.lossPerMistakeMf) : "",
+    lossFree: rule ? rule.lossPerMistakeMf <= 0 : false,
     bestScore,
     soundEnabled,
     reward,

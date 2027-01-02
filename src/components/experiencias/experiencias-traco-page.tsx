@@ -1,6 +1,7 @@
 import { texts } from "@/texts";
 import { ExperienciasPerfil, ExperienciasRanking, Traco } from "@rede-enois/design-system/domain";
 
+import { ExperienciasGameFicha } from "./experiencias-game-ficha";
 import { useExperienciaSessao } from "./use-experiencia-sessao";
 
 /** Página do jogo Traço: desenhar rampa e guiar a bola com ganho e perda de faíscas e ranking. */
@@ -46,6 +47,13 @@ export function ExperienciasTracoPage() {
         playedToday={session.perfil.playedToday}
         bestScore={session.perfil.bestScore}
         rank={session.perfil.rank}
+      />
+      <ExperienciasGameFicha
+        game="traco"
+        goal={session.goal}
+        rewardLabel={session.rewardLabel}
+        lossPerMistakeLabel={session.lossPerMistakeLabel}
+        lossFree={session.lossFree}
       />
     </>
   );

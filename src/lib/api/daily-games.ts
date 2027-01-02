@@ -23,7 +23,10 @@ export const dailyWordsApi = {
       `/daily-games/words/today/guesses${date ? `?date=${encodeURIComponent(date)}` : ""}`,
       { guess, requestId },
     ),
-  leaderboard: () => api.get<WordLeaderboard>("/daily-games/words/leaderboard"),
+  leaderboard: (date?: string) =>
+    api.get<WordLeaderboard>(
+      `/daily-games/words/leaderboard${date ? `?date=${encodeURIComponent(date)}` : ""}`,
+    ),
   doubleToday: (date?: string) =>
     api.get<WordDoubleState>(
       `/daily-games/words/double/today${date ? `?date=${encodeURIComponent(date)}` : ""}`,
