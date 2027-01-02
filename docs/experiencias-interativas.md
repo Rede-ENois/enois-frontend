@@ -1087,6 +1087,66 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
   Taverna 5 e Fundações 3. Contrato completo em `enois-backend/docs/EXPERIENCIAS.md`.
   **Próximo:** DS e frontend da Pescaria de Bolso (R16–R17).
 
+## Evidências — Cenas 2D dos jogos persistentes (DS 0.58.7, 2027-01-02)
+
+- **Design system 0.58.7 (PR #609; RC `v0.74.0-rc.1`; lock `13fd0647` na `qa`):** cenas em
+  pixel-art com 61 sprites Kenney CC0 (`src/assets/kenney-pixel/`, licença e créditos no
+  `LICENSE.md`; Roguelike/RPG pack, Roguelike Characters, Micro Roguelike transparente por
+  flood-fill e Tiny Town) e tipo `KenneyPixelSprite`.
+  - **Mina Infinita (`mina-cena`):** corte da caverna com paredes de pedra em tile, tocha com
+    chama animada, pepitas, minerador com picareta que dá o golpe ao clicar, rocha de minério
+    clicável (`mina-minerar`) com brilho e ganho flutuante (`mina-ganho`), chão de pedra e
+    chefe orc (`rc-orc-boss`, `mina-chefe`) no card abaixo da cena; camadas escurecem com a
+    profundidade.
+  - **Taverna Idle (`taverna-cena`):** interior em corte com parede/piso de madeira, lareira
+    acesa (maior a partir da cozinha nível 3) com brasa e fumaça, janela, lustre, tocha,
+    estante, planta, balcão com taverneiro e caneca, mesas (`taverna-cena-mesa-1..3`) com
+    clientes, barris (`taverna-cena-barril-1..4`) e equipe contratada visível
+    (`taverna-cena-cozinheira`, `taverna-cena-bardo`, `taverna-cena-criado`).
+  - **Crônicas de Énóis (`cronicas-cena`, `cronicas-cenario`):** palco de combate com cenário da
+    zona (clareira/bosque/ruínas/forja), herói da classe, sprite do inimigo/chefe com aura e
+    duas barras de vida; acampamento com herói e fogueira; retratos nas cartas de classe.
+  - Mensagens novas `mina.sceneLabel(profundidade, comChefe)`,
+    `cronicas.sceneLabel(classe, inimigo)` e `cronicas.campSceneLabel(classe, nivel)`; cenas com
+    `role="img"`/`aria-label`, decoração `aria-hidden` e animações desligadas em
+    `prefers-reduced-motion`. Testes de view novos (16 nos três jogos) e suíte DS **3333
+    testes** verdes; QA visual em Chrome 820 px e 390 px sem overflow.
+- **Retorno do mantenedor (2027-01-02):** as cenas estrearam no ar em 0.58.7, mas o retorno
+  pede **personagens melhores** (os sprites 8×8 das Crônicas e os bonecos pequenos de
+  Mina/Taverna ficaram pobres) e **cenas mais ricas** em Taverna e Mina. Próxima iteração:
+  trocar os bonecos por modelos de personagem mais detalhados do Kenney e enriquecer os
+  cenários.
+
+## Evidências — Correção de colisão/movimento do Desvia e janela do Anzol (DS 0.58.8, 2027-01-02)
+
+- **Design system 0.58.8 (PR #610; RC `v0.75.0-rc.1`; lock `08edad8e` na `qa`):**
+  - **Desvia:** hitboxes circulares em pixels independentes do sprite e da largura da tela
+    (nave 10 px, meteoro 11 px, rápido 8 px, estrela 14 px, folga de rasante 18 px), colisão
+    2D em qualquer ângulo usando as dimensões reais da arena (fallback 500×460); antes a
+    colisão era `dx <= 0,095` da largura (47,5 px no desktop contra sprites cujos raios somam
+    33 px → batidas fantasmas, além de ignorar Y e o meteoro rápido menor).
+  - **Movimento:** velocidade máxima 2,1 → **0,92 largura/s**, aceleração/desaceleração
+    exponenciais (`tau` 55/40 ms) e integração trapezoidal, eixo vertical (setas ↑/↓ ou W/S)
+    na faixa 0,55..0,92 com a mesma velocidade em px/s, ponteiro/toque em 2D, diagonal
+    normalizada por √2, bordas e quadro limitado a 250 ms. Simulação em substeps de 8 ms com
+    spawns agendados (mesmo resultado em 10/30/60/120 FPS).
+  - **Dificuldade:** intervalo `max(360, 780 − 11·s)` ms (era `max(430, 920 − 10,5·s)`),
+    velocidade `min(0,70, 0,34 + 0,0075·s)` alturas/s (era `min(0,62, 0,3 + 0,0065·s)`), rápido
+    ×1,28 (era ×1,35) e deriva lateral em 30% dos meteoros após 14 s (bônus de rasante agora
+    em 39 px normais/36 px rápidos; estrela pega em 24 px). Nova prop opcional
+    `debugHitboxes` desenha as hitboxes (`desvia-hitbox-ship`/`desvia-hitbox-meteor`).
+  - **Anzol (mesma classe):** janelas de fisga em pixels (`ANZOL_GOOD_WINDOW_PX = 38`,
+    `ANZOL_PERFECT_WINDOW_PX = 14`, referência 500 px) e anel do anzol com 84 px fixos; antes
+    as frações 0,085/0,032 cresciam com a tela (±54 px no desktop) contra o peixe de 48 px.
+  - **Revisão dos demais jogos:** Na Mosca (arena quadrada, raios normalizados coerentes, folga
+    a favor do jogador), Labirinto/Cesta/Traço/Pula (aspecto fixo + substeps + raios
+    normalizados), Balança/Gatos/Ritmo/Pares/Circuito/Eco/Quebra-cabeça sem o problema. Risco
+    residual registrado: Empilha/Na Mosca limitam `dt` a 120 ms e alguns jogos geram no máximo
+    um spawn por quadro (cadência menor em FPS extremo, sem batida fantasma).
+  - **Testes:** 29 focados verdes (Desvia 15 motor + 3 view; Anzol 7 motor + 2 view) e suíte DS
+    **3340 testes**; Playwright real do Desvia e do Anzol ajustado (helper do Anzol agora
+    compara a distância em pixels da arena, ≤30 px) e verde.
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS

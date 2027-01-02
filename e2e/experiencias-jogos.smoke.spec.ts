@@ -751,7 +751,12 @@ async function hookAnzolInWindow(page: Page): Promise<void> {
           const entity = document.querySelector<HTMLElement>('[data-testid="anzol-entity"]');
           if (board && entity) {
             const x = Number.parseFloat(entity.style.getPropertyValue("--anzol-x"));
-            if (x >= 42 && x <= 58) {
+            const rect = board.getBoundingClientRect();
+            if (
+              Number.isFinite(x) &&
+              rect.width > 0 &&
+              Math.abs(x / 100 - 0.5) * rect.width <= 30
+            ) {
               board.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
               resolve();
               return;
