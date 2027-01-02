@@ -1147,6 +1147,37 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
     **3340 testes**; Playwright real do Desvia e do Anzol ajustado (helper do Anzol agora
     compara a distância em pixels da arena, ≤30 px) e verde.
 
+## Evidências — Cenas 2D ilustradas com Toon Characters (DS 0.58.9, 2027-01-02)
+
+- **Retorno do mantenedor atendido:** após as cenas pixel-art 0.58.7, o mantenedor pediu cenas mais
+  ricas em Taverna/Mina e modelos de personagem melhores no lugar dos sprites 8×8 das Crônicas.
+  O **DS 0.58.9 (PR #611; RC `v0.76.0-rc.1`; lock `c288112b` na `qa`)** troca as três cenas por
+  uma direção ilustrada/cartoon com **Toon Characters** (HD 192×256, poses de parado, conversa,
+  ataque, comemoração), **Platformer Art Deluxe** (inimigos, gemas, moedas, cogumelos, plantas)
+  e **Background Elements** (árvores, nuvens, sol, lua, castelo) — 110 sprites WebP novos em
+  `src/assets/kenney-toon/` com `LICENSE.md`; os 61 sprites pixel antigos e o módulo
+  `kenney-pixel-sprites` foram removidos por ficarem sem uso.
+- **Taverna Idle:** salão com parede/piso de madeira, iluminação quente, janela com céu/nuvem/
+  árvore e cortinas, lareira de tijolos com chamas/fumaça animadas (maior a partir da cozinha
+  nível 3), lustre, prateleira de garrafas, bandeirinhas, tapete, balcão com taverneiro e canecas,
+  mesas com clientes em modelos Toon, barris e equipe (cozinheira com panela, bardo com notas
+  musicais, criado com bandeja); layout mobile ajustado para 390 px.
+- **Mina Infinita:** caverna em camadas com teto recortado, gemas, morcego, tocha, trilho e
+  carrinho; minerador Toon que troca para a pose de ataque/picareta no golpe; rocha de minério
+  facetada com gemas, brilho e faíscas; chefe em modelo robô Toon com aura, mantendo barra/aria.
+- **Crônicas de Énóis:** palco de combate ilustrado por zona (clareira/bosque com sol, nuvens,
+  morros e árvores; ruínas com lua, castelo, colunas e chão de pedra; forja com bigorna, brasas e
+  chão de terra), herói Toon da classe com pose de ataque, 12 inimigos/chefes do Platformer Art
+  (chefe maior com aura) e duas barras de vida; acampamento ao entardecer com tenda, fogueira,
+  árvores, nuvens, lua e herói; cartas de classe com retrato Toon 96 px em moldura (fim dos
+  sprites 8×8). Créditos dos três jogos atualizados.
+- **Estabilidade:** o teste instável `KofHtmlFrame > KOF_RESULTADO chega ao callback do chamador`
+  (falhou na suíte completa porque `abrirConversa` só esperava um `setTimeout(0)` e o
+  `crypto.subtle.digest` do runtime resolvia depois sob carga) passou a aguardar o `KOF_INICIAR`
+  com `vi.waitFor` (até 3 s), sem afrouxar asserções. Suíte DS **3340 testes** verde; Playwright
+  real de Taverna/Mina/Crônicas (desktop + mobile) **6/6 verde** com o novo build; QA visual em
+  820 px e 390 px sem overflow.
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
