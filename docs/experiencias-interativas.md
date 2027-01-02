@@ -793,6 +793,27 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
   por data do desafio exibido (`["daily-games","words","leaderboard",<data|pending>]`), testes de
   API e de troca hoje/ontem no componente (28 testes relacionados verdes).
 
+## Evidências — R6 Taverna Idle no DS (0.58.1) e correções de flakes (2027-01-02)
+
+- **Design system 0.58.1 (PR #603; RC `v0.68.0-rc.1`; release em 2027-01-02; lock
+  `55e488ca` na `qa`):** motor puro `src/lib/games/taverna.ts` espelhando o backend (custos
+  15×1,6^n / 40×1,7^n / 60×1,75^n, produção por nível, prévia do tick com teto offline de 8 h,
+  avanço dos objetivos, regras de compra/contratação/resgate e mf→Faíscas) com 6 testes; view
+  `TavernaIdle` + `taverna-sections` (cena com sprites Kenney CC0 já existentes, ticker local
+  de 1 s, recursos e taxas, aviso de teto offline, cartões de melhorias/funcionários/receitas/
+  objetivos com estados pendente/máximo/bloqueado/resgatado, erro de ação, links de
+  voltar/carteira, som WebAudio mutável, loading/erro/retry, 390 px) com 4 testes de view;
+  mensagens pt-BR `tavernaMessages` (nomes/descrições dos 13 itens), tipos um por arquivo em
+  `src/types/domain/games/taverna-*`, exports em `domain/games` e story `Taverna`; suíte
+  completa do DS com **3300 testes** (10 novos), lint, typecheck, regras, build, `test:dist`,
+  pacote e build-storybook verdes.
+- **Flakes corrigidos (frontend #1672, merge `3b465be7`, deploy QA success):** o smoke do
+  **Pula** tinha piso de 60 pontos para 3 tropeços, mas o 3º tropeço pode ocorrer perto de
+  5,5 s (10 pts/s) e o placar final oscilava (57); piso ajustado para 40. O teste da tela
+  **Rede cooperativa** clicava em "Desativar" enquanto a mutação de ativação ainda o deixava
+  `disabled`; agora espera o botão ficar habilitado antes de clicar. Playwright do Pula 2×
+  verde local e CI completo do frontend verde.
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
@@ -812,9 +833,10 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
    ~~**R5 — fundações de jogos persistentes + orçamento de emissão por jogo/período + loja
    cosmética com a carteira oficial**~~ **concluído em 2027-01-02** (backend #1516, docs
    `docs/EXPERIENCIAS.md`). **R6 — Taverna Idle** em andamento: backend entregue em 2027-01-02
-   (#1517); faltam motor puro/view/mensagens/assets Kenney no DS, página/rota/hub no frontend,
-   loja cosmética e Playwright desktop/mobile (R6–R7). Depois: **Mina Infinita, Crônicas de
-   Énóis, Última Fortaleza e Pescaria de Bolso** (20 jogos).
+   (#1517) e design system 0.58.1 (#603: motor puro, view, mensagens, tipos e testes);
+   faltam os tipos/API/store, a página própria `/experiencias/taverna`, cartão no hub,
+   integração da loja cosmética e Playwright desktop/mobile (R6–R7). Depois: **Mina Infinita,
+   Crônicas de Énóis, Última Fortaleza e Pescaria de Bolso** (20 jogos).
    Após os 20, executar a aposentadoria do Blocos e do Labirinto antigos no
    backend/dados/prêmios. **Trilha futura independente (depois do plano 20 jogos, sem alterar
    esta fila):** Universo Épranta + SparkleWar — briefing e rodadas em
