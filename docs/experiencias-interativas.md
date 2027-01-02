@@ -895,6 +895,41 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
   melhoria, escavar, chefe/relíquia, marco/carteira, cosmético) e mobile 390×844 (mineração,
   erro de minério, bloqueio do duende, cosmético já adquirido). **R8–R9 concluído.**
 
+## Evidências — R10 backend: Crônicas de Énóis (2027-01-02)
+
+- **Backend #1520 (mergeado, `65c5d751`):** `CronicasCatalogo` + `CronicasRpgService` +
+  `CronicasController` sobre `experiencia_persistent_states` (game `cronicas`, concorrência
+  otimista pela versão; sem migração nova, reusa V433/V434). `GET /experiencias/cronicas` cria o
+  documento na primeira leitura (v1, ainda sem classe) e devolve `classe` (`guerreiro`/
+  `arcanista`/`ladino`), `nivel`/`xp`/`pontosAtributo`, atributos, `hp`/`mp`/derivados, `ouro`,
+  equipamento, inventário, habilidades, zonas, expedição, veneno, missões, conquistas, receitas,
+  loja e diária. Ações: `POST /iniciar`, `/atributo`, `/expedicao/iniciar` (zona + `apostaOuro`
+  opcional em ouro interno com `confirmarRisco` obrigatório), `/acao` (`atacar`, `habilidade`,
+  `defender`, `item`, `fugir`), `/descansar`, `/equipar`, `/desequipar`, `/loja/comprar`,
+  `/forjar`, `/missao/resgatar`, `/conquista/resgatar` e `/diaria/resgatar`.
+- **Conteúdo:** 3 classes com habilidades próprias (`golpe_firme`, `faisca_arcana` ignora defesa/
+  esquiva, `punhal_sombrio`); 4 zonas (`clareira` → `bosque` → `ruinas` → `forja`) com 2 monstros
+  + chefe cada; 6 comportamentos com intenção visível (`basico`, `investida` com `carregando` e
+  `golpe_pesado` ×1,8, `regenerador` curando 10% a cada 3º turno, `furia` ×1,5 abaixo de 50%,
+  `venenoso` com 3 de dano por 2 turnos, `esquivo` 25%); crítico/esquiva por atributos, RNG
+  xorshift64 persistido, loot por chance, XP/nível (cap 20) com ponto de atributo e restauração,
+  derrota com meia vida e perda da aposta. 15 itens equipáveis/consumíveis (13 na loja em ouro
+  interno), 11 materiais, 7 receitas de forja, 7 missões (4 principais + 3 secundárias) e resgate
+  idempotente. `MinaIdleTests`/`TavernaIdleTests`/`ExperienciaFoundationTests` verdes na regressão.
+- **Economia:** ouro/itens/materiais são internos e não convertíveis; risco opcional é em ouro
+  interno (nunca Faíscas, nunca roleta paga). Faíscas só saem pelo `ExperienciaEmissionService`:
+  conquistas de chefe (2+2+2+3 = 9 faíscas, ref `conquista:<id>`) e caçada diária (3 abates → 1
+  faísca, ref `diaria:<AAAA-MM-DD>`, reset no fuso de São Paulo), teto de 10 faíscas/dia por
+  jogador = soma exata; 429 não marca conquista nem grava. O cosmético da loja
+  (`cronicas_estandarte_enoys`) já existe no catálogo do backend.
+- **Testes:** `CronicasRpgTests` **5 testes verdes** (HTTP 401/400/409 + início/expedição/
+  habilidade; combate completo vs chefe regenerador com nível/XP/loot/conquista e padrões
+  investida/fúria/veneno/esquivo; inventário/equipamento/loja/forja/descanso/missões; risco
+  opcional com fuga/aposta 2×/derrota/bloqueios; emissão com orçamento apertado, diária com
+  virada de dia e concorrência otimista) + regressão Mina 5, Taverna 5 e Fundações 3; contrato
+  completo em `enois-backend/docs/EXPERIENCIAS.md`; deploy da `qa` **success**. **Próximo:** DS e
+  frontend da Crônicas de Énóis (R10–R12).
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
@@ -920,7 +955,7 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
    **R6–R7 concluído em 2027-01-02**. **R8 — Mina Infinita** em andamento: backend entregue em
    2027-01-02 (#1519), design system 0.58.3 (#605: motor, view, mensagens e testes) e frontend
    desta onda (página, hub, loja e Playwright) — **R8–R9 concluído em 2027-01-02**. Próximo:
-   **Crônicas de Énóis** (R10–R12), depois **Última Fortaleza e Pescaria de Bolso** (20 jogos).
+   **Crônicas de Énóis** (R10–R12): backend entregue em 2027-01-02 (#1520, `65c5d751`) com estado persistente, classes, atributos, combate por turnos, chefes com comportamentos, inventário/forja/loja, missões, conquistas e diária pelo orçamento oficial; faltam o DS (motor puro espelhando catálogo/fórmulas, view com assets Kenney CC0 e sons WebAudio, mensagens pt-BR, tipos e testes) e o frontend (página `/experiencias/cronicas`, rota protegida, hub, loja cosmética com `cronicas_estandarte_enoys` e Playwright desktop/mobile). Depois **Última Fortaleza e Pescaria de Bolso** (20 jogos).
    Após os 20, executar a aposentadoria do Blocos e do Labirinto antigos no
    backend/dados/prêmios. **Trilha futura independente (depois do plano 20 jogos, sem alterar
    esta fila):** Universo Épranta + SparkleWar — briefing e rodadas em
