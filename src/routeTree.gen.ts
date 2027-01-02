@@ -99,6 +99,7 @@ import { Route as ContaAparenciaRouteImport } from './routes/conta_.aparencia'
 import { Route as ContaJogosRouteImport } from './routes/conta_.jogos'
 import { Route as EmpresaSlugRouteImport } from './routes/empresa.$slug'
 import { Route as ExperienciasJogoRouteImport } from './routes/experiencias.$jogo'
+import { Route as ExperienciasMinaRouteImport } from './routes/experiencias.mina'
 import { Route as ExperienciasTavernaRouteImport } from './routes/experiencias.taverna'
 import { Route as GamesUsernameRouteImport } from './routes/games.$username'
 import { Route as GamesPainelRouteImport } from './routes/games.painel'
@@ -583,6 +584,11 @@ const ExperienciasJogoRoute = ExperienciasJogoRouteImport.update({
   path: '/$jogo',
   getParentRoute: () => ExperienciasRoute,
 } as any)
+const ExperienciasMinaRoute = ExperienciasMinaRouteImport.update({
+  id: '/mina',
+  path: '/mina',
+  getParentRoute: () => ExperienciasRoute,
+} as any)
 const ExperienciasTavernaRoute = ExperienciasTavernaRouteImport.update({
   id: '/taverna',
   path: '/taverna',
@@ -823,6 +829,7 @@ export interface FileRoutesByFullPath {
   '/conta/jogos': typeof ContaJogosRoute
   '/empresa/$slug': typeof EmpresaSlugRoute
   '/experiencias/$jogo': typeof ExperienciasJogoRoute
+  '/experiencias/mina': typeof ExperienciasMinaRoute
   '/experiencias/taverna': typeof ExperienciasTavernaRoute
   '/games/$username': typeof GamesUsernameRouteWithChildren
   '/games/painel': typeof GamesPainelRoute
@@ -944,6 +951,7 @@ export interface FileRoutesByTo {
   '/conta/jogos': typeof ContaJogosRoute
   '/empresa/$slug': typeof EmpresaSlugRoute
   '/experiencias/$jogo': typeof ExperienciasJogoRoute
+  '/experiencias/mina': typeof ExperienciasMinaRoute
   '/experiencias/taverna': typeof ExperienciasTavernaRoute
   '/games/$username': typeof GamesUsernameRouteWithChildren
   '/games/painel': typeof GamesPainelRoute
@@ -1066,6 +1074,7 @@ export interface FileRoutesById {
   '/conta_/jogos': typeof ContaJogosRoute
   '/empresa/$slug': typeof EmpresaSlugRoute
   '/experiencias/$jogo': typeof ExperienciasJogoRoute
+  '/experiencias/mina': typeof ExperienciasMinaRoute
   '/experiencias/taverna': typeof ExperienciasTavernaRoute
   '/games/$username': typeof GamesUsernameRouteWithChildren
   '/games/painel': typeof GamesPainelRoute
@@ -1189,6 +1198,7 @@ export interface FileRouteTypes {
     | '/conta/jogos'
     | '/empresa/$slug'
     | '/experiencias/$jogo'
+    | '/experiencias/mina'
     | '/experiencias/taverna'
     | '/games/$username'
     | '/games/painel'
@@ -1310,6 +1320,7 @@ export interface FileRouteTypes {
     | '/conta/jogos'
     | '/empresa/$slug'
     | '/experiencias/$jogo'
+    | '/experiencias/mina'
     | '/experiencias/taverna'
     | '/games/$username'
     | '/games/painel'
@@ -1431,6 +1442,7 @@ export interface FileRouteTypes {
     | '/conta_/jogos'
     | '/empresa/$slug'
     | '/experiencias/$jogo'
+    | '/experiencias/mina'
     | '/experiencias/taverna'
     | '/games/$username'
     | '/games/painel'
@@ -2192,6 +2204,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExperienciasJogoRouteImport
       parentRoute: typeof ExperienciasRoute
     }
+    '/experiencias/mina': {
+      id: '/experiencias/mina'
+      path: '/mina'
+      fullPath: '/experiencias/mina'
+      preLoaderRoute: typeof ExperienciasMinaRouteImport
+      parentRoute: typeof ExperienciasRoute
+    }
     '/experiencias/taverna': {
       id: '/experiencias/taverna'
       path: '/taverna'
@@ -2476,11 +2495,13 @@ const ConfiguracoesRouteWithChildren = ConfiguracoesRoute._addFileChildren(
 
 interface ExperienciasRouteChildren {
   ExperienciasJogoRoute: typeof ExperienciasJogoRoute
+  ExperienciasMinaRoute: typeof ExperienciasMinaRoute
   ExperienciasTavernaRoute: typeof ExperienciasTavernaRoute
 }
 
 const ExperienciasRouteChildren: ExperienciasRouteChildren = {
   ExperienciasJogoRoute: ExperienciasJogoRoute,
+  ExperienciasMinaRoute: ExperienciasMinaRoute,
   ExperienciasTavernaRoute: ExperienciasTavernaRoute,
 }
 

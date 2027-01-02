@@ -12,7 +12,8 @@ describe("catálogo de jogos de /experiencias", () => {
     expect(EXPERIENCIAS_GAME_IDS).toContain("traco");
     expect(EXPERIENCIAS_GAME_IDS).toContain("quebra_cabeca");
     expect(EXPERIENCIAS_GAME_IDS).toContain("taverna");
-    expect(EXPERIENCIAS_GAME_IDS).toHaveLength(16);
+    expect(EXPERIENCIAS_GAME_IDS).toContain("mina");
+    expect(EXPERIENCIAS_GAME_IDS).toHaveLength(17);
     for (const id of EXPERIENCIAS_GAME_IDS) {
       expect(isExperienciasGameId(id)).toBe(true);
     }
@@ -24,6 +25,7 @@ describe("catálogo de jogos de /experiencias", () => {
     expect(isExperienciasGameId("traco")).toBe(true);
     expect(isExperienciasGameId("quebra_cabeca")).toBe(true);
     expect(isExperienciasGameId("taverna")).toBe(true);
+    expect(isExperienciasGameId("mina")).toBe(true);
     expect(isExperienciasGameId("nao_existe")).toBe(false);
   });
 });

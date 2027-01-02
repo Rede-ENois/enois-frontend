@@ -872,6 +872,29 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
   `docs/EXPERIENCIAS.md`. **Próximo:** DS da Mina (motor puro/view/assets/mensagens), depois
   frontend/Playwright (R8–R9).
 
+## Evidências — R8–R9 Mina Infinita (2027-01-02)
+
+- **Design system 0.58.3 (PR #605; RC `v0.70.0-rc.1`; lock `8bb1a07f` na `qa`):** motor puro
+  `src/lib/games/mina.ts` (custos 15×1,55^n / 30×1,55^n / 300×1,65^n, forja em cristais
+  nível+1, profundidade 20×1,32^(n−1), chefe 25×profundidade, cristais `1+profundidade/10`,
+  relíquias +5% e forja +25% no percentual, prévia offline 8 h, vida/cliques do chefe) com 4
+  testes; view `MinaIdle` + `mina-sections` (rocha clicável com ganho flutuante, cartões de
+  minério/cristais/profundidade, chefe com barra de dureza e golpe, escavar com custo/bloqueio,
+  relíquias, melhorias picareta/aprendiz/duende/forja, marcos com resgate, som WebAudio mutável,
+  sprites Kenney CC0 já existentes, 390 px, loading/erro/retry) com 4 testes; mensagens pt-BR
+  `minaMessages`, tipos um por arquivo, exports e story `Mina`; suíte completa do DS com **3311
+  testes** verdes.
+- **Frontend:** `experienciasApi.mina` (`state`/`mine`/`hitBoss`/`improve`/`dig`/`claim`), tipo do
+  resgate, `minaActionErrorMessage` cobrindo todos os códigos `MINA_*` + orçamento/conflito,
+  fila de cliques em lote (até 25 por requisição, com `expectedVersion` sequencial) para minerar
+  e golpear, ações versionadas de melhoria/escavação/resgate com carteira invalidada, rota
+  protegida `/experiencias/mina`, cartão "Mina Infinita" no hub (Clicker, "Marcos de
+  profundidade · até 10 faíscas", sem risco), textos pt-BR e loja cosmética filtrada para a Mina
+  ("Picareta Dourada", 20 faíscas). Testes de API/erro/página (fila em lote, chefe/relíquia,
+  resgate/carteira, compra, orçamento esgotado) e Playwright real desktop (cliques em lote,
+  melhoria, escavar, chefe/relíquia, marco/carteira, cosmético) e mobile 390×844 (mineração,
+  erro de minério, bloqueio do duende, cosmético já adquirido). **R8–R9 concluído.**
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
@@ -895,8 +918,9 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
    (#1674: tipos/API, página própria `/experiencias/taverna`, cartão no hub e Playwright) e
    loja cosmética (DS 0.58.2 #604 + UI na página com compra na carteira oficial) —
    **R6–R7 concluído em 2027-01-02**. **R8 — Mina Infinita** em andamento: backend entregue em
-   2027-01-02 (#1519); faltam DS (motor/view/assets/mensagens), frontend e Playwright (R8–R9).
-   Depois: **Crônicas de Énóis, Última Fortaleza e Pescaria de Bolso** (20 jogos).
+   2027-01-02 (#1519), design system 0.58.3 (#605: motor, view, mensagens e testes) e frontend
+   desta onda (página, hub, loja e Playwright) — **R8–R9 concluído em 2027-01-02**. Próximo:
+   **Crônicas de Énóis** (R10–R12), depois **Última Fortaleza e Pescaria de Bolso** (20 jogos).
    Após os 20, executar a aposentadoria do Blocos e do Labirinto antigos no
    backend/dados/prêmios. **Trilha futura independente (depois do plano 20 jogos, sem alterar
    esta fila):** Universo Épranta + SparkleWar — briefing e rodadas em

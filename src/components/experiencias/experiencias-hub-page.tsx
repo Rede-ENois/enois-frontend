@@ -72,6 +72,7 @@ export function ExperienciasHubPage() {
     const rule = ruleById.get(id);
     const riskFree = rule ? rule.lossPerMistakeMf <= 0 : false;
     const taverna = id === "taverna";
+    const mina = id === "mina";
     return {
       id,
       ...texts.experiencias.jogos[id],
@@ -103,7 +104,9 @@ export function ExperienciasHubPage() {
                                 ? "aim"
                                 : id === "quebra_cabeca"
                                   ? "pairs"
-                                  : "cats",
+                                  : id === "mina"
+                                    ? "circuit"
+                                    : "cats",
       bestScore: best[id] ?? 0,
       ...(taverna
         ? {
@@ -111,15 +114,24 @@ export function ExperienciasHubPage() {
             riskLabel: texts.experiencias.cards.noRisk,
             riskFree: true,
           }
-        : rule
+        : mina
           ? {
-              rewardLabel: texts.experiencias.cards.reward(formatFaisca(rule.rewardMf), rule.goal),
-              riskLabel: riskFree
-                ? texts.experiencias.cards.noRisk
-                : texts.experiencias.cards.risk(formatFaisca(rule.lossPerMistakeMf)),
-              riskFree,
+              rewardLabel: texts.experiencias.cards.minaReward,
+              riskLabel: texts.experiencias.cards.noRisk,
+              riskFree: true,
             }
-          : {}),
+          : rule
+            ? {
+                rewardLabel: texts.experiencias.cards.reward(
+                  formatFaisca(rule.rewardMf),
+                  rule.goal,
+                ),
+                riskLabel: riskFree
+                  ? texts.experiencias.cards.noRisk
+                  : texts.experiencias.cards.risk(formatFaisca(rule.lossPerMistakeMf)),
+                riskFree,
+              }
+            : {}),
     };
   });
 

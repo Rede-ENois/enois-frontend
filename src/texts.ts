@@ -63,6 +63,7 @@ export const texts = {
       risk: (loss: string) => `Risco: ${loss} por erro`,
       noRisk: "Sem risco de faíscas",
       tavernaReward: "Objetivos diários · até 5 faíscas/dia",
+      minaReward: "Marcos de profundidade · até 10 faíscas",
     },
     ficha: {
       credits: [
@@ -210,6 +211,13 @@ export const texts = {
         description:
           "Melhore mesas, cozinha e adega, contrate funcionários e cumpra objetivos diários para ganhar faíscas. A produção continua offline por até 8 horas, valendo o relógio do servidor.",
       },
+      mina: {
+        title: "Mina Infinita",
+        category: "Clicker",
+        tagline: "Minere, cave fundo e quebre chefes",
+        description:
+          "Clique na rocha para tirar minério, compre picaretas e mineradores automáticos e desça até 50 andares enfrentando um chefe a cada 5. A produção continua offline por até 8 horas.",
+      },
     },
     loja: {
       itens: {
@@ -217,6 +225,11 @@ export const texts = {
           name: "Balcão de Carvalho",
           description:
             "Dá um acabamento em madeira nobre ao balcão da taverna. É só cosmético: não altera produção, força nem ranking.",
+        },
+        mina_picareta_dourada: {
+          name: "Picareta Dourada",
+          description:
+            "Deixa a picareta com um brilho dourado especial. É só cosmético: não altera poder, minério nem ranking.",
         },
       },
       success: (nome: string) => `Você adquiriu ${nome}!`,
@@ -226,6 +239,24 @@ export const texts = {
         unknown: "Esse cosmético não está disponível na loja.",
         unauthorized: "Entre na sua conta para comprar cosméticos.",
         generic: "Não foi possível concluir a compra agora. Tente de novo.",
+      },
+    },
+    mina: {
+      seoTitle: "Mina Infinita · Minigames · Énóis",
+      claimSuccess: (faiscas: string) => `Você ganhou ${faiscas}!`,
+      errors: {
+        conflict: "Sua mina mudou em outra aba. Atualizamos o estado atual; tente a ação de novo.",
+        insufficientOre: "Minério insuficiente para essa ação.",
+        insufficientCrystals: "Cristais insuficientes para melhorar a forja.",
+        maxLevel: "Essa melhoria já está no nível máximo.",
+        locked: "Essa melhoria ainda não está disponível.",
+        bossActive: "Quebre a rocha-chefe antes de escavar mais fundo.",
+        noBoss: "Não há rocha-chefe ativa para golpear.",
+        maxDepth: "A mina já chegou à profundidade máxima.",
+        milestoneLocked: "Esse marco ainda não foi alcançado.",
+        budget: "O orçamento de faíscas dos marcos acabou por hoje. Volte amanhã.",
+        unauthorized: "Entre na sua conta para explorar a mina.",
+        generic: "Não foi possível concluir a ação agora. Tente de novo.",
       },
     },
     taverna: {
