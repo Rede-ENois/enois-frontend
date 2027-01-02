@@ -64,6 +64,7 @@ export const texts = {
       noRisk: "Sem risco de faíscas",
       tavernaReward: "Objetivos diários · até 5 faíscas/dia",
       minaReward: "Marcos de profundidade · até 10 faíscas",
+      cronicasReward: "Conquistas e caçada diária · até 10 faíscas/dia",
     },
     ficha: {
       credits: [
@@ -218,6 +219,13 @@ export const texts = {
         description:
           "Clique na rocha para tirar minério, compre picaretas e mineradores automáticos e desça até 50 andares enfrentando um chefe a cada 5. A produção continua offline por até 8 horas.",
       },
+      cronicas: {
+        title: "Crônicas de Énóis",
+        category: "RPG",
+        tagline: "Explore, evolua e vença chefes em turnos",
+        description:
+          "Monte sua personagem entre três classes, explore quatro zonas com chefes de padrões próprios, forje equipamentos e resgate faíscas nas conquistas e na caçada diária. O risco opcional é em ouro interno do jogo, nunca em faíscas.",
+      },
     },
     loja: {
       itens: {
@@ -231,6 +239,11 @@ export const texts = {
           description:
             "Deixa a picareta com um brilho dourado especial. É só cosmético: não altera poder, minério nem ranking.",
         },
+        cronicas_estandarte_enoys: {
+          name: "Estandarte das Crônicas",
+          description:
+            "Dá um estandarte bordado ao acampamento das Crônicas. É só cosmético: não altera atributos, combate nem ranking.",
+        },
       },
       success: (nome: string) => `Você adquiriu ${nome}!`,
       alreadyOwned: (nome: string) => `${nome} já está na sua coleção.`,
@@ -239,6 +252,41 @@ export const texts = {
         unknown: "Esse cosmético não está disponível na loja.",
         unauthorized: "Entre na sua conta para comprar cosméticos.",
         generic: "Não foi possível concluir a compra agora. Tente de novo.",
+      },
+    },
+    cronicas: {
+      seoTitle: "Crônicas de Énóis · Minigames · Énóis",
+      claimSuccess: (faiscas: string) => `Você ganhou ${faiscas}!`,
+      claimMissionSuccess: (ouro: number) => `Missão resgatada: +${ouro} de ouro!`,
+      errors: {
+        conflict:
+          "Suas Crônicas mudaram em outra aba. Atualizamos o estado atual; tente a ação de novo.",
+        notStarted: "Escolha uma classe para começar a aventura.",
+        alreadyStarted: "Sua personagem já tem uma classe.",
+        noAttributePoint: "Você não tem pontos de atributo para gastar.",
+        attributeMax: "Esse atributo já está no máximo.",
+        zoneLocked: "Derrote o chefe anterior para abrir essa zona.",
+        inExpedition: "Termine a expedição atual antes de fazer isso.",
+        noExpedition: "Não há expedição em andamento.",
+        riskUnconfirmed: "Confirme o risco da aposta antes de entrar.",
+        invalidWager: "A aposta precisa ficar entre 10 e 100 de ouro.",
+        insufficientGold: "Ouro insuficiente para essa ação.",
+        insufficientMp: "Mana insuficiente para usar a habilidade.",
+        invalidAction: "Essa ação de combate não está disponível.",
+        fleeBlocked: "Não dá para fugir de um chefe.",
+        itemMissing: "Esse item não está na mochila.",
+        itemNotEquipable: "Esse item não pode ser equipado.",
+        itemNotUsable: "Esse item não pode ser usado em combate.",
+        itemNotSold: "Esse item não está à venda.",
+        inventoryFull: "Sua mochila está cheia.",
+        missingMaterials: "Faltam materiais para essa receita.",
+        unknownRecipe: "Essa receita não existe.",
+        missionIncomplete: "Essa missão ainda não foi concluída.",
+        achievementLocked: "Derrote o chefe da conquista primeiro.",
+        dailyIncomplete: "Cace 3 criaturas hoje para completar a caçada diária.",
+        budget: "O orçamento de faíscas das Crônicas acabou por hoje. Volte amanhã.",
+        unauthorized: "Entre na sua conta para jogar as Crônicas.",
+        generic: "Não foi possível concluir a ação agora. Tente de novo.",
       },
     },
     mina: {

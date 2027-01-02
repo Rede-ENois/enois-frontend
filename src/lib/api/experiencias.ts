@@ -1,4 +1,6 @@
 import type { ExperienciasAchievementsResponse } from "@/types/experiencias/experiencias-achievements-response";
+import type { ExperienciasCronicasResgateEmissao } from "@/types/experiencias/experiencias-cronicas-resgate-emissao";
+import type { ExperienciasCronicasResgateMissao } from "@/types/experiencias/experiencias-cronicas-resgate-missao";
 import type { ExperienciasGameId } from "@/types/experiencias/experiencias-game-id";
 import type { ExperienciasLojaCatalogo } from "@/types/experiencias/experiencias-loja-catalogo";
 import type { ExperienciasLojaCompra } from "@/types/experiencias/experiencias-loja-compra";
@@ -12,6 +14,16 @@ import type { ExperienciasRulesResponse } from "@/types/experiencias/experiencia
 import type { ExperienciasRunStartResponse } from "@/types/experiencias/experiencias-run-start-response";
 import type { ExperienciasTavernaResgate } from "@/types/experiencias/experiencias-taverna-resgate";
 import type {
+  CronicasAcao,
+  CronicasAtributoId,
+  CronicasClasseId,
+  CronicasConquistaId,
+  CronicasItemId,
+  CronicasMissaoId,
+  CronicasReceitaId,
+  CronicasSlotId,
+  CronicasState,
+  CronicasZonaId,
   MinaMarcoId,
   MinaMelhoriaId,
   MinaState,
@@ -63,6 +75,55 @@ export const experienciasApi = {
       api.post<ExperienciasMinaResgate>("/experiencias/mina/resgatar", {
         expectedVersion,
         marcoId,
+      }),
+  },
+  /** Crônicas de Énóis (RPG persistente): estado, classes, combate por turnos, forja e resgates. */
+  cronicas: {
+    state: () => api.get<CronicasState>("/experiencias/cronicas"),
+    start: (expectedVersion: number, classe: CronicasClasseId) =>
+      api.post<CronicasState>("/experiencias/cronicas/iniciar", { expectedVersion, classe }),
+    spendAttribute: (expectedVersion: number, atributo: CronicasAtributoId) =>
+      api.post<CronicasState>("/experiencias/cronicas/atributo", { expectedVersion, atributo }),
+    startExpedition: (
+      expectedVersion: number,
+      zona: CronicasZonaId,
+      apostaOuro: number,
+      confirmarRisco: boolean,
+    ) =>
+      api.post<CronicasState>("/experiencias/cronicas/expedicao/iniciar", {
+        expectedVersion,
+        zona,
+        apostaOuro,
+        confirmarRisco,
+      }),
+    action: (expectedVersion: number, acao: CronicasAcao, itemId?: CronicasItemId) =>
+      api.post<CronicasState>(
+        "/experiencias/cronicas/acao",
+        itemId ? { expectedVersion, acao, itemId } : { expectedVersion, acao },
+      ),
+    rest: (expectedVersion: number) =>
+      api.post<CronicasState>("/experiencias/cronicas/descansar", { expectedVersion }),
+    equip: (expectedVersion: number, itemId: CronicasItemId) =>
+      api.post<CronicasState>("/experiencias/cronicas/equipar", { expectedVersion, itemId }),
+    unequip: (expectedVersion: number, slot: CronicasSlotId) =>
+      api.post<CronicasState>("/experiencias/cronicas/desequipar", { expectedVersion, slot }),
+    buy: (expectedVersion: number, itemId: CronicasItemId) =>
+      api.post<CronicasState>("/experiencias/cronicas/loja/comprar", { expectedVersion, itemId }),
+    craft: (expectedVersion: number, receitaId: CronicasReceitaId) =>
+      api.post<CronicasState>("/experiencias/cronicas/forjar", { expectedVersion, receitaId }),
+    claimMission: (expectedVersion: number, missaoId: CronicasMissaoId) =>
+      api.post<ExperienciasCronicasResgateMissao>("/experiencias/cronicas/missao/resgatar", {
+        expectedVersion,
+        missaoId,
+      }),
+    claimAchievement: (expectedVersion: number, conquistaId: CronicasConquistaId) =>
+      api.post<ExperienciasCronicasResgateEmissao>("/experiencias/cronicas/conquista/resgatar", {
+        expectedVersion,
+        conquistaId,
+      }),
+    claimDaily: (expectedVersion: number) =>
+      api.post<ExperienciasCronicasResgateEmissao>("/experiencias/cronicas/diaria/resgatar", {
+        expectedVersion,
       }),
   },
   /** Taverna Idle (jogo persistente): estado autoritativo, ações e resgate de objetivos. */
