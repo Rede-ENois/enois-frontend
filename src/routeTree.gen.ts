@@ -99,6 +99,7 @@ import { Route as ContaAparenciaRouteImport } from './routes/conta_.aparencia'
 import { Route as ContaJogosRouteImport } from './routes/conta_.jogos'
 import { Route as EmpresaSlugRouteImport } from './routes/empresa.$slug'
 import { Route as ExperienciasJogoRouteImport } from './routes/experiencias.$jogo'
+import { Route as ExperienciasCronicasRouteImport } from './routes/experiencias.cronicas'
 import { Route as ExperienciasMinaRouteImport } from './routes/experiencias.mina'
 import { Route as ExperienciasTavernaRouteImport } from './routes/experiencias.taverna'
 import { Route as GamesUsernameRouteImport } from './routes/games.$username'
@@ -584,6 +585,11 @@ const ExperienciasJogoRoute = ExperienciasJogoRouteImport.update({
   path: '/$jogo',
   getParentRoute: () => ExperienciasRoute,
 } as any)
+const ExperienciasCronicasRoute = ExperienciasCronicasRouteImport.update({
+  id: '/cronicas',
+  path: '/cronicas',
+  getParentRoute: () => ExperienciasRoute,
+} as any)
 const ExperienciasMinaRoute = ExperienciasMinaRouteImport.update({
   id: '/mina',
   path: '/mina',
@@ -829,6 +835,7 @@ export interface FileRoutesByFullPath {
   '/conta/jogos': typeof ContaJogosRoute
   '/empresa/$slug': typeof EmpresaSlugRoute
   '/experiencias/$jogo': typeof ExperienciasJogoRoute
+  '/experiencias/cronicas': typeof ExperienciasCronicasRoute
   '/experiencias/mina': typeof ExperienciasMinaRoute
   '/experiencias/taverna': typeof ExperienciasTavernaRoute
   '/games/$username': typeof GamesUsernameRouteWithChildren
@@ -951,6 +958,7 @@ export interface FileRoutesByTo {
   '/conta/jogos': typeof ContaJogosRoute
   '/empresa/$slug': typeof EmpresaSlugRoute
   '/experiencias/$jogo': typeof ExperienciasJogoRoute
+  '/experiencias/cronicas': typeof ExperienciasCronicasRoute
   '/experiencias/mina': typeof ExperienciasMinaRoute
   '/experiencias/taverna': typeof ExperienciasTavernaRoute
   '/games/$username': typeof GamesUsernameRouteWithChildren
@@ -1074,6 +1082,7 @@ export interface FileRoutesById {
   '/conta_/jogos': typeof ContaJogosRoute
   '/empresa/$slug': typeof EmpresaSlugRoute
   '/experiencias/$jogo': typeof ExperienciasJogoRoute
+  '/experiencias/cronicas': typeof ExperienciasCronicasRoute
   '/experiencias/mina': typeof ExperienciasMinaRoute
   '/experiencias/taverna': typeof ExperienciasTavernaRoute
   '/games/$username': typeof GamesUsernameRouteWithChildren
@@ -1198,6 +1207,7 @@ export interface FileRouteTypes {
     | '/conta/jogos'
     | '/empresa/$slug'
     | '/experiencias/$jogo'
+    | '/experiencias/cronicas'
     | '/experiencias/mina'
     | '/experiencias/taverna'
     | '/games/$username'
@@ -1320,6 +1330,7 @@ export interface FileRouteTypes {
     | '/conta/jogos'
     | '/empresa/$slug'
     | '/experiencias/$jogo'
+    | '/experiencias/cronicas'
     | '/experiencias/mina'
     | '/experiencias/taverna'
     | '/games/$username'
@@ -1442,6 +1453,7 @@ export interface FileRouteTypes {
     | '/conta_/jogos'
     | '/empresa/$slug'
     | '/experiencias/$jogo'
+    | '/experiencias/cronicas'
     | '/experiencias/mina'
     | '/experiencias/taverna'
     | '/games/$username'
@@ -2204,6 +2216,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExperienciasJogoRouteImport
       parentRoute: typeof ExperienciasRoute
     }
+    '/experiencias/cronicas': {
+      id: '/experiencias/cronicas'
+      path: '/cronicas'
+      fullPath: '/experiencias/cronicas'
+      preLoaderRoute: typeof ExperienciasCronicasRouteImport
+      parentRoute: typeof ExperienciasRoute
+    }
     '/experiencias/mina': {
       id: '/experiencias/mina'
       path: '/mina'
@@ -2495,12 +2514,14 @@ const ConfiguracoesRouteWithChildren = ConfiguracoesRoute._addFileChildren(
 
 interface ExperienciasRouteChildren {
   ExperienciasJogoRoute: typeof ExperienciasJogoRoute
+  ExperienciasCronicasRoute: typeof ExperienciasCronicasRoute
   ExperienciasMinaRoute: typeof ExperienciasMinaRoute
   ExperienciasTavernaRoute: typeof ExperienciasTavernaRoute
 }
 
 const ExperienciasRouteChildren: ExperienciasRouteChildren = {
   ExperienciasJogoRoute: ExperienciasJogoRoute,
+  ExperienciasCronicasRoute: ExperienciasCronicasRoute,
   ExperienciasMinaRoute: ExperienciasMinaRoute,
   ExperienciasTavernaRoute: ExperienciasTavernaRoute,
 }

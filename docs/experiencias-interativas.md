@@ -930,6 +930,42 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
   completo em `enois-backend/docs/EXPERIENCIAS.md`; deploy da `qa` **success**. **Próximo:** DS e
   frontend da Crônicas de Énóis (R10–R12).
 
+## Evidências — R10–R12 Crônicas de Énóis (2027-01-02)
+
+- **Design system 0.58.4 (PR #606; RC `v0.71.0-rc.1`; lock `48fa318a` na `qa`):** motor puro
+  `cronicas.ts` + `cronicas-eventos.ts` (3 classes com atributos-base e habilidades, curva de XP
+  40 + 35×(nível−1), percentuais limitados, validação de aposta com `sem_aposta`/`ok`/
+  `confirmacao`/`abaixo_minimo`/`acima_maximo`/`sem_ouro`, pagamento 2×, tons de intenção,
+  comportamento/tipo/consumíveis, guarda de expedição e tradutor do log estruturado) com 4
+  testes; view `CronicasRpg` + `cronicas-combat` + `cronicas-hub` (escolha de classe, ficha com
+  XP/vida/mana/veneno/derivados/pontos de atributo, combate por turnos com intenção do inimigo,
+  barra de vida, fúria/esquiva/chefe, ações Atacar/Habilidade/Defender/Consumíveis/Fugir e diário
+  traduzido, acampamento com caçada diária, descanso, 4 zonas com bloqueio/chefe/aposta opcional
+  em ouro com confirmação explícita, missões, conquistas de Faíscas, equipamento/mochila, forja e
+  loja) com 5 testes; mensagens pt-BR `cronicasMessages`, 38 tipos um por arquivo, sons WebAudio
+  mutáveis, sprites Kenney CC0, stories `Cronicas` e `CronicasCombate`; suíte completa do DS com
+  **3320 testes** verdes.
+- **Frontend:** `experienciasApi.cronicas` (13 endpoints versionados: state, start,
+  spendAttribute, startExpedition, action, rest, equip, unequip, buy, craft, claimMission,
+  claimAchievement, claimDaily), tipos de resgate de missão/emissão, `cronicasActionErrorMessage`
+  cobrindo todos os códigos `CRONICAS_*`, conflito 409, orçamento 429, 401/403 e fallback; página
+  `ExperienciasCronicasPage` com `expectedVersion` sequencial, carteira invalidada nos resgates e
+  loja cosmética filtrada para as Crônicas (`cronicas_estandarte_enoys`, "Estandarte das
+  Crônicas", 15 faíscas); rota protegida `/experiencias/cronicas` (`requireAuth` +
+  `PROTECTED_ROUTES`); cartão "Crônicas de Énóis" no hub (RPG, "Conquistas e caçada diária · até
+  10 faíscas/dia", "Sem risco de faíscas"); textos pt-BR em `texts.ts` e `cronicas` no catálogo
+  `ExperienciasGameId`/`EXPERIENCIAS_GAME_IDS` (18). Testes de API, 27 de mensagens de erro e 4 de
+  página (início de classe + atributo + aposta + combate com versões sequenciais; resgates de
+  missão/conquista/diária + carteira + compra do cosmético; expedição sem aposta + conflito 409
+  com recarga; orçamento esgotado) — 39 focados verdes; Playwright real desktop (inicia
+  guerreiro, descansa, resgata missão/conquista/diária com carteira 50→52→53 faíscas, aposta 10
+  com confirmação, ataca/defende/mata o slime virando Javali Bravo, foge e compra o Estandarte
+  53→38 faíscas, conferindo `expectedVersion` 1..10) e mobile 390×844 (sem overflow, expedição
+  sem aposta, conflito 409 com recarga, ataque e fuga). **R10–R12 concluído.**
+- **Próximo:** **Última Fortaleza (R13–R15)** — torres/ondas/mapas → especializações/chefões/
+  dificuldades → ranking/desafios/economia; depois **Pescaria de Bolso (R16–R17)** e auditoria dos
+  20 jogos (R18+), aposentadoria Blocos/Labirinto antigos.
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
@@ -955,7 +991,7 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
    **R6–R7 concluído em 2027-01-02**. **R8 — Mina Infinita** em andamento: backend entregue em
    2027-01-02 (#1519), design system 0.58.3 (#605: motor, view, mensagens e testes) e frontend
    desta onda (página, hub, loja e Playwright) — **R8–R9 concluído em 2027-01-02**. Próximo:
-   **Crônicas de Énóis** (R10–R12): backend entregue em 2027-01-02 (#1520, `65c5d751`) com estado persistente, classes, atributos, combate por turnos, chefes com comportamentos, inventário/forja/loja, missões, conquistas e diária pelo orçamento oficial; faltam o DS (motor puro espelhando catálogo/fórmulas, view com assets Kenney CC0 e sons WebAudio, mensagens pt-BR, tipos e testes) e o frontend (página `/experiencias/cronicas`, rota protegida, hub, loja cosmética com `cronicas_estandarte_enoys` e Playwright desktop/mobile). Depois **Última Fortaleza e Pescaria de Bolso** (20 jogos).
+   **Crônicas de Énóis** (R10–R12) concluído em 2027-01-02: backend #1520 (`65c5d751`), design system 0.58.4 (#606) e frontend desta onda (página `/experiencias/cronicas`, hub, loja cosmética e Playwright desktop/mobile). Próximo: **Última Fortaleza (R13–R15)** e depois **Pescaria de Bolso (R16–R17)** (20 jogos).
    Após os 20, executar a aposentadoria do Blocos e do Labirinto antigos no
    backend/dados/prêmios. **Trilha futura independente (depois do plano 20 jogos, sem alterar
    esta fila):** Universo Épranta + SparkleWar — briefing e rodadas em

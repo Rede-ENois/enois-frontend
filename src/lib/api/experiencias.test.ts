@@ -135,6 +135,79 @@ describe("experienciasApi", () => {
     });
   });
 
+  it("consulta e move a Crônicas de Énóis com a versão esperada", async () => {
+    mocks.get.mockResolvedValue({ game: "cronicas", version: 1 });
+    mocks.post.mockResolvedValue({ game: "cronicas", version: 2 });
+    await experienciasApi.cronicas.state();
+    await experienciasApi.cronicas.start(1, "guerreiro");
+    await experienciasApi.cronicas.spendAttribute(2, "forca");
+    await experienciasApi.cronicas.startExpedition(3, "clareira", 20, true);
+    await experienciasApi.cronicas.action(4, "atacar");
+    await experienciasApi.cronicas.action(5, "item", "pocao_pequena");
+    await experienciasApi.cronicas.rest(6);
+    await experienciasApi.cronicas.equip(7, "espada_curta");
+    await experienciasApi.cronicas.unequip(8, "arma");
+    await experienciasApi.cronicas.buy(9, "pocao_pequena");
+    await experienciasApi.cronicas.craft(10, "receita_cota_malha");
+    await experienciasApi.cronicas.claimMission(11, "principal_guardiao");
+    await experienciasApi.cronicas.claimAchievement(12, "conquista_guardiao");
+    await experienciasApi.cronicas.claimDaily(13);
+    expect(mocks.get).toHaveBeenCalledWith("/experiencias/cronicas");
+    expect(mocks.post).toHaveBeenNthCalledWith(1, "/experiencias/cronicas/iniciar", {
+      expectedVersion: 1,
+      classe: "guerreiro",
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(2, "/experiencias/cronicas/atributo", {
+      expectedVersion: 2,
+      atributo: "forca",
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(3, "/experiencias/cronicas/expedicao/iniciar", {
+      expectedVersion: 3,
+      zona: "clareira",
+      apostaOuro: 20,
+      confirmarRisco: true,
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(4, "/experiencias/cronicas/acao", {
+      expectedVersion: 4,
+      acao: "atacar",
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(5, "/experiencias/cronicas/acao", {
+      expectedVersion: 5,
+      acao: "item",
+      itemId: "pocao_pequena",
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(6, "/experiencias/cronicas/descansar", {
+      expectedVersion: 6,
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(7, "/experiencias/cronicas/equipar", {
+      expectedVersion: 7,
+      itemId: "espada_curta",
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(8, "/experiencias/cronicas/desequipar", {
+      expectedVersion: 8,
+      slot: "arma",
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(9, "/experiencias/cronicas/loja/comprar", {
+      expectedVersion: 9,
+      itemId: "pocao_pequena",
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(10, "/experiencias/cronicas/forjar", {
+      expectedVersion: 10,
+      receitaId: "receita_cota_malha",
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(11, "/experiencias/cronicas/missao/resgatar", {
+      expectedVersion: 11,
+      missaoId: "principal_guardiao",
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(12, "/experiencias/cronicas/conquista/resgatar", {
+      expectedVersion: 12,
+      conquistaId: "conquista_guardiao",
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(13, "/experiencias/cronicas/diaria/resgatar", {
+      expectedVersion: 13,
+    });
+  });
+
   it("abre rodada e envia resultado do Gatos com fugas", async () => {
     mocks.post.mockResolvedValue({ runId: "gatos-run-0001" });
     await experienciasApi.startRun("gatos");

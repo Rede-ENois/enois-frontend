@@ -1,5 +1,5 @@
 import { type Page, expect, test } from "@playwright/test";
-import type { MinaState, TavernaState } from "@rede-enois/design-system/domain";
+import type { CronicasState, MinaState, TavernaState } from "@rede-enois/design-system/domain";
 
 const RULES = {
   games: [
@@ -549,6 +549,12 @@ test.describe("Hub de Experiências — navegador real", () => {
     await expect(minaCard).toContainText("Clicker");
     await expect(minaCard).toContainText("Marcos de profundidade · até 10 faíscas");
     await expect(minaCard).toContainText("Sem risco de faíscas");
+    const cronicasCard = page.locator('[data-testid="experiencias-card-cronicas"]');
+    await expect(cronicasCard).toHaveAttribute("href", "/experiencias/cronicas");
+    await expect(cronicasCard).toContainText("Crônicas de Énóis");
+    await expect(cronicasCard).toContainText("RPG");
+    await expect(cronicasCard).toContainText("Conquistas e caçada diária · até 10 faíscas/dia");
+    await expect(cronicasCard).toContainText("Sem risco de faíscas");
     await expect(page.locator('[data-testid="experiencias-filters"]')).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-filter-all"]')).toHaveAttribute(
       "aria-pressed",
@@ -4328,6 +4334,702 @@ test.describe("Mina Infinita — clicker persistente em navegador real", () => {
     const shopBuy = page.locator('[data-testid="experiencias-loja-comprar-mina_picareta_dourada"]');
     await expect(shopBuy).toContainText("Adquirido");
     await expect(shopBuy).toBeDisabled();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("Crônicas de Énóis — RPG persistente em navegador real", () => {
+  const zonasBase: CronicasState["zonas"] = [
+    {
+      id: "clareira",
+      desbloqueada: true,
+      chefeDerrotado: false,
+      requisitoChefeId: null,
+      chefeId: "guardiao_clareira",
+    },
+    {
+      id: "bosque",
+      desbloqueada: false,
+      chefeDerrotado: false,
+      requisitoChefeId: "guardiao_clareira",
+      chefeId: "loba_alfa",
+    },
+    {
+      id: "ruinas",
+      desbloqueada: false,
+      chefeDerrotado: false,
+      requisitoChefeId: "loba_alfa",
+      chefeId: "golem_escoria",
+    },
+    {
+      id: "forja",
+      desbloqueada: false,
+      chefeDerrotado: false,
+      requisitoChefeId: "golem_escoria",
+      chefeId: "senhor_forja",
+    },
+  ];
+
+  const estadoInicial = (): CronicasState => ({
+    game: "cronicas",
+    version: 1,
+    servidorEm: 1_700_000_000_000,
+    classe: null,
+    iniciado: false,
+    nivel: 1,
+    nivelMax: 20,
+    xp: 0,
+    xpProximo: 40,
+    pontosAtributo: 0,
+    atributos: { forca: 0, agilidade: 0, intelecto: 0, vitalidade: 0 },
+    hp: 0,
+    hpMax: 0,
+    mp: 0,
+    mpMax: 0,
+    ataque: 0,
+    defesa: 0,
+    criticoPercent: 0,
+    esquivaPercent: 0,
+    ouro: 0,
+    equipamento: { arma: null, armadura: null, acessorio: null },
+    inventario: [],
+    habilidades: [],
+    zonas: zonasBase,
+    expedicao: null,
+    veneno: null,
+    missoes: [
+      {
+        id: "principal_guardiao",
+        tipo: "principal",
+        progresso: 1,
+        alvo: 1,
+        concluida: true,
+        resgatada: false,
+        recompensaOuro: 30,
+        recompensaItemId: "pocao_pequena",
+        recompensaItemQtd: 1,
+      },
+    ],
+    conquistas: [
+      { id: "conquista_guardiao", recompensaMf: 2000, alcancada: true, resgatada: false },
+    ],
+    receitas: [],
+    loja: [{ id: "pocao_pequena", precoOuro: 8 }],
+    diaria: {
+      dia: "2027-01-10",
+      abates: 3,
+      alvo: 3,
+      concluida: true,
+      resgatada: false,
+      recompensaMf: 1000,
+    },
+    log: [],
+  });
+
+  const iniciarGuerreiro = (base: CronicasState): CronicasState => ({
+    ...base,
+    version: base.version + 1,
+    classe: "guerreiro",
+    iniciado: true,
+    nivel: 1,
+    xp: 0,
+    xpProximo: 40,
+    pontosAtributo: 0,
+    atributos: { forca: 6, agilidade: 3, intelecto: 2, vitalidade: 6 },
+    hp: 38,
+    hpMax: 38,
+    mp: 9,
+    mpMax: 9,
+    ataque: 10,
+    defesa: 3,
+    criticoPercent: 11,
+    esquivaPercent: 3,
+    ouro: 20,
+    equipamento: { arma: "arma_graveto", armadura: null, acessorio: null },
+    inventario: [{ id: "pocao_pequena", qtd: 2 }],
+    habilidades: [{ id: "golpe_firme", custoMp: 3 }],
+    log: [
+      {
+        tipo: "inicio",
+        alvo: "jogador",
+        valor: 0,
+        valorSecundario: 0,
+        critico: false,
+        esquiva: false,
+        ref: "guerreiro",
+      },
+    ],
+  });
+
+  function criarServidorCronicas(inicial: CronicasState) {
+    let state = inicial;
+    let walletBalance = 50000;
+    let owned: string[] = [];
+    const posted: Array<{ path: string; body: Record<string, unknown> }> = [];
+    async function instalar(page: import("@playwright/test").Page) {
+      await page.route("**/api/carteira", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            balance: walletBalance,
+            escala: 1000,
+            cotacaoBrlCents: 10,
+            cotacaoBrlMicros: 100,
+            chave: "smoke",
+            entries: [],
+          }),
+        }),
+      );
+      await page.route("**/api/experiencias/loja/cosmeticos", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            items: [
+              {
+                id: "cronicas_estandarte_enoys",
+                game: "cronicas",
+                priceMf: 15000,
+                name: "Estandarte das Cronicas",
+              },
+              {
+                id: "taverna_balcao_carvalho",
+                game: "taverna",
+                priceMf: 15000,
+                name: "Balcao de Carvalho",
+              },
+            ],
+          }),
+        }),
+      );
+      await page.route("**/api/experiencias/loja/cosmeticos/minhas", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ owned }),
+        }),
+      );
+      await page.route("**/api/experiencias/loja/cosmeticos/*/comprar", async (route) => {
+        const parts = new URL(route.request().url()).pathname.split("/");
+        const itemId = decodeURIComponent(parts[parts.length - 2] ?? "");
+        owned = [...owned, itemId];
+        walletBalance -= 15000;
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            item: {
+              id: "cronicas_estandarte_enoys",
+              game: "cronicas",
+              priceMf: 15000,
+              name: "Estandarte das Cronicas",
+            },
+            alreadyOwned: false,
+            balanceMf: walletBalance,
+          }),
+        });
+      });
+      await page.route("**/api/experiencias/cronicas", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        }),
+      );
+      await page.route("**/api/experiencias/cronicas/iniciar", async (route) => {
+        const body = route.request().postDataJSON() as { expectedVersion: number; classe: string };
+        posted.push({ path: "iniciar", body });
+        if (body.expectedVersion !== state.version) {
+          await route.fulfill({
+            status: 409,
+            contentType: "application/json",
+            body: JSON.stringify({ code: "EXPERIENCIA_ESTADO_CONFLITO", message: "conflito" }),
+          });
+          return;
+        }
+        state = iniciarGuerreiro(state);
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        });
+      });
+      await page.route("**/api/experiencias/cronicas/descansar", async (route) => {
+        const body = route.request().postDataJSON() as { expectedVersion: number };
+        posted.push({ path: "descansar", body });
+        state = {
+          ...state,
+          version: state.version + 1,
+          hp: state.hpMax,
+          mp: state.mpMax,
+          log: [
+            {
+              tipo: "descanso",
+              alvo: "jogador",
+              valor: 0,
+              valorSecundario: 0,
+              critico: false,
+              esquiva: false,
+              ref: null,
+            },
+          ],
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        });
+      });
+      await page.route("**/api/experiencias/cronicas/missao/resgatar", async (route) => {
+        const body = route.request().postDataJSON() as {
+          expectedVersion: number;
+          missaoId: string;
+        };
+        posted.push({ path: "missao", body });
+        state = {
+          ...state,
+          version: state.version + 1,
+          ouro: state.ouro + 30,
+          inventario: state.inventario.map((item) =>
+            item.id === "pocao_pequena" ? { ...item, qtd: item.qtd + 1 } : item,
+          ),
+          missoes: state.missoes.map((missao) => ({ ...missao, resgatada: true })),
+          log: [],
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            alreadyGranted: false,
+            ouroGanho: 30,
+            itemId: "pocao_pequena",
+            itemQtd: 1,
+            cronicas: state,
+          }),
+        });
+      });
+      await page.route("**/api/experiencias/cronicas/conquista/resgatar", async (route) => {
+        const body = route.request().postDataJSON() as {
+          expectedVersion: number;
+          conquistaId: string;
+        };
+        posted.push({ path: "conquista", body });
+        walletBalance += 2000;
+        state = {
+          ...state,
+          version: state.version + 1,
+          conquistas: state.conquistas.map((conquista) => ({ ...conquista, resgatada: true })),
+          log: [],
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ amountMf: 2000, alreadyGranted: false, cronicas: state }),
+        });
+      });
+      await page.route("**/api/experiencias/cronicas/diaria/resgatar", async (route) => {
+        const body = route.request().postDataJSON() as { expectedVersion: number };
+        posted.push({ path: "diaria", body });
+        walletBalance += 1000;
+        state = {
+          ...state,
+          version: state.version + 1,
+          diaria: { ...state.diaria, resgatada: true },
+          log: [],
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ amountMf: 1000, alreadyGranted: false, cronicas: state }),
+        });
+      });
+      await page.route("**/api/experiencias/cronicas/expedicao/iniciar", async (route) => {
+        const body = route.request().postDataJSON() as {
+          expectedVersion: number;
+          zona: string;
+          apostaOuro: number;
+          confirmarRisco: boolean;
+        };
+        posted.push({ path: "expedicao", body });
+        const aposta = Number(body.apostaOuro ?? 0);
+        if (aposta > 0 && body.confirmarRisco !== true) {
+          await route.fulfill({
+            status: 400,
+            contentType: "application/json",
+            body: JSON.stringify({ code: "CRONICAS_RISCO_NAO_CONFIRMADO", message: "risco" }),
+          });
+          return;
+        }
+        state = {
+          ...state,
+          version: state.version + 1,
+          ouro: state.ouro - aposta,
+          expedicao: {
+            zona: "clareira",
+            passo: 1,
+            totalPassos: 4,
+            chefe: false,
+            apostaOuro: aposta,
+            inimigo: {
+              id: "slime_verde",
+              hp: 16,
+              hpMax: 16,
+              ataque: 5,
+              defesa: 0,
+              comportamento: "basico",
+              intencao: "ataque",
+              turno: 0,
+              enfurecido: false,
+              esquivo: false,
+            },
+          },
+          log: [
+            {
+              tipo: "expedicao",
+              alvo: "jogador",
+              valor: aposta,
+              valorSecundario: 0,
+              critico: false,
+              esquiva: false,
+              ref: "clareira",
+            },
+            {
+              tipo: "encontro",
+              alvo: "inimigo",
+              valor: 0,
+              valorSecundario: 0,
+              critico: false,
+              esquiva: false,
+              ref: "slime_verde",
+            },
+          ],
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        });
+      });
+      await page.route("**/api/experiencias/cronicas/acao", async (route) => {
+        const body = route.request().postDataJSON() as { expectedVersion: number; acao: string };
+        posted.push({ path: `acao:${body.acao}`, body });
+        const exp = state.expedicao;
+        if (!exp) {
+          await route.fulfill({
+            status: 409,
+            contentType: "application/json",
+            body: JSON.stringify({ code: "CRONICAS_SEM_EXPEDICAO", message: "sem expedicao" }),
+          });
+          return;
+        }
+        if (body.acao === "fugir") {
+          state = {
+            ...state,
+            version: state.version + 1,
+            expedicao: null,
+            log: [
+              {
+                tipo: "fuga",
+                alvo: "jogador",
+                valor: 0,
+                valorSecundario: 0,
+                critico: false,
+                esquiva: false,
+                ref: "clareira",
+              },
+            ],
+          };
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify(state),
+          });
+          return;
+        }
+        const danoJogador = Math.max(1, Math.round(5 - state.defesa));
+        const danoDefendido = Math.max(1, Math.round(danoJogador * 0.4));
+        const log: CronicasState["log"] = [];
+        if (body.acao === "defender") {
+          const dano = danoDefendido;
+          log.push(
+            {
+              tipo: "defesa",
+              alvo: "jogador",
+              valor: 0,
+              valorSecundario: 0,
+              critico: false,
+              esquiva: false,
+              ref: null,
+            },
+            {
+              tipo: "dano",
+              alvo: "jogador",
+              valor: dano,
+              valorSecundario: 0,
+              critico: false,
+              esquiva: false,
+              ref: "inimigo",
+            },
+          );
+          state = {
+            ...state,
+            version: state.version + 1,
+            hp: Math.max(0, state.hp - dano),
+            expedicao: { ...exp, inimigo: { ...exp.inimigo, turno: exp.inimigo.turno + 1 } },
+            log,
+          };
+        } else {
+          const dano = Math.max(1, state.ataque - exp.inimigo.defesa);
+          const hpInimigo = Math.max(0, exp.inimigo.hp - dano);
+          log.push({
+            tipo: "dano",
+            alvo: "inimigo",
+            valor: dano,
+            valorSecundario: 0,
+            critico: false,
+            esquiva: false,
+            ref: "ataque",
+          });
+          if (hpInimigo === 0) {
+            log.push({
+              tipo: "vitoria",
+              alvo: "inimigo",
+              valor: 12,
+              valorSecundario: 3,
+              critico: false,
+              esquiva: false,
+              ref: exp.inimigo.id,
+            });
+            const proximoPasso = exp.passo + 1;
+            const proximoInimigo = {
+              ...exp.inimigo,
+              id: "javali_bravo" as const,
+              hp: 22,
+              hpMax: 22,
+              ataque: 7,
+              defesa: 1,
+              comportamento: "investida" as const,
+              intencao: "ataque" as const,
+              turno: 0,
+            };
+            log.push({
+              tipo: "encontro",
+              alvo: "inimigo",
+              valor: 0,
+              valorSecundario: 0,
+              critico: false,
+              esquiva: false,
+              ref: "javali_bravo",
+            });
+            state = {
+              ...state,
+              version: state.version + 1,
+              ouro: state.ouro + 3,
+              xp: state.xp + 12,
+              expedicao: { ...exp, passo: proximoPasso, inimigo: proximoInimigo },
+              log,
+            };
+          } else {
+            log.push({
+              tipo: "dano",
+              alvo: "jogador",
+              valor: danoJogador,
+              valorSecundario: 0,
+              critico: false,
+              esquiva: false,
+              ref: "inimigo",
+            });
+            state = {
+              ...state,
+              version: state.version + 1,
+              hp: Math.max(0, state.hp - danoJogador),
+              expedicao: { ...exp, inimigo: { ...exp.inimigo, hp: hpInimigo, turno: 1 } },
+              log,
+            };
+          }
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        });
+      });
+    }
+    return { instalar, posted };
+  }
+
+  test("joga no desktop: escolhe classe, resgata recompensas, aposta, luta em turnos, foge e compra cosmético", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 1180, height: 920 });
+    const servidor = criarServidorCronicas(estadoInicial());
+    await servidor.instalar(page);
+
+    await page.goto("/e2e/fixture/experiencias-cronicas-smoke.html");
+    await expect(
+      page.getByRole("heading", { name: "Crônicas de Énóis", exact: true }),
+    ).toBeVisible();
+    await expect(page.locator('[data-testid="cronicas-wallet"]')).toHaveAttribute(
+      "href",
+      "/carteira",
+    );
+    await expect(page.locator('[data-testid="cronicas-wallet-label"]')).toHaveText("50 faíscas");
+
+    await page.locator('[data-testid="cronicas-iniciar-guerreiro"]').click();
+    await expect(page.locator('[data-testid="cronicas-hero"]')).toBeVisible();
+    await expect(page.locator('[data-testid="cronicas-nivel"]')).toContainText("Nível 1/20");
+    await expect(page.locator('[data-testid="cronicas-ataque"]')).toContainText("10");
+
+    await page.locator('[data-testid="cronicas-descansar"]').click();
+    await expect(page.locator('[data-testid="cronicas-ultimo-evento"]')).toContainText(
+      "Você descansou no acampamento",
+    );
+
+    await page.locator('[data-testid="cronicas-resgatar-missao-principal_guardiao"]').click();
+    await expect(page.locator('[data-testid="cronicas-ouro"]')).toContainText("50 de ouro");
+    await expect(
+      page.locator('[data-testid="cronicas-resgatar-missao-principal_guardiao"]'),
+    ).toContainText("Missão resgatada");
+
+    await page.locator('[data-testid="cronicas-resgatar-conquista-conquista_guardiao"]').click();
+    await expect(page.locator('[data-testid="cronicas-wallet-label"]')).toHaveText("52 faíscas");
+    await page.locator('[data-testid="cronicas-diaria-resgatar"]').click();
+    await expect(page.locator('[data-testid="cronicas-wallet-label"]')).toHaveText("53 faíscas");
+
+    await page.locator('[data-testid="cronicas-aposta-clareira"]').fill("10");
+    const iniciar = page.locator('[data-testid="cronicas-iniciar-expedicao-clareira"]');
+    await expect(iniciar).toBeDisabled();
+    await expect(page.locator('[data-testid="cronicas-aposta-erro-clareira"]')).toContainText(
+      "Marque a confirmação de risco",
+    );
+    await page.locator('[data-testid="cronicas-confirmar-risco-clareira"]').check();
+    await expect(iniciar).toBeEnabled();
+    await iniciar.click();
+
+    await expect(page.locator('[data-testid="cronicas-combate"]')).toBeVisible();
+    await expect(page.locator('[data-testid="cronicas-inimigo-nome"]')).toHaveText("Slime Verde");
+    await expect(page.locator('[data-testid="cronicas-combate"]')).toContainText(
+      "Aposta em jogo: 10 de ouro",
+    );
+    await expect(page.locator('[data-testid="cronicas-ouro"]')).toContainText("40 de ouro");
+
+    await page.locator('[data-testid="cronicas-acao-atacar"]').click();
+    await expect(page.locator('[data-testid="cronicas-inimigo-hp"]')).toHaveText("6 / 16");
+    await expect(page.locator('[data-testid="cronicas-log"]')).toContainText(
+      "Você ataca Slime Verde e causa 10 de dano.",
+    );
+    await page.locator('[data-testid="cronicas-acao-defender"]').click();
+    await expect(page.locator('[data-testid="cronicas-log"]')).toContainText("Você se defende");
+    await expect(page.locator('[data-testid="cronicas-hp"]')).toContainText("35 / 38");
+
+    await page.locator('[data-testid="cronicas-acao-atacar"]').click();
+    await expect(page.locator('[data-testid="cronicas-inimigo-nome"]')).toHaveText("Javali Bravo");
+    await expect(page.locator('[data-testid="cronicas-combate-passo"]')).toHaveText(
+      "Encontro 2 de 4",
+    );
+    await expect(page.locator('[data-testid="cronicas-ouro"]')).toContainText("43 de ouro");
+    await expect(page.locator('[data-testid="cronicas-log"]')).toContainText(
+      "Você venceu Slime Verde!",
+    );
+
+    await page.locator('[data-testid="cronicas-acao-fugir"]').click();
+    await expect(page.locator('[data-testid="cronicas-combate"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="cronicas-ultimo-evento"]')).toContainText(
+      "Você fugiu da expedição.",
+    );
+
+    const estandarte = page.locator(
+      '[data-testid="experiencias-loja-item-cronicas_estandarte_enoys"]',
+    );
+    await expect(estandarte).toContainText("Estandarte das Crônicas");
+    await expect(estandarte).toContainText("15 faíscas");
+    await expect(
+      page.locator('[data-testid="experiencias-loja-item-taverna_balcao_carvalho"]'),
+    ).toHaveCount(0);
+    await page
+      .locator('[data-testid="experiencias-loja-comprar-cronicas_estandarte_enoys"]')
+      .click();
+    await expect(page.locator('[data-testid="experiencias-loja-success"]')).toContainText(
+      "Você adquiriu Estandarte das Crônicas!",
+    );
+    await expect(page.locator('[data-testid="cronicas-wallet-label"]')).toHaveText("38 faíscas");
+
+    const versoes = servidor.posted.map((item) => Number(item.body.expectedVersion));
+    expect(versoes).toEqual(versoes.map((_, index) => index + 1));
+    expect(servidor.posted.map((item) => item.path)).toEqual([
+      "iniciar",
+      "descansar",
+      "missao",
+      "conquista",
+      "diaria",
+      "expedicao",
+      "acao:atacar",
+      "acao:defender",
+      "acao:atacar",
+      "acao:fugir",
+    ]);
+    const expedicao = servidor.posted.find((item) => item.path === "expedicao");
+    expect(expedicao?.body.apostaOuro).toBe(10);
+    expect(expedicao?.body.confirmarRisco).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test("cabe no celular, luta com erro de conflito e foge sem overflow", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 390, height: 844 });
+    const servidor = criarServidorCronicas(iniciarGuerreiro(estadoInicial()));
+    let conflitos = 0;
+    await servidor.instalar(page);
+    await page.route("**/api/experiencias/cronicas/acao", async (route) => {
+      const body = route.request().postDataJSON() as { acao: string };
+      if (body.acao === "atacar" && conflitos === 0) {
+        conflitos += 1;
+        await route.fulfill({
+          status: 409,
+          contentType: "application/json",
+          body: JSON.stringify({
+            code: "EXPERIENCIA_ESTADO_CONFLITO",
+            message: "estado velho",
+          }),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    await page.goto("/e2e/fixture/experiencias-cronicas-smoke.html");
+    await expect(
+      page.getByRole("heading", { name: "Crônicas de Énóis", exact: true }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+
+    await page.locator('[data-testid="cronicas-iniciar-expedicao-clareira"]').click();
+    await expect(page.locator('[data-testid="cronicas-combate"]')).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+
+    await page.locator('[data-testid="cronicas-acao-atacar"]').click();
+    await expect(page.locator('[data-testid="cronicas-action-error"]')).toContainText(
+      "Suas Crônicas mudaram em outra aba",
+    );
+    await expect(page.locator('[data-testid="cronicas-combate"]')).toBeVisible();
+
+    await page.locator('[data-testid="cronicas-acao-atacar"]').click();
+    await expect(page.locator('[data-testid="cronicas-inimigo-hp"]')).toHaveText("6 / 16");
+    await expect(page.locator('[data-testid="cronicas-acao-fugir"]')).toBeEnabled();
+    await page.locator('[data-testid="cronicas-acao-fugir"]').click();
+    await expect(page.locator('[data-testid="cronicas-combate"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="cronicas-hero"]')).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
     ).toBe(true);
