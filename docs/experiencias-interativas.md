@@ -1050,6 +1050,43 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
   equipamentos/venda de capturas/ranking/conquistas (20 jogos); depois auditoria dos 20 (R18+) e
   aposentadoria Blocos/Labirinto antigos.
 
+## Evidências — R16 backend: Pescaria de Bolso (2027-01-02)
+
+- **Backend #1522 (mergeado, `fede70bb`, deploy QA success):** `PescariaCatalogo` +
+  `PescariaService` + `PescariaController` sobre `experiencia_persistent_states`
+  (`game=pescaria`) e migração aditiva `V436__pescaria_scores.sql`
+  (`experiencia_pescaria_scores` para o ranking de coleção).
+- **Jogo (verbo: fisgar e recolher):** `GET /experiencias/pescaria` (estado/view), `POST
+  /arremessar` (sorteia vazio ou espécie do local pelo RNG persistido, rola tamanho e atraso
+  de 650–1500 ms, devolve a janela de fisga pela força × linha), `POST /fisgar` (valida contra
+  o relógio do servidor: cedo espanta, tarde escapa, dentro marca perfeito/bom e sorteia a
+  zona de recolhimento com miolo perfeito), `POST /recolher` (posição 0..1000, plausibilidade
+  de tempo, captura na zona com qualidade perfeita só se fisga + parada perfeitas; bônus de
+  +25% valor mf, +50% conchas e +25% xp), `POST /abandonar` (cancela lance/expedição).
+  **Conteúdo:** 3 locais (`lago_tranquilo` nível 1, `rio_serpentino` nível 3, `mare_profundo`
+  nível 5), 12 espécies em 4 raridades (força 1–4, tamanho, xp, conchas, valor mf e pontos de
+  coleção), níveis por xp `45×n×(n−1)/2` (teto 20), 9 equipamentos comprados com conchas
+  internas (3 varas = largura da zona, 3 linhas = janela de fisga, 3 iscas = peso de
+  raridade/chance de vazio) com compra idempotente, saco de 20 capturas, livro do colecionador
+  e ranking público top 20 (`pontuacao = Σ(pontosBase + maiorCm)`).
+- **Economia no orçamento oficial:** venda individual de capturas (`ExperienciaEmissionService`,
+  ref `venda:<capturaId>`, idempotente com histórico de 100 vendas e 429 sem remover a
+  captura), 5 conquistas do livro somando 6 faíscas (`conquista_primeira_pescaria`,
+  `conquista_5_especies`, `conquista_10_especies`, `conquista_lendario` e
+  `conquista_livro_completo`) e desafio diário do peixe lendário com 3 tentativas, entrada
+  opcional de 1 faísca confirmada (`loseToTreasury`, ref diária idempotente, cobrada uma vez
+  por dia) e prêmio de 2 faíscas (`desafio:<dia>`) só após vitória com entrada paga; treino
+  grátis sem prêmio; retry não cobra nem paga de novo; virada de dia em São Paulo zera
+  expedição/entrada/vitória/resgate e lance pendente.
+- **Testes e documentação:** `PescariaTests` **5 verdes** (estado/HTTP/401/400 e ciclo
+  arremessar→fisgar→recolher com cedo/tarde/captura perfeita/fora da zona/sem toque/abandono;
+  catálogo, curvas, equipamentos e bloqueio de locais por nível; venda idempotente, ranking e
+  conquistas com orçamento 429 em conquista e venda; desafio diário com treino grátis, entrada
+  paga confirmada, 3 tentativas perdidas, vitória/premio idempotente, prática grátis e virada
+  de dia; saco cheio e concorrência otimista) + regressão Fortaleza 5, Crônicas 5, Mina 5,
+  Taverna 5 e Fundações 3. Contrato completo em `enois-backend/docs/EXPERIENCIAS.md`.
+  **Próximo:** DS e frontend da Pescaria de Bolso (R16–R17).
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
@@ -1075,7 +1112,7 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
    **R6–R7 concluído em 2027-01-02**. **R8 — Mina Infinita** em andamento: backend entregue em
    2027-01-02 (#1519), design system 0.58.3 (#605: motor, view, mensagens e testes) e frontend
    desta onda (página, hub, loja e Playwright) — **R8–R9 concluído em 2027-01-02**. Próximo:
-   **Crônicas de Énóis** (R10–R12) concluído em 2027-01-02: backend #1520 (`65c5d751`), design system 0.58.4 (#606) e frontend desta onda (página `/experiencias/cronicas`, hub, loja cosmética e Playwright desktop/mobile). **Última Fortaleza (R13–R15)** concluído em 2027-01-02: backend #1521 (`b8e5322a`), design system 0.58.5/0.58.6 (#607/#608) e frontend desta onda (página `/experiencias/fortaleza`, hub, loja cosmética e Playwright desktop/mobile). Próximo: **Pescaria de Bolso (R16–R17)** (20 jogos).
+   **Crônicas de Énóis** (R10–R12) concluído em 2027-01-02: backend #1520 (`65c5d751`), design system 0.58.4 (#606) e frontend desta onda (página `/experiencias/cronicas`, hub, loja cosmética e Playwright desktop/mobile). **Última Fortaleza (R13–R15)** concluído em 2027-01-02: backend #1521 (`b8e5322a`), design system 0.58.5/0.58.6 (#607/#608) e frontend desta onda (página `/experiencias/fortaleza`, hub, loja cosmética e Playwright desktop/mobile). Próximo: **Pescaria de Bolso (R16–R17)** — backend entregue em 2027-01-02 (#1522, `fede70bb`); faltam design system e frontend/Playwright (20 jogos).
    Após os 20, executar a aposentadoria do Blocos e do Labirinto antigos no
    backend/dados/prêmios. **Trilha futura independente (depois do plano 20 jogos, sem alterar
    esta fila):** Universo Épranta + SparkleWar — briefing e rodadas em
