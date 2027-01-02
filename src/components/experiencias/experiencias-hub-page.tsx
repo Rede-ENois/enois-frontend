@@ -74,6 +74,7 @@ export function ExperienciasHubPage() {
     const taverna = id === "taverna";
     const mina = id === "mina";
     const cronicas = id === "cronicas";
+    const fortaleza = id === "fortaleza";
     return {
       id,
       ...texts.experiencias.jogos[id],
@@ -109,7 +110,9 @@ export function ExperienciasHubPage() {
                                     ? "circuit"
                                     : id === "cronicas"
                                       ? "dodge"
-                                      : "cats",
+                                      : id === "fortaleza"
+                                        ? "circuit"
+                                        : "cats",
       bestScore: best[id] ?? 0,
       ...(taverna
         ? {
@@ -129,18 +132,24 @@ export function ExperienciasHubPage() {
                 riskLabel: texts.experiencias.cards.noRisk,
                 riskFree: true,
               }
-            : rule
+            : fortaleza
               ? {
-                  rewardLabel: texts.experiencias.cards.reward(
-                    formatFaisca(rule.rewardMf),
-                    rule.goal,
-                  ),
-                  riskLabel: riskFree
-                    ? texts.experiencias.cards.noRisk
-                    : texts.experiencias.cards.risk(formatFaisca(rule.lossPerMistakeMf)),
-                  riskFree,
+                  rewardLabel: texts.experiencias.cards.fortalezaReward,
+                  riskLabel: texts.experiencias.cards.fortalezaRisk,
+                  riskFree: false,
                 }
-              : {}),
+              : rule
+                ? {
+                    rewardLabel: texts.experiencias.cards.reward(
+                      formatFaisca(rule.rewardMf),
+                      rule.goal,
+                    ),
+                    riskLabel: riskFree
+                      ? texts.experiencias.cards.noRisk
+                      : texts.experiencias.cards.risk(formatFaisca(rule.lossPerMistakeMf)),
+                    riskFree,
+                  }
+                : {}),
     };
   });
 

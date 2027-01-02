@@ -1,6 +1,8 @@
 import type { ExperienciasAchievementsResponse } from "@/types/experiencias/experiencias-achievements-response";
 import type { ExperienciasCronicasResgateEmissao } from "@/types/experiencias/experiencias-cronicas-resgate-emissao";
 import type { ExperienciasCronicasResgateMissao } from "@/types/experiencias/experiencias-cronicas-resgate-missao";
+import type { ExperienciasFortalezaOndaResultado } from "@/types/experiencias/experiencias-fortaleza-onda-resultado";
+import type { ExperienciasFortalezaResgate } from "@/types/experiencias/experiencias-fortaleza-resgate";
 import type { ExperienciasGameId } from "@/types/experiencias/experiencias-game-id";
 import type { ExperienciasLojaCatalogo } from "@/types/experiencias/experiencias-loja-catalogo";
 import type { ExperienciasLojaCompra } from "@/types/experiencias/experiencias-loja-compra";
@@ -24,6 +26,13 @@ import type {
   CronicasSlotId,
   CronicasState,
   CronicasZonaId,
+  FortalezaConquistaId,
+  FortalezaDificuldadeId,
+  FortalezaEspecializacaoId,
+  FortalezaMapaId,
+  FortalezaRanking,
+  FortalezaState,
+  FortalezaTorreId,
   MinaMarcoId,
   MinaMelhoriaId,
   MinaState,
@@ -125,6 +134,63 @@ export const experienciasApi = {
       api.post<ExperienciasCronicasResgateEmissao>("/experiencias/cronicas/diaria/resgatar", {
         expectedVersion,
       }),
+  },
+  /** Última Fortaleza (tower defense persistente): partidas, torres, ondas, desafio e ranking. */
+  fortaleza: {
+    state: () => api.get<FortalezaState>("/experiencias/fortaleza"),
+    start: (expectedVersion: number, mapa: FortalezaMapaId, dificuldade: FortalezaDificuldadeId) =>
+      api.post<FortalezaState>("/experiencias/fortaleza/partida", {
+        expectedVersion,
+        mapa,
+        dificuldade,
+      }),
+    startChallenge: (expectedVersion: number, entradaFaiscas: 0 | 1, confirmarEntrada: boolean) =>
+      api.post<FortalezaState>("/experiencias/fortaleza/desafio/iniciar", {
+        expectedVersion,
+        entradaFaiscas,
+        confirmarEntrada,
+      }),
+    startWave: (expectedVersion: number) =>
+      api.post<ExperienciasFortalezaOndaResultado>("/experiencias/fortaleza/onda/iniciar", {
+        expectedVersion,
+      }),
+    buildTower: (expectedVersion: number, tipo: FortalezaTorreId, x: number, y: number) =>
+      api.post<FortalezaState>("/experiencias/fortaleza/torre", { expectedVersion, tipo, x, y }),
+    upgradeTower: (expectedVersion: number, torreId: number) =>
+      api.post<FortalezaState>("/experiencias/fortaleza/torre/melhorar", {
+        expectedVersion,
+        torreId,
+      }),
+    specializeTower: (
+      expectedVersion: number,
+      torreId: number,
+      especializacao: FortalezaEspecializacaoId,
+    ) =>
+      api.post<FortalezaState>("/experiencias/fortaleza/torre/especializar", {
+        expectedVersion,
+        torreId,
+        especializacao,
+      }),
+    sellTower: (expectedVersion: number, torreId: number) =>
+      api.post<FortalezaState>("/experiencias/fortaleza/torre/vender", {
+        expectedVersion,
+        torreId,
+      }),
+    abandon: (expectedVersion: number) =>
+      api.post<FortalezaState>("/experiencias/fortaleza/abandonar", { expectedVersion }),
+    claimAchievement: (expectedVersion: number, conquistaId: FortalezaConquistaId) =>
+      api.post<ExperienciasFortalezaResgate>("/experiencias/fortaleza/conquista/resgatar", {
+        expectedVersion,
+        conquistaId,
+      }),
+    claimChallenge: (expectedVersion: number) =>
+      api.post<ExperienciasFortalezaResgate>("/experiencias/fortaleza/desafio/resgatar", {
+        expectedVersion,
+      }),
+    ranking: (mapa: FortalezaMapaId, dificuldade: FortalezaDificuldadeId) =>
+      api.get<FortalezaRanking>(
+        `/experiencias/fortaleza/ranking?mapa=${encodeURIComponent(mapa)}&dificuldade=${encodeURIComponent(dificuldade)}`,
+      ),
   },
   /** Taverna Idle (jogo persistente): estado autoritativo, ações e resgate de objetivos. */
   taverna: {

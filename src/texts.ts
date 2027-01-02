@@ -65,6 +65,8 @@ export const texts = {
       tavernaReward: "Objetivos diários · até 5 faíscas/dia",
       minaReward: "Marcos de profundidade · até 10 faíscas",
       cronicasReward: "Conquistas e caçada diária · até 10 faíscas/dia",
+      fortalezaReward: "Conquistas e desafio diário · até 9 faíscas/dia",
+      fortalezaRisk: "Risco opcional: 1 faísca no desafio diário",
     },
     ficha: {
       credits: [
@@ -226,6 +228,13 @@ export const texts = {
         description:
           "Monte sua personagem entre três classes, explore quatro zonas com chefes de padrões próprios, forje equipamentos e resgate faíscas nas conquistas e na caçada diária. O risco opcional é em ouro interno do jogo, nunca em faíscas.",
       },
+      fortaleza: {
+        title: "Última Fortaleza",
+        category: "Estratégia",
+        tagline: "Construa torres e segure as ondas",
+        description:
+          "Monte torres com papéis distintos, melhore e especialize, segure chefes em 3 mapas e 3 dificuldades e dispute o ranking. O desafio diário tem entrada opcional de 1 faísca e prêmio de 2 faíscas, confirmada antes de começar.",
+      },
     },
     loja: {
       itens: {
@@ -244,6 +253,11 @@ export const texts = {
           description:
             "Dá um estandarte bordado ao acampamento das Crônicas. É só cosmético: não altera atributos, combate nem ranking.",
         },
+        fortaleza_muralha_rubi: {
+          name: "Muralha Rubi",
+          description:
+            "Dá um acabamento rubi às muralhas da fortaleza. É só cosmético: não altera dano, ouro nem ranking.",
+        },
       },
       success: (nome: string) => `Você adquiriu ${nome}!`,
       alreadyOwned: (nome: string) => `${nome} já está na sua coleção.`,
@@ -252,6 +266,36 @@ export const texts = {
         unknown: "Esse cosmético não está disponível na loja.",
         unauthorized: "Entre na sua conta para comprar cosméticos.",
         generic: "Não foi possível concluir a compra agora. Tente de novo.",
+      },
+    },
+    fortaleza: {
+      seoTitle: "Última Fortaleza · Minigames · Énóis",
+      claimSuccess: (faiscas: string) => `Você ganhou ${faiscas}!`,
+      errors: {
+        conflict:
+          "Sua fortaleza mudou em outra aba. Atualizamos o estado atual; tente a ação de novo.",
+        activeMatch: "Termine ou abandone a partida atual antes de começar outra.",
+        noMatch: "Não há partida em andamento.",
+        unknownMap: "Esse mapa não existe.",
+        unknownDifficulty: "Essa dificuldade não existe.",
+        invalidPosition: "Não dá para construir nessa casa.",
+        towerLimit: "Você atingiu o limite de torres da partida.",
+        insufficientGold: "Ouro insuficiente para essa ação.",
+        unknownTower: "Essa torre não existe.",
+        towerNotFound: "Essa torre não está mais no tabuleiro.",
+        towerMaxLevel: "Essa torre já está no nível máximo.",
+        towerNeedsMaxLevel: "Melhore a torre até o nível máximo antes de especializar.",
+        towerAlreadySpecialized: "Essa torre já tem uma especialização.",
+        unknownSpec: "Essa especialização não existe para a torre.",
+        invalidEntry: "Opção de entrada do desafio inválida.",
+        entryNotConfirmed: "Confirme o risco da entrada antes de iniciar o desafio.",
+        insufficientSparks: "Saldo de faíscas insuficiente para a entrada do desafio.",
+        challengeNoEntry: "O desafio de hoje ainda não teve entrada paga.",
+        challengeNotWon: "Vença o desafio de hoje para resgatar o prêmio.",
+        achievementLocked: "Essa conquista ainda não foi alcançada.",
+        budget: "O orçamento de faíscas da Última Fortaleza acabou por hoje. Volte amanhã.",
+        unauthorized: "Entre na sua conta para defender a fortaleza.",
+        generic: "Não foi possível concluir a ação agora. Tente de novo.",
       },
     },
     cronicas: {

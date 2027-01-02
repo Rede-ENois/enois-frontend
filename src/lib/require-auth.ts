@@ -27,6 +27,7 @@ const PROTECTED_ROUTES = [
   "/experiencias/taverna",
   "/experiencias/mina",
   "/experiencias/cronicas",
+  "/experiencias/fortaleza",
   // O editor de post só existe para quem tem blog: `/blog/$username` continua pública.
   "/blog/post",
   // Link de chamada: a sala só abre para quem entra identificado.
