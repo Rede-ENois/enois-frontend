@@ -966,6 +966,42 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
   dificuldades → ranking/desafios/economia; depois **Pescaria de Bolso (R16–R17)** e auditoria dos
   20 jogos (R18+), aposentadoria Blocos/Labirinto antigos.
 
+## Evidências — R13 backend: Última Fortaleza (2027-01-02)
+
+- **Backend #1521 (mergeado, `b8e5322a`):** `FortalezaCatalogo` + `FortalezaService` +
+  `FortalezaController` sobre `experiencia_persistent_states` (game `fortaleza`) e migração
+  aditiva `V435__fortaleza_scores.sql` (`experiencia_fortaleza_scores` para o ranking por
+  mapa/dificuldade). Endpoints: `GET /experiencias/fortaleza`, `POST /partida`,
+  `/desafio/iniciar`, `/onda/iniciar`, `/torre`, `/torre/melhorar`, `/torre/especializar`,
+  `/torre/vender`, `/abandonar`, `/conquista/resgatar`, `/desafio/resgatar` e
+  `GET /ranking?mapa=&dificuldade=` público.
+- **Conteúdo:** 3 mapas 9×9 com caminhos próprios (`vau_do_rio` 12 ondas / 20 vida / 120 ouro /
+  `chefe_capitao`, `serpentina` 14/18/130/`chefe_colosso`, `ultima_muralha`
+  15/16/140/`chefe_arquimago`) e 3 dificuldades (`facil`/`normal`/`dificil`); 4 torres com 3
+  níveis e 2 especializações cada (`arqueira` dano único físico, `morteiro` área física, `gelo`
+  dano mágico em área + lentidão, `estandarte` suporte de dano/cadência com teto de acúmulo),
+  venda com 60% de reembolso e limite de 40 torres; 6 inimigos comuns (`batedor`, `soldado`,
+  `espectral` imune a lentidão, `blindado`, `curandeiro` que cura aliados em raio, `brutamontes`)
+  e 3 chefes (`chefe_capitao` invoca 2 batedores a 50% da vida, `chefe_colosso` blindado imune a
+  lentidão, `chefe_arquimago` que cura aliados). Ondas determinísticas por
+  mapa/dificuldade/onda/seed; simulação autoritativa em ticks de 100 ms (spawns, movimento,
+  alcance/área, resistências, slow, auras de suporte, curas, invocação, vazamentos, abates e
+  recompensas) com relatório e eventos (`abate`/`vazamento`/`cura`/`invocacao`) + bônus de
+  vitória `vida × 30`.
+- **Economia no orçamento oficial:** conquistas de campanha somando 7 faíscas
+  (`conquista_onda_10` 1, vitórias por mapa 2+2+2, `conquista_lenda` 1) e desafio diário com
+  entrada opcional de 1 faísca confirmada (`loseToTreasury`, ref diária idempotente) valendo
+  prêmio de 2 faíscas (ref `desafio:<dia>`) só após vitória; treino grátis sem prêmio; retry não
+  cobra nem paga de novo; virada de dia em São Paulo zera; máximo diário de 10 faíscas.
+- **Testes:** `FortalezaTests` **5 verdes** (partida/torres/melhoria/especialização/venda/
+  abandono + HTTP/401/400; ondas com vitória contra o chefe invocador, derrota com abates e
+  ranking e onda intermediária; conquistas com emissão idempotente e orçamento 429; desafio
+  diário com entrada/ledger/saldo/prêmio/virada de dia; concorrência otimista) + regressão Mina
+  5, Taverna 5, Crônicas 5 e Fundações 3; contrato completo em
+  `enois-backend/docs/EXPERIENCIAS.md`. O CI expôs e o PR corrigiu um flake real de concorrência
+  no `RbuDistributor.closeDay` (lock reentrante por processo; `RbuFlowTests` 18 testes rodou 5×
+  verde). **Próximo:** DS e frontend da Última Fortaleza (R13–R15).
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
@@ -991,7 +1027,7 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
    **R6–R7 concluído em 2027-01-02**. **R8 — Mina Infinita** em andamento: backend entregue em
    2027-01-02 (#1519), design system 0.58.3 (#605: motor, view, mensagens e testes) e frontend
    desta onda (página, hub, loja e Playwright) — **R8–R9 concluído em 2027-01-02**. Próximo:
-   **Crônicas de Énóis** (R10–R12) concluído em 2027-01-02: backend #1520 (`65c5d751`), design system 0.58.4 (#606) e frontend desta onda (página `/experiencias/cronicas`, hub, loja cosmética e Playwright desktop/mobile). Próximo: **Última Fortaleza (R13–R15)** e depois **Pescaria de Bolso (R16–R17)** (20 jogos).
+   **Crônicas de Énóis** (R10–R12) concluído em 2027-01-02: backend #1520 (`65c5d751`), design system 0.58.4 (#606) e frontend desta onda (página `/experiencias/cronicas`, hub, loja cosmética e Playwright desktop/mobile). **Última Fortaleza (R13–R15)** em andamento: backend entregue em 2027-01-02 (#1521, `b8e5322a`: 3 mapas, 3 dificuldades, 4 torres com especializações, 6 inimigos + 3 chefes, simulação de ondas no servidor, ranking, conquistas e desafio diário com entrada opcional); faltam o DS (motor puro espelhando catálogo/simulação, view em grade com torres/path, mensagens pt-BR, tipos e testes) e o frontend (página `/experiencias/fortaleza`, rota protegida, hub, loja cosmética com `fortaleza_muralha_rubi` e Playwright desktop/mobile). Depois **Pescaria de Bolso (R16–R17)** (20 jogos).
    Após os 20, executar a aposentadoria do Blocos e do Labirinto antigos no
    backend/dados/prêmios. **Trilha futura independente (depois do plano 20 jogos, sem alterar
    esta fila):** Universo Épranta + SparkleWar — briefing e rodadas em
