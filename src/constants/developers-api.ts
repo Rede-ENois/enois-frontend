@@ -1378,7 +1378,8 @@ export const apiSections: ApiSection[] = [
         method: "GET",
         path: "/daily-games/words/leaderboard",
         access: "public",
-        description: "Ranking de Palavras do dia (e histórico).",
+        description:
+          "Ranking de Palavras do dia pedido em ?date= (padrão hoje; passado para histórico).",
       },
       {
         method: "POST",
