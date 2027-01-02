@@ -1,5 +1,5 @@
 import { type Page, expect, test } from "@playwright/test";
-import type { TavernaState } from "@rede-enois/design-system/domain";
+import type { MinaState, TavernaState } from "@rede-enois/design-system/domain";
 
 const RULES = {
   games: [
@@ -543,6 +543,12 @@ test.describe("Hub de Experiências — navegador real", () => {
     await expect(tavernaCard).toContainText("Gerenciamento");
     await expect(tavernaCard).toContainText("Objetivos diários · até 5 faíscas/dia");
     await expect(tavernaCard).toContainText("Sem risco de faíscas");
+    const minaCard = page.locator('[data-testid="experiencias-card-mina"]');
+    await expect(minaCard).toHaveAttribute("href", "/experiencias/mina");
+    await expect(minaCard).toContainText("Mina Infinita");
+    await expect(minaCard).toContainText("Clicker");
+    await expect(minaCard).toContainText("Marcos de profundidade · até 10 faíscas");
+    await expect(minaCard).toContainText("Sem risco de faíscas");
     await expect(page.locator('[data-testid="experiencias-filters"]')).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-filter-all"]')).toHaveAttribute(
       "aria-pressed",
@@ -3876,6 +3882,452 @@ test.describe("Taverna Idle — gerenciamento persistente em navegador real", ()
     await expect(page.locator('[data-testid="experiencias-loja-error"]')).toContainText(
       "Saldo de faíscas insuficiente para esse cosmético.",
     );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("Mina Infinita — clicker persistente em navegador real", () => {
+  const BASE_STATE: MinaState = {
+    game: "mina",
+    version: 1,
+    servidorEm: 1_700_000_000_000,
+    ultimaSincronizacao: 1_700_000_000_000,
+    minerio: 100,
+    minerioPorHora: 180,
+    cristais: 0,
+    profundidade: 4,
+    profundidadeMax: 50,
+    poderPorClique: 2,
+    bonusPercentual: 100,
+    producaoLimitadaOffline: false,
+    chefeHp: 0,
+    chefeMaxHp: 0,
+    melhorias: [
+      {
+        id: "picareta",
+        nivel: 2,
+        nivelMax: 20,
+        proximoCusto: 23,
+        usaCristais: false,
+        desbloqueada: true,
+        requisitoProfundidade: 0,
+        producaoPorHora: 0,
+      },
+      {
+        id: "aprendiz",
+        nivel: 0,
+        nivelMax: 25,
+        proximoCusto: 30,
+        usaCristais: false,
+        desbloqueada: true,
+        requisitoProfundidade: 0,
+        producaoPorHora: 0,
+      },
+      {
+        id: "duende",
+        nivel: 0,
+        nivelMax: 15,
+        proximoCusto: 300,
+        usaCristais: false,
+        desbloqueada: false,
+        requisitoProfundidade: 5,
+        producaoPorHora: 0,
+      },
+      {
+        id: "forja",
+        nivel: 0,
+        nivelMax: 10,
+        proximoCusto: 1,
+        usaCristais: true,
+        desbloqueada: true,
+        requisitoProfundidade: 0,
+        producaoPorHora: 0,
+      },
+    ],
+    reliquias: [],
+    marcos: [
+      {
+        id: "profundidade_5",
+        profundidade: 5,
+        recompensaMf: 2000,
+        alcancado: false,
+        resgatado: false,
+      },
+      {
+        id: "profundidade_10",
+        profundidade: 10,
+        recompensaMf: 3000,
+        alcancado: false,
+        resgatado: false,
+      },
+      {
+        id: "profundidade_20",
+        profundidade: 20,
+        recompensaMf: 5000,
+        alcancado: false,
+        resgatado: false,
+      },
+    ],
+  };
+
+  test("minera em lote, melhora, quebra o chefe, resgata marco e compra cosmético", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 1180, height: 920 });
+    const posted: Array<{ path: string; body: Record<string, unknown> }> = [];
+    let walletBalance = 50000;
+    let shopOwned: string[] = [];
+    let state: MinaState = BASE_STATE;
+
+    await page.route("**/api/carteira", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          balance: walletBalance,
+          escala: 1000,
+          cotacaoBrlCents: 10,
+          cotacaoBrlMicros: 100,
+          chave: "smoke",
+          entries: [],
+        }),
+      }),
+    );
+    await page.route("**/api/experiencias/loja/cosmeticos", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          items: [
+            {
+              id: "mina_picareta_dourada",
+              game: "mina",
+              priceMf: 20000,
+              name: "Picareta Dourada",
+            },
+            {
+              id: "taverna_balcao_carvalho",
+              game: "taverna",
+              priceMf: 15000,
+              name: "Balcao de Carvalho",
+            },
+          ],
+        }),
+      }),
+    );
+    await page.route("**/api/experiencias/loja/cosmeticos/minhas", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ owned: shopOwned }),
+      }),
+    );
+    await page.route("**/api/experiencias/loja/cosmeticos/*/comprar", async (route) => {
+      const parts = new URL(route.request().url()).pathname.split("/");
+      const itemId = decodeURIComponent(parts[parts.length - 2] ?? "");
+      shopOwned = [...shopOwned, itemId];
+      walletBalance -= 20000;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          item: {
+            id: itemId,
+            game: "mina",
+            priceMf: 20000,
+            name: "Picareta Dourada",
+          },
+          alreadyOwned: false,
+          balanceMf: walletBalance,
+        }),
+      });
+    });
+    await page.route("**/api/experiencias/mina", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(state) }),
+    );
+    await page.route("**/api/experiencias/mina/minerar", async (route) => {
+      const body = route.request().postDataJSON() as { expectedVersion: number; cliques: number };
+      posted.push({ path: "minerar", body });
+      state = {
+        ...state,
+        version: state.version + 1,
+        minerio: state.minerio + body.cliques * state.poderPorClique,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(state),
+      });
+    });
+    await page.route("**/api/experiencias/mina/melhorar", async (route) => {
+      const body = route.request().postDataJSON() as {
+        expectedVersion: number;
+        melhoriaId: string;
+      };
+      posted.push({ path: "melhorar", body });
+      state = {
+        ...state,
+        version: state.version + 1,
+        minerio: state.minerio - 23,
+        poderPorClique: 3,
+        melhorias: state.melhorias.map((item) =>
+          item.id === "picareta"
+            ? { ...item, nivel: 3, proximoCusto: 36, producaoPorHora: 0 }
+            : item,
+        ),
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(state),
+      });
+    });
+    await page.route("**/api/experiencias/mina/escavar", async (route) => {
+      const body = route.request().postDataJSON() as { expectedVersion: number };
+      posted.push({ path: "escavar", body });
+      state = {
+        ...state,
+        version: state.version + 1,
+        minerio: state.minerio - 61,
+        chefeHp: 4,
+        chefeMaxHp: 4,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(state),
+      });
+    });
+    await page.route("**/api/experiencias/mina/golpear", async (route) => {
+      const body = route.request().postDataJSON() as { expectedVersion: number; cliques: number };
+      posted.push({ path: "golpear", body });
+      const hp = Math.max(0, state.chefeHp - body.cliques * state.poderPorClique);
+      state =
+        hp === 0
+          ? {
+              ...state,
+              version: state.version + 1,
+              chefeHp: 0,
+              chefeMaxHp: 0,
+              profundidade: 5,
+              cristais: 1,
+              bonusPercentual: 105,
+              reliquias: ["reliquia_5"],
+              marcos: state.marcos.map((marco) =>
+                marco.id === "profundidade_5" ? { ...marco, alcancado: true } : marco,
+              ),
+            }
+          : { ...state, version: state.version + 1, chefeHp: hp };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(state),
+      });
+    });
+    await page.route("**/api/experiencias/mina/resgatar", async (route) => {
+      const body = route.request().postDataJSON() as { expectedVersion: number; marcoId: string };
+      posted.push({ path: "resgatar", body });
+      walletBalance += 2000;
+      state = {
+        ...state,
+        version: state.version + 1,
+        marcos: state.marcos.map((marco) =>
+          marco.id === "profundidade_5" ? { ...marco, resgatado: true } : marco,
+        ),
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ amountMf: 2000, alreadyGranted: false, mina: state }),
+      });
+    });
+
+    await page.goto("/e2e/fixture/experiencias-mina-smoke.html");
+    await expect(page.getByRole("heading", { name: "Mina Infinita", exact: true })).toBeVisible();
+    const wallet = page.locator('[data-testid="mina-wallet"]');
+    await expect(wallet).toHaveAttribute("href", "/carteira");
+    await expect(wallet).toContainText("50 faíscas");
+    const ore = page.locator('[data-testid="mina-minerio"]');
+    await expect(ore).toContainText("100");
+
+    const mineButton = page.locator('[data-testid="mina-minerar"]');
+    await mineButton.click();
+    await mineButton.click();
+    await mineButton.click();
+    await expect(ore).toContainText("106");
+    const minePosts = posted.filter((item) => item.path === "minerar");
+    expect(minePosts.reduce((total, item) => total + Number(item.body.cliques), 0)).toBe(3);
+
+    await page.locator('[data-testid="mina-melhorar-picareta"]').click();
+    await expect(page.locator('[data-testid="mina-melhoria-picareta"]')).toContainText(
+      "Nível 3/20",
+    );
+    await expect(ore).toContainText("83");
+    await expect(page.getByText("+3 por clique")).toBeVisible();
+
+    await page.locator('[data-testid="mina-escavar"]').click();
+    const boss = page.locator('[data-testid="mina-chefe"]');
+    await expect(boss).toContainText("Chefe do andar 5");
+    await expect(boss).toContainText("4 / 4 de dureza");
+    await expect(page.locator('[data-testid="mina-escavar"]')).toBeDisabled();
+    await expect(page.locator('[data-testid="mina-escavar"]')).toContainText(
+      "Quebre o chefe primeiro",
+    );
+
+    const hitButton = page.locator('[data-testid="mina-golpear"]');
+    await hitButton.click();
+    await hitButton.click();
+    await expect(page.locator('[data-testid="mina-reliquias"]')).toContainText(
+      "Relíquia do andar 5",
+    );
+    await expect(page.locator('[data-testid="mina-chefe"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="mina-cristais"]')).toContainText("1");
+    await expect(page.locator('[data-testid="mina-profundidade"]')).toContainText(
+      "Profundidade 5/50",
+    );
+
+    const claim = page.locator('[data-testid="mina-resgatar-profundidade_5"]');
+    await expect(claim).toBeEnabled();
+    await claim.click();
+    await expect(claim).toContainText("Resgatado");
+    await expect(claim).toBeDisabled();
+    await expect(wallet).toContainText("52 faíscas");
+
+    const shopItem = page.locator('[data-testid="experiencias-loja-item-mina_picareta_dourada"]');
+    await expect(shopItem).toContainText("Picareta Dourada");
+    await expect(shopItem).toContainText("20 faíscas");
+    await expect(
+      page.locator('[data-testid="experiencias-loja-item-taverna_balcao_carvalho"]'),
+    ).toHaveCount(0);
+    await page.locator('[data-testid="experiencias-loja-comprar-mina_picareta_dourada"]').click();
+    await expect(page.locator('[data-testid="experiencias-loja-success"]')).toContainText(
+      "Você adquiriu Picareta Dourada!",
+    );
+    await expect(
+      page.locator('[data-testid="experiencias-loja-comprar-mina_picareta_dourada"]'),
+    ).toContainText("Adquirido");
+    await expect(wallet).toContainText("32 faíscas");
+
+    expect(posted.map((item) => item.body.expectedVersion)).toEqual(
+      posted.map((_, index) => index + 1),
+    );
+    expect(posted.map((item) => item.path)).toContain("melhorar");
+    expect(posted.map((item) => item.path)).toContain("escavar");
+    expect(posted.map((item) => item.path)).toContain("golpear");
+    expect(posted.map((item) => item.path)).toContain("resgatar");
+    expect(errors).toEqual([]);
+  });
+
+  test("cabe no celular, minera, mostra bloqueio do duende e erro de minério", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 390, height: 844 });
+    let state: MinaState = {
+      ...BASE_STATE,
+      version: 1,
+      minerio: 100,
+      minerioPorHora: 0,
+      poderPorClique: 1,
+      profundidade: 0,
+      melhorias: BASE_STATE.melhorias.map((item) =>
+        item.id === "picareta"
+          ? { ...item, nivel: 1, proximoCusto: 15 }
+          : item.id === "aprendiz"
+            ? { ...item, proximoCusto: 30 }
+            : item,
+      ),
+    };
+    await page.route("**/api/carteira", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          balance: 0,
+          escala: 1000,
+          cotacaoBrlCents: 10,
+          cotacaoBrlMicros: 100,
+          chave: "smoke",
+          entries: [],
+        }),
+      }),
+    );
+    await page.route("**/api/experiencias/loja/cosmeticos", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          items: [
+            {
+              id: "mina_picareta_dourada",
+              game: "mina",
+              priceMf: 20000,
+              name: "Picareta Dourada",
+            },
+          ],
+        }),
+      }),
+    );
+    await page.route("**/api/experiencias/loja/cosmeticos/minhas", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ owned: ["mina_picareta_dourada"] }),
+      }),
+    );
+    await page.route("**/api/experiencias/mina", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(state) }),
+    );
+    await page.route("**/api/experiencias/mina/minerar", async (route) => {
+      const body = route.request().postDataJSON() as { expectedVersion: number; cliques: number };
+      state = {
+        ...state,
+        version: state.version + 1,
+        minerio: state.minerio + body.cliques * state.poderPorClique,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(state),
+      });
+    });
+    await page.route("**/api/experiencias/mina/melhorar", (route) =>
+      route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({
+          code: "MINA_MINERIO_INSUFICIENTE",
+          message: "Minerio insuficiente.",
+        }),
+      }),
+    );
+
+    await page.goto("/e2e/fixture/experiencias-mina-smoke.html");
+    await expect(page.getByRole("heading", { name: "Mina Infinita", exact: true })).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+    const ore = page.locator('[data-testid="mina-minerio"]');
+    await expect(ore).toContainText("100");
+    await page.locator('[data-testid="mina-minerar"]').click();
+    await expect(ore).toContainText("101");
+
+    await page.locator('[data-testid="mina-melhorar-picareta"]').click();
+    await expect(page.locator('[data-testid="mina-action-error"]')).toContainText(
+      "Minério insuficiente para essa ação.",
+    );
+    await expect(page.locator('[data-testid="mina-melhoria-duende"]')).toContainText(
+      "Exige profundidade 5",
+    );
+    await expect(page.locator('[data-testid="mina-melhorar-duende"]')).toBeDisabled();
+
+    const shopBuy = page.locator('[data-testid="experiencias-loja-comprar-mina_picareta_dourada"]');
+    await expect(shopBuy).toContainText("Adquirido");
+    await expect(shopBuy).toBeDisabled();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
     ).toBe(true);

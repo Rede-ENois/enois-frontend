@@ -104,6 +104,37 @@ describe("experienciasApi", () => {
     );
   });
 
+  it("consulta e move a Mina Infinita com a versão esperada", async () => {
+    mocks.get.mockResolvedValue({ game: "mina", version: 1 });
+    mocks.post.mockResolvedValue({ game: "mina", version: 2 });
+    await experienciasApi.mina.state();
+    await experienciasApi.mina.mine(1, 5);
+    await experienciasApi.mina.hitBoss(2, 3);
+    await experienciasApi.mina.improve(3, "picareta");
+    await experienciasApi.mina.dig(4);
+    await experienciasApi.mina.claim(5, "profundidade_5");
+    expect(mocks.get).toHaveBeenCalledWith("/experiencias/mina");
+    expect(mocks.post).toHaveBeenNthCalledWith(1, "/experiencias/mina/minerar", {
+      expectedVersion: 1,
+      cliques: 5,
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(2, "/experiencias/mina/golpear", {
+      expectedVersion: 2,
+      cliques: 3,
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(3, "/experiencias/mina/melhorar", {
+      expectedVersion: 3,
+      melhoriaId: "picareta",
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(4, "/experiencias/mina/escavar", {
+      expectedVersion: 4,
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(5, "/experiencias/mina/resgatar", {
+      expectedVersion: 5,
+      marcoId: "profundidade_5",
+    });
+  });
+
   it("abre rodada e envia resultado do Gatos com fugas", async () => {
     mocks.post.mockResolvedValue({ runId: "gatos-run-0001" });
     await experienciasApi.startRun("gatos");

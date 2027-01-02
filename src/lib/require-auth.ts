@@ -23,8 +23,9 @@ const PROTECTED_ROUTES = [
   "/feed",
   // Palavras tem tela própria e exige sessão (a API do desafio responde 401 sem conta).
   "/palavras",
-  // A Taverna Idle guarda o estado na conta: sem sessão a API responde 401.
+  // A Taverna Idle e a Mina Infinita guardam o estado na conta: sem sessão a API responde 401.
   "/experiencias/taverna",
+  "/experiencias/mina",
   // O editor de post só existe para quem tem blog: `/blog/$username` continua pública.
   "/blog/post",
   // Link de chamada: a sala só abre para quem entra identificado.
