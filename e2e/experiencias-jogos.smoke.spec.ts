@@ -387,6 +387,20 @@ test.describe("Hub de Experiências — navegador real", () => {
         body: "<!doctype html><html><body><h1>destino eco</h1></body></html>",
       }),
     );
+    await page.route("**/api/carteira", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          balance: 12345,
+          escala: 1000,
+          cotacaoBrlCents: 10,
+          cotacaoBrlMicros: 100,
+          chave: "smoke",
+          entries: [],
+        }),
+      }),
+    );
     await page.route("**/api/experiencias/regras", (route) =>
       route.fulfill({
         status: 200,
@@ -417,6 +431,11 @@ test.describe("Hub de Experiências — navegador real", () => {
     await expect(page.getByRole("heading", { name: "Minigames", exact: true })).toBeVisible();
     await expect(page.getByText("Comece por aqui")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Últimas partidas" })).toBeVisible();
+    const saldo = page.locator('[data-testid="experiencias-balance"]');
+    await expect(saldo).toHaveAttribute("href", "/carteira");
+    await expect(saldo).toContainText("Saldo");
+    await expect(saldo).toContainText("12 faíscas 345 fagulhas");
+    await expect(saldo).toContainText("Abrir carteira");
     const historicoEco = page.locator('[data-testid="experiencias-history-eco:1767300000000"]');
     await expect(historicoEco).toHaveAttribute("href", "/experiencias/eco");
     await expect(historicoEco).toContainText("Eco");
