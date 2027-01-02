@@ -208,6 +208,70 @@ describe("experienciasApi", () => {
     });
   });
 
+  it("consulta e move a Última Fortaleza com partida, torres, ondas e ranking", async () => {
+    mocks.get.mockResolvedValue({ game: "fortaleza", version: 1 });
+    mocks.post.mockResolvedValue({ game: "fortaleza", version: 2 });
+    await experienciasApi.fortaleza.state();
+    await experienciasApi.fortaleza.start(1, "vau_do_rio", "normal");
+    await experienciasApi.fortaleza.startChallenge(2, 1, true);
+    await experienciasApi.fortaleza.startWave(3);
+    await experienciasApi.fortaleza.buildTower(4, "arqueira", 1, 2);
+    await experienciasApi.fortaleza.upgradeTower(5, 1);
+    await experienciasApi.fortaleza.specializeTower(6, 1, "arqueira_precisa");
+    await experienciasApi.fortaleza.sellTower(7, 1);
+    await experienciasApi.fortaleza.abandon(8);
+    await experienciasApi.fortaleza.claimAchievement(9, "conquista_onda_10");
+    await experienciasApi.fortaleza.claimChallenge(10);
+    await experienciasApi.fortaleza.ranking("vau_do_rio", "dificil");
+    expect(mocks.get).toHaveBeenNthCalledWith(1, "/experiencias/fortaleza");
+    expect(mocks.get).toHaveBeenNthCalledWith(
+      2,
+      "/experiencias/fortaleza/ranking?mapa=vau_do_rio&dificuldade=dificil",
+    );
+    expect(mocks.post).toHaveBeenNthCalledWith(1, "/experiencias/fortaleza/partida", {
+      expectedVersion: 1,
+      mapa: "vau_do_rio",
+      dificuldade: "normal",
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(2, "/experiencias/fortaleza/desafio/iniciar", {
+      expectedVersion: 2,
+      entradaFaiscas: 1,
+      confirmarEntrada: true,
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(3, "/experiencias/fortaleza/onda/iniciar", {
+      expectedVersion: 3,
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(4, "/experiencias/fortaleza/torre", {
+      expectedVersion: 4,
+      tipo: "arqueira",
+      x: 1,
+      y: 2,
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(5, "/experiencias/fortaleza/torre/melhorar", {
+      expectedVersion: 5,
+      torreId: 1,
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(6, "/experiencias/fortaleza/torre/especializar", {
+      expectedVersion: 6,
+      torreId: 1,
+      especializacao: "arqueira_precisa",
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(7, "/experiencias/fortaleza/torre/vender", {
+      expectedVersion: 7,
+      torreId: 1,
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(8, "/experiencias/fortaleza/abandonar", {
+      expectedVersion: 8,
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(9, "/experiencias/fortaleza/conquista/resgatar", {
+      expectedVersion: 9,
+      conquistaId: "conquista_onda_10",
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(10, "/experiencias/fortaleza/desafio/resgatar", {
+      expectedVersion: 10,
+    });
+  });
+
   it("abre rodada e envia resultado do Gatos com fugas", async () => {
     mocks.post.mockResolvedValue({ runId: "gatos-run-0001" });
     await experienciasApi.startRun("gatos");

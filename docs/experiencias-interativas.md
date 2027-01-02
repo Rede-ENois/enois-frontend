@@ -1002,6 +1002,54 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
   no `RbuDistributor.closeDay` (lock reentrante por processo; `RbuFlowTests` 18 testes rodou 5×
   verde). **Próximo:** DS e frontend da Última Fortaleza (R13–R15).
 
+## Evidências — R13–R15 Última Fortaleza (2027-01-02)
+
+- **Backend #1521 (mergeado, `b8e5322a`, deploy QA success):** `FortalezaCatalogo` +
+  `FortalezaService` + `FortalezaController` sobre `experiencia_persistent_states`
+  (`game=fortaleza`) e migração aditiva `V435__fortaleza_scores.sql`
+  (`experiencia_fortaleza_scores`). 3 mapas 9×9 com caminhos próprios e 3 dificuldades; 4 torres
+  com 3 níveis e 2 especializações cada (arqueira dano único físico, morteiro área física, gelo
+  dano mágico em área + lentidão, estandarte suporte de dano/cadência), venda com 60% e limite de
+  40 torres; 6 inimigos comuns com resistências/comportamentos e 3 chefes (capitão invocador,
+  colosso imune a lentidão, arquimago curandeiro); ondas determinísticas por
+  mapa/dificuldade/onda/seed; simulação autoritativa em ticks de 100 ms com relatório/eventos e
+  bônus de vitória `vida × 30`; ranking público por mapa/dificuldade. Economia: 7 faíscas em
+  conquistas de campanha (uma vez por conta) e desafio diário com entrada opcional de 1 faísca
+  confirmada (`loseToTreasury`, ref diária idempotente) e prêmio de 2 faíscas pelo orçamento
+  oficial só após vitória. `FortalezaTests` 5 verdes + regressão 5/5/5/3; o PR também corrigiu o
+  flake de concorrência do `RbuDistributor.closeDay` (lock reentrante; `RbuFlowTests` 5× verde).
+  Contrato em `enois-backend/docs/EXPERIENCIAS.md`.
+- **Design system 0.58.5 (PR #607; RC `v0.72.0-rc.1`; lock `c6876e6f` na `qa`) e 0.58.6 (PR
+  #608; RC `v0.73.0-rc.1`; lock `dae76cd2`):** motor puro `fortaleza.ts` (catálogo de torres,
+  validação de construção, alcance em décimos, percentuais, especializações, regras de
+  entrada/prêmio do desafio, contagem de eventos) com 5 testes; view `FortalezaDefense` +
+  `fortaleza-lobby` + `fortaleza-battle` + `fortaleza-report` (lobby com mapas/miniaturas do
+  caminho, dificuldade, desafio grátis/pago com confirmação explícita, conquistas, último
+  resultado e ranking; batalha com tabuleiro 9×9, paleta, seleção/alcance, melhorias,
+  especializações, venda, iniciar onda, abandonar com confirmação e relatório traduzido) com 5
+  testes; mensagens pt-BR `fortalezaMessages`, 31 tipos, sons WebAudio mutáveis, sprites Kenney
+  CC0, stories `Fortaleza`/`FortalezaBatalha`; suíte completa do DS **3330 testes** verdes. O
+  patch 0.58.6 corrigiu "pts pts" no ranking (formatação do número antes da mensagem).
+- **Frontend:** `experienciasApi.fortaleza` (state, start, startChallenge, startWave,
+  buildTower, upgradeTower, specializeTower, sellTower, abandon, claimAchievement,
+  claimChallenge, ranking), tipos de onda/resgate, `fortalezaActionErrorMessage` cobrindo todos os
+  códigos `FORTALEZA_*` + conflito 409, orçamento 429, 401/403 e fallback; página
+  `ExperienciasFortalezaPage` com `expectedVersion` sequencial, relatório da última onda, carteira
+  invalidada em resgates e na entrada paga do desafio, ranking consultado por mapa/dificuldade e
+  loja cosmética filtrada ("Muralha Rubi", 15 faíscas); rota protegida `/experiencias/fortaleza`;
+  cartão "Última Fortaleza" no hub (Estratégia, "Conquistas e desafio diário · até 9 faíscas/dia",
+  "Risco opcional: 1 faísca no desafio diário"); `fortaleza` no catálogo (19 ids). Testes de API,
+  22 de mensagens de erro e 4 de página (campanha/torre/melhoria/onda/relatório/abandono; desafio
+  pago confirmado + ranking por dificuldade + cosmético; resgate de conquista e prêmio com
+  carteira; saldo insuficiente e conflito com recarga) — 36 focados verdes; Playwright real
+  desktop (campanha até vitória em 2 ondas, construção/melhoria, relatório, conquista, ranking
+  sem "pts pts", desafio pago com confirmação e carteira 50→52→51→53, prêmio e cosmético
+  53→38 faíscas, `expectedVersion` 1..9) e mobile 390×844 (sem overflow, erro de ouro com
+  recarga, derrota, reinício e abandono). **R13–R15 concluído.**
+- **Próximo:** **Pescaria de Bolso (R16–R17)** — minigame de captura/coleção → locais/
+  equipamentos/venda de capturas/ranking/conquistas (20 jogos); depois auditoria dos 20 (R18+) e
+  aposentadoria Blocos/Labirinto antigos.
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
@@ -1027,7 +1075,7 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
    **R6–R7 concluído em 2027-01-02**. **R8 — Mina Infinita** em andamento: backend entregue em
    2027-01-02 (#1519), design system 0.58.3 (#605: motor, view, mensagens e testes) e frontend
    desta onda (página, hub, loja e Playwright) — **R8–R9 concluído em 2027-01-02**. Próximo:
-   **Crônicas de Énóis** (R10–R12) concluído em 2027-01-02: backend #1520 (`65c5d751`), design system 0.58.4 (#606) e frontend desta onda (página `/experiencias/cronicas`, hub, loja cosmética e Playwright desktop/mobile). **Última Fortaleza (R13–R15)** em andamento: backend entregue em 2027-01-02 (#1521, `b8e5322a`: 3 mapas, 3 dificuldades, 4 torres com especializações, 6 inimigos + 3 chefes, simulação de ondas no servidor, ranking, conquistas e desafio diário com entrada opcional); faltam o DS (motor puro espelhando catálogo/simulação, view em grade com torres/path, mensagens pt-BR, tipos e testes) e o frontend (página `/experiencias/fortaleza`, rota protegida, hub, loja cosmética com `fortaleza_muralha_rubi` e Playwright desktop/mobile). Depois **Pescaria de Bolso (R16–R17)** (20 jogos).
+   **Crônicas de Énóis** (R10–R12) concluído em 2027-01-02: backend #1520 (`65c5d751`), design system 0.58.4 (#606) e frontend desta onda (página `/experiencias/cronicas`, hub, loja cosmética e Playwright desktop/mobile). **Última Fortaleza (R13–R15)** concluído em 2027-01-02: backend #1521 (`b8e5322a`), design system 0.58.5/0.58.6 (#607/#608) e frontend desta onda (página `/experiencias/fortaleza`, hub, loja cosmética e Playwright desktop/mobile). Próximo: **Pescaria de Bolso (R16–R17)** (20 jogos).
    Após os 20, executar a aposentadoria do Blocos e do Labirinto antigos no
    backend/dados/prêmios. **Trilha futura independente (depois do plano 20 jogos, sem alterar
    esta fila):** Universo Épranta + SparkleWar — briefing e rodadas em

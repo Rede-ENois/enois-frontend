@@ -1,5 +1,12 @@
 import { type Page, expect, test } from "@playwright/test";
-import type { CronicasState, MinaState, TavernaState } from "@rede-enois/design-system/domain";
+import type {
+  CronicasState,
+  FortalezaRankingEntry,
+  FortalezaState,
+  FortalezaTorre,
+  MinaState,
+  TavernaState,
+} from "@rede-enois/design-system/domain";
 
 const RULES = {
   games: [
@@ -555,6 +562,12 @@ test.describe("Hub de Experiências — navegador real", () => {
     await expect(cronicasCard).toContainText("RPG");
     await expect(cronicasCard).toContainText("Conquistas e caçada diária · até 10 faíscas/dia");
     await expect(cronicasCard).toContainText("Sem risco de faíscas");
+    const fortalezaCard = page.locator('[data-testid="experiencias-card-fortaleza"]');
+    await expect(fortalezaCard).toHaveAttribute("href", "/experiencias/fortaleza");
+    await expect(fortalezaCard).toContainText("Última Fortaleza");
+    await expect(fortalezaCard).toContainText("Estratégia");
+    await expect(fortalezaCard).toContainText("Conquistas e desafio diário · até 9 faíscas/dia");
+    await expect(fortalezaCard).toContainText("Risco opcional: 1 faísca no desafio diário");
     await expect(page.locator('[data-testid="experiencias-filters"]')).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-filter-all"]')).toHaveAttribute(
       "aria-pressed",
@@ -5030,6 +5043,981 @@ test.describe("Crônicas de Énóis — RPG persistente em navegador real", () =
     await page.locator('[data-testid="cronicas-acao-fugir"]').click();
     await expect(page.locator('[data-testid="cronicas-combate"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="cronicas-hero"]')).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("Última Fortaleza — tower defense persistente em navegador real", () => {
+  const caminhoVau = [
+    [0, 1],
+    [1, 1],
+    [2, 1],
+    [3, 1],
+    [3, 2],
+    [3, 3],
+    [3, 4],
+    [3, 5],
+    [2, 5],
+    [1, 5],
+    [1, 6],
+    [1, 7],
+    [2, 7],
+    [3, 7],
+    [4, 7],
+    [5, 7],
+    [5, 6],
+    [5, 5],
+    [5, 4],
+    [5, 3],
+    [5, 2],
+    [5, 1],
+    [6, 1],
+    [7, 1],
+    [8, 1],
+  ].map(([x, y]) => ({ x: x ?? 0, y: y ?? 0 }));
+
+  const estadoInicial = (): FortalezaState => ({
+    game: "fortaleza",
+    version: 1,
+    servidorEm: 1_700_000_000_000,
+    situacao: "ocioso",
+    partida: null,
+    ultimoResultado: null,
+    mapas: [
+      {
+        id: "vau_do_rio",
+        ondas: 12,
+        vidaBase: 20,
+        ouroBase: 120,
+        colunas: 9,
+        linhas: 9,
+        caminho: caminhoVau,
+      },
+      {
+        id: "serpentina",
+        ondas: 14,
+        vidaBase: 18,
+        ouroBase: 130,
+        colunas: 9,
+        linhas: 9,
+        caminho: caminhoVau,
+      },
+      {
+        id: "ultima_muralha",
+        ondas: 15,
+        vidaBase: 16,
+        ouroBase: 140,
+        colunas: 9,
+        linhas: 9,
+        caminho: caminhoVau,
+      },
+    ],
+    desafio: {
+      dia: "2027-01-10",
+      mapa: "serpentina",
+      dificuldade: "normal",
+      ondas: 8,
+      entradaMf: 1000,
+      premioMf: 2000,
+      entradaPaga: false,
+      venceu: false,
+      resgatado: false,
+    },
+    conquistas: [
+      { id: "conquista_onda_10", recompensaMf: 1000, alcancada: false, resgatada: false },
+      { id: "conquista_vitoria_vau", recompensaMf: 2000, alcancada: false, resgatada: false },
+      {
+        id: "conquista_vitoria_serpentina",
+        recompensaMf: 2000,
+        alcancada: false,
+        resgatada: false,
+      },
+      {
+        id: "conquista_vitoria_muralha",
+        recompensaMf: 2000,
+        alcancada: false,
+        resgatada: false,
+      },
+      { id: "conquista_lenda", recompensaMf: 1000, alcancada: false, resgatada: false },
+    ],
+    melhorOnda: 0,
+  });
+
+  function torreMontada(
+    id: number,
+    tipo: FortalezaTorre["tipo"],
+    x: number,
+    y: number,
+    nivel: number,
+  ): FortalezaTorre {
+    if (tipo === "estandarte") {
+      return {
+        id,
+        tipo,
+        x,
+        y,
+        nivel,
+        nivelMax: 3,
+        especializacao: null,
+        custoMelhoria: 55,
+        custoEspecializacao: null,
+        especializacoesDisponiveis: [],
+        dano: 0,
+        tipoDano: "suporte",
+        cadenciaTicks: 0,
+        alcance: 25,
+        areaRaio: 0,
+        slowPercent: 0,
+        bonusDanoPercent: 20,
+        bonusCadenciaPercent: 0,
+        vendaValor: 42,
+      };
+    }
+    const dano = tipo === "arqueira" ? ([14, 19, 25][nivel - 1] ?? 14) : 26;
+    const cadencia = tipo === "arqueira" ? ([8, 8, 7][nivel - 1] ?? 8) : 20;
+    const custoBase = tipo === "arqueira" ? 50 : tipo === "morteiro" ? 80 : 60;
+    const investido = custoBase + (nivel > 1 ? 45 : 0);
+    return {
+      id,
+      tipo,
+      x,
+      y,
+      nivel,
+      nivelMax: 3,
+      especializacao: null,
+      custoMelhoria: nivel < 3 ? ([45, 70][nivel - 1] ?? 70) : null,
+      custoEspecializacao: nivel >= 3 ? 85 : null,
+      especializacoesDisponiveis: [],
+      dano,
+      tipoDano: tipo === "gelo" ? "magico" : "fisico",
+      cadenciaTicks: cadencia,
+      alcance: tipo === "arqueira" ? 26 + (nivel - 1) : 34,
+      areaRaio: tipo === "morteiro" ? 12 : tipo === "gelo" ? 14 : 0,
+      slowPercent: tipo === "gelo" ? 35 : 0,
+      bonusDanoPercent: 0,
+      bonusCadenciaPercent: 0,
+      vendaValor: Math.round(investido * 0.6),
+    };
+  }
+
+  function criarServidorFortaleza(
+    opcoes: {
+      ondasCampanha?: number;
+      primeiraTorreErro?: boolean;
+      primeiraOndaDerrota?: boolean;
+    } = {},
+  ) {
+    let state = estadoInicial();
+    let walletBalance = 50000;
+    let owned: string[] = [];
+    const ranking: FortalezaRankingEntry[] = [];
+    const posted: Array<{ path: string; body: Record<string, unknown> }> = [];
+    let torreErroPendente = opcoes.primeiraTorreErro === true;
+    let ondaDerrotaPendente = opcoes.primeiraOndaDerrota === true;
+    const ondasCampanha = opcoes.ondasCampanha ?? 2;
+
+    async function instalar(page: import("@playwright/test").Page) {
+      await page.route("**/api/carteira", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            balance: walletBalance,
+            escala: 1000,
+            cotacaoBrlCents: 10,
+            cotacaoBrlMicros: 100,
+            chave: "smoke",
+            entries: [],
+          }),
+        }),
+      );
+      await page.route("**/api/experiencias/loja/cosmeticos", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            items: [
+              {
+                id: "fortaleza_muralha_rubi",
+                game: "fortaleza",
+                priceMf: 15000,
+                name: "Muralha Rubi",
+              },
+              {
+                id: "taverna_balcao_carvalho",
+                game: "taverna",
+                priceMf: 15000,
+                name: "Balcao de Carvalho",
+              },
+            ],
+          }),
+        }),
+      );
+      await page.route("**/api/experiencias/loja/cosmeticos/minhas", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ owned }),
+        }),
+      );
+      await page.route("**/api/experiencias/loja/cosmeticos/*/comprar", async (route) => {
+        const parts = new URL(route.request().url()).pathname.split("/");
+        const itemId = decodeURIComponent(parts[parts.length - 2] ?? "");
+        owned = [...owned, itemId];
+        walletBalance -= 15000;
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            item: {
+              id: "fortaleza_muralha_rubi",
+              game: "fortaleza",
+              priceMf: 15000,
+              name: "Muralha Rubi",
+            },
+            alreadyOwned: false,
+            balanceMf: walletBalance,
+          }),
+        });
+      });
+      await page.route("**/api/experiencias/fortaleza/ranking?*", async (route) => {
+        const url = new URL(route.request().url());
+        const mapa = url.searchParams.get("mapa") ?? "vau_do_rio";
+        const dificuldade = url.searchParams.get("dificuldade") ?? "normal";
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            mapa,
+            dificuldade,
+            entries: ranking.filter(
+              (entry) => mapa === "vau_do_rio" && dificuldade === "normal" && entry.pontuacao > 0,
+            ),
+          }),
+        });
+      });
+      await page.route("**/api/experiencias/fortaleza", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        }),
+      );
+      await page.route("**/api/experiencias/fortaleza/partida", async (route) => {
+        const body = route.request().postDataJSON() as {
+          expectedVersion: number;
+          mapa: "vau_do_rio" | "serpentina" | "ultima_muralha";
+          dificuldade: "facil" | "normal" | "dificil";
+        };
+        posted.push({ path: "partida", body });
+        const mapa = state.mapas.find((item) => item.id === body.mapa) ?? state.mapas[0]!;
+        state = {
+          ...state,
+          version: state.version + 1,
+          situacao: "ativa",
+          ultimoResultado: null,
+          partida: {
+            mapa: mapa.id,
+            dificuldade: body.dificuldade,
+            modo: "campanha",
+            vida: 20,
+            vidaMax: 20,
+            ouro: 120,
+            onda: 0,
+            ondasTotais: ondasCampanha,
+            proximaOnda: 1,
+            pontuacao: 0,
+            torres: [],
+            entradaPaga: false,
+          },
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        });
+      });
+      await page.route("**/api/experiencias/fortaleza/desafio/iniciar", async (route) => {
+        const body = route.request().postDataJSON() as {
+          expectedVersion: number;
+          entradaFaiscas: number;
+          confirmarEntrada: boolean;
+        };
+        posted.push({ path: "desafio", body });
+        if (body.entradaFaiscas === 1 && !body.confirmarEntrada) {
+          await route.fulfill({
+            status: 400,
+            contentType: "application/json",
+            body: JSON.stringify({ code: "FORTALEZA_ENTRADA_NAO_CONFIRMADA", message: "confirme" }),
+          });
+          return;
+        }
+        if (body.entradaFaiscas === 1 && !state.desafio.entradaPaga) {
+          if (walletBalance < 1000) {
+            await route.fulfill({
+              status: 400,
+              contentType: "application/json",
+              body: JSON.stringify({
+                code: "FORTALEZA_FAISCAS_INSUFICIENTES",
+                message: "saldo curto",
+              }),
+            });
+            return;
+          }
+          walletBalance -= 1000;
+          state = { ...state, desafio: { ...state.desafio, entradaPaga: true } };
+        }
+        const pago = state.desafio.entradaPaga;
+        state = {
+          ...state,
+          version: state.version + 1,
+          situacao: "ativa",
+          ultimoResultado: null,
+          partida: {
+            mapa: "serpentina",
+            dificuldade: "normal",
+            modo: "desafio",
+            vida: 18,
+            vidaMax: 20,
+            ouro: 240,
+            onda: 7,
+            ondasTotais: 8,
+            proximaOnda: 8,
+            pontuacao: 600,
+            torres: [torreMontada(1, "arqueira", 1, 2, 3)],
+            entradaPaga: pago,
+          },
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        });
+      });
+      await page.route("**/api/experiencias/fortaleza/torre", async (route) => {
+        const body = route.request().postDataJSON() as {
+          expectedVersion: number;
+          tipo: "arqueira" | "morteiro" | "gelo" | "estandarte";
+          x: number;
+          y: number;
+        };
+        posted.push({ path: "torre", body });
+        if (torreErroPendente) {
+          torreErroPendente = false;
+          await route.fulfill({
+            status: 400,
+            contentType: "application/json",
+            body: JSON.stringify({
+              code: "FORTALEZA_OURO_INSUFICIENTE",
+              message: "ouro insuficiente",
+            }),
+          });
+          return;
+        }
+        const p = state.partida;
+        if (!p) {
+          await route.fulfill({
+            status: 409,
+            contentType: "application/json",
+            body: JSON.stringify({ code: "FORTALEZA_SEM_PARTIDA", message: "sem partida" }),
+          });
+          return;
+        }
+        if (body.tipo !== "arqueira" || p.ouro < 50) {
+          await route.fulfill({
+            status: 400,
+            contentType: "application/json",
+            body: JSON.stringify({
+              code: "FORTALEZA_OURO_INSUFICIENTE",
+              message: "ouro insuficiente",
+            }),
+          });
+          return;
+        }
+        const torre = torreMontada(p.torres.length + 1, body.tipo, body.x, body.y, 1);
+        state = {
+          ...state,
+          version: state.version + 1,
+          partida: { ...p, ouro: p.ouro - 50, torres: [...p.torres, torre] },
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        });
+      });
+      await page.route("**/api/experiencias/fortaleza/torre/melhorar", async (route) => {
+        const body = route.request().postDataJSON() as { expectedVersion: number; torreId: number };
+        posted.push({ path: "melhorar", body });
+        const p = state.partida;
+        if (!p) return;
+        state = {
+          ...state,
+          version: state.version + 1,
+          partida: {
+            ...p,
+            ouro: p.ouro - 45,
+            torres: p.torres.map((torre) =>
+              torre.id === body.torreId
+                ? torreMontada(torre.id, torre.tipo, torre.x, torre.y, torre.nivel + 1)
+                : torre,
+            ),
+          },
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        });
+      });
+      await page.route("**/api/experiencias/fortaleza/torre/especializar", async (route) => {
+        const body = route.request().postDataJSON() as {
+          expectedVersion: number;
+          torreId: number;
+          especializacao: string;
+        };
+        posted.push({ path: "especializar", body });
+        const p = state.partida;
+        if (!p) return;
+        state = {
+          ...state,
+          version: state.version + 1,
+          partida: {
+            ...p,
+            torres: p.torres.map((torre) =>
+              torre.id === body.torreId
+                ? {
+                    ...torre,
+                    especializacao: body.especializacao as FortalezaTorre["especializacao"],
+                    custoEspecializacao: null,
+                    especializacoesDisponiveis: [],
+                  }
+                : torre,
+            ),
+          },
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        });
+      });
+      await page.route("**/api/experiencias/fortaleza/torre/vender", async (route) => {
+        const body = route.request().postDataJSON() as { expectedVersion: number; torreId: number };
+        posted.push({ path: "vender", body });
+        const p = state.partida;
+        if (!p) return;
+        const vendida = p.torres.find((torre) => torre.id === body.torreId);
+        state = {
+          ...state,
+          version: state.version + 1,
+          partida: {
+            ...p,
+            ouro: p.ouro + (vendida?.vendaValor ?? 0),
+            torres: p.torres.filter((torre) => torre.id !== body.torreId),
+          },
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        });
+      });
+      await page.route("**/api/experiencias/fortaleza/abandonar", async (route) => {
+        const body = route.request().postDataJSON() as { expectedVersion: number };
+        posted.push({ path: "abandonar", body });
+        state = {
+          ...state,
+          version: state.version + 1,
+          situacao: "ocioso",
+          partida: null,
+          ultimoResultado: null,
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(state),
+        });
+      });
+      await page.route("**/api/experiencias/fortaleza/onda/iniciar", async (route) => {
+        const body = route.request().postDataJSON() as { expectedVersion: number };
+        posted.push({ path: "onda", body });
+        const p = state.partida;
+        if (!p) return;
+        const onda = p.onda + 1;
+        if (p.modo === "desafio") {
+          state = {
+            ...state,
+            version: state.version + 1,
+            situacao: "vitoria",
+            partida: null,
+            desafio: { ...state.desafio, venceu: true },
+            ultimoResultado: {
+              mapa: p.mapa,
+              dificuldade: p.dificuldade,
+              modo: "desafio",
+              pontuacao: 820,
+              ondas: p.ondasTotais,
+              ondasTotais: p.ondasTotais,
+              vida: 17,
+              vitoria: true,
+              recorde: false,
+            },
+            melhorOnda: Math.max(state.melhorOnda, p.ondasTotais),
+          };
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+              relatorio: {
+                onda,
+                abates: 9,
+                vazamentos: 1,
+                ouroGanho: 120,
+                pontuacaoGanha: 220,
+                danoTotal: 900,
+                curas: 0,
+                invocacoes: 1,
+                vidaRestante: 17,
+                ondaConcluida: true,
+                vitoria: true,
+                derrota: false,
+                eventos: [{ tick: 10, tipo: "abate", ref: "chefe_colosso", valor: 200 }],
+              },
+              fortaleza: state,
+            }),
+          });
+          return;
+        }
+        if (ondaDerrotaPendente) {
+          ondaDerrotaPendente = false;
+          state = {
+            ...state,
+            version: state.version + 1,
+            situacao: "derrota",
+            partida: null,
+            ultimoResultado: {
+              mapa: p.mapa,
+              dificuldade: p.dificuldade,
+              modo: "campanha",
+              pontuacao: 30,
+              ondas: 0,
+              ondasTotais: p.ondasTotais,
+              vida: 0,
+              vitoria: false,
+              recorde: true,
+            },
+          };
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+              relatorio: {
+                onda,
+                abates: 2,
+                vazamentos: 20,
+                ouroGanho: 10,
+                pontuacaoGanha: 30,
+                danoTotal: 120,
+                curas: 0,
+                invocacoes: 0,
+                vidaRestante: 0,
+                ondaConcluida: false,
+                vitoria: false,
+                derrota: true,
+                eventos: [
+                  { tick: 18, tipo: "abate", ref: "batedor", valor: 10 },
+                  { tick: 40, tipo: "vazamento", ref: "soldado", valor: 1 },
+                ],
+              },
+              fortaleza: state,
+            }),
+          });
+          return;
+        }
+        if (onda >= p.ondasTotais) {
+          state = {
+            ...state,
+            version: state.version + 1,
+            situacao: "vitoria",
+            partida: null,
+            ultimoResultado: {
+              mapa: p.mapa,
+              dificuldade: p.dificuldade,
+              modo: "campanha",
+              pontuacao: 320,
+              ondas: p.ondasTotais,
+              ondasTotais: p.ondasTotais,
+              vida: 19,
+              vitoria: true,
+              recorde: true,
+            },
+            melhorOnda: Math.max(state.melhorOnda, p.ondasTotais),
+            conquistas: state.conquistas.map((conquista) =>
+              conquista.id === "conquista_vitoria_vau" && p.mapa === "vau_do_rio"
+                ? { ...conquista, alcancada: true }
+                : conquista,
+            ),
+          };
+          ranking.splice(0, ranking.length, {
+            rank: 1,
+            username: "smoke",
+            name: "Você",
+            pontuacao: 320,
+            ondas: p.ondasTotais,
+            vitoria: true,
+          });
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+              relatorio: {
+                onda,
+                abates: 6,
+                vazamentos: 1,
+                ouroGanho: 40,
+                pontuacaoGanha: 220,
+                danoTotal: 450,
+                curas: 0,
+                invocacoes: 1,
+                vidaRestante: 19,
+                ondaConcluida: true,
+                vitoria: true,
+                derrota: false,
+                eventos: [
+                  { tick: 20, tipo: "abate", ref: "batedor", valor: 10 },
+                  { tick: 36, tipo: "invocacao", ref: "batedor", valor: 2 },
+                  { tick: 88, tipo: "abate", ref: "chefe_capitao", valor: 150 },
+                ],
+              },
+              fortaleza: state,
+            }),
+          });
+          return;
+        }
+        state = {
+          ...state,
+          version: state.version + 1,
+          partida: {
+            ...p,
+            onda,
+            proximaOnda: onda + 1,
+            ouro: p.ouro + 25,
+            pontuacao: p.pontuacao + 80,
+            vida: 19,
+          },
+          melhorOnda: Math.max(state.melhorOnda, onda),
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            relatorio: {
+              onda,
+              abates: 4,
+              vazamentos: 1,
+              ouroGanho: 25,
+              pontuacaoGanha: 80,
+              danoTotal: 200,
+              curas: 0,
+              invocacoes: 0,
+              vidaRestante: 19,
+              ondaConcluida: true,
+              vitoria: false,
+              derrota: false,
+              eventos: [{ tick: 12, tipo: "abate", ref: "batedor", valor: 10 }],
+            },
+            fortaleza: state,
+          }),
+        });
+      });
+      await page.route("**/api/experiencias/fortaleza/conquista/resgatar", async (route) => {
+        const body = route.request().postDataJSON() as {
+          expectedVersion: number;
+          conquistaId: string;
+        };
+        posted.push({ path: "conquista", body });
+        const conquista = state.conquistas.find((item) => item.id === body.conquistaId);
+        if (!conquista) {
+          await route.fulfill({
+            status: 400,
+            contentType: "application/json",
+            body: JSON.stringify({
+              code: "FORTALEZA_CONQUISTA_DESCONHECIDA",
+              message: "desconhecida",
+            }),
+          });
+          return;
+        }
+        if (conquista.resgatada) {
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+              amountMf: conquista.recompensaMf,
+              alreadyGranted: true,
+              fortaleza: state,
+            }),
+          });
+          return;
+        }
+        if (!conquista.alcancada) {
+          await route.fulfill({
+            status: 409,
+            contentType: "application/json",
+            body: JSON.stringify({
+              code: "FORTALEZA_CONQUISTA_NAO_ALCANCADA",
+              message: "nao alcancada",
+            }),
+          });
+          return;
+        }
+        walletBalance += conquista.recompensaMf;
+        state = {
+          ...state,
+          version: state.version + 1,
+          conquistas: state.conquistas.map((item) =>
+            item.id === conquista.id ? { ...item, resgatada: true } : item,
+          ),
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            amountMf: conquista.recompensaMf,
+            alreadyGranted: false,
+            fortaleza: state,
+          }),
+        });
+      });
+      await page.route("**/api/experiencias/fortaleza/desafio/resgatar", async (route) => {
+        const body = route.request().postDataJSON() as { expectedVersion: number };
+        posted.push({ path: "desafio-resgatar", body });
+        if (!state.desafio.entradaPaga) {
+          await route.fulfill({
+            status: 409,
+            contentType: "application/json",
+            body: JSON.stringify({ code: "FORTALEZA_DESAFIO_SEM_ENTRADA", message: "sem entrada" }),
+          });
+          return;
+        }
+        if (!state.desafio.venceu) {
+          await route.fulfill({
+            status: 409,
+            contentType: "application/json",
+            body: JSON.stringify({ code: "FORTALEZA_DESAFIO_NAO_VENCIDO", message: "nao vencido" }),
+          });
+          return;
+        }
+        const jaResgatado = state.desafio.resgatado;
+        if (!jaResgatado) {
+          walletBalance += state.desafio.premioMf;
+          state = {
+            ...state,
+            version: state.version + 1,
+            desafio: { ...state.desafio, resgatado: true },
+          };
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            amountMf: state.desafio.premioMf,
+            alreadyGranted: jaResgatado,
+            fortaleza: state,
+          }),
+        });
+      });
+    }
+    return { instalar, posted };
+  }
+
+  test("joga no desktop: campanha até vitória, conquista, desafio pago, ranking e cosmético", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 1180, height: 920 });
+    const servidor = criarServidorFortaleza();
+    await servidor.instalar(page);
+
+    await page.goto("/e2e/fixture/experiencias-fortaleza-smoke.html");
+    await expect(
+      page.getByRole("heading", { name: "Última Fortaleza", exact: true }),
+    ).toBeVisible();
+    await expect(page.locator('[data-testid="fortaleza-wallet-label"]')).toHaveText("50 faíscas");
+    await expect(page.locator('[data-testid="fortaleza-mapa-vau_do_rio"]')).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(page.locator('[data-testid="fortaleza-ranking-vazio"]')).toBeVisible();
+
+    await page.locator('[data-testid="fortaleza-iniciar-partida"]').click();
+    await expect(page.locator('[data-testid="fortaleza-partida"]')).toBeVisible();
+    await expect(page.locator('[data-testid="fortaleza-vida"]')).toContainText("20 / 20");
+    await expect(page.locator('[data-testid="fortaleza-ouro"]')).toContainText("120");
+    await expect(page.locator('[data-testid="fortaleza-onda"]')).toContainText("Onda 1 de 2");
+
+    await page.locator('[data-testid="fortaleza-torre-opcao-arqueira"]').click();
+    await page.locator('[data-testid="fortaleza-celula-1-2"]').click();
+    await expect(page.locator('[data-testid="fortaleza-ouro"]')).toContainText("70");
+    await page.locator('[data-testid="fortaleza-celula-1-2"]').click();
+    await expect(page.locator('[data-testid="fortaleza-torre-detalhe"]')).toContainText(
+      "Torre de Arqueiras",
+    );
+    await expect(page.locator('[data-testid="fortaleza-torre-detalhe"]')).toContainText(
+      "Nível 1/3",
+    );
+    await page.locator('[data-testid="fortaleza-melhorar-1"]').click();
+    await expect(page.locator('[data-testid="fortaleza-torre-detalhe"]')).toContainText(
+      "Nível 2/3",
+    );
+    await expect(page.locator('[data-testid="fortaleza-ouro"]')).toContainText("25");
+
+    await page.locator('[data-testid="fortaleza-iniciar-onda"]').click();
+    await expect(page.locator('[data-testid="fortaleza-relatorio"]')).toContainText(
+      "Relatório da onda 1",
+    );
+    await expect(page.locator('[data-testid="fortaleza-relatorio-abates"]')).toContainText(
+      "4 abates",
+    );
+    await expect(page.locator('[data-testid="fortaleza-relatorio-eventos"]')).toContainText(
+      "Batedor abatido",
+    );
+    await expect(page.locator('[data-testid="fortaleza-ouro"]')).toContainText("50");
+    await expect(page.locator('[data-testid="fortaleza-onda"]')).toContainText("Onda 2 de 2");
+
+    await page.locator('[data-testid="fortaleza-iniciar-onda"]').click();
+    await expect(page.locator('[data-testid="fortaleza-relatorio-vitoria"]')).toContainText(
+      "Vitória! Você segurou a fortaleza.",
+    );
+    await expect(page.locator('[data-testid="fortaleza-ultimo-resultado"]')).toContainText(
+      "Vitória!",
+    );
+    await expect(page.locator('[data-testid="fortaleza-ultimo-resultado"]')).toContainText(
+      "Novo recorde pessoal!",
+    );
+    await expect(page.locator('[data-testid="fortaleza-ranking-vazio"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="fortaleza-ranking-lista"]')).toContainText("Você");
+    await expect(page.locator('[data-testid="fortaleza-ranking-lista"]')).toContainText("320 pts");
+    await expect(page.locator('[data-testid="fortaleza-ranking"]')).not.toContainText("pts pts");
+
+    const recompensa = page.locator('[data-testid="fortaleza-resgatar-conquista_vitoria_vau"]');
+    await expect(recompensa).toBeEnabled();
+    await recompensa.click();
+    await expect(page.locator('[data-testid="fortaleza-wallet-label"]')).toHaveText("52 faíscas");
+    await expect(recompensa).toContainText("Resgatado");
+
+    await page.locator('[data-testid="fortaleza-desafio-modo-pago"]').click();
+    await expect(page.locator('[data-testid="fortaleza-desafio-iniciar"]')).toBeDisabled();
+    await page.locator('[data-testid="fortaleza-desafio-confirmar"]').check();
+    await expect(page.locator('[data-testid="fortaleza-desafio-iniciar"]')).toBeEnabled();
+    await page.locator('[data-testid="fortaleza-desafio-iniciar"]').click();
+    await expect(page.locator('[data-testid="fortaleza-partida"]')).toBeVisible();
+    await expect(page.locator('[data-testid="fortaleza-entrada-paga"]')).toBeVisible();
+    await expect(page.locator('[data-testid="fortaleza-wallet-label"]')).toHaveText("51 faíscas");
+    await expect(page.locator('[data-testid="fortaleza-onda"]')).toContainText("Onda 8 de 8");
+    await page.locator('[data-testid="fortaleza-iniciar-onda"]').click();
+    await expect(page.locator('[data-testid="fortaleza-relatorio-vitoria"]')).toBeVisible();
+    await expect(page.locator('[data-testid="fortaleza-ultimo-resultado"]')).toContainText(
+      "8/8 ondas",
+    );
+
+    await page.locator('[data-testid="fortaleza-desafio-resgatar"]').click();
+    await expect(page.locator('[data-testid="fortaleza-wallet-label"]')).toHaveText("53 faíscas");
+    await expect(page.locator('[data-testid="fortaleza-desafio-resgatado"]')).toBeVisible();
+
+    const cosmetico = page.locator('[data-testid="experiencias-loja-item-fortaleza_muralha_rubi"]');
+    await expect(cosmetico).toContainText("Muralha Rubi");
+    await expect(cosmetico).toContainText("15 faíscas");
+    await expect(
+      page.locator('[data-testid="experiencias-loja-item-taverna_balcao_carvalho"]'),
+    ).toHaveCount(0);
+    await page.locator('[data-testid="experiencias-loja-comprar-fortaleza_muralha_rubi"]').click();
+    await expect(page.locator('[data-testid="experiencias-loja-success"]')).toContainText(
+      "Você adquiriu Muralha Rubi!",
+    );
+    await expect(page.locator('[data-testid="fortaleza-wallet-label"]')).toHaveText("38 faíscas");
+
+    const versoes = servidor.posted.map((item) => Number(item.body.expectedVersion));
+    expect(versoes).toEqual(versoes.map((_, index) => index + 1));
+    expect(servidor.posted.map((item) => item.path)).toEqual([
+      "partida",
+      "torre",
+      "melhorar",
+      "onda",
+      "onda",
+      "conquista",
+      "desafio",
+      "onda",
+      "desafio-resgatar",
+    ]);
+    const inicioDesafio = servidor.posted.find((item) => item.path === "desafio");
+    expect(inicioDesafio?.body.entradaFaiscas).toBe(1);
+    expect(inicioDesafio?.body.confirmarEntrada).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test("cabe no celular: erro de ouro, derrota, reinício e abandono sem overflow", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 390, height: 844 });
+    const servidor = criarServidorFortaleza({
+      primeiraTorreErro: true,
+      primeiraOndaDerrota: true,
+      ondasCampanha: 2,
+    });
+    await servidor.instalar(page);
+
+    await page.goto("/e2e/fixture/experiencias-fortaleza-smoke.html");
+    await expect(
+      page.getByRole("heading", { name: "Última Fortaleza", exact: true }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+
+    await page.locator('[data-testid="fortaleza-iniciar-partida"]').click();
+    await expect(page.locator('[data-testid="fortaleza-partida"]')).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+
+    await page.locator('[data-testid="fortaleza-torre-opcao-arqueira"]').click();
+    await page.locator('[data-testid="fortaleza-celula-1-2"]').click();
+    await expect(page.locator('[data-testid="fortaleza-action-error"]')).toContainText(
+      "Ouro insuficiente para essa ação.",
+    );
+    await expect(page.locator('[data-testid="fortaleza-partida"]')).toBeVisible();
+    await expect(page.locator('[data-testid="fortaleza-ouro"]')).toContainText("120");
+
+    await page.locator('[data-testid="fortaleza-celula-1-2"]').click();
+    await expect(page.locator('[data-testid="fortaleza-ouro"]')).toContainText("70");
+
+    await page.locator('[data-testid="fortaleza-iniciar-onda"]').click();
+    await expect(page.locator('[data-testid="fortaleza-relatorio-derrota"]')).toContainText(
+      "A fortaleza caiu…",
+    );
+    await expect(page.locator('[data-testid="fortaleza-ultimo-resultado"]')).toContainText(
+      "A fortaleza caiu",
+    );
+    await expect(
+      page.locator('[data-testid="fortaleza-resgatar-conquista_vitoria_vau"]'),
+    ).toBeDisabled();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+
+    await page.locator('[data-testid="fortaleza-iniciar-partida"]').click();
+    await expect(page.locator('[data-testid="fortaleza-partida"]')).toBeVisible();
+    await page.locator('[data-testid="fortaleza-abandonar"]').click();
+    await page.locator('[data-testid="fortaleza-confirmar-abandono"]').click();
+    await expect(page.locator('[data-testid="fortaleza-mapas"]')).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
     ).toBe(true);
