@@ -741,6 +741,58 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
   atravessa a saída para tentar na sala seguinte. 4 execuções seguidas verdes do Labirinto +
   suíte completa 39/39.
 
+## Evidências — R5: fundações dos jogos persistentes (2027-01-02)
+
+- **Backend #1516 (mergeado, deploy QA success):** migrações aditivas/idempotentes
+  `V433__experiencia_persistent_states.sql` e `V434__experiencia_emissions.sql`; estado persistente
+  JSON por pessoa/jogo (`taverna`, `mina`, `cronicas`, `fortaleza`, `pescaria`) com concorrência
+  otimista (`GET/PUT /experiencias/{game}/estado`, `409 EXPERIENCIA_ESTADO_CONFLITO`, limite
+  32 KB, `400` para jogo/payload inválido); orçamento de emissão idempotente por ref via ledger
+  oficial (`CoinService.reward` + `experiencia_emissions`, tetos 10 faíscas/dia e 40/semana por
+  jogador/jogo, 2.000/dia globais por jogo, 10/concessão, `429 EXPERIENCIA_ORCAMENTO_ESGOTADO`,
+  trava por jogo com `SELECT ... FOR UPDATE`); loja cosmética com catálogo fechado de 5 itens e
+  compra via `CoinService.purchase` (posse derivada do ledger, retry idempotente, `400
+  INSUFFICIENT_SPARKS`, `404 EXPERIENCIA_COSMETICO_DESCONHECIDO`). `ExperienciaFoundationTests`
+  (3 testes verdes) + `docs/EXPERIENCIAS.md` com os contratos. **R5 concluído.**
+
+## Evidências — R6 (fatia backend): Taverna Idle (2027-01-02)
+
+- **Backend #1517 (mergeado):** `TavernaIdleService` + `TavernaIdleController` sobre o estado
+  persistente do R5 (game `taverna`), com relógio só do servidor: `GET /experiencias/taverna`
+  cria o estado na primeira leitura (v1) e devolve prévia do tick sem gravar; `POST .../melhorar`
+  (mesas/cozinha/adega), `POST .../contratar` (criado/cozinheira/bardo com requisitos) e
+  `POST .../resgatar` (objetivos diários de 2+2+1 faíscas pagos por `ExperienciaEmissionService`
+  com ref idempotente por dia/objetivo, teto de 8 h offline, virada de dia em
+  `America/Sao_Paulo`, `400/409/429` específicos). `TavernaIdleTests` com **5 testes verdes**
+  (relógio mutável no contexto Spring; regressão 27+3 verde). Próxima fatia: motor/view/assets
+  no DS, página/rota no frontend, loja cosmética e Playwright (R6–R7).
+
+## Evidências — Correção do ranking do Palavras (Dobrar aposta) (2027-01-02)
+
+- **Diagnóstico:** a classificação do dia usa só a palavra principal (`daily_word_guesses`):
+  vitórias `WON` sem `integrity_flag`, por menor número de tentativas, depois menor
+  `completed_at` do servidor, depois `username` e `user_id`. O **Dobrar aposta** grava tentativas
+  e horário em `daily_word_double_guesses`, nunca altera tentativas/`completed_at` da palavra
+  principal: vencer marca `double_bonus` e dobra o prêmio (selo "Dobrou a aposta" no ranking);
+  perder muda a sessão principal para `LOST` e tira do ranking/prêmio; quem não joga ou não
+  termina mantém posição/prêmio normais. A notificação de fechamento (D+2) usa a mesma ordem,
+  contando posições só entre contas elegíveis (verificadas e estabelecidas), o que só melhora a
+  posição em relação ao ranking público. O relato "1º → 9º" é consistente com a regra quando 8
+  contas elegíveis concluíram depois com menos tentativas (ou empate anterior); se a pessoa
+  tivesse perdido o duetto, não receberia prêmio/notificação. Não havia inversão na ordenação.
+- **Inconsistências reais corrigidas:** (1) o leaderboard exibido era sempre de `today()`,
+  inclusive ao olhar/retomar o desafio de ontem, podendo divergir do dia da notificação;
+  (2) `leaderboard()` e `payoutOrder()` duplicavam o SQL de ordenação. **Backend #1518
+  (mergeado):** `ranked(day)` como fonte única para `leaderboard(date)` e `payoutOrder(day)`,
+  parâmetro `date` opcional no `GET /daily-games/words/leaderboard` (hoje por padrão; passado
+  para histórico; futuro → `400 INVALID_CHALLENGE_DATE`), desempate final por `user_id`;
+  `DailyWordRankingTests` com **7 testes** (relato 1º→9º com prêmio dobrado e notificação 9º,
+  duetto vencido/perdido, não participantes/duetto em andamento, ranking por data/retomada,
+  empate determinístico, fechamento repetido idempotente) + regressão diária 32 testes verdes.
+  **Frontend #1670 (mergeado, CI completo success):** `dailyWordsApi.leaderboard(date?)`, query
+  por data do desafio exibido (`["daily-games","words","leaderboard",<data|pending>]`), testes de
+  API e de troca hoje/ontem no componente (28 testes relacionados verdes).
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
@@ -756,11 +808,13 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
    em 2027-01-02**: filtros/favoritos (DS 0.57.6, frontend #1664), últimas partidas +
    indicadores de recompensa/risco (DS 0.57.7, frontend #1665), ficha do jogo com créditos e
    licenças (DS 0.57.8, frontend #1667), saldo de Faíscas (DS 0.57.9, frontend #1668) e base de
-   conquistas compartilhada (backend #1514, DS 0.58.0, frontend desta onda). Próximo
-   (Minigames 2.0, fila em `docs/minigames-2.0-plano.md`): **R5 — fundações de jogos
-   persistentes + orçamento de emissão por jogo/período + loja cosmética com a carteira
-   oficial** (contratos, migrações e testes), e então **R6+ — Taverna Idle, Mina Infinita,
-   Crônicas de Énóis, Última Fortaleza e Pescaria de Bolso** (20 jogos).
+   conquistas compartilhada (backend #1514, DS 0.58.0, frontend desta onda).
+   ~~**R5 — fundações de jogos persistentes + orçamento de emissão por jogo/período + loja
+   cosmética com a carteira oficial**~~ **concluído em 2027-01-02** (backend #1516, docs
+   `docs/EXPERIENCIAS.md`). **R6 — Taverna Idle** em andamento: backend entregue em 2027-01-02
+   (#1517); faltam motor puro/view/mensagens/assets Kenney no DS, página/rota/hub no frontend,
+   loja cosmética e Playwright desktop/mobile (R6–R7). Depois: **Mina Infinita, Crônicas de
+   Énóis, Última Fortaleza e Pescaria de Bolso** (20 jogos).
    Após os 20, executar a aposentadoria do Blocos e do Labirinto antigos no
    backend/dados/prêmios. **Trilha futura independente (depois do plano 20 jogos, sem alterar
    esta fila):** Universo Épranta + SparkleWar — briefing e rodadas em
