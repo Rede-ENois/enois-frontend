@@ -814,6 +814,23 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
   `disabled`; agora espera o botão ficar habilitado antes de clicar. Playwright do Pula 2×
   verde local e CI completo do frontend verde.
 
+## Evidências — R6 Taverna Idle no frontend (2027-01-02)
+
+- **Frontend (PR desta onda):** `ExperienciasTavernaPage` + rota protegida `/experiencias/taverna`
+  (`requireAuth`, `PROTECTED_ROUTES`), API `experienciasApi.taverna` (`state`/`improve`/`hire`/
+  `claim` com `expectedVersion`), tradução dos erros do backend (`tavernaActionErrorMessage`),
+  carteira (`/carteira`) exibida no cabeçalho e invalidada no resgate, som persistido no store,
+  cartão "Taverna Idle" (categoria Gerenciamento, "Objetivos diários · até 5 faíscas/dia", sem
+  risco) no hub com favorito, textos pt-BR e `ExperienciasGameId` com `taverna`.
+- **Testes:** 2 testes unitários da página (melhoria com versão + resgate/carteira + orçamento
+  esgotado), 7 de mensagens de erro, API/catálogo atualizados (suíte **3057 testes** verdes, 519
+  arquivos); Playwright real desktop (melhora → contrata → resgata → carteira atualizada, com
+  payloads `expectedVersion` corretos) e mobile 390×844 (sem overflow, aviso offline, bloqueios
+  e conflito 409 com recarga); hub valida o cartão da Taverna. Build, lint, typecheck, regras e
+  scripts verdes.
+- **Pendências R6–R7:** UI da loja cosmética própria da Taverna (o backend do R5 já tem catálogo
+  e compra na carteira oficial) e polimento de gameplay; depois **Mina Infinita** (R8–R9).
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
@@ -833,10 +850,11 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
    ~~**R5 — fundações de jogos persistentes + orçamento de emissão por jogo/período + loja
    cosmética com a carteira oficial**~~ **concluído em 2027-01-02** (backend #1516, docs
    `docs/EXPERIENCIAS.md`). **R6 — Taverna Idle** em andamento: backend entregue em 2027-01-02
-   (#1517) e design system 0.58.1 (#603: motor puro, view, mensagens, tipos e testes);
-   faltam os tipos/API/store, a página própria `/experiencias/taverna`, cartão no hub,
-   integração da loja cosmética e Playwright desktop/mobile (R6–R7). Depois: **Mina Infinita,
-   Crônicas de Énóis, Última Fortaleza e Pescaria de Bolso** (20 jogos).
+   (#1517), design system 0.58.1 (#603: motor puro, view, mensagens, tipos e testes) e
+   frontend desta onda (tipos/API, página própria `/experiencias/taverna`, cartão no hub e
+   Playwright desktop/mobile); falta a UI da loja cosmética da Taverna (backend R5 pronto) e
+   polimento (R6–R7). Depois: **Mina Infinita, Crônicas de Énóis, Última Fortaleza e Pescaria
+   de Bolso** (20 jogos).
    Após os 20, executar a aposentadoria do Blocos e do Labirinto antigos no
    backend/dados/prêmios. **Trilha futura independente (depois do plano 20 jogos, sem alterar
    esta fila):** Universo Épranta + SparkleWar — briefing e rodadas em

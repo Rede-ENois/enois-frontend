@@ -62,6 +62,7 @@ export const texts = {
       reward: (reward: string, goal: number) => `Prêmio: ${reward} · meta ${goal}`,
       risk: (loss: string) => `Risco: ${loss} por erro`,
       noRisk: "Sem risco de faíscas",
+      tavernaReward: "Objetivos diários · até 5 faíscas/dia",
     },
     ficha: {
       credits: [
@@ -201,6 +202,29 @@ export const texts = {
         tagline: "Deslize as peças até os números ficarem em ordem",
         description:
           "Toque nas peças vizinhas do espaço vazio ou use as setas do teclado para deixar os números em ordem. Quadros 3×3 valem 200 pontos e 4×4 valem 400; se as jogadas acabarem sem resolver, cada erro custa 1 faísca do seu saldo, que volta para o cofre.",
+      },
+      taverna: {
+        title: "Taverna Idle",
+        category: "Gerenciamento",
+        tagline: "Sua taverna cresce mesmo sem você",
+        description:
+          "Melhore mesas, cozinha e adega, contrate funcionários e cumpra objetivos diários para ganhar faíscas. A produção continua offline por até 8 horas, valendo o relógio do servidor.",
+      },
+    },
+    taverna: {
+      seoTitle: "Taverna Idle · Minigames · Énóis",
+      claimSuccess: (faiscas: string) => `Você ganhou ${faiscas}!`,
+      errors: {
+        conflict:
+          "Sua taverna mudou em outra aba. Atualizamos o estado atual; tente a ação de novo.",
+        insufficientCoins: "Moedas da taverna insuficientes para essa ação.",
+        locked: "Esse funcionário ainda não está disponível.",
+        alreadyHired: "Esse funcionário já foi contratado.",
+        maxLevel: "Essa melhoria já está no nível máximo.",
+        objectiveIncomplete: "Esse objetivo ainda não foi concluído.",
+        budget: "O orçamento de faíscas dos objetivos de hoje acabou. Volte amanhã.",
+        unauthorized: "Entre na sua conta para cuidar da sua taverna.",
+        generic: "Não foi possível concluir a ação agora. Tente de novo.",
       },
     },
   },

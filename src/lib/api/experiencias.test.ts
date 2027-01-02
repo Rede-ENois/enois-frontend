@@ -69,6 +69,28 @@ describe("experienciasApi", () => {
     });
   });
 
+  it("consulta e move a Taverna Idle com a versão esperada", async () => {
+    mocks.get.mockResolvedValue({ game: "taverna", version: 3 });
+    mocks.post.mockResolvedValue({ game: "taverna", version: 4 });
+    await experienciasApi.taverna.state();
+    await experienciasApi.taverna.improve(3, "mesas");
+    await experienciasApi.taverna.hire(3, "cozinheira");
+    await experienciasApi.taverna.claim(3, "moedas");
+    expect(mocks.get).toHaveBeenCalledWith("/experiencias/taverna");
+    expect(mocks.post).toHaveBeenNthCalledWith(1, "/experiencias/taverna/melhorar", {
+      expectedVersion: 3,
+      melhoriaId: "mesas",
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(2, "/experiencias/taverna/contratar", {
+      expectedVersion: 3,
+      funcionarioId: "cozinheira",
+    });
+    expect(mocks.post).toHaveBeenNthCalledWith(3, "/experiencias/taverna/resgatar", {
+      expectedVersion: 3,
+      objetivoId: "moedas",
+    });
+  });
+
   it("abre rodada e envia resultado do Gatos com fugas", async () => {
     mocks.post.mockResolvedValue({ runId: "gatos-run-0001" });
     await experienciasApi.startRun("gatos");

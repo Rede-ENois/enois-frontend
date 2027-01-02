@@ -1,4 +1,5 @@
 import { type Page, expect, test } from "@playwright/test";
+import type { TavernaState } from "@rede-enois/design-system/domain";
 
 const RULES = {
   games: [
@@ -536,6 +537,12 @@ test.describe("Hub de Experiências — navegador real", () => {
     await expect(quebraCard).toContainText("Quebra-cabeça");
     await expect(quebraCard).toContainText("Recorde: 680");
     await expect(quebraCard).toContainText("1 faísca");
+    const tavernaCard = page.locator('[data-testid="experiencias-card-taverna"]');
+    await expect(tavernaCard).toHaveAttribute("href", "/experiencias/taverna");
+    await expect(tavernaCard).toContainText("Taverna Idle");
+    await expect(tavernaCard).toContainText("Gerenciamento");
+    await expect(tavernaCard).toContainText("Objetivos diários · até 5 faíscas/dia");
+    await expect(tavernaCard).toContainText("Sem risco de faíscas");
     await expect(page.locator('[data-testid="experiencias-filters"]')).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-filter-all"]')).toHaveAttribute(
       "aria-pressed",
@@ -3462,5 +3469,299 @@ test.describe("Quebra-cabeça — deslizar peças em navegador real", () => {
       "data-loss-status",
       "idle",
     );
+  });
+});
+
+test.describe("Taverna Idle — gerenciamento persistente em navegador real", () => {
+  const BASE_STATE: TavernaState = {
+    game: "taverna",
+    version: 1,
+    servidorEm: 1_700_000_000_000,
+    ultimaSincronizacao: 1_700_000_000_000,
+    moedas: 500,
+    moedasPorHora: 236,
+    reputacao: 12,
+    reputacaoPorHora: 12,
+    producaoLimitadaOffline: false,
+    melhorias: [
+      { id: "mesas", nivel: 2, nivelMax: 25, proximoCusto: 24, producaoPorHora: 120 },
+      { id: "cozinha", nivel: 2, nivelMax: 20, proximoCusto: 116, producaoPorHora: 90 },
+      { id: "adega", nivel: 20, nivelMax: 20, proximoCusto: null, producaoPorHora: 600 },
+    ],
+    funcionarios: [
+      {
+        id: "criado",
+        contratado: false,
+        custo: 120,
+        requisitoMelhoria: null,
+        requisitoNivel: null,
+        bonusProducaoPercentual: 15,
+        bonusReputacaoPorHora: 0,
+      },
+      {
+        id: "cozinheira",
+        contratado: false,
+        custo: 260,
+        requisitoMelhoria: "cozinha",
+        requisitoNivel: 2,
+        bonusProducaoPercentual: 25,
+        bonusReputacaoPorHora: 0,
+      },
+      {
+        id: "bardo",
+        contratado: false,
+        custo: 600,
+        requisitoMelhoria: "mesas",
+        requisitoNivel: 3,
+        bonusProducaoPercentual: 10,
+        bonusReputacaoPorHora: 2,
+      },
+    ],
+    receitas: [
+      { id: "sopa_raizes", desbloqueada: true, requisitoCozinha: 1, bonusProducaoPercentual: 5 },
+      {
+        id: "ensopado_viajante",
+        desbloqueada: false,
+        requisitoCozinha: 3,
+        bonusProducaoPercentual: 5,
+      },
+      { id: "assado_casa", desbloqueada: false, requisitoCozinha: 5, bonusProducaoPercentual: 5 },
+    ],
+    dia: "2027-01-02",
+    objetivos: [
+      {
+        id: "melhorias",
+        progresso: 1,
+        alvo: 2,
+        recompensaMf: 2000,
+        concluido: false,
+        resgatado: false,
+      },
+      {
+        id: "moedas",
+        progresso: 300,
+        alvo: 300,
+        recompensaMf: 2000,
+        concluido: true,
+        resgatado: false,
+      },
+      {
+        id: "reputacao",
+        progresso: 4,
+        alvo: 4,
+        recompensaMf: 1000,
+        concluido: true,
+        resgatado: true,
+      },
+    ],
+  };
+
+  test("melhora, contrata, resgata objetivo e atualiza a carteira", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 1180, height: 920 });
+    const posted: Array<{ path: string; body: unknown }> = [];
+    let walletBalance = 12345;
+    let state: TavernaState = BASE_STATE;
+
+    await page.route("**/api/carteira", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          balance: walletBalance,
+          escala: 1000,
+          cotacaoBrlCents: 10,
+          cotacaoBrlMicros: 100,
+          chave: "smoke",
+          entries: [],
+        }),
+      }),
+    );
+    await page.route("**/api/experiencias/taverna", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(state),
+      }),
+    );
+    await page.route("**/api/experiencias/taverna/melhorar", async (route) => {
+      const body = route.request().postDataJSON() as {
+        expectedVersion: number;
+        melhoriaId: string;
+      };
+      posted.push({ path: "melhorar", body });
+      state = {
+        ...state,
+        version: 2,
+        moedas: 476,
+        moedasPorHora: 291,
+        melhorias: state.melhorias.map((item) =>
+          item.id === "mesas"
+            ? { ...item, nivel: 3, proximoCusto: 38, producaoPorHora: 180 }
+            : item,
+        ),
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(state),
+      });
+    });
+    await page.route("**/api/experiencias/taverna/contratar", async (route) => {
+      const body = route.request().postDataJSON() as {
+        expectedVersion: number;
+        funcionarioId: string;
+      };
+      posted.push({ path: "contratar", body });
+      state = {
+        ...state,
+        version: 3,
+        moedas: 216,
+        funcionarios: state.funcionarios.map((item) =>
+          item.id === "cozinheira" ? { ...item, contratado: true } : item,
+        ),
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(state),
+      });
+    });
+    await page.route("**/api/experiencias/taverna/resgatar", async (route) => {
+      const body = route.request().postDataJSON() as {
+        expectedVersion: number;
+        objetivoId: string;
+      };
+      posted.push({ path: "resgatar", body });
+      walletBalance = 14345;
+      state = {
+        ...state,
+        version: 4,
+        objetivos: state.objetivos.map((item) =>
+          item.id === "moedas" ? { ...item, resgatado: true } : item,
+        ),
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ amountMf: 2000, alreadyGranted: false, taverna: state }),
+      });
+    });
+
+    await page.goto("/e2e/fixture/experiencias-taverna-smoke.html");
+    await expect(page.getByRole("heading", { name: "Taverna Idle", exact: true })).toBeVisible();
+    await expect(page.locator('a[href="/experiencias"]').first()).toBeVisible();
+    const wallet = page.locator('[data-testid="taverna-wallet"]');
+    await expect(wallet).toHaveAttribute("href", "/carteira");
+    await expect(wallet).toContainText("12 faíscas 345 fagulhas");
+    await expect(page.locator('[data-testid="taverna-moedas"]')).toContainText("500");
+    await expect(page.locator('[data-testid="taverna-moedas"]')).toContainText("+236/h");
+
+    const soundOff = page.locator('button[aria-label="Desligar som"]');
+    await soundOff.click();
+    await expect(page.locator('button[aria-label="Ligar som"]')).toBeVisible();
+    await page.locator('button[aria-label="Ligar som"]').click();
+
+    await page.locator('[data-testid="taverna-melhorar-mesas"]').click();
+    await expect(page.locator('[data-testid="taverna-melhoria-mesas"]')).toContainText(
+      "Nível 3/25",
+    );
+    await expect(page.locator('[data-testid="taverna-moedas"]')).toContainText("476");
+
+    await page.locator('[data-testid="taverna-contratar-cozinheira"]').click();
+    await expect(page.locator('[data-testid="taverna-contratar-cozinheira"]')).toContainText(
+      "Contratado",
+    );
+    await expect(page.locator('[data-testid="taverna-contratar-cozinheira"]')).toBeDisabled();
+    await expect(page.locator('[data-testid="taverna-moedas"]')).toContainText("216");
+
+    await page.locator('[data-testid="taverna-resgatar-moedas"]').click();
+    await expect(page.locator('[data-testid="taverna-resgatar-moedas"]')).toContainText(
+      "Resgatado",
+    );
+    await expect(page.locator('[data-testid="taverna-resgatar-moedas"]')).toBeDisabled();
+    await expect(wallet).toContainText("14 faíscas 345 fagulhas");
+
+    expect(posted).toEqual([
+      { path: "melhorar", body: { expectedVersion: 1, melhoriaId: "mesas" } },
+      { path: "contratar", body: { expectedVersion: 2, funcionarioId: "cozinheira" } },
+      { path: "resgatar", body: { expectedVersion: 3, objetivoId: "moedas" } },
+    ]);
+    expect(errors).toEqual([]);
+  });
+
+  test("cabe no celular, respeita bloqueios e mostra conflito ao recarregar", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 390, height: 844 });
+    const state: TavernaState = {
+      ...BASE_STATE,
+      version: 1,
+      moedas: 10,
+      producaoLimitadaOffline: true,
+      melhorias: [
+        { id: "mesas", nivel: 2, nivelMax: 25, proximoCusto: 24, producaoPorHora: 120 },
+        { id: "cozinha", nivel: 0, nivelMax: 20, proximoCusto: 40, producaoPorHora: 0 },
+        { id: "adega", nivel: 20, nivelMax: 20, proximoCusto: null, producaoPorHora: 600 },
+      ],
+    };
+    let stateCalls = 0;
+    await page.route("**/api/carteira", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          balance: 0,
+          escala: 1000,
+          cotacaoBrlCents: 10,
+          cotacaoBrlMicros: 100,
+          chave: "smoke",
+          entries: [],
+        }),
+      }),
+    );
+    await page.route("**/api/experiencias/taverna", (route) => {
+      stateCalls += 1;
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(state),
+      });
+    });
+    await page.route("**/api/experiencias/taverna/resgatar", (route) =>
+      route.fulfill({
+        status: 409,
+        contentType: "application/json",
+        body: JSON.stringify({
+          code: "EXPERIENCIA_ESTADO_CONFLITO",
+          message: "O estado mudou desde a ultima leitura; recarregue antes de salvar.",
+        }),
+      }),
+    );
+
+    await page.goto("/e2e/fixture/experiencias-taverna-smoke.html");
+    await expect(page.getByRole("heading", { name: "Taverna Idle", exact: true })).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
+    await expect(page.locator('[data-testid="taverna-offline-notice"]')).toContainText(
+      "a taverna guardou o limite de 8 h",
+    );
+    await expect(page.locator('[data-testid="taverna-melhorar-mesas"]')).toBeDisabled();
+    await expect(page.locator('[data-testid="taverna-melhorar-adega"]')).toContainText(
+      "Nível máximo",
+    );
+    await expect(page.locator('[data-testid="taverna-contratar-cozinheira"]')).toBeDisabled();
+    await expect(page.locator('[data-testid="taverna-contratar-cozinheira"]')).toContainText(
+      "Bloqueado",
+    );
+
+    await page.locator('[data-testid="taverna-resgatar-moedas"]').click();
+    await expect(page.locator('[data-testid="taverna-action-error"]')).toContainText(
+      "Sua taverna mudou em outra aba",
+    );
+    await expect.poll(() => stateCalls).toBeGreaterThanOrEqual(2);
+    expect(errors).toEqual([]);
   });
 });
