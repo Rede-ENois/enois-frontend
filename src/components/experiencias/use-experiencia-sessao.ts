@@ -98,6 +98,7 @@ export function useExperienciaSessao(game: ExperienciasGameId) {
       void queryClient.invalidateQueries({ queryKey: ["experiencias", "ranking", game] });
       void queryClient.invalidateQueries({ queryKey: ["experiencias", "perfil"] });
       void queryClient.invalidateQueries({ queryKey: ["carteira"] });
+      void queryClient.invalidateQueries({ queryKey: ["experiencias", "conquistas"] });
     },
     onError: (_error, payload) => {
       if (payload.runId !== lastPayloadRef.current?.runId) return;

@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { hydrateExperiencias, useExperienciasStore } from "@/stores/experiencias.store";
 import { texts } from "@/texts";
 import type {
+  ExperienciasHubAchievement,
   ExperienciasHubHighlight,
   ExperienciasHubHistoryEntry,
   ExperienciasHubItem,
@@ -43,6 +44,29 @@ export function ExperienciasHubPage() {
     staleTime: 30_000,
   });
   const balanceLabel = wallet.data ? formatFaisca(wallet.data.balance) : null;
+  const achievementsQuery = useQuery({
+    queryKey: ["experiencias", "conquistas"],
+    queryFn: () => experienciasApi.achievements(),
+    enabled: authenticated,
+    staleTime: 30_000,
+  });
+  const achievementTexts: Record<string, { title: string; description: string }> =
+    texts.experiencias.achievements;
+  const achievements: ExperienciasHubAchievement[] = (achievementsQuery.data?.items ?? []).flatMap(
+    (item) => {
+      const info = achievementTexts[item.code];
+      if (!info) return [];
+      return [
+        {
+          id: item.code,
+          title: info.title,
+          description: info.description,
+          unlocked: item.unlocked,
+          ...(item.achievedAt !== null ? { achievedAtLabel: dataHora(item.achievedAt) } : {}),
+        },
+      ];
+    },
+  );
 
   const items: ExperienciasHubItem[] = EXPERIENCIAS_GAME_IDS.map((id) => {
     const rule = ruleById.get(id);
@@ -120,6 +144,7 @@ export function ExperienciasHubPage() {
       items={items}
       highlights={highlights}
       history={historyEntries}
+      achievements={achievements}
       favorites={favorites}
       {...(balanceLabel ? { balanceLabel, balanceHref: "/carteira" } : {})}
       onToggleFavorite={(id) => {

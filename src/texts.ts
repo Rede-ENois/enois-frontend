@@ -74,6 +74,28 @@ export const texts = {
         },
       ],
     },
+    achievements: {
+      PRIMEIRA_PARTIDA: {
+        title: "Primeira partida",
+        description: "Jogue uma partida validada em qualquer minigame.",
+      },
+      PRIMEIRA_META: {
+        title: "Primeira meta",
+        description: "Bata a meta de pontos de um minigame.",
+      },
+      EXPLORADOR: {
+        title: "Explorador",
+        description: "Jogue 5 minigames diferentes.",
+      },
+      META_EM_TRES: {
+        title: "Trio de metas",
+        description: "Bata a meta em 3 minigames diferentes.",
+      },
+      DEZ_PARTIDAS: {
+        title: "Dez partidas",
+        description: "Jogue 10 partidas validadas.",
+      },
+    },
     jogos: {
       na_mosca: {
         title: "Na Mosca",
