@@ -852,6 +852,26 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
 - **R6–R7 concluído:** Taverna Idle com backend validado no servidor, DS 0.58.2, página, hub,
   loja cosmética na carteira oficial e Playwright desktop/mobile.
 
+## Evidências — R8 backend: Mina Infinita (2027-01-02)
+
+- **Backend #1519 (mergeado):** `MinaIdleCatalogo` + `MinaIdleService` +
+  `MinaIdleController` sobre `experiencia_persistent_states` (game `mina`, concorrência otimista
+  pela versão). `GET /experiencias/mina` cria o estado na primeira leitura (v1) e devolve prévia do
+  tick sem gravar; ações `POST /minerar` (1..25 cliques), `/melhorar` (picareta 1→20
+  15×1,55^nível; aprendiz 0→25 30×1,55^nível +180/h; duende 0→15 exige profundidade ≥ 5
+  300×1,65^nível +720/h; forja 0→10 custo em cristais nível+1 +25%), `/escavar` (custo
+  20×1,32^(profundidade−1) até 50; chefe a cada 5 andares com `chefeHp = 25×profundidade`),
+  `/golpear` (dano cliques×poderPorClique; chefe vencido dá cristais `1+profundidade/10` e relíquia
+  `reliquia_<profundidade>`, +5% cada), `/resgatar` (marcos `profundidade_5` 2 faíscas,
+  `profundidade_10` 3 e `profundidade_20` 5 via `ExperienciaEmissionService`, ref idempotente
+  `marco:<id>`, retry `alreadyGranted`). Produção automática com resto em ms e teto offline de 8 h;
+  minério e cristais são recursos internos não convertíveis; Faíscas só pelos marcos dentro do
+  orçamento oficial (429 sem gravar). `MinaIdleTests` com **5 testes verdes** (estado/cliques/
+  melhoria/offline, chefe/relíquia/forja/bloqueio do duende, marcos com orçamento apertado,
+  401/400/409 e concorrência otimista); regressão Taverna 5 + Fundações 3 verde; contrato em
+  `docs/EXPERIENCIAS.md`. **Próximo:** DS da Mina (motor puro/view/assets/mensagens), depois
+  frontend/Playwright (R8–R9).
+
 ## Próximo passo
 
 1. ~~**Palavras:** teclado nativo + Ache Fácil~~ **entregue em 2027-01-01** (backend #1502, DS
@@ -874,8 +894,9 @@ e a fila de rodadas R1..R18+ — está em [`docs/minigames-2.0-plano.md`](miniga
    (#1517), design system 0.58.1 (#603: motor puro, view, mensagens, tipos e testes), frontend
    (#1674: tipos/API, página própria `/experiencias/taverna`, cartão no hub e Playwright) e
    loja cosmética (DS 0.58.2 #604 + UI na página com compra na carteira oficial) —
-   **R6–R7 concluído em 2027-01-02**. Próximo: **Mina Infinita** (R8–R9), depois **Crônicas de
-   Énóis, Última Fortaleza e Pescaria de Bolso** (20 jogos).
+   **R6–R7 concluído em 2027-01-02**. **R8 — Mina Infinita** em andamento: backend entregue em
+   2027-01-02 (#1519); faltam DS (motor/view/assets/mensagens), frontend e Playwright (R8–R9).
+   Depois: **Crônicas de Énóis, Última Fortaleza e Pescaria de Bolso** (20 jogos).
    Após os 20, executar a aposentadoria do Blocos e do Labirinto antigos no
    backend/dados/prêmios. **Trilha futura independente (depois do plano 20 jogos, sem alterar
    esta fila):** Universo Épranta + SparkleWar — briefing e rodadas em
