@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   move: vi.fn(),
   guess: vi.fn(),
   start: vi.fn(),
+  leaderboard: vi.fn(),
 }));
 
 vi.mock("@rede-enois/design-system/domain", () => ({
@@ -47,13 +48,13 @@ vi.mock("@/lib/api/daily-games", async (importOriginal) => ({
     move: mocks.move,
     start: mocks.start,
     today: () => Promise.reject(new Error("Unexpected challenge date")),
-    leaderboard: () => Promise.resolve({ items: [] }),
+    leaderboard: mocks.leaderboard,
   },
   dailyWordsApi: {
     guess: mocks.guess,
     start: mocks.start,
     today: () => Promise.reject(new Error("Unexpected challenge date")),
-    leaderboard: () => Promise.resolve({ items: [] }),
+    leaderboard: mocks.leaderboard,
   },
 }));
 
@@ -96,6 +97,8 @@ describe("daily game responses keep their original challenge", () => {
     mocks.move.mockReset();
     mocks.guess.mockReset();
     mocks.start.mockReset();
+    mocks.leaderboard.mockReset();
+    mocks.leaderboard.mockResolvedValue({ items: [] });
     localStorage.clear();
     client = new QueryClient({
       defaultOptions: {
@@ -199,6 +202,33 @@ describe("daily game responses keep their original challenge", () => {
     });
   }
 
+  async function renderWordsForRanking() {
+    client.setQueryData(["daily-games", "words", "today"], wordState(TODAY));
+    client.setQueryData(["daily-games", "words", "previous", PREVIOUS], wordState(PREVIOUS));
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <DailyWord />
+        </QueryClientProvider>,
+      ),
+    );
+    await settle();
+  }
+
+  it("words: o ranking acompanha o desafio exibido (hoje ou ontem)", async () => {
+    await renderWordsForRanking();
+    expect(mocks.leaderboard).toHaveBeenCalledWith(TODAY);
+    mocks.leaderboard.mockClear();
+    await act(async () => mocks.words.onTogglePrevious());
+    await settle();
+    expect(mocks.leaderboard).toHaveBeenCalledWith(PREVIOUS);
+    mocks.leaderboard.mockClear();
+    await act(async () => mocks.words.onTogglePrevious());
+    await settle();
+    // O ranking de hoje ja esta em cache para a data de hoje: nao busca de novo.
+    expect(mocks.leaderboard).not.toHaveBeenCalled();
+  });
+
   it("a rejected word guess does not mark an error on the other challenge", async () => {
     client.setQueryData(["daily-games", "words", "today"], wordState(TODAY));
     client.setQueryData(["daily-games", "words", "previous", PREVIOUS], wordState(PREVIOUS));
@@ -250,7 +280,7 @@ describe("palavra do dia: o placar leva o selo de aposta dobrada", () => {
 
   it("quem dobrou a aposta ganha o selo e as tentativas das duas palavras embaixo do nome", async () => {
     client.setQueryData(["daily-games", "words", "today"], wordState(TODAY));
-    client.setQueryData(["daily-games", "words", "leaderboard"], {
+    client.setQueryData(["daily-games", "words", "leaderboard", TODAY], {
       items: [
         {
           username: "ana",
@@ -304,6 +334,8 @@ describe("palavra do dia: o desafio que não abre diz por quê", () => {
     mocks.move.mockReset();
     mocks.guess.mockReset();
     mocks.start.mockReset();
+    mocks.leaderboard.mockReset();
+    mocks.leaderboard.mockResolvedValue({ items: [] });
     localStorage.clear();
     client = new QueryClient({
       defaultOptions: {
