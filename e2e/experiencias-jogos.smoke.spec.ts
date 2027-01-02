@@ -3561,8 +3561,61 @@ test.describe("Taverna Idle — gerenciamento persistente em navegador real", ()
     page.on("pageerror", (error) => errors.push(error.message));
     await page.setViewportSize({ width: 1180, height: 920 });
     const posted: Array<{ path: string; body: unknown }> = [];
-    let walletBalance = 12345;
+    const shopPurchases: string[] = [];
+    let shopOwned: string[] = [];
+    let walletBalance = 50000;
     let state: TavernaState = BASE_STATE;
+
+    await page.route("**/api/experiencias/loja/cosmeticos", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          items: [
+            {
+              id: "taverna_balcao_carvalho",
+              game: "taverna",
+              priceMf: 15000,
+              name: "Balcao de Carvalho",
+            },
+            {
+              id: "mina_picareta_dourada",
+              game: "mina",
+              priceMf: 20000,
+              name: "Picareta Dourada",
+            },
+          ],
+        }),
+      }),
+    );
+    await page.route("**/api/experiencias/loja/cosmeticos/minhas", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ owned: shopOwned }),
+      }),
+    );
+    await page.route("**/api/experiencias/loja/cosmeticos/*/comprar", async (route) => {
+      const parts = new URL(route.request().url()).pathname.split("/");
+      const itemId = decodeURIComponent(parts[parts.length - 2] ?? "");
+      shopPurchases.push(itemId);
+      walletBalance -= 15000;
+      shopOwned = [...shopOwned, itemId];
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          item: {
+            id: itemId,
+            game: "taverna",
+            priceMf: 15000,
+            name: "Balcao de Carvalho",
+          },
+          alreadyOwned: false,
+          balanceMf: walletBalance,
+        }),
+      });
+    });
 
     await page.route("**/api/carteira", (route) =>
       route.fulfill({
@@ -3634,7 +3687,7 @@ test.describe("Taverna Idle — gerenciamento persistente em navegador real", ()
         objetivoId: string;
       };
       posted.push({ path: "resgatar", body });
-      walletBalance = 14345;
+      walletBalance += 2000;
       state = {
         ...state,
         version: 4,
@@ -3654,7 +3707,7 @@ test.describe("Taverna Idle — gerenciamento persistente em navegador real", ()
     await expect(page.locator('a[href="/experiencias"]').first()).toBeVisible();
     const wallet = page.locator('[data-testid="taverna-wallet"]');
     await expect(wallet).toHaveAttribute("href", "/carteira");
-    await expect(wallet).toContainText("12 faíscas 345 fagulhas");
+    await expect(wallet).toContainText("50 faíscas");
     await expect(page.locator('[data-testid="taverna-moedas"]')).toContainText("500");
     await expect(page.locator('[data-testid="taverna-moedas"]')).toContainText("+236/h");
 
@@ -3681,7 +3734,30 @@ test.describe("Taverna Idle — gerenciamento persistente em navegador real", ()
       "Resgatado",
     );
     await expect(page.locator('[data-testid="taverna-resgatar-moedas"]')).toBeDisabled();
-    await expect(wallet).toContainText("14 faíscas 345 fagulhas");
+    await expect(wallet).toContainText("52 faíscas");
+
+    await expect(page.locator('[data-testid="experiencias-loja"]')).toBeVisible();
+    await expect(
+      page.locator('[data-testid="experiencias-loja-item-taverna_balcao_carvalho"]'),
+    ).toContainText("Balcão de Carvalho");
+    await expect(
+      page.locator('[data-testid="experiencias-loja-item-taverna_balcao_carvalho"]'),
+    ).toContainText("15 faíscas");
+    await expect(
+      page.locator('[data-testid="experiencias-loja-item-mina_picareta_dourada"]'),
+    ).toHaveCount(0);
+    await page.locator('[data-testid="experiencias-loja-comprar-taverna_balcao_carvalho"]').click();
+    await expect(page.locator('[data-testid="experiencias-loja-success"]')).toContainText(
+      "Você adquiriu Balcão de Carvalho!",
+    );
+    await expect(
+      page.locator('[data-testid="experiencias-loja-comprar-taverna_balcao_carvalho"]'),
+    ).toContainText("Adquirido");
+    await expect(
+      page.locator('[data-testid="experiencias-loja-comprar-taverna_balcao_carvalho"]'),
+    ).toBeDisabled();
+    await expect(wallet).toContainText("37 faíscas");
+    expect(shopPurchases).toEqual(["taverna_balcao_carvalho"]);
 
     expect(posted).toEqual([
       { path: "melhorar", body: { expectedVersion: 1, melhoriaId: "mesas" } },
@@ -3739,6 +3815,39 @@ test.describe("Taverna Idle — gerenciamento persistente em navegador real", ()
         }),
       }),
     );
+    await page.route("**/api/experiencias/loja/cosmeticos", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          items: [
+            {
+              id: "taverna_balcao_carvalho",
+              game: "taverna",
+              priceMf: 15000,
+              name: "Balcao de Carvalho",
+            },
+          ],
+        }),
+      }),
+    );
+    await page.route("**/api/experiencias/loja/cosmeticos/minhas", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ owned: [] }),
+      }),
+    );
+    await page.route("**/api/experiencias/loja/cosmeticos/*/comprar", (route) =>
+      route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({
+          code: "INSUFFICIENT_SPARKS",
+          message: "Faiscas insuficientes.",
+        }),
+      }),
+    );
 
     await page.goto("/e2e/fixture/experiencias-taverna-smoke.html");
     await expect(page.getByRole("heading", { name: "Taverna Idle", exact: true })).toBeVisible();
@@ -3762,6 +3871,14 @@ test.describe("Taverna Idle — gerenciamento persistente em navegador real", ()
       "Sua taverna mudou em outra aba",
     );
     await expect.poll(() => stateCalls).toBeGreaterThanOrEqual(2);
+
+    await page.locator('[data-testid="experiencias-loja-comprar-taverna_balcao_carvalho"]').click();
+    await expect(page.locator('[data-testid="experiencias-loja-error"]')).toContainText(
+      "Saldo de faíscas insuficiente para esse cosmético.",
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
     expect(errors).toEqual([]);
   });
 });

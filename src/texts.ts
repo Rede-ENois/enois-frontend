@@ -211,6 +211,23 @@ export const texts = {
           "Melhore mesas, cozinha e adega, contrate funcionários e cumpra objetivos diários para ganhar faíscas. A produção continua offline por até 8 horas, valendo o relógio do servidor.",
       },
     },
+    loja: {
+      itens: {
+        taverna_balcao_carvalho: {
+          name: "Balcão de Carvalho",
+          description:
+            "Dá um acabamento em madeira nobre ao balcão da taverna. É só cosmético: não altera produção, força nem ranking.",
+        },
+      },
+      success: (nome: string) => `Você adquiriu ${nome}!`,
+      alreadyOwned: (nome: string) => `${nome} já está na sua coleção.`,
+      errors: {
+        insufficient: "Saldo de faíscas insuficiente para esse cosmético.",
+        unknown: "Esse cosmético não está disponível na loja.",
+        unauthorized: "Entre na sua conta para comprar cosméticos.",
+        generic: "Não foi possível concluir a compra agora. Tente de novo.",
+      },
+    },
     taverna: {
       seoTitle: "Taverna Idle · Minigames · Énóis",
       claimSuccess: (faiscas: string) => `Você ganhou ${faiscas}!`,
