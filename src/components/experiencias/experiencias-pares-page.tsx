@@ -1,6 +1,7 @@
 import { texts } from "@/texts";
 import { ExperienciasPerfil, ExperienciasRanking, Pares } from "@rede-enois/design-system/domain";
 
+import { ExperienciasGameFicha } from "./experiencias-game-ficha";
 import { useExperienciaSessao } from "./use-experiencia-sessao";
 
 /** Página do jogo Pares: memória 4×4 com ganho e perda de faíscas, ranking e perfil. */
@@ -46,6 +47,13 @@ export function ExperienciasParesPage() {
         playedToday={session.perfil.playedToday}
         bestScore={session.perfil.bestScore}
         rank={session.perfil.rank}
+      />
+      <ExperienciasGameFicha
+        game="pares"
+        goal={session.goal}
+        rewardLabel={session.rewardLabel}
+        lossPerMistakeLabel={session.lossPerMistakeLabel}
+        lossFree={session.lossFree}
       />
     </>
   );

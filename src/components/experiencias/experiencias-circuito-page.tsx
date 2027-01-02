@@ -5,6 +5,7 @@ import {
   ExperienciasRanking,
 } from "@rede-enois/design-system/domain";
 
+import { ExperienciasGameFicha } from "./experiencias-game-ficha";
 import { useExperienciaSessao } from "./use-experiencia-sessao";
 
 /** Página do jogo Circuito: girar tubos e ligar a luz com ganho e perda de faíscas e ranking. */
@@ -50,6 +51,13 @@ export function ExperienciasCircuitoPage() {
         playedToday={session.perfil.playedToday}
         bestScore={session.perfil.bestScore}
         rank={session.perfil.rank}
+      />
+      <ExperienciasGameFicha
+        game="circuito"
+        goal={session.goal}
+        rewardLabel={session.rewardLabel}
+        lossPerMistakeLabel={session.lossPerMistakeLabel}
+        lossFree={session.lossFree}
       />
     </>
   );

@@ -197,6 +197,7 @@ export function useExperienciaSessao(game: ExperienciasGameId) {
     goal: rule?.goal ?? 0,
     rewardLabel: rule ? formatFaisca(rule.rewardMf) : "",
     lossPerMistakeLabel: rule ? formatFaisca(rule.lossPerMistakeMf) : "",
+    lossFree: rule ? rule.lossPerMistakeMf <= 0 : false,
     bestScore,
     soundEnabled,
     reward,

@@ -1,6 +1,7 @@
 import { texts } from "@/texts";
 import { ExperienciasPerfil, ExperienciasRanking, Gatos } from "@rede-enois/design-system/domain";
 
+import { ExperienciasGameFicha } from "./experiencias-game-ficha";
 import { useExperienciaSessao } from "./use-experiencia-sessao";
 
 /** Página do jogo Gatos: peças-gato com lore, falas, linhas/combo, ranking e perfil. */
@@ -46,6 +47,13 @@ export function ExperienciasGatosPage() {
         playedToday={session.perfil.playedToday}
         bestScore={session.perfil.bestScore}
         rank={session.perfil.rank}
+      />
+      <ExperienciasGameFicha
+        game="gatos"
+        goal={session.goal}
+        rewardLabel={session.rewardLabel}
+        lossPerMistakeLabel={session.lossPerMistakeLabel}
+        lossFree={session.lossFree}
       />
     </>
   );

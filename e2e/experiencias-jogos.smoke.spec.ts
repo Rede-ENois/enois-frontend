@@ -291,8 +291,14 @@ test.describe("Eco — memória com perda de faíscas em navegador real", () => 
 
     await page.goto("/e2e/fixture/experiencias-eco-smoke.html");
     await expect(page.getByRole("heading", { name: "Eco", exact: true })).toBeVisible();
+    const ficha = page.locator('[data-testid="experiencias-ficha"]');
+    await expect(ficha).toContainText("Sobre o jogo");
+    await expect(ficha).toContainText("Créditos e licenças");
+    await expect(ficha).toContainText("Autoria própria");
+    await expect(ficha).toContainText("Prêmio: 5 faíscas · meta 600");
+    await expect(ficha).toContainText("Risco: 2 faíscas por erro");
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("2 faíscas")).toBeVisible();
+    await expect(page.getByText("2 faíscas").first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     await expect(page.locator('[data-testid="eco-lives"]')).toHaveAttribute("data-lives", "3");
 
@@ -713,7 +719,7 @@ test.describe("Anzol — fisgar no tempo certo em navegador real", () => {
     await page.goto("/e2e/fixture/experiencias-anzol-smoke.html");
     await expect(page.getByRole("heading", { name: "Anzol", exact: true })).toBeVisible();
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false }).first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     const perfil = page.locator('[data-testid="experiencias-perfil"]');
     await expect(perfil).toContainText("4 dias seguidos");
@@ -1050,7 +1056,7 @@ test.describe("Desvia — desviar de meteoros em navegador real", () => {
     await page.goto("/e2e/fixture/experiencias-desvia-smoke.html");
     await expect(page.getByRole("heading", { name: "Desvia", exact: true })).toBeVisible();
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false }).first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     const perfil = page.locator('[data-testid="experiencias-perfil"]');
     await expect(perfil).toContainText("4 dias seguidos");
@@ -1208,7 +1214,7 @@ test.describe("Pares — memória 4×4 em navegador real", () => {
     await page.goto("/e2e/fixture/experiencias-pares-smoke.html");
     await expect(page.getByRole("heading", { name: "Pares", exact: true })).toBeVisible();
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false }).first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     const perfil = page.locator('[data-testid="experiencias-perfil"]');
     await expect(perfil).toContainText("4 dias seguidos");
@@ -1380,7 +1386,7 @@ test.describe("Gatos — peças-gato em navegador real", () => {
     await page.goto("/e2e/fixture/experiencias-gatos-smoke.html");
     await expect(page.getByRole("heading", { name: "Gatos", exact: true })).toBeVisible();
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false }).first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     const perfil = page.locator('[data-testid="experiencias-perfil"]');
     await expect(perfil).toContainText("4 dias seguidos");
@@ -2159,7 +2165,7 @@ test.describe("Labirinto — inclinar o tabuleiro em navegador real", () => {
     await page.goto("/e2e/fixture/experiencias-labirinto-smoke.html");
     await expect(page.getByRole("heading", { name: "Labirinto", exact: true })).toBeVisible();
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false }).first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     const perfil = page.locator('[data-testid="experiencias-perfil"]');
     await expect(perfil).toContainText("4 dias seguidos");
@@ -2307,7 +2313,7 @@ test.describe("Circuito — girar tubos e ligar a luz em navegador real", () => 
     await page.goto("/e2e/fixture/experiencias-circuito-smoke.html");
     await expect(page.getByRole("heading", { name: "Circuito", exact: true })).toBeVisible();
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false }).first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     const perfil = page.locator('[data-testid="experiencias-perfil"]');
     await expect(perfil).toContainText("4 dias seguidos");
@@ -2481,7 +2487,7 @@ test.describe("Cesta — arremessar na cesta em navegador real", () => {
     await page.goto("/e2e/fixture/experiencias-cesta-smoke.html");
     await expect(page.getByRole("heading", { name: "Cesta", exact: true })).toBeVisible();
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false }).first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     const perfil = page.locator('[data-testid="experiencias-perfil"]');
     await expect(perfil).toContainText("4 dias seguidos");
@@ -2626,7 +2632,7 @@ test.describe("Pula — saltar obstáculos em navegador real", () => {
     await page.goto("/e2e/fixture/experiencias-pula-smoke.html");
     await expect(page.getByRole("heading", { name: "Pula", exact: true })).toBeVisible();
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false }).first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     const perfil = page.locator('[data-testid="experiencias-perfil"]');
     await expect(perfil).toContainText("4 dias seguidos");
@@ -2809,7 +2815,7 @@ test.describe("Balança — equilibrar pesos em navegador real", () => {
     await page.goto("/e2e/fixture/experiencias-balanca-smoke.html");
     await expect(page.getByRole("heading", { name: "Balança", exact: true })).toBeVisible();
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false }).first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     const perfil = page.locator('[data-testid="experiencias-perfil"]');
     await expect(perfil).toContainText("4 dias seguidos");
@@ -3012,7 +3018,7 @@ test.describe("Traço — desenhar rampa e guiar a bola em navegador real", () =
     await page.goto("/e2e/fixture/experiencias-traco-smoke.html");
     await expect(page.getByRole("heading", { name: "Traço", exact: true })).toBeVisible();
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false }).first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     const perfil = page.locator('[data-testid="experiencias-perfil"]');
     await expect(perfil).toContainText("4 dias seguidos");
@@ -3226,7 +3232,7 @@ test.describe("Quebra-cabeça — deslizar peças em navegador real", () => {
     await page.goto("/e2e/fixture/experiencias-quebra-smoke.html");
     await expect(page.getByRole("heading", { name: "Quebra-cabeça", exact: true })).toBeVisible();
     await expect(page.getByText("5 faíscas por partida")).toBeVisible();
-    await expect(page.getByText("1 faísca", { exact: false })).toBeVisible();
+    await expect(page.getByText("1 faísca", { exact: false }).first()).toBeVisible();
     await expect(page.locator('[data-testid="experiencias-ranking"]')).toContainText("Ana Lima");
     const perfil = page.locator('[data-testid="experiencias-perfil"]');
     await expect(perfil).toContainText("4 dias seguidos");
